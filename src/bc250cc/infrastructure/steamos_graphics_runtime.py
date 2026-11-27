@@ -25,7 +25,7 @@ CURRENT_FSR4_PATCH_SHA256 = (
 STEAMOS_FSR4_LAUNCH_OPTION = (
     '"$HOME/.local/share/bc250-mesh-shader/fsr4/bc250-fsr4-run" %command%'
 )
-#: What ``bc250-mesh-shader.sh setup`` of the reviewed revision (v0.40.0) builds.
+#: What ``bc250-mesh-shader.sh setup`` of the reviewed revision (v0.40.1) builds.
 CURRENT_MESA_TAG = "mesa-26.3.0"
 CURRENT_DIRECTMESH_RELEASE = "directmesh-v1.4"
 #: The global RADV manifest gained two optional fields in toolkit v0.29: the

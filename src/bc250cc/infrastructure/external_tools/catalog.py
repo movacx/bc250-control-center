@@ -161,7 +161,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="cpu_smu_oc",
         upstream="https://github.com/bc250-collective/bc250_smu_oc",
         license="MIT",
-        reviewed_revision="327014d6515d7108b1144adfa7203b4cc2eefd0b",
+        reviewed_revision="17294cb495cf80bbd27254c711af4742c979d951",
         privilege_class="live-hardware",
         hardware_writes=True,
         automated=True,
@@ -238,7 +238,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="steamos_amdgpu",
         upstream="https://github.com/keyboardspecialist/bc250-steamos",
         license="mixed-per-subproject",
-        # v0.40.0 (master, 2026-11-17), used unmodified. Its kernel module is
+        # v0.40.1 (master, 2026-11-19), used unmodified. Its kernel module is
         # the one v0.30.0 built (same patches, GFX1013 d3e6dc06 and the
         # smu-8core-metrics-r1 markers); v0.38 builds it with dependencies
         # from the installed SteamOS channel (fetch-build-deps.sh), so the
@@ -246,7 +246,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         # 26.3.0 with DirectMesh 1.4 and FSR4 (profile
         # directmesh-1.4-mesa-26.3-fsr4-v7), which needs
         # bc250-mesa-patches/libdrm-2.4.134-wrap.patch in the protected copy.
-        reviewed_revision="6aee5530a07f2c1a4fd2f23c00a87986030c5b35",
+        reviewed_revision="0d567d3264faae02006b7324caf4b76fbc2b15c6",
         privilege_class="boot-kernel-initramfs",
         hardware_writes=False,
         automated=True,
@@ -257,9 +257,9 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="steamos_proton",
         upstream="https://github.com/keyboardspecialist/bc250-steamos",
         license="mixed-per-subproject",
-        # Last revision a person reviewed (v0.40.0; bc250-proton.sh is
+        # Last revision a person reviewed (v0.40.1; bc250-proton.sh is
         # unchanged since 5fe7ae9). The checkout follows master.
-        reviewed_revision="6aee5530a07f2c1a4fd2f23c00a87986030c5b35",
+        reviewed_revision="0d567d3264faae02006b7324caf4b76fbc2b15c6",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,

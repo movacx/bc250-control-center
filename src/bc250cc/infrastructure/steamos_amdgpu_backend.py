@@ -80,11 +80,14 @@ BACKEND_EXCLUDED_PATHS = ("scripts",)
 #: stock-module rollback, with the members that release required. Control
 #: Center 1.22.x (branch ``main``) staged keyboardspecialist v0.30.0. Its
 #: ``patch-driver.sh status`` texts, ``rollback.sh``, ``cleanup-other-slot.sh``
-#: and ``mkinitcpio-compat.sh`` are byte-identical to v0.40.0, and
+#: and ``mkinitcpio-compat.sh`` are byte-identical to v0.40.1, and
 #: ``boot-config.sh`` differs only by the tracking hook the staged copy never
 #: contains. Every install, update or removal stages the current revision
 #: first, so an old copy is replaced on the first such action.
 LEGACY_STAGES: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
+    "6aee5530a07f2c1a4fd2f23c00a87986030c5b35": (
+        "v0.40.0", BACKEND_REQUIRED_EXECUTABLES, BACKEND_REQUIRED_REGULARS,
+    ),
     "e1563f2051727702a000b6ff6f6c524e2792aa21": (
         "v0.30.0",
         tuple(name for name in BACKEND_REQUIRED_EXECUTABLES

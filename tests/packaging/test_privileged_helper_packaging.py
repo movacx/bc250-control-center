@@ -890,6 +890,7 @@ def test_steamos_daemon_polkit_path_never_requires_an_unavailable_gui_prompt():
 
 
 def test_cpu_smu_helper_uses_root_owned_audited_vendor_payload():
+    import hashlib
     import zipfile
 
     helper_path = PRIVILEGED / "bc250-cpu-smu-helper"
@@ -899,8 +900,8 @@ def test_cpu_smu_helper_uses_root_owned_audited_vendor_payload():
 
     helper = _text(helper_path)
     assert "bc250_smu_oc_vendor.zip" in helper
-    assert "EXPECTED_VENDOR_COMMIT = '327014d6515d7108b1144adfa7203b4cc2eefd0b'" in helper
-    assert "EXPECTED_VENDOR_SHA256 = '96bfc2a27587cf9aa261a447670814c0b249eaab1631f747e18e99684bfe6840'" in helper
+    assert "EXPECTED_VENDOR_COMMIT = '17294cb495cf80bbd27254c711af4742c979d951'" in helper
+    assert "EXPECTED_VENDOR_SHA256 = '14d1bfb500e1fcb6663cd4c8b4c85f20fa5be737929bc16be1cf5c94955bd105'" in helper
     assert "hashlib.sha256(VENDOR_ZIP.read_bytes()).hexdigest()" in helper
     assert "apply-live" in helper
     assert "install-boot" in helper
@@ -911,16 +912,15 @@ def test_cpu_smu_helper_uses_root_owned_audited_vendor_payload():
 
     with zipfile.ZipFile(vendor_path) as archive:
         names = set(archive.namelist())
-        assert archive.read("UPSTREAM_COMMIT").decode().strip() == "327014d6515d7108b1144adfa7203b4cc2eefd0b"
+        assert archive.read("UPSTREAM_COMMIT").decode().strip() == "17294cb495cf80bbd27254c711af4742c979d951"
         assert "LICENSE" in names
         assert "bc250_detect.py" in names
         assert "bc250_apply.py" in names
         assert "bc250_smu/api_q3.py" in names
         assert "BC250CC_PATCHES" in names
-        transport = archive.read("bc250_smu/transport.py").decode()
-        assert "_write_config32_unlocked(0xB8, reg)" in transport
-        assert "_read_config32_unlocked(0xBC)" in transport
-        assert "_write_config32_unlocked(0xBC, value)" in transport
+        assert f"EXPECTED_VENDOR_SHA256 = '{hashlib.sha256(vendor_path.read_bytes()).hexdigest()}'" in helper
+        assert "freq_min = 3100" in archive.read("bc250_limits.py").decode()
+        assert "f_start = f_target if f_target <= 3500" in archive.read("bc250_detect.py").decode()
         assert not any(".git/" in name or "__pycache__" in name for name in names)
 
 

@@ -1,114 +1,82 @@
-"""Rebuild the audited bc250_smu_oc payload with the two reviewed local patches.
+"""Rebuild the audited payload from the repository root.
 
-Run from the repository root. Both patches were explicitly approved by the
-project owner so that the 3100-4200 MHz range the interface offers is the range
-the payload actually executes.
+Usage: python scripts/development/patch-cpu-vendor-range.py /path/to/bc250_smu_oc
 """
 
+import argparse
 import hashlib
+import io
 import pathlib
 import re
-import sys
+import subprocess
+import tempfile
 import zipfile
 
 ZIP = pathlib.Path("privileged/lib/bc250_smu_oc_vendor.zip")
 HELPER = pathlib.Path("privileged/helpers/bc250-cpu-smu-helper")
-# Patching is done from the unpatched payload, so running this twice is safe.
-BACKUP = pathlib.Path("/tmp/claude-1000/bc250-i18n/vendor-original.zip")
-ORIGINAL = BACKUP if BACKUP.is_file() else ZIP
+PATCH = pathlib.Path(__file__).resolve().with_name("bc250-smu-oc.patch")
 
-NEW_LIMITS = """freq_min = 3100
-freq_max = 4500
+PATCH_NOTE = """Base upstream commit: {commit}
 
-vid_min = 950
-vid_max = 1325
+Local audited patches:
 
-temp_min = 0
-temp_max = 100
+1. Poll the mailbox every 1 ms for up to five seconds using a monotonic
+   deadline. Upstream still stops after 100 reads. A timeout reports the
+   message ID and last status.
+   https://github.com/keyboardspecialist/bc250-steamos/blob/0d567d3264faae02006b7324caf4b76fbc2b15c6/smu-oc-patches/0004-time-based-mailbox-timeout.patch
 
-scale_min = -50
-scale_max = 0
+2. Lower freq_min from 3500 to 3100 MHz. Start detection at the requested
+   frequency for below-stock targets so the detector applies and records
+   that frequency. Keep the upstream search above stock.
+
+Upstream #8 supplies the flock across the complete 0xB8/0xBC pair.
 """
 
-PATCH_NOTE = """
-Local audited patch:
-- Lower freq_min from 3500 to 3100 MHz. Upstream refuses below the stock
-  frequency because bc250_detect is an overclocking tool and reads "below
-  stock" as a usage mistake. The limit is not a hardware protection: the SMU
-  accepts the lower request and bc250_apply needs no other change. BC250
-  Control Center offers 3100-4200 MHz so the same board can also be
-  underclocked for heat and noise. freq_max stays at the upstream 4500; the
-  interface stops at 4200.
 
-Local audited patch:
-- Start the detection search at the requested frequency when it is below
-  stock. Upstream always starts at 3500 MHz and climbs, and its exit condition
-  is "stop once f_safe is no longer below f_target". With a below-stock target
-  the very first iteration already satisfies that, so the detector applied
-  3500 MHz and wrote it to overclock.conf as if it were the requested result.
-  Lowering freq_min without this turns a clear argparse error into a silently
-  wrong frequency. At and above 3500 MHz the expression is unchanged.
-"""
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("clone", type=pathlib.Path)
+    args = parser.parse_args()
+    helper = HELPER.read_text(encoding="utf-8")
+    match = re.search(r"^EXPECTED_VENDOR_COMMIT = '([0-9a-f]{40})'$", helper, re.M)
+    if match is None:
+        raise ValueError("Expected a pinned upstream commit in the helper")
+    commit = match.group(1)
+    git = ["git", "-C", str(args.clone)]
+    members = subprocess.check_output([
+        *git, "ls-tree", "-r", "--name-only", commit, "--", "bc250_smu",
+    ], text=True).splitlines()
+    members = [name for name in members if name.endswith(".py")]
+    members.extend(("LICENSE", "bc250_apply.py", "bc250_detect.py", "bc250_limits.py", "stress_helper.py"))
 
-OLD_START = "    f_start = 3500 + (f_target % f_step)"
-NEW_START = (
-    "    # BC250CC: a target below stock has nothing to search for, and\n"
-    "    # starting at 3500 made the detector apply and record 3500 instead.\n"
-    "    f_start = f_target if f_target <= 3500 else 3500 + (f_target % f_step)"
-)
+    payload = io.BytesIO()
+    with tempfile.TemporaryDirectory() as directory:
+        root = pathlib.Path(directory)
+        for name in members:
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(subprocess.check_output([*git, "show", f"{commit}:{name}"]))
+        subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-i", str(PATCH)], cwd=root, check=True)
+        (root / "UPSTREAM_COMMIT").write_text(commit + "\n", encoding="utf-8")
+        (root / "BC250CC_PATCHES").write_text(PATCH_NOTE.format(commit=commit), encoding="utf-8")
+        with zipfile.ZipFile(payload, "w") as archive:
+            for name in sorted([*members, "UPSTREAM_COMMIT", "BC250CC_PATCHES"]):
+                info = zipfile.ZipInfo(name, (2026, 8, 9, 22, 57, 0))
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, (root / name).read_bytes(), zipfile.ZIP_DEFLATED)
 
-
-def main() -> int:
-    with zipfile.ZipFile(ORIGINAL) as source:
-        entries = [(item, source.read(item.filename)) for item in source.infolist()]
-
-    applied = set()
-    for index, (info, data) in enumerate(entries):
-        if info.filename == "bc250_limits.py":
-            entries[index] = (info, NEW_LIMITS.encode())
-            applied.add("limits")
-        elif info.filename == "BC250CC_PATCHES":
-            merged = data.decode().rstrip("\n") + "\n" + PATCH_NOTE
-            entries[index] = (info, merged.encode())
-            applied.add("patches")
-        elif info.filename == "bc250_detect.py":
-            text = data.decode()
-            if OLD_START not in text:
-                print("the upstream search-start line was not found", file=sys.stderr)
-                return 1
-            entries[index] = (info, text.replace(OLD_START, NEW_START, 1).encode())
-            applied.add("detect")
-
-    if applied != {"limits", "patches", "detect"}:
-        print(f"only applied {sorted(applied)}", file=sys.stderr)
-        return 1
-
-    with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as target:
-        for info, data in entries:
-            target.writestr(info, data)
-
-    digest = hashlib.sha256(ZIP.read_bytes()).hexdigest()
-    text = HELPER.read_text(encoding="utf-8")
-    text, count = re.subn(
-        r"EXPECTED_VENDOR_SHA256 = '[0-9a-f]{64}'",
-        f"EXPECTED_VENDOR_SHA256 = '{digest}'",
-        text,
-        count=1,
+    digest = hashlib.sha256(payload.getvalue()).hexdigest()
+    helper, count = re.subn(
+        r"^EXPECTED_VENDOR_SHA256 = '[0-9a-f]{64}'$",
+        f"EXPECTED_VENDOR_SHA256 = '{digest}'", helper, flags=re.M,
     )
     if count != 1:
-        print("the helper SHA-256 pin was not found", file=sys.stderr)
-        return 1
-    HELPER.write_text(text, encoding="utf-8")
-
+        raise ValueError("Expected one helper SHA-256 pin")
+    ZIP.write_bytes(payload.getvalue())
+    HELPER.write_text(helper, encoding="utf-8")
     print("sha256:", digest)
-    with zipfile.ZipFile(ZIP) as check:
-        source = check.read("bc250_detect.py").decode()
-        line = next(row.strip() for row in source.splitlines() if row.startswith("    f_start ="))
-        print("detector:", line)
-        print("limits  :", check.read("bc250_limits.py").decode().splitlines()[0])
-        print("upstream:", check.read("UPSTREAM_COMMIT").decode().strip())
-    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

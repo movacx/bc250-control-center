@@ -43,8 +43,8 @@ QAM_EVIDENCE_SCHEMA = 1
 QAM_MANUAL_EVIDENCE_SCHEMA = 1
 QAM_PUBLIC_STATE_SCHEMA = 1
 QAM_HELPER_PROTOCOL = 8
-EXPECTED_VENDOR_COMMIT = '327014d6515d7108b1144adfa7203b4cc2eefd0b'
-EXPECTED_VENDOR_SHA256 = '96bfc2a27587cf9aa261a447670814c0b249eaab1631f747e18e99684bfe6840'
+EXPECTED_VENDOR_COMMIT = '17294cb495cf80bbd27254c711af4742c979d951'
+EXPECTED_VENDOR_SHA256 = '14d1bfb500e1fcb6663cd4c8b4c85f20fa5be737929bc16be1cf5c94955bd105'
 #: BC250-Telemetry's optional memory collector keeps this lock for as long as
 #: it runs; the GDDR6 helpers already take it, and a CPU tuning run must not
 #: share the SMU mailbox with it either.
