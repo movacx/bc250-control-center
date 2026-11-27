@@ -223,7 +223,7 @@ def test_steamos_fan_source_is_pinned_and_root_guarded():
     source = Path(
         "packaging/common/os-scripts/steamos/prepare-fan-pwm.sh"
     ).read_text(encoding="utf-8")
-    assert "163ffdcc3928a2bb04acdf9607e45f98eeb46b8a" in source
+    assert "3e4861052c5d7931e66b6cb6a6484e733ff8a419" in source
     assert "bc250_steamos_unlock_root" in source
     assert "bc250_steamos_restore_root" in source
     assert "bc250_stage_reviewed_git_tree" in source

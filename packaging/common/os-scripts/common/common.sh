@@ -285,6 +285,27 @@ bc250_running_kernel_replaced() {
 # update merely removed its file. Boards set up by other toolkits used to be
 # sent through a full rebuild here, and after a kernel update that rebuild
 # failed on headers for a kernel that no longer existed.
+# The reviewed nct6687d tree through DKMS for the running kernel. Upstream's
+# "make dkms/install" calls "dkms install <path>", which DKMS 2 (Ubuntu 22.04)
+# does not have; these steps work with DKMS 2 and 3. Kbuild and the module
+# Makefile are copied too: since 3e48610 obj-m lives in Kbuild.
+bc250_nct6687_dkms_install() {
+  local stage="$1" kernel="$2" name="nct6687d" version="1" file
+  local target="/usr/src/$name-$version"
+  for file in dkms.conf Makefile nct6687.c; do
+    [[ -f "$stage/$file" ]] || { error "Reviewed nct6687 source is missing $file"; return 22; }
+  done
+  if as_root dkms status "$name/$version" 2>/dev/null | grep -q "^$name/$version"; then
+    as_root dkms remove "$name/$version" --all || return 22
+  fi
+  as_root rm -rf -- "$target"
+  as_root install -d -m 0755 "$target"
+  for file in dkms.conf Kbuild Makefile nct6687.c LICENSE; do
+    [[ -f "$stage/$file" ]] && as_root install -m 0644 "$stage/$file" "$target/$file"
+  done
+  as_root dkms install "$name/$version" -k "$kernel"
+}
+
 bc250_nct6687_already_usable() {
   local release="$1" path=""
   local proc_modules="${BC250_PROC_MODULES:-/proc/modules}"

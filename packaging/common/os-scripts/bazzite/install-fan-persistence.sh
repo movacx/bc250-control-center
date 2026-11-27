@@ -104,7 +104,16 @@ build_for_current_kernel() {
     return 1
   }
   echo "Building nct6687 for $KVER with verified headers at $build_dir" >&2
-  make -C "$SOURCE_DIR" kver="$KVER" build
+  # Our own one-line Makefile beside a copy of the source: upstream's Makefile
+  # changed its targets and variables (3e48610), and a persisted copy may be
+  # either one.
+  local work="$SOURCE_DIR/$KVER" flags=()
+  rm -rf -- "$work"
+  install -d -m 0755 "$work"
+  install -m 0644 "$SOURCE_DIR/nct6687.c" "$work/nct6687.c"
+  printf 'obj-m += nct6687.o\n' > "$work/Makefile"
+  grep -qs 'CONFIG_CC_IS_CLANG=y' "$build_dir/.config" && flags=(LLVM=1)
+  make -C "$build_dir" M="$work" "${flags[@]}" modules
   [[ -f "$BUILD_OUTPUT" ]] || { echo "[ERROR] build did not produce $BUILD_OUTPUT" >&2; return 1; }
   if [[ -n "$MODINFO" ]]; then
     vermagic="$($MODINFO -F vermagic "$BUILD_OUTPUT" 2>/dev/null || true)"

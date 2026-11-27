@@ -2,7 +2,7 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../common/common.sh"
 SOURCE_DIR="${BC250_NCT6687_SOURCE_DIR:-$BC250_TOOLS_DIR/nct6687d}"
-: "${BC250_NCT6687_REVIEWED_COMMIT:=163ffdcc3928a2bb04acdf9607e45f98eeb46b8a}"
+: "${BC250_NCT6687_REVIEWED_COMMIT:=3e4861052c5d7931e66b6cb6a6484e733ff8a419}"
 KERNEL_RELEASE="$(bc250_running_kernel_release)"
 NCT_SOURCE_STAGE=""
 
@@ -34,10 +34,7 @@ fi
 
 bc250_stage_reviewed_git_tree https://github.com/Fred78290/nct6687d "$SOURCE_DIR" "$BC250_NCT6687_REVIEWED_COMMIT" NCT_SOURCE_STAGE
 [[ -f "$NCT_SOURCE_STAGE/Makefile" ]] || { error "Reviewed nct6687 source is incomplete"; exit 22; }
-(
-  cd "$NCT_SOURCE_STAGE"
-  as_root make dkms/install
-)
+bc250_nct6687_dkms_install "$NCT_SOURCE_STAGE" "$KERNEL_RELEASE"
 as_root depmod -a "$KERNEL_RELEASE"
 module_path="$(modinfo -n nct6687 2>/dev/null || true)"
 if [[ -z "$module_path" || ! -f "$module_path" ]]; then
