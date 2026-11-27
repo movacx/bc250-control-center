@@ -38,7 +38,6 @@ fun PaginaPanelMovil(aplicacion: Aplicacion) {
         }
     }
     val datos = JsonObject(aplicacion.lectura("dashboard") + ("update" to novedades))
-    val movil = movil()
     Box(Modifier.fillMaxSize()) {
         PaginaMovil("dashboard") {
             CabeceraPanelMovil(datos)
@@ -47,18 +46,10 @@ fun PaginaPanelMovil(aplicacion: Aplicacion) {
             for (tarjeta in datos.objetos("cards")) {
                 InstrumentoMovil(aplicacion, datos, tarjeta) { dialogo = it }
             }
+            GrupoMovil { MemoriaMovil(aplicacion, datos.objeto("gddr6")) }
             GrupoMovil {
-                MemoriaMovil(aplicacion, datos.objeto("gddr6"))
-                FilaAbrir(t("Power delivery"), valor = datos.objetos("rails").size.toString()) {
-                    movil.abrirHoja {
-                        TituloHoja(t("Power delivery"))
-                        AlimentacionMovil(aplicacion, aplicacion.lectura("dashboard")) {
-                            movil.cerrarHoja()
-                            dialogo = "vrm"
-                        }
-                        CerrarHoja()
-                    }
-                }
+                FilaLibre { TextosFila(t("Power delivery")) }
+                AlimentacionMovil(aplicacion, datos) { dialogo = "vrm" }
             }
             PreparacionMovil(aplicacion, datos) { dialogo = it }
         }
@@ -222,7 +213,6 @@ private fun PreparacionMovil(aplicacion: Aplicacion, datos: JsonObject, alDialog
 
 @Composable
 private fun MemoriaMovil(aplicacion: Aplicacion, datos: JsonObject) {
-    val movil = movil()
     val activo = datos.logico("active")
     val externo = datos.logico("kernel_driver") || datos.objeto("external").texto("state") == "active"
     val listo = datos.logico("repository_ready") || activo || datos.logico("kernel_driver")
@@ -230,17 +220,10 @@ private fun MemoriaMovil(aplicacion: Aplicacion, datos: JsonObject) {
     val muestra = datos.objeto("sample")
     val valor = muestra.numero("average_c")?.takeIf { muestra.objetos("chips").isNotEmpty() }?.let { "$it °C" }
         ?: t(if (activo) "Waiting for sample" else "Off")
-    fun detalle() {
-        movil.abrirHoja {
-            TituloHoja(t("GDDR6 memory temperature"))
-            DetalleMemoriaMovil(aplicacion.lectura("dashboard").objeto("gddr6"))
-            CerrarHoja()
-        }
-    }
-    FilaLibre(alPulsar = ::detalle) {
+    FilaLibre {
         TextosFila(t("GDDR6 memory temperature"), valor)
         when {
-            externo -> EnlaceMovil(t("Details"), alPulsar = ::detalle)
+            externo -> {}
             !listo -> BotonMovil(t("Prepare readings"), activo = libre) { prepararMemoriaPanel(aplicacion) }
             activo -> BotonMovil(t("Stop"), activo = aplicacion.puedeControlar && !aplicacion.trabajo.terminado &&
                 aplicacion.trabajo.titulo == t("GDDR6 memory temperature")) { aplicacion.interrumpirTrabajo() }
@@ -249,36 +232,53 @@ private fun MemoriaMovil(aplicacion: Aplicacion, datos: JsonObject) {
             }
         }
     }
+    DetalleMemoriaMovil(datos)
 }
 
+/** Las lecturas a la vista, en la misma tarjeta: el promedio arriba y los chips de cuatro en cuatro. */
 @Composable
 private fun DetalleMemoriaMovil(datos: JsonObject) {
+    val paleta = ColoresActuales.current
     val muestra = datos.objeto("sample")
-    GrupoMovil {
-        muestra.numero("average_c")?.let { FilaDato(t("Avg"), it.toString(), "°C") }
-        muestra.numero("hotspot_c")?.let { FilaDato(t("Hotspot {value}", "value" to "$it °C"), "") }
-        for (chip in muestra.objetos("chips")) {
-            FilaDato(t("Chip {chip}", "chip" to chip.entero("chip", chip.entero("index")).toString()),
-                chip.numero("temperature_c")?.toString() ?: "--", "°C")
+    val chips = muestra.objetos("chips")
+    muestra.numero("hotspot_c")?.takeIf { chips.isNotEmpty() }?.let { FilaDato(t("Hotspot"), it.toString(), "°C") }
+    for (fila in chips.chunked(4)) {
+        Row(Modifier.fillMaxWidth().lineaArriba().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            for (chip in fila) {
+                Column(Modifier.weight(1f)) {
+                    Texto(t("Chip {chip}", "chip" to chip.entero("chip", chip.entero("index")).toString()),
+                        tamano = 12, color = paleta.apagado, lineas = 1)
+                    ValorConUnidad(chip.numero("temperature_c")?.toString() ?: "--", "°C", tamano = 15,
+                        alineado = TextAlign.Start)
+                }
+            }
+            repeat(4 - fila.size) { Spacer(Modifier.weight(1f)) }
         }
     }
-    if (datos.logico("kernel_driver") || datos.objeto("external").texto("state") == "active") {
-        TextoHoja(t(if (datos.logico("kernel_driver")) "Read by the kernel driver (bc250_memory)" else "Read by BC250-Telemetry"))
+    val notas = buildList {
+        if (chips.isNotEmpty() && (datos.logico("kernel_driver") || datos.objeto("external").texto("state") == "active")) {
+            add(t(if (datos.logico("kernel_driver")) "Read by the kernel driver (bc250_memory)" else "Read by BC250-Telemetry"))
+        }
+        if (chips.isEmpty() && datos.texto("blocker").isNotEmpty()) add(datos.texto("blocker"))
+        if (muestra.texto("error").isNotEmpty()) add(muestra.texto("error"))
     }
-    if (datos.texto("blocker").isNotEmpty()) TextoHoja(datos.texto("blocker"))
-    if (muestra.texto("error").isNotEmpty()) TextoHoja(muestra.texto("error"))
+    for (nota in notas) {
+        Box(Modifier.fillMaxWidth().lineaArriba().padding(horizontal = 16.dp, vertical = 10.dp)) { NotaMovil(nota) }
+    }
 }
 
 @Composable
 private fun AlimentacionMovil(aplicacion: Aplicacion, datos: JsonObject, alAyuda: () -> Unit) {
     if (datos.logico("vrm_present") || aplicacion.preferencias.logico("vrm_manual")) {
-        GrupoMovil { for (fila in datos.objetos("rails")) LecturaPanelMovil(fila) }
+        for (fila in datos.objetos("rails")) LecturaPanelMovil(fila)
     }
     if (!datos.logico("vrm_present")) {
-        BotonMovil(t("How to enable"), Modifier.fillMaxWidth(), alPulsar = alAyuda)
-        if (datos.logico("vrm_repair")) {
-            BotonMovil(t("Repair sensor"), Modifier.fillMaxWidth(),
-                activo = aplicacion.puedeControlar && aplicacion.trabajo.terminado) { repararAlimentacionPanel(aplicacion) }
+        Column(Modifier.fillMaxWidth().lineaArriba().padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            BotonMovil(t("How to enable"), Modifier.fillMaxWidth(), alPulsar = alAyuda)
+            if (datos.logico("vrm_repair")) {
+                BotonMovil(t("Repair sensor"), Modifier.fillMaxWidth(),
+                    activo = aplicacion.puedeControlar && aplicacion.trabajo.terminado) { repararAlimentacionPanel(aplicacion) }
+            }
         }
     }
 }

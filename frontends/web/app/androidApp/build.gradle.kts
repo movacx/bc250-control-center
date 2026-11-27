@@ -20,17 +20,33 @@ android {
         applicationId = "org.bc250.controlcenter"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 12300
+        versionName = "1.23.0"
     }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    // The release workflow passes the signing key through the environment; without
+    // it a release build is left unsigned and nothing is published.
+    val keystore = System.getenv("BC250_ANDROID_KEYSTORE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("BC250_ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BC250_ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("BC250_ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            if (keystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {

@@ -5,6 +5,7 @@ Nunca toca el equipo: ninguna operación llega al sistema.
 
 from __future__ import annotations
 
+import os
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -21,6 +22,14 @@ METRICAS["cpu"].update(
     per_core_percent=[18.0, 5.0, 27.0, 14.0, 20.0, 14.0],
     per_core_frequency_mhz=[3640.0, 1210.0, 1370.0, 1040.0, 2240.0, 1270.0],
 )
+#: BC250_EJEMPLO_LECTURAS=1: el regulador y la GDDR6 con lecturas, para ver esas tarjetas llenas.
+LECTURAS = os.environ.get("BC250_EJEMPLO_LECTURAS") == "1"
+if LECTURAS:
+    METRICAS.setdefault("sensors", {}).update(
+        vrm_source="pmbus", vrm_input_voltage_v=12.21, vrm_total_power_w=48.6,
+        vrm_cpu_voltage_v=0.912, vrm_gpu_voltage_v=1.004, vrm_cpu_current_a=9.4, vrm_gpu_current_a=36.2,
+        vrm_cpu_temperature_c=46.0, vrm_gpu_temperature_c=58.0,
+    )
 NUCLEOS = [
     {"index": i, "frequency_mhz": f, "usage_percent": u}
     for i, (f, u) in enumerate(zip(METRICAS["cpu"]["per_core_frequency_mhz"], METRICAS["cpu"]["per_core_percent"]))
@@ -116,6 +125,10 @@ class ServicioEjemplo:
                                  "decky_plugin_root_safe": True, "ready": False}}
 
     def estado_gddr6_memory_temp(self):
+        if LECTURAS:
+            chips = [{"chip": i, "temperature_c": 54 + (i * 3) % 7} for i in range(8)]
+            return {"hardware_supported": True, "repository_ready": True, "helper_ready": True, "kernel_driver": True,
+                    "average_c": 56.5, "hotspot_c": 60, "chips": chips}
         return {"hardware_supported": True, "repository_ready": False, "helper_ready": False}
 
     def estado_fans_bc250(self):
