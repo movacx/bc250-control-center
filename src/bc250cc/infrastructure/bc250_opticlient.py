@@ -58,13 +58,17 @@ OPTICLIENT_TAG_PREFIX = "opticlient-v"
 #: and size are pinned here, so GitHub listing another archive under the same
 #: tag is refused. Upstream publishes every client build as a pre-release.
 OPTICLIENT_REVIEWED: dict[str, dict] = {
+    "opticlient-v1.0.7-bc250.6": {
+        "sha256": "70c24d24712067166a79c4ea933d4f2fd55df2685f4881a9bee68bcd563e633a",
+        "size": 118_123_116,
+    },
     "opticlient-v1.0.7-bc250.5": {
         "sha256": "9f2146185261948a49303cee5066785a6a92341868390edccb43910b6805ce1b",
         "size": 118_823_199,
     },
 }
 #: The build installed unless the user picks another.
-OPTICLIENT_TAG = "opticlient-v1.0.7-bc250.5"
+OPTICLIENT_TAG = "opticlient-v1.0.7-bc250.6"
 OPTICLIENT_VERSION = OPTICLIENT_TAG.removeprefix(OPTICLIENT_TAG_PREFIX)
 OPTICLIENT_TOP = f"bc250-opticlient-{OPTICLIENT_VERSION}-linux-x64"
 OPTICLIENT_ARCHIVE = f"{OPTICLIENT_TOP}.tar.gz"

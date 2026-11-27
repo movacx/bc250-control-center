@@ -53,10 +53,18 @@ def test_a_changed_folder_needs_repair(home):
 
 
 def test_an_older_release_offers_the_update(home):
-    _install_fake(opticlient.opticlient_root() / "1.0.7-bc250.2")
+    previous = "1.0.7-bc250.5"
+    previous_tag = "opticlient-v" + previous
+    _install_fake(
+        opticlient.opticlient_root() / previous,
+        marker="9f2146185261948a49303cee5066785a6a92341868390edccb43910b6805ce1b",
+    )
     state = opticlient.opticlient_state(machine="x86_64")
     assert state["state"] == "update-available"
-    assert state["other_versions"] == ["1.0.7-bc250.2"]
+    assert state["other_versions"] == [previous]
+
+    opticlient.select_opticlient_release(previous_tag)
+    assert opticlient.opticlient_state(machine="x86_64", games=False)["state"] == "ready"
 
 
 def test_other_architectures_are_not_offered(home):
@@ -208,16 +216,18 @@ def _github(*entries: dict) -> None:
     path.write_text(json.dumps({"time": 1, "releases": list(entries)}), encoding="utf-8")
 
 
-def test_without_a_check_only_the_reviewed_build_is_offered(home):
+def test_without_a_check_only_the_reviewed_builds_are_offered(home):
     state = opticlient.opticlient_state(machine="x86_64", games=False)
-    assert [r["tag"] for r in state["releases"]] == [opticlient.OPTICLIENT_TAG]
+    assert [r["tag"] for r in state["releases"]] == [
+        "opticlient-v1.0.7-bc250.6", "opticlient-v1.0.7-bc250.5",
+    ]
     assert state["tag"] == opticlient.OPTICLIENT_TAG and not state["releases_checked"]
 
 
 def test_githubs_list_adds_client_builds_and_skips_everything_else(home):
     _github(
         _listed("1.0.8-bc250.1", "b" * 64),
-        _listed("1.0.7-bc250.5", "c" * 64),  # another archive under the reviewed tag
+        _listed(opticlient.OPTICLIENT_VERSION, "c" * 64),  # another archive under the reviewed tag
         _listed("1.0.7-bc250.4", "d" * 64),
         _listed("4.0.0-rc11", prefix="v"),  # the older runtime, not a client build
         _listed("1.0.9-bc250.1", "not a digest"),

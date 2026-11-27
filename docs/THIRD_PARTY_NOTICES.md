@@ -52,7 +52,7 @@ None of these components is redistributed with BC250 Control Center. Each is fet
 
 ### Upscaling
 
-**[bc250-fsr4-fork](https://github.com/daniel-h-0/bc250-fsr4-fork)** (OptiScaler Client: GPL-3.0-or-later by Agustín Montaña and contributors; BC250 additions MIT). FSR4 INT8 per game through the BC250 build of OptiScaler Client. Release `opticlient-v1.0.7-bc250.5` is downloaded, verified against its published SHA-256 and its internal `SHA256SUMS`, installed under the user's data folder and opened from Control Center. The client downloads OptiScaler and OptiPatcher from their own pinned upstream locations.
+**[bc250-fsr4-fork](https://github.com/daniel-h-0/bc250-fsr4-fork)** (OptiScaler Client: GPL-3.0-or-later by Agustín Montaña and contributors; BC250 additions MIT). FSR4 INT8 per game through the BC250 build of OptiScaler Client. The default release `opticlient-v1.0.7-bc250.6` is downloaded, verified against its published SHA-256 and its internal `SHA256SUMS`, installed under the user's data folder and opened from Control Center. The client includes the RC12 DLL ZIP. On first setup it downloads OptiScaler, OptiPatcher, the NVIDIA DLSS DLL and its license from pinned upstream locations and verifies their SHA-256 hashes.
 
 **[HelixSR](https://github.com/lonewolf0622/HelixSR)** (HelixSR Freeware License for the DLL; the setup scripts are Apache-2.0 up to 1.8.1 and covered by the freeware license from 1.9, which allows running them unmodified). DLSS Model E reconstruction behind an FSR 3.1 DLL, per game. Not affiliated with NVIDIA or AMD.
 

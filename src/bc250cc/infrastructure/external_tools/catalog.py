@@ -291,12 +291,12 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="fsr4_opticlient",
         upstream="https://github.com/daniel-h-0/bc250-fsr4-fork",
         license="GPL-3.0-or-later (OptiScaler Client) · MIT (BC250 additions)",
-        reviewed_revision="528f13b17e48bfba5b153f17ec4ebdfb3afa5bcb",
+        reviewed_revision="23d3ae4b442c83d57b8a1652f01a68966d3f8802",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,
         rollback="Restore / recover selected in the client puts each game back; removing the client keeps ~/.config/OptiscalerClient-BC250.",
-        validation_level="code-reviewed-field-tested-single-host",
+        validation_level="code-reviewed-upstream-tested-bc250",
     ),
     # HelixSR: DLSS Model E behind an FSR 3.1 DLL. The DLL is freeware that
     # may only be passed on unmodified from the official release, so the
