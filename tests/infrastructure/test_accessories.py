@@ -30,8 +30,10 @@ def _usb(root: Path, *ids: str) -> Path:
 
 @pytest.fixture
 def no_usb(tmp_path, monkeypatch):
-    monkeypatch.setattr(_shared, "USB_DEVICES", tmp_path / "usb")
-    return tmp_path / "usb"
+    root = tmp_path / "usb"
+    monkeypatch.setattr(thermalright, "present_usb_ids", lambda ids: _shared.present_usb_ids(ids, root))
+    monkeypatch.setattr(openlinkhub, "present_usb_vendor", lambda vendor: _shared.present_usb_vendor(vendor, root))
+    return root
 
 
 # ------------------------------------------------------------- detection
@@ -172,7 +174,7 @@ def _installed(tools: Path, version: str = openlinkhub.VERSION) -> None:
 
 def test_openlinkhub_states(olh, monkeypatch):
     assert openlinkhub.inventory(olh)["state"] == "not-installed"
-    _installed(olh, "0.9.1")
+    _installed(olh, "0.9.2")
     assert openlinkhub.inventory(olh)["state"] == "update-available"
     (olh / openlinkhub.FOLDER / openlinkhub.VERSION_MARKER).write_text(openlinkhub.VERSION, encoding="utf-8")
     assert openlinkhub.inventory(olh)["state"] == "active"
@@ -190,7 +192,7 @@ def test_another_install_of_openlinkhub_is_left_alone(olh, tmp_path):
 def test_openlinkhub_is_verified_and_skips_upstreams_chmod(olh):
     command = openlinkhub.install_command(olh)
     assert command.index(openlinkhub.ARCHIVE_SHA256) < command.index("tar -xzf")
-    assert f"/releases/download/{openlinkhub.VERSION}/{openlinkhub.ARCHIVE}" in command
+    assert "/releases/download/0.9.5/OpenLinkHub_0.9.5_amd64.tar.gz" in command
     # Upstream's installer strips the execute bit from /etc/udev/rules.d; the
     # only chmod allowed is the download folder's, so apt can read it.
     assert command.replace('chmod 755 "$bc250_stage"', "").count("chmod") == 0
