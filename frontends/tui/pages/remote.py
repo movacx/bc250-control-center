@@ -31,12 +31,31 @@ from ..i18n import tr, tr_format
 from .base import Page, guarded, switch
 
 
-def qr_rows(matrix: list[list[bool]]) -> list[list[tuple[str, str]]]:
-    """A QR as half blocks, two rows of modules a line: black on white whatever the theme."""
+def qr_rows(matrix: list[list[bool]], blocks: bool = True) -> list[list[tuple[str, str]]]:
+    """A QR black on white whatever the theme: half blocks, two rows of modules a line.
+
+    Without them (the Linux console's font draws ▀ and ▄ as bars) each module is two
+    coloured spaces, which every terminal shows; it takes twice the lines."""
+    if not blocks:
+        rows = []
+        for line in matrix:
+            pieces: list[tuple[str, str]] = []
+            for dark in line:
+                style = "qr_dark" if dark else "qr"
+                if pieces and pieces[-1][1] == style:
+                    pieces[-1] = (pieces[-1][0] + "  ", style)
+                else:
+                    pieces.append(("  ", style))
+            rows.append(pieces)
+        return rows
     if len(matrix) % 2:
         matrix = [*matrix, [False] * len(matrix[0])]
     glyphs = {(True, True): "█", (True, False): "▀", (False, True): "▄", (False, False): " "}
     return [[("".join(glyphs[pair] for pair in zip(upper, lower)), "qr")] for upper, lower in zip(matrix[::2], matrix[1::2])]
+
+
+def qr_width(rows) -> int:
+    return sum(len(text) for text, _style in rows[0])
 
 
 class RemoteAccessPage(Page):
@@ -73,11 +92,12 @@ class RemoteAccessPage(Page):
         if not token or not urls:
             return Panel(tr("Scan to connect"), [Note(tr(
                 "Start web access and enable the local network to display your QR here."), "dim")])
-        rows = qr_rows(web_access.pairing_matrix(f"{urls[ctx.state(self.key).get('address', 0) % len(urls)]}#pair={token}"))
+        rows = qr_rows(web_access.pairing_matrix(f"{urls[ctx.state(self.key).get('address', 0) % len(urls)]}#pair={token}"),
+                       blocks=getattr(ui, "unicode", True))
         note = Note(tr("Scan to pair. The code works once and renews by itself."), "dim")
         width = ui._content_box()[1] if hasattr(ui, "_content_box") else 142
         tall = ui._view() if hasattr(ui, "_view") else 40
-        if len(rows[0][0][0]) > width or len(rows) + 2 > tall:  # over the whole terminal instead
+        if qr_width(rows) > width or len(rows) + 2 > tall:  # over the whole terminal instead
             return Panel(tr("Scan to connect"), [Choice(tr("Scan to connect") + " ›", lambda ui_: ui_.show_qr(rows)), note])
         return Panel(tr("Scan to connect"), [Spans(rows), note])
 

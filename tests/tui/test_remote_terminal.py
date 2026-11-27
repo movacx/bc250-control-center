@@ -402,3 +402,24 @@ def test_one_action_offers_everything_a_phone_still_needs(isolated_remote_access
     web.update(running=True, lan=True, firewall={'state': 'ready'}, name_health={'status': 'ready'})
     for tab in ('web', 'network'):
         assert not any(item.label == 'Prepare the connection' for item in render(page, ctx, ui, tab).choices)
+
+
+def test_the_linux_console_gets_a_qr_of_coloured_spaces(monkeypatch):
+    """Its font draws ▀ and ▄ as bars: there every module is two spaces with a background."""
+    from frontends.tui.pages.remote import qr_rows, qr_width
+    from frontends.web.comenzar import dibujar_qr
+
+    from .test_screen import make_screen
+
+    matrix = web_access.pairing_matrix('https://192.0.2.1:8250#pair=abcdefghijklmnopqrstuvwx')
+    rows = qr_rows(matrix, blocks=False)
+    assert len(rows) == len(matrix) and qr_width(rows) == 2 * len(matrix[0])
+    assert {style for row in rows for _text, style in row} == {'qr', 'qr_dark'}
+    assert all(set(text) == {' '} for row in rows for text, _style in row)
+    window, screen = make_screen(height=60, width=120)
+    window.queue = [27]
+    screen.show_qr(rows)
+    assert '▀' not in window.text() and screen.toast is None
+    monkeypatch.setenv('TERM', 'linux')
+    drawn = dibujar_qr(matrix)
+    assert '▀' not in drawn and '▄' not in drawn and '\x1b[40m' in drawn

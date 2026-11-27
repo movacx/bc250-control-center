@@ -17,7 +17,7 @@ from frontends.tui.runtime import describe_error
 
 
 def dibujar_qr(matriz: list[list[bool]]) -> str:
-    """El código con medios bloques: dos filas por renglón y un margen en blanco."""
+    """El código con medios bloques (dos filas por renglón) y un margen en blanco."""
     margen = 2
     ancho = len(matriz) + 2 * margen
     blanca = [False] * ancho
@@ -25,6 +25,10 @@ def dibujar_qr(matriz: list[list[bool]]) -> str:
     for fila in matriz:
         filas.append([False] * margen + list(fila) + [False] * margen)
     filas += [blanca] * margen
+    if os.environ.get("TERM", "") == "linux":
+        # La fuente de la consola dibuja ▀ y ▄ como rayas: cada módulo son dos espacios con fondo.
+        blanco, negro, normal = "\x1b[47m", "\x1b[40m", "\x1b[0m"
+        return "\n".join("".join((negro if oscuro else blanco) + "  " for oscuro in fila) + normal for fila in filas)
     if len(filas) % 2:
         filas.append(blanca)
     renglones = []

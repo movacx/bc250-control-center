@@ -172,7 +172,8 @@ class Screen(PaletteSupport, PointerSupport):
         light = theme == "light" or (theme == "auto" and detect_light_background())
         attrs = {"": curses.A_NORMAL, "dim": curses.A_DIM, "accent": curses.A_BOLD, "sel": curses.A_REVERSE | curses.A_BOLD,
                  "ok": curses.A_NORMAL, "warn": curses.A_BOLD, "bad": curses.A_BOLD | curses.A_UNDERLINE,
-                 "edge": curses.A_DIM, "bar": curses.A_NORMAL, "qr": curses.A_REVERSE}
+                 "edge": curses.A_DIM, "bar": curses.A_NORMAL, "qr": curses.A_REVERSE,
+                 "qr_dark": curses.A_NORMAL}
         if colour:
             try:
                 curses.use_default_colors()
@@ -186,6 +187,7 @@ class Screen(PaletteSupport, PointerSupport):
                 curses.init_pair(34, 16 if curses.COLORS >= 256 else curses.COLOR_BLACK,
                                  231 if curses.COLORS >= 256 else curses.COLOR_WHITE)
                 attrs["qr"] = curses.color_pair(34)
+                attrs["qr_dark"] = curses.color_pair(34) | curses.A_REVERSE  # a dark module drawn as a space
                 if curses.COLORS >= 256:  # softer tones, close to the desktop's
                     dark_tone, light_tone, fill = preferences.ACCENTS[self.prefs["tui_accent"]]
                     text = (65, 130, 124, light_tone) if light else (108, 179, 167, dark_tone)
@@ -1109,7 +1111,7 @@ class Screen(PaletteSupport, PointerSupport):
 
     def show_qr(self, rows) -> None:
         """A QR over the whole terminal, for one that does not fit on its page; any key closes it."""
-        wide, tall = cell_width(rows[0][0][0]), len(rows)
+        wide, tall = sum(cell_width(text) for text, _style in rows[0]), len(rows)
         while True:
             height, width = self.size()
             if wide > width or tall > height:
@@ -1118,7 +1120,10 @@ class Screen(PaletteSupport, PointerSupport):
                 return
             self.stdscr.erase()
             for line, row in enumerate(rows):
-                self.put((height - tall) // 2 + line, (width - wide) // 2, row[0][0], self.attrs["qr"])
+                column = (width - wide) // 2
+                for text, style in row:
+                    self.put((height - tall) // 2 + line, column, text, self.attrs[style])
+                    column += cell_width(text)
             self._present()
             if self._modal_key() != "resize":
                 self._layout_key = None
