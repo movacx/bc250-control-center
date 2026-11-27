@@ -422,6 +422,30 @@ def build_steamos_graphics_command(
 _PACMAN_DB = "/usr/lib/holo/pacmandb"
 
 
+def _setup_with_keyring_repair(qscript: str) -> str:
+    # The reviewed setup owns the pacman invocation. Keep its first attempt
+    # visible and accept only pacman's own PGP verdict for a direct cache file.
+    return rf'''(
+        log=$(mktemp) || exit 1
+        trap 'rm -f -- "$log"' EXIT
+        LC_ALL=C /usr/bin/bash {qscript} setup </dev/null 2>&1 | tee "$log"
+        status=${{PIPESTATUS[0]}}
+        (( status )) || exit 0
+        mapfile -t damaged < <(sed -nE '
+            s/^Do you want to delete it\? \[Y\/n\][[:space:]]*//
+            s!^:: File (/var/cache/pacman/pkg/[A-Za-z0-9_+@:.%-]+\.pkg\.tar\.(zst|xz|gz)) is corrupted \(invalid or corrupted package \(PGP signature\)\)\.\r?$!\1!p
+        ' "$log")
+        (( ${{#damaged[@]}} )) || exit "$status"
+        echo "[INFO] Refreshing the Arch Linux and Valve package keys and downloading the rejected packages again."
+        sudo pacman-key --init && sudo pacman-key --populate archlinux holo || {{
+            echo "[ERROR] The SteamOS package keyring could not be refreshed. See the pacman-key error above."
+            exit "$status"
+        }}
+        sudo rm -f -- "${{damaged[@]}}" || exit $?
+        LC_ALL=C /usr/bin/bash {qscript} setup </dev/null
+    )'''
+
+
 def _install_inside_writable_root(qscript: str) -> str:
     """The toolkit's setup inside Control Center's writable-root window.
 
@@ -437,7 +461,7 @@ def _install_inside_writable_root(qscript: str) -> str:
         f"if test -d {db}; then sudo sh -c 't=\"$1/.bc250-rw.$$\"; : > \"$t\" && rm -f -- \"$t\"' sh {db} || {{ "
         'echo "[ERROR] SteamOS reports a writable root, but the pacman database is still read-only: '
         'Read-only file system"; exit 71; }; fi',
-        f"/usr/bin/bash {qscript} setup || {{ bc250_status=$?; "
+        f"{_setup_with_keyring_repair(qscript)} || {{ bc250_status=$?; "
         'echo "[INFO] Mounts at the failure:"; '
         f"findmnt -no TARGET,FSTYPE,OPTIONS / /usr {db} 2>/dev/null | sed 's/^/[INFO]   /' || true; "
         'echo "[INFO] steamos-readonly: $(steamos-readonly status 2>&1 || true)"; '

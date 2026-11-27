@@ -6713,5 +6713,12 @@
   "That password is not right. Try again.": "密码不正确，请重试。",
   "Stop asking for it": "不再询问",
   "Beta, untested": "测试版，未经验证",
-  "For now only on SteamOS, the only system its author has tested it on.": "目前仅限 SteamOS，这是作者唯一测试过的系统。"
+  "For now only on SteamOS, the only system its author has tested it on.": "目前仅限 SteamOS，这是作者唯一测试过的系统。",
+  "Could not connect to copr.fedorainfracloud.org to download the Cyan governor.": "无法连接 copr.fedorainfracloud.org 下载 Cyan governor。",
+  "The GFX1013 patch does not apply to this kernel.": "GFX1013 补丁无法应用到此内核。",
+  "The kernel source differs from the revision the patch expects.": "内核源码与补丁预期的版本不同。",
+  "Report the patch name and exact kernel version to the GFX1013 project.": "请将补丁名称和确切的内核版本报告给 GFX1013 项目。",
+  "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.": "SteamOS Real Toolkit 无法用它下载的 Python 编译内核。",
+  "The Python extension bundled by the toolkit requires glibc 2.44.": "工具包自带的 Python 扩展需要 glibc 2.44。",
+  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "请将 SteamOS 版本和编译日志发送到 GitHub 上的 rpf16rj/bc250-steamos-real-toolkit。"
 }

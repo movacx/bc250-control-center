@@ -2578,6 +2578,7 @@
    "_graphics_status_report_command": "DIST-0037",
    "_until_reboot_is_allowed": "DIST-0132",
    "build_steamos_graphics_command": "DIST-0038",
+   "_setup_with_keyring_repair": "DIST-0253",
    "_install_inside_writable_root": "DIST-0140",
    "_regular_file": "DIST-0039",
    "_regular_directory": "DIST-0040",

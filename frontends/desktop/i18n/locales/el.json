@@ -6713,5 +6713,12 @@
   "That password is not right. Try again.": "Ο κωδικός δεν είναι σωστός. Δοκιμάστε ξανά.",
   "Stop asking for it": "Να μη ζητείται ξανά",
   "Beta, untested": "Beta, χωρίς δοκιμή",
-  "For now only on SteamOS, the only system its author has tested it on.": "Προς το παρόν μόνο στο SteamOS, το μόνο σύστημα όπου το δοκίμασε ο δημιουργός του."
+  "For now only on SteamOS, the only system its author has tested it on.": "Προς το παρόν μόνο στο SteamOS, το μόνο σύστημα όπου το δοκίμασε ο δημιουργός του.",
+  "Could not connect to copr.fedorainfracloud.org to download the Cyan governor.": "Δεν ήταν δυνατή η σύνδεση στο copr.fedorainfracloud.org για λήψη του governor Cyan.",
+  "The GFX1013 patch does not apply to this kernel.": "Η διόρθωση GFX1013 δεν εφαρμόζεται σε αυτόν τον πυρήνα.",
+  "The kernel source differs from the revision the patch expects.": "Ο πηγαίος κώδικας του πυρήνα διαφέρει από την αναθεώρηση που περιμένει η διόρθωση.",
+  "Report the patch name and exact kernel version to the GFX1013 project.": "Αναφέρετε στο έργο GFX1013 το όνομα της διόρθωσης και την ακριβή έκδοση του πυρήνα.",
+  "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.": "Το SteamOS Real Toolkit δεν μπορεί να μεταγλωττίσει τον πυρήνα με την Python που κατεβάζει.",
+  "The Python extension bundled by the toolkit requires glibc 2.44.": "Η επέκταση Python του εργαλείου απαιτεί glibc 2.44.",
+  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Στείλτε την έκδοση του SteamOS και το αρχείο καταγραφής μεταγλώττισης στο rpf16rj/bc250-steamos-real-toolkit στο GitHub."
 }

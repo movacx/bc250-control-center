@@ -30,33 +30,34 @@ mano. Si el error es nuevo, se agrega a esta lista en cuanto se entiende.
 
 ## Números
 
-**273 reportes** recibidos entre 2026-10-27 y 2026-11-25 (262 problemas y 11 ideas). 225 ya tienen su ficha; 37 todavía se están investigando. Actualizado el 2026-11-25.
+**281 reportes** recibidos entre 2026-10-27 y 2026-11-26 (270 problemas y 11 ideas). 226 ya tienen su ficha; 44 todavía se están investigando. Actualizado el 2026-11-26.
 
 ### Por distribución
 
 | Distribución | Problemas |
 |---|---|
-| Bazzite | 88 |
-| CachyOS | 87 |
-| SteamOS | 37 |
+| Bazzite | 92 |
+| CachyOS | 88 |
+| SteamOS | 39 |
 | Linux Mint | 27 |
 | Fedora Linux | 9 |
 | Arch Linux | 6 |
 | (oculta por privacidad) | 4 |
 | Ubuntu | 3 |
 | Winux | 1 |
+| Nobara Linux | 1 |
 
 ### Por versión de la app
 
 | Versión | Problemas |
 |---|---|
-| 1.22.10 | 24 |
+| 1.22.10 | 30 |
 | 1.22.9 | 54 |
 | 1.22.8 | 9 |
 | 1.22.6 | 2 |
 | 1.22.5 | 10 |
 | 1.22.4 | 2 |
-| 1.22.3 | 48 |
+| 1.22.3 | 50 |
 | 1.22.2 | 10 |
 | 1.22.0 | 33 |
 | 1.21.4 | 11 |
@@ -76,11 +77,11 @@ mano. Si el error es nuevo, se agrega a esta lista en cuanto se entiende.
 | [INST-09](#inst-09) | Falta un ayudante protegido o no pasa su comprobación de seguridad | 7 | 2026-11-18 |
 | [UPS-03](#ups-03) | El compilador de shaders (DXC por Wine/Proton) falla | 7 | 2026-11-20 |
 | [CU-01](#cu-01) | UMR no está instalado | 6 | 2026-11-24 |
+| [INST-03](#inst-03) | Un repositorio de terceros no pasa la verificación de firma (GPG) | 6 | 2026-11-26 |
 | [INST-08](#inst-08) | La interfaz y el ayudante protegido son de versiones distintas | 6 | 2026-11-16 |
 | [INST-10](#inst-10) | Linux negó el acceso a un archivo o dispositivo necesario | 6 | 2026-11-10 |
 | [PKG-06](#pkg-06) | La instalación del kernel + Mesa de MastaG se corta en la confirmación de pacman | 6 | 2026-11-07 |
 | [GOV-10](#gov-10) | Cambiar el rango o la curva de GPU se rechaza (telemetría no disponible / Cyan apagado) | 5 | 2026-11-12 |
-| [INST-02](#inst-02) | Un paquete propio del usuario rompe la transacción de rpm-ostree (logitech-trueforce) | 5 | 2026-11-21 |
 
 ## Códigos
 
@@ -88,10 +89,10 @@ Cada error que muestra la app lleva un código `BC250-ÁREA-NNN`. El código dic
 
 | Código | Significado | Fichas | Reportes |
 |---|---|---|---|
-| `BC250-AUTH-002` | La autorización del administrador no se completó. | [AUTH-01](#auth-01) | 4 |
+| `BC250-AUTH-002` | La autorización del administrador no se completó. | [AUTH-01](#auth-01) | 5 |
 | `BC250-BUILD-001` | Las herramientas de compilación de SteamOS son incompatibles con las bibliotecas del sistema instaladas. | [STEAM-03](#steam-03) |  |
 | `BC250-BUILD-002` | No se pudo compilar el módulo SteamOS AMDGPU. | [STEAM-03](#steam-03) |  |
-| `BC250-BUILD-003` | Un paso de compilación falló. | [AUTH-01](#auth-01) | 5 |
+| `BC250-BUILD-003` | Un paso de compilación falló. | [AUTH-01](#auth-01) | 6 |
 | `BC250-BUILD-004` | El compilador de este sistema no puede enlazar programas. | — |  |
 | `BC250-BUSY-001` | Otra operación todavía utiliza este componente. | [INST-04](#inst-04) [AUTH-01](#auth-01) | 5 |
 | `BC250-CMD-001` | Falta un programa requerido o un comando generado. | [INST-06](#inst-06) [CU-01](#cu-01) [CPU-01](#cpu-01) [MESH-01](#mesh-01) | 6 |
@@ -105,7 +106,7 @@ Cada error que muestra la app lleva un código `BC250-ÁREA-NNN`. El código dic
 | `BC250-FAN-001` | La ruta de control del ventilador no está disponible o se rechazó la escritura. | [INST-10](#inst-10) [FAN-01](#fan-01) | 2 |
 | `BC250-FAN-002` | El abanico se entrega a otro programa. | — |  |
 | `BC250-FAN-003` | Ningún chip de ventiladores NCT668x respondió. | — |  |
-| `BC250-GENERAL-001` | La operación no se pudo completar. | [INST-01](#inst-01) [INST-02](#inst-02) [INST-03](#inst-03) [INST-05](#inst-05) [INST-09](#inst-09) [AUTH-01](#auth-01) [PKG-02](#pkg-02) [PKG-03](#pkg-03) [PKG-04](#pkg-04) [PKG-06](#pkg-06) [PKG-10](#pkg-10) [PKG-11](#pkg-11) [GOV-01](#gov-01) [GOV-05](#gov-05) [GOV-06](#gov-06) [GOV-07](#gov-07) [CU-02](#cu-02) [STEAM-02](#steam-02) [STEAM-05](#steam-05) [UPS-02](#ups-02) [UPS-03](#ups-03) [UPS-05](#ups-05) [UPS-06](#ups-06) [VID-01](#vid-01) [VID-02](#vid-02) [MESH-02](#mesh-02) [GFX-04](#gfx-04) [FAN-01](#fan-01) [NET-01](#net-01) [UPS-08](#ups-08) [STOR-02](#stor-02) | 72 |
+| `BC250-GENERAL-001` | La operación no se pudo completar. | [INST-01](#inst-01) [INST-02](#inst-02) [INST-03](#inst-03) [INST-05](#inst-05) [INST-09](#inst-09) [AUTH-01](#auth-01) [PKG-02](#pkg-02) [PKG-03](#pkg-03) [PKG-04](#pkg-04) [PKG-06](#pkg-06) [PKG-10](#pkg-10) [PKG-11](#pkg-11) [GOV-01](#gov-01) [GOV-05](#gov-05) [GOV-06](#gov-06) [GOV-07](#gov-07) [CU-02](#cu-02) [STEAM-02](#steam-02) [STEAM-05](#steam-05) [UPS-02](#ups-02) [UPS-03](#ups-03) [UPS-05](#ups-05) [UPS-06](#ups-06) [VID-01](#vid-01) [VID-02](#vid-02) [MESH-02](#mesh-02) [GFX-04](#gfx-04) [FAN-01](#fan-01) [NET-01](#net-01) [UPS-08](#ups-08) [STOR-02](#stor-02) | 74 |
 | `BC250-GFX-001` | Ya hay una versión del fix GFX1013 instalada. | — |  |
 | `BC250-GPU-001` | La fuente de telemetría GPU seleccionada no está disponible. | [GOV-01](#gov-01) | 1 |
 | `BC250-GPU-005` | El gobernador no pudo colocar sus archivos de sensor parcheados. | — |  |
@@ -118,11 +119,12 @@ Cada error que muestra la app lleva un código `BC250-ÁREA-NNN`. El código dic
 | `BC250-IMMUTABLE-001` | La implementación del sistema inmutable no está lista para este cambio. | [PKG-04](#pkg-04) | 1 |
 | `BC250-IMMUTABLE-002` | La raíz de SteamOS seguía siendo de solo lectura al escribir los paquetes. | — |  |
 | `BC250-KERNEL-001` | El kernel en ejecución y su controlador o encabezados no coinciden. | [FAN-02](#fan-02) | 1 |
+| `BC250-KERNEL-002` | El parche de GFX1013 no se aplica a este kernel. | — |  |
 | `BC250-NET-001` | No se pudo alcanzar ni verificar una descarga requerida. | [GFX-03](#gfx-03) | 1 |
 | `BC250-PERM-001` | Linux rechazó el acceso a un archivo o dispositivo requerido. | [INST-08](#inst-08) [INST-10](#inst-10) [GOV-06](#gov-06) | 3 |
 | `BC250-PERM-002` | Linux rechazó el acceso a un archivo o dispositivo requerido. | [INST-10](#inst-10) |  |
 | `BC250-PKG-001` | El gestor de paquetes está ocupado. | [PKG-01](#pkg-01) [TV-01](#tv-01) | 14 |
-| `BC250-PKG-002` | No se pudo verificar la firma del paquete o la clave del repositorio. | [INST-03](#inst-03) [PKG-05](#pkg-05) | 1 |
+| `BC250-PKG-002` | No se pudo verificar la firma del paquete o la clave del repositorio. | [INST-03](#inst-03) [PKG-05](#pkg-05) | 2 |
 | `BC250-PKG-004` | Un paquete necesario no está disponible en los repositorios habilitados. | [INST-01](#inst-01) [PKG-09](#pkg-09) | 2 |
 | `BC250-PKG-005` | La lista de paquetes de este sistema está desactualizada. | [PKG-03](#pkg-03) |  |
 | `BC250-PKG-006` | Un paquete descargado llegó dañado. | [PKG-05](#pkg-05) |  |
@@ -132,6 +134,7 @@ Cada error que muestra la app lleva un código `BC250-ÁREA-NNN`. El código dic
 | `BC250-PROTOCOL-001` | La interfaz y el helper protegido son versiones diferentes. | [INST-07](#inst-07) [INST-08](#inst-08) [AUTH-01](#auth-01) [GOV-07](#gov-07) [GOV-11](#gov-11) [STEAM-03](#steam-03) | 13 |
 | `BC250-PROTON-001` | La operación de GE-Proton de SteamOS no se completó. | [STEAM-06](#steam-06) | 1 |
 | `BC250-RANGE-001` | El valor solicitado está fuera del rango admitido. | [STEAM-04](#steam-04) | 1 |
+| `BC250-RECOVERY-001` | No se pudo usar la instantánea guardada. | — | 2 |
 | `BC250-RESOURCE-001` | El sistema no pudo iniciar otro proceso. | — |  |
 | `BC250-RUNTIME-001` | Un programa necesita una biblioteca del sistema más nueva que la de este equipo. | — |  |
 | `BC250-SERVICE-002` | — | [GOV-05](#gov-05) |  |
@@ -139,6 +142,7 @@ Cada error que muestra la app lleva un código `BC250-ÁREA-NNN`. El código dic
 | `BC250-STORAGE-001` | No hay suficiente almacenamiento de escritura. | [STOR-01](#stor-01) [MEM-02](#mem-02) [STOR-02](#stor-02) | 1 |
 | `BC250-TERMINAL-001` | No se pudo iniciar el flujo de trabajo del terminal requerido. | — |  |
 | `BC250-TIMEOUT-001` | La operación no terminó dentro de su límite de seguridad. | [INST-05](#inst-05) [VID-01](#vid-01) | 2 |
+| `BC250-TOOLKIT-001` | SteamOS Real Toolkit no puede compilar el kernel con el Python que descarga. | — |  |
 | `BC250-TTM-001` | No se pudo cambiar el límite de memoria de la GPU. | [MEM-02](#mem-02) |  |
 | `BC250-UMR-001` | UMR no está funcionando. | [CU-01](#cu-01) [CU-02](#cu-02) | 4 |
 | `BC250-UPSCALE-001` | No se cambiaron los archivos del reescalador del juego. | — | 1 |
@@ -148,7 +152,7 @@ Cada error que muestra la app lleva un código `BC250-ÁREA-NNN`. El código dic
 | `BC250-VRAM-001` | No se pudo cambiar el tamaño de la VRAM. | — |  |
 | `BC250-WINE-001` | Wine no pudo iniciarse. | [UPS-03](#ups-03) |  |
 | `BC250-WINE-002` | Wine o Proton no pueden ejecutarse en este entorno. | [UPS-03](#ups-03) |  |
-| `BC250-WORKFLOW-001` | El flujo de trabajo informó el error en sí. | [INST-02](#inst-02) [INST-09](#inst-09) [PKG-01](#pkg-01) [PKG-03](#pkg-03) [PKG-07](#pkg-07) [PKG-08](#pkg-08) [PKG-10](#pkg-10) [STOR-01](#stor-01) [GOV-03](#gov-03) [GOV-04](#gov-04) [GOV-06](#gov-06) [GOV-07](#gov-07) [GOV-08](#gov-08) [GOV-11](#gov-11) [GOV-13](#gov-13) [CU-02](#cu-02) [CU-03](#cu-03) [MEM-01](#mem-01) [MEM-02](#mem-02) [MEM-03](#mem-03) [MEM-04](#mem-04) [STEAM-01](#steam-01) [UPS-01](#ups-01) [UPS-03](#ups-03) [UPS-04](#ups-04) [VID-03](#vid-03) [GFX-01](#gfx-01) [GFX-02](#gfx-02) [AUD-01](#aud-01) [AUD-02](#aud-02) [TV-01](#tv-01) [STEAM-07](#steam-07) | 63 |
+| `BC250-WORKFLOW-001` | El flujo de trabajo informó el error en sí. | [INST-02](#inst-02) [INST-09](#inst-09) [PKG-01](#pkg-01) [PKG-03](#pkg-03) [PKG-07](#pkg-07) [PKG-08](#pkg-08) [PKG-10](#pkg-10) [STOR-01](#stor-01) [GOV-03](#gov-03) [GOV-04](#gov-04) [GOV-06](#gov-06) [GOV-07](#gov-07) [GOV-08](#gov-08) [GOV-11](#gov-11) [GOV-13](#gov-13) [CU-02](#cu-02) [CU-03](#cu-03) [MEM-01](#mem-01) [MEM-02](#mem-02) [MEM-03](#mem-03) [MEM-04](#mem-04) [STEAM-01](#steam-01) [UPS-01](#ups-01) [UPS-03](#ups-03) [UPS-04](#ups-04) [VID-03](#vid-03) [GFX-01](#gfx-01) [GFX-02](#gfx-02) [AUD-01](#aud-01) [AUD-02](#aud-02) [TV-01](#tv-01) [STEAM-07](#steam-07) | 64 |
 
 ## Fichas
 
@@ -229,7 +233,7 @@ En Bazzite, reinicia después de completar el nuevo despliegue y vuelve a prepar
 <a id="inst-03"></a>
 #### INST-03 · Un repositorio de terceros no pasa la verificación de firma (GPG)
 
-`BC250-GENERAL-001`, `BC250-PKG-002` · estado: corregido en desarrollo (falta publicar) · visto en: Bazzite · 5 reportes, último el 2026-11-25
+`BC250-GENERAL-001`, `BC250-PKG-002` · estado: corregido en desarrollo (falta publicar) · visto en: Bazzite · 6 reportes, último el 2026-11-26
 
 **Qué se ve.** rpm-ostree aborta importando un RPM (cyan-skillfish-governor-smu…rpm could not be verified, foomatic-db-ppds…rpm could not be verified).
 
@@ -3215,17 +3219,18 @@ Errores reportados que todavía no tienen ficha. Si te pasa uno de estos, manda 
 
 | Código | Parte de la app | Reportes |
 |---|---|---|
-| `BC250-WORKFLOW-001` | Kernel, Mesa and distribution support | 3 |
+| `BC250-WORKFLOW-001` | Kernel, Mesa and distribution support | 4 |
+| `BC250-BUILD-003` | App install or update | 4 |
 | `BC250-WORKFLOW-001` | — | 3 |
-| `BC250-BUILD-003` | App install or update | 3 |
 | `BC250-GENERAL-001` | GPU governor (Cyan) | 2 |
 | `BC250-PKG-004` | Drivers, accessories and TV control | 2 |
+| `BC250-GENERAL-001` | Dashboard / Prepare dependencies | 2 |
 | `BC250-GENERAL-001` | App install or update | 2 |
 | `BC250-WORKFLOW-001` | App install or update | 2 |
 | `BC250-PKG-001` | App install or update | 2 |
 | `BC250-GENERAL-001` | Upscaling (FSR4, HelixSR, OptiScaler) | 2 |
+| `BC250-RECOVERY-001` | GPU governor (Cyan) | 2 |
 | `BC250-WORKFLOW-001` | Dashboard / Prepare dependencies | 1 |
-| `BC250-GENERAL-001` | Dashboard / Prepare dependencies | 1 |
 | `BC250-WORKFLOW-001` | GPU governor (Cyan) | 1 |
 | `BC250-CU-001` | Compute Units (40CU) | 1 |
 | `BC250-CONFIG-001` | GPU governor (Cyan) | 1 |
@@ -3240,5 +3245,7 @@ Errores reportados que todavía no tienen ficha. Si te pasa uno de estos, manda 
 | `BC250-PERM-001` | GPU governor (Cyan) | 1 |
 | `BC250-BUSY-001` | Dashboard / Prepare dependencies | 1 |
 | `BC250-GENERAL-001` | Decky plugin (Game Mode) | 1 |
+| `BC250-AUTH-002` | Memory (VRAM, TTM, swap) | 1 |
+| `BC250-PKG-002` | Kernel, Mesa and distribution support | 1 |
 
 <!-- fin de lo generado -->

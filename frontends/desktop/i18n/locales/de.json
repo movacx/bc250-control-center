@@ -6713,5 +6713,12 @@
   "That password is not right. Try again.": "Dieses Passwort ist falsch. Versuchen Sie es erneut.",
   "Stop asking for it": "Nicht mehr danach fragen",
   "Beta, untested": "Beta, ungetestet",
-  "For now only on SteamOS, the only system its author has tested it on.": "Vorerst nur unter SteamOS, dem einzigen System, auf dem der Autor es getestet hat."
+  "For now only on SteamOS, the only system its author has tested it on.": "Vorerst nur unter SteamOS, dem einzigen System, auf dem der Autor es getestet hat.",
+  "Could not connect to copr.fedorainfracloud.org to download the Cyan governor.": "Keine Verbindung zu copr.fedorainfracloud.org, um den Cyan-Governor herunterzuladen.",
+  "The GFX1013 patch does not apply to this kernel.": "Der GFX1013-Patch lässt sich auf diesen Kernel nicht anwenden.",
+  "The kernel source differs from the revision the patch expects.": "Der Kernel-Quellcode weicht von der Revision ab, die der Patch erwartet.",
+  "Report the patch name and exact kernel version to the GFX1013 project.": "Melde dem GFX1013-Projekt den Namen des Patches und die genaue Kernelversion.",
+  "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.": "SteamOS Real Toolkit kann den Kernel mit seinem heruntergeladenen Python nicht bauen.",
+  "The Python extension bundled by the toolkit requires glibc 2.44.": "Die vom Toolkit mitgebrachte Python-Erweiterung benötigt glibc 2.44.",
+  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Schicke die SteamOS-Version und das Build-Log an rpf16rj/bc250-steamos-real-toolkit auf GitHub."
 }

@@ -19,12 +19,22 @@ install_runtime() {
   as_root dnf install -y bsdtar || warn "Optional bsdtar is unavailable; the Firmware page cannot unpack 7z BIOS images"
 }
 
-install_governor() {
-  as_root dnf -y copr enable filippor/bazzite
-  as_root dnf install -y cyan-skillfish-governor-smu
+install_governor() (
+  local log status=0
+  log="$(mktemp)"
+  trap 'rm -f -- "$log"' EXIT
+  { as_root dnf -y copr enable filippor/bazzite 2>&1 | tee "$log" &&
+     as_root dnf install -y cyan-skillfish-governor-smu 2>&1 | tee "$log"; } || status=$?
+  if (( status )); then
+    if ! grep -Eiq 'Curl error [(](6|7|28)[)].*(copr[.]fedorainfracloud[.]org|copr[^/ ]*[.]cloud[.]fedoraproject[.]org)' "$log"; then
+      return "$status"
+    fi
+    warn "The Fedora COPR server did not respond. Trying the reviewed Cyan release from GitHub."
+    BC250_CYAN_TARGET_FAMILY=fedora bash "$SCRIPT_DIR/../common/install-cyan-upstream-release.sh" --fetch-reviewed-source
+  fi
   hash -r
   verify_command cyan-skillfish-governor-smu
-}
+)
 install_stress() { as_root dnf install -y stress; verify_command stress; }
 install_sensors() { as_root dnf install -y lm_sensors; verify_command sensors; }
 install_umr() {

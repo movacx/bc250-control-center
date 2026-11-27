@@ -927,6 +927,8 @@ def run_action(action: str) -> int:
             # A half-built tree must not survive to the next attempt, but the
             # archive is one commit's, unchanged: a new commit upstream has its
             # own. Interrupts (128 + signal) are the user's choice and keep both.
+            if action == 'combined-install':
+                _say('SteamOS Real Toolkit combined-install failed.')
             clear_workspace()
             _say('The action failed (status ' + str(code) + '). Its build files were cleared; '
                  'trying again starts clean and checks for a newer version first.')

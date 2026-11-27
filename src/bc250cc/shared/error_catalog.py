@@ -39,6 +39,9 @@ class ErrorCode:
     requires: str = ""
 
 
+COPR_UNREACHABLE = "Could not connect to copr.fedorainfracloud.org to download the Cyan governor."
+
+
 # Reserved: the terminal wrapper previously emitted BC250-TERM-<status> for any
 # status, including ones no table explained. Statuses now resolve through
 # ``for_exit_status`` and fall back to BC250-GENERAL-001 rather than minting an
@@ -554,7 +557,9 @@ _CODES: tuple[ErrorCode, ...] = (
             "invalid or corrupted package",
             "unknown public key",
             "unknown trust",
-            "GPG check FAILED",
+            "GPG check FAILED", "package keyring could not be refreshed",
+            "cannot be verified and repo", "DIGESTS SIGNATURE: BAD",
+            "FIRMA: INCORRECTO", "FIRMA:  INCORRECTO",
         ),
     ),
     # SteamOS refused to unlock, or failed to relock, its read-only root.
@@ -600,6 +605,7 @@ _CODES: tuple[ErrorCode, ...] = (
             'Could not resolve host', 'Temporary failure in name resolution',
             # Not a bare "nghttp2": package lists carry libnghttp2.
             'nghttp2 shuts down connection', 'FRAME_SIZE_ERROR', 'returned error: 5',
+            'Could not connect to server for', 'Failed to connect to copr.fedorainfracloud.org',
             'Connection timed out', 'Operation timed out',
             # curl 35 and 56 (R-c436fef5); not a bare reset, Wine prints that too.
             'Recv failure: Connection reset', 'Send failure: Connection reset',
@@ -654,6 +660,20 @@ _CODES: tuple[ErrorCode, ...] = (
         # (unsupported firmware, governor starting, SMU busy) is the message.
         exit_statuses=(66,),
         markers=('per-game install unexpectedly enabled the driver system-wide', 'the reviewed SteamOS kernel backend supports', 'QUICK_ACCESS_GDDR6',),
+    ),
+    ErrorCode(
+        "BC250-KERNEL-002",
+        "The GFX1013 patch does not apply to this kernel.",
+        "The kernel source differs from the revision the patch expects.",
+        "Report the patch name and exact kernel version to the GFX1013 project.",
+        markers=("does not apply to linux-",),
+    ),
+    ErrorCode(
+        "BC250-TOOLKIT-001",
+        "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.",
+        "The Python extension bundled by the toolkit requires glibc 2.44.",
+        "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.",
+        markers=("REAL_TOOLKIT_PYTHON_GLIBC",),
     ),
     # DryhoppedIPA's install.sh refuses to install over a release. Fedora's
     # Install / update now removes the old release after the build, so this is

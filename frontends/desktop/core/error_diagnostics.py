@@ -376,7 +376,8 @@ _RULES = (
     ),
     _Rule(
         "BC250-SERVICE-003",
-        (r"systemctl.*(?:failed|exited)", r"rc-service.*(?:failed|exited)", r"service.*failed", r"failed to start", r"job for .*(?:failed|exited)", r"control process exited", r"invalid openrc .*action", r"requires an active systemd", r"boot persistence is not supported", r"no service action was run", r"invalid .*service action", r"journalctl.*(?:failed|error|cannot)", r"failed.*(?:unit|job)"),
+        (r"systemctl.*(?:failed|exited)", r"rc-service.*(?:failed|exited)", r"service.*failed", r"failed to start", r"job for .*(?:failed|exited)", r"control process exited", r"invalid openrc .*action", r"requires an active systemd", r"boot persistence is not supported", r"no service action was run", r"invalid .*service action", r"journalctl.*(?:failed|error|cannot)", r"failed.*(?:unit|job)",
+         r"cyan rejected the requested compatibility settings and the automatic rollback also failed"),
         "The service manager could not complete the requested change.",
         "The service configuration is invalid, its executable is missing, or the selected init system does not match the installed service files.",
         "Open the service status and read the first reported error. Repair the module from the Dashboard before enabling it again.",
@@ -408,7 +409,7 @@ _RULES = (
     ),
     _Rule(
         "BC250-PKG-002",
-        (r"invalid or corrupted package", r"signature.*(?:invalid|unknown|trust)", r"keyring", r"gpg.*(?:error|failed)", r"public key.*unknown", r"gpg check failed", r"signatures:\s+not ok", r"cannot be verified and repo.*GPG enabled", r"unknown trust", r"integrity validation", r"could not fingerprint", r"origin, revision"),
+        (r"invalid or corrupted package", r"signature.*(?:invalid|unknown|trust)", r"keyring", r"gpg.*(?:error|failed)", r"public key.*unknown", r"gpg check failed", r"signatures:\s+not ok", r"digests signature:\s*bad", r"firma:\s*incorrecto", r"cannot be verified and repo.*GPG enabled", r"unknown trust", r"integrity validation", r"could not fingerprint", r"origin, revision"),
         "The package signature or repository key could not be verified.",
         "The keyring may be outdated, the download may be incomplete, or an external repository has a trust configuration that differs from the selected workflow.",
         "Update the distribution keyring and retry. If this is an external repository, review its configured signature policy before changing pacman, DNF, or APT settings.",
@@ -489,6 +490,7 @@ _RULES = (
     _Rule(
         "BC250-NET-001",
         (r"github's (?:release information could not be read|answer was larger than a release)", r"could not resolve", r"temporary failure in name resolution", r"network is unreachable", r"connection.*(?:timed out|refused|reset)", r"ssl|certificate verify|tls", r"curl: \(\d+\)", r"git.*(?:could not resolve host|unable to access|failed to connect|connection timed out)", r"failed to fetch.*(?:mirror|repository)", r"mirror.*(?:unavailable|not found|failed)", r"could not resolve host",
+         r"could not connect to server for",
          r"requested url returned error: \d{3}", r"frame_size_error"),
         "A required download could not be reached or verified.",
         "The network, DNS, proxy, system clock, certificate store, or upstream server interrupted the download.",
@@ -859,6 +861,8 @@ _RULES = (
         _Rule(code, patterns, error_catalog.BY_CODE[code].summary, error_catalog.BY_CODE[code].cause,
               error_catalog.BY_CODE[code].action)
         for code, patterns in (
+            ("BC250-KERNEL-002", (r"does not apply to linux-.*this kernel is not supported yet",)),
+            ("BC250-TOOLKIT-001", (r"^the combined fix's downloaded python needs glibc 2\.44",)),
             ("BC250-FAN-003", (r"chip id 0xffff is outside the nuvoton",)),
             ("BC250-GPU-009", (r"cyan skillfish gpu not found at expected pci bus",)),
         )
@@ -904,6 +908,7 @@ DIAGNOSTIC_SOURCES = tuple(dict.fromkeys((
     "Diagnostic code",
     "No additional technical detail was returned.",
     *error_catalog.translatable_strings(),
+    error_catalog.COPR_UNREACHABLE,
     *TERMINAL_SOURCES,
     *(value for rule in _RULES for value in (rule.summary, rule.cause, rule.action)),
     *TELEMETRY_GUIDE_SOURCES,
@@ -973,6 +978,11 @@ def diagnose_error(message: object, *, context: object = "") -> ErrorDiagnosis:
     """
     detail = _clean_detail(message)
     message_only = detail.casefold()
+    operation = f"{context} {detail}".casefold()
+    if ("real toolkit" in operation and "combined-install" in operation
+            and re.search(r"glibc_2\.44['’] not found \(required by .*deps/usr/lib/python3\.14/", message_only)):
+        entry = error_catalog.BY_CODE["BC250-TOOLKIT-001"]
+        return ErrorDiagnosis(entry.code, entry.summary, entry.cause, entry.action)
     # A helper's own ``PREFIX:`` (QUICK_ACCESS_VRAM, SMU_IN_USE, ...) names the
     # fault exactly; the shared catalog maps it the same way the terminal does,
     # so a broad desktop word ("gpu", "range") cannot outrank it.
@@ -983,6 +993,8 @@ def diagnose_error(message: object, *, context: object = "") -> ErrorDiagnosis:
         return ErrorDiagnosis(marked.code, marked.summary, marked.cause, marked.action)
     for rule in _RULES:
         if rule.matches(message_only):
+            if rule.code == "BC250-NET-001" and "failed to connect to copr.fedorainfracloud.org " in message_only:
+                return ErrorDiagnosis(rule.code, error_catalog.COPR_UNREACHABLE, rule.cause, rule.action)
             return ErrorDiagnosis(rule.code, rule.summary, rule.cause, rule.action)
 
     combined = f"{detail}\n{context}".casefold()

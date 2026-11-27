@@ -6713,5 +6713,12 @@
   "That password is not right. Try again.": "비밀번호가 올바르지 않습니다. 다시 시도하세요.",
   "Stop asking for it": "더 이상 묻지 않기",
   "Beta, untested": "베타, 검증 안 됨",
-  "For now only on SteamOS, the only system its author has tested it on.": "지금은 제작자가 시험한 유일한 시스템인 SteamOS에서만 사용할 수 있습니다."
+  "For now only on SteamOS, the only system its author has tested it on.": "지금은 제작자가 시험한 유일한 시스템인 SteamOS에서만 사용할 수 있습니다.",
+  "Could not connect to copr.fedorainfracloud.org to download the Cyan governor.": "Cyan governor를 내려받기 위해 copr.fedorainfracloud.org에 연결하지 못했습니다.",
+  "The GFX1013 patch does not apply to this kernel.": "GFX1013 패치를 이 커널에 적용할 수 없습니다.",
+  "The kernel source differs from the revision the patch expects.": "커널 소스가 패치가 기대하는 리비전과 다릅니다.",
+  "Report the patch name and exact kernel version to the GFX1013 project.": "패치 이름과 정확한 커널 버전을 GFX1013 프로젝트에 알려 주세요.",
+  "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.": "SteamOS Real Toolkit이 내려받은 Python으로 커널을 빌드할 수 없습니다.",
+  "The Python extension bundled by the toolkit requires glibc 2.44.": "툴킷에 포함된 Python 확장에는 glibc 2.44가 필요합니다.",
+  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "SteamOS 버전과 빌드 로그를 GitHub의 rpf16rj/bc250-steamos-real-toolkit에 보내 주세요."
 }

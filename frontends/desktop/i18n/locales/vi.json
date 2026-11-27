@@ -6713,5 +6713,12 @@
   "That password is not right. Try again.": "Mật khẩu không đúng. Hãy thử lại.",
   "Stop asking for it": "Đừng hỏi lại",
   "Beta, untested": "Beta, chưa kiểm thử",
-  "For now only on SteamOS, the only system its author has tested it on.": "Hiện chỉ dành cho SteamOS, hệ thống duy nhất tác giả đã thử nghiệm."
+  "For now only on SteamOS, the only system its author has tested it on.": "Hiện chỉ dành cho SteamOS, hệ thống duy nhất tác giả đã thử nghiệm.",
+  "Could not connect to copr.fedorainfracloud.org to download the Cyan governor.": "Không thể kết nối tới copr.fedorainfracloud.org để tải governor Cyan.",
+  "The GFX1013 patch does not apply to this kernel.": "Bản vá GFX1013 không áp dụng được cho kernel này.",
+  "The kernel source differs from the revision the patch expects.": "Mã nguồn kernel khác với bản sửa đổi mà bản vá cần.",
+  "Report the patch name and exact kernel version to the GFX1013 project.": "Báo cho dự án GFX1013 tên bản vá và phiên bản kernel chính xác.",
+  "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.": "SteamOS Real Toolkit không thể biên dịch kernel bằng Python mà nó tải về.",
+  "The Python extension bundled by the toolkit requires glibc 2.44.": "Phần mở rộng Python đi kèm toolkit cần glibc 2.44.",
+  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Gửi phiên bản SteamOS và nhật ký biên dịch tới rpf16rj/bc250-steamos-real-toolkit trên GitHub."
 }

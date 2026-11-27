@@ -634,6 +634,10 @@
       ],
       "match": [
         "cannot be verified and repo",
+        "signature from \"[^\"]+\" is invalid",
+        "DIGESTS SIGNATURE:\\s*BAD",
+        "FIRMA:\\s*INCORRECTO",
+        "invalid or corrupted package \\(PGP signature\\)",
         "GPG check FAILED",
         "GPG error: [^\\n]*(?:signatures couldn.t be verified|NO_PUBKEY|EXPKEYSIG)"
       ],
@@ -5023,8 +5027,7 @@
       "match": [
         "failed to synchronize all databases",
         "returned error: 404[\\s\\S]*failed to commit transaction \\(failed to retrieve some files\\)",
-        "failed\\ to\\ retrieve\\ some\\ files",
-        "signature from \"[^\"]+\" is invalid"
+        "failed\\ to\\ retrieve\\ some\\ files"
       ],
       "keywords": {
         "und": [

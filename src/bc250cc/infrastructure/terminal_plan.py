@@ -179,6 +179,9 @@ def exit_explanation_shell(translate=None) -> str:
         'if [ -n "$first_error" ]; then '
         'target=$(printf "%s\\n%s" "$first_error" "$error_hints"); fi; '
         'target=$(printf "%s\\n%s" "$target" "${root_cause:-}"); '
+        'if [[ "$evidence" == *"SteamOS Real Toolkit combined-install failed."* '
+        '&& "$root_cause" == *"GLIBC_2.44"?" not found (required by "*deps/usr/lib/python3.14/* ]]; then '
+        'target+=$\'\\nREAL_TOOLKIT_PYTHON_GLIBC\'; fi; '
         + "".join(text_rules)
         + 'if [ "$matched" -eq 0 ]; then '
         'case "$status" in '
@@ -193,6 +196,8 @@ def exit_explanation_shell(translate=None) -> str:
         # The workflow's own words win. Our scripts print the exact kernel,
         # package or path involved; a rule matched from an exit status cannot,
         # and printing both invites the two to contradict each other.
+        'if [[ "$diagnostic" == BC250-NET-001 && "$target" == *"Failed to connect to copr.fedorainfracloud.org "* ]]; then '
+        f'summary={shlex.quote(translate(error_catalog.COPR_UNREACHABLE))}; fi; '
         'if [ -n "$first_error" ]; then summary=$first_error; '
         # A rule matched from the exit status would misattribute a failure the
         # workflow already explained: scripts reuse numbers that mean
