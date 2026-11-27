@@ -6720,5 +6720,6 @@
   "Report the patch name and exact kernel version to the GFX1013 project.": "Signalez au projet GFX1013 le nom du correctif et la version exacte du noyau.",
   "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.": "SteamOS Real Toolkit ne peut pas compiler le noyau avec le Python qu'il télécharge.",
   "The Python extension bundled by the toolkit requires glibc 2.44.": "L'extension Python fournie par le toolkit nécessite glibc 2.44.",
-  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Envoyez la version de SteamOS et le journal de compilation à rpf16rj/bc250-steamos-real-toolkit sur GitHub."
+  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Envoyez la version de SteamOS et le journal de compilation à rpf16rj/bc250-steamos-real-toolkit sur GitHub.",
+  "DXE drivers by RescueMei (BC250-DXEv3-BIOSMOD)": "Pilotes DXE de RescueMei (BC250-DXEv3-BIOSMOD)"
 }

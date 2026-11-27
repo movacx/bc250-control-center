@@ -6720,5 +6720,6 @@
   "Report the patch name and exact kernel version to the GFX1013 project.": "Αναφέρετε στο έργο GFX1013 το όνομα της διόρθωσης και την ακριβή έκδοση του πυρήνα.",
   "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.": "Το SteamOS Real Toolkit δεν μπορεί να μεταγλωττίσει τον πυρήνα με την Python που κατεβάζει.",
   "The Python extension bundled by the toolkit requires glibc 2.44.": "Η επέκταση Python του εργαλείου απαιτεί glibc 2.44.",
-  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Στείλτε την έκδοση του SteamOS και το αρχείο καταγραφής μεταγλώττισης στο rpf16rj/bc250-steamos-real-toolkit στο GitHub."
+  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Στείλτε την έκδοση του SteamOS και το αρχείο καταγραφής μεταγλώττισης στο rpf16rj/bc250-steamos-real-toolkit στο GitHub.",
+  "DXE drivers by RescueMei (BC250-DXEv3-BIOSMOD)": "Οδηγοί DXE από τον RescueMei (BC250-DXEv3-BIOSMOD)"
 }

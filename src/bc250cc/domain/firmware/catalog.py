@@ -317,6 +317,7 @@ FIRMWARE_FAMILIES: tuple[FirmwareFamily, ...] = (
             "ACPI patch: CPU P-states and C-states",
             "Learns the factory cores and can restore them",
             "Its own menu: Advanced › MeiMeiDXEv3 Menu",
+            "DXE drivers by RescueMei (BC250-DXEv3-BIOSMOD)",
         ),
     ),
     FirmwareFamily(

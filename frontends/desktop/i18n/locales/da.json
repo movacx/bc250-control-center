@@ -6720,5 +6720,6 @@
   "Report the patch name and exact kernel version to the GFX1013 project.": "Meld patchens navn og den præcise kerneversion til GFX1013-projektet.",
   "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.": "SteamOS Real Toolkit kan ikke bygge kernen med den Python, den henter.",
   "The Python extension bundled by the toolkit requires glibc 2.44.": "Python-udvidelsen i toolkittet kræver glibc 2.44.",
-  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Send SteamOS-versionen og byggeloggen til rpf16rj/bc250-steamos-real-toolkit på GitHub."
+  "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Send SteamOS-versionen og byggeloggen til rpf16rj/bc250-steamos-real-toolkit på GitHub.",
+  "DXE drivers by RescueMei (BC250-DXEv3-BIOSMOD)": "DXE-drivere af RescueMei (BC250-DXEv3-BIOSMOD)"
 }
