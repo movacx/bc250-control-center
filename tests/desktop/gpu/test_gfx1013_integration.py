@@ -66,9 +66,9 @@ def test_bazzite_44_requires_the_reviewed_ogc_kernel_baseline():
     assert ready['reason_key'] == 'bazzite-release-managed'
     assert ready['direct_installer_allowed'] is True
     assert ready['automatic_install_allowed'] is False
-    assert ready['reviewed_version'] == '0.2.4'
-    assert ready['reviewed_commit'] == 'aca67e88542d81334fb0161803039d8a0f2945f6'
-    assert ready['tested_kernel'] == '7.2.0-ogc4.1'
+    assert ready['reviewed_version'] == '0.3.1'
+    assert ready['reviewed_commit'] == '076e2dcdf624f721febea2f8e96b8772dcde6e53'
+    assert ready['tested_kernel'] == '7.2.9-ogc3.1'
     assert ready['upstream'].endswith('tri3gubki-ops/bc250-async-compute-bazzite')
 
 

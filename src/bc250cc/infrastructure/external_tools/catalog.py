@@ -173,7 +173,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="core_unlock",
         upstream="https://github.com/rw-r-r-0644/bc250-core-unlock",
         license="MIT",
-        reviewed_revision="fb7e5bceab0e38369006cd1a0e53b768517f6030",
+        reviewed_revision="569785a36bd19008f8d83eb91c0b3ee80596c430",
         privilege_class="live-hardware-reboot",
         hardware_writes=True,
         automated=True,
@@ -277,7 +277,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         # Upstream publishes no LICENSE file, so redistribution stays gated and
         # the integration remains runtime-fetch only.
         license="not-declared-upstream",
-        reviewed_revision="6173651fa3a5a557cba2c2ff802e2d6f49881bc1",
+        reviewed_revision="fd4e9dc760241f61e5fe5c77b1cd5ef862b82134",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,
@@ -404,7 +404,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="bc250_vrm_dkms",
         upstream="https://github.com/Hexxeh/bc250-vrm-dkms",
         license="GPL-2.0",
-        reviewed_revision="fb842fa765bf3f67f559c7e63129f2326a72c6f7",
+        reviewed_revision="67aea0d9416eec93ec058af3ff519e81af283950",
         privilege_class="kernel-module-reference",
         hardware_writes=False,
         automated=False,

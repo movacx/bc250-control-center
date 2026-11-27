@@ -17,7 +17,7 @@ from .source_checkout import clone_or_update_commit
 
 BC250_FSR4_REPOSITORY = "https://github.com/dmorazasanchez/bc250-fsr4"
 BC250_FSR4_BRANCH = "v3"
-BC250_FSR4_REVIEWED_COMMIT = "6173651fa3a5a557cba2c2ff802e2d6f49881bc1"
+BC250_FSR4_REVIEWED_COMMIT = "fd4e9dc760241f61e5fe5c77b1cd5ef862b82134"
 BC250_FSR4_PREFIX = Path.home() / ".local/share/bc250-fsr4/v3"
 BC250_FSR4_ICD = BC250_FSR4_PREFIX / "radv-bc250-fsr4-v3.json"
 BC250_FSR4_SUPPORTED_FAMILIES = frozenset({"arch", "cachyos"})

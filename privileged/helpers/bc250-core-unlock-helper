@@ -20,7 +20,7 @@ OFFICIAL_ORIGINS = frozenset({
     "https://github.com/rw-r-r-0644/bc250-core-unlock.git",
 })
 UPSTREAM_SCRIPT = "bc250-unlock-cores.py"
-REVIEWED_REVISION = "fb7e5bceab0e38369006cd1a0e53b768517f6030"
+REVIEWED_REVISION = "569785a36bd19008f8d83eb91c0b3ee80596c430"
 REVIEWED_SCRIPT_SHA256 = "b52bdcc14012c9dd222ebc71b4df11c3e976824a129f01f026bcc38c5482ccc5"
 # The upstream tool writes nothing when the core presence mask is not the usual
 # 0x77: a different mask usually means the factory disabled cores that failed.

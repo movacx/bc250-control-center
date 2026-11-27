@@ -10,19 +10,19 @@ from pathlib import Path
 BAZZITE_ASYNC_COMPUTE_REPOSITORY = (
     "https://github.com/tri3gubki-ops/bc250-async-compute-bazzite"
 )
-BAZZITE_ASYNC_COMPUTE_VERSION = "0.2.4"
+BAZZITE_ASYNC_COMPUTE_VERSION = "0.3.1"
 BAZZITE_ASYNC_COMPUTE_TAG = f"v{BAZZITE_ASYNC_COMPUTE_VERSION}"
-BAZZITE_ASYNC_COMPUTE_COMMIT = "aca67e88542d81334fb0161803039d8a0f2945f6"
-BAZZITE_ASYNC_COMPUTE_TESTED_KERNEL = "7.2.0-ogc4.1"
+BAZZITE_ASYNC_COMPUTE_COMMIT = "076e2dcdf624f721febea2f8e96b8772dcde6e53"
+BAZZITE_ASYNC_COMPUTE_TESTED_KERNEL = "7.2.9-ogc3.1"
 # Upstream publishes no checksum of its own, so this one was computed here from
-# the v0.2.4 release asset and is what pins the install. It is deliberately not
+# the v0.3.1 release asset (its payload is byte-identical to v0.2.4's) and is what pins the install. It is deliberately not
 # derived from anything fetched at run time: if the upstream asset is ever
 # re-cut under the same tag, the install stops with exit 29 instead of silently
 # picking up different bytes. Recompute and update this line only together with
 # BAZZITE_ASYNC_COMPUTE_VERSION, BAZZITE_ASYNC_COMPUTE_COMMIT and the kernel
 # baseline below, after reviewing the new release.
 BAZZITE_ASYNC_COMPUTE_ARCHIVE_SHA256 = (
-    "fabece2f0735fd4f096bb253894f53d342e1eb4ec18c761eaca1ac9d20330711"
+    "95fd30ebd51842bb3f0676b9acbedae0aaa4b83764fa1973df952ba72594a5fc"
 )
 BAZZITE_ASYNC_COMPUTE_MINIMUM_KERNEL = (7, 2, 0, 4, 1)
 BAZZITE_ASYNC_COMPUTE_PREFIX = Path("/usr/local/lib/bc250-radv")
@@ -44,7 +44,7 @@ _KERNEL_RE = re.compile(
 
 
 def bazzite_async_kernel_supported(kernel: str) -> bool:
-    """Return whether *kernel* meets the exact OGC baseline documented by v0.2.4."""
+    """Return whether *kernel* meets the exact OGC baseline documented by v0.3.1."""
 
     match = _KERNEL_RE.match(str(kernel or "").strip())
     if not match:
@@ -114,7 +114,7 @@ def probe_bazzite_async_compute() -> dict:
 
 
 def build_bazzite_async_compute_command(action: str) -> str:
-    """Build a closed command around the reviewed, checksum-pinned v0.2.4 release."""
+    """Build a closed command around the reviewed, checksum-pinned v0.3.1 release."""
 
     action = str(action or "").strip().lower()
     if action not in _ACTIONS:
@@ -129,7 +129,7 @@ def build_bazzite_async_compute_command(action: str) -> str:
     commands = [
         "set -Eeuo pipefail",
         "export LC_ALL=C LANG=C",
-        'echo; echo "=========================================================================="; echo "  BC-250 async compute - Bazzite 44/45"; echo "  pinned release v0.2.4"; echo "=========================================================================="; echo',
+        'echo; echo "=========================================================================="; echo "  BC-250 async compute - Bazzite 44/45"; echo "  pinned release v0.3.1"; echo "=========================================================================="; echo',
         'test -r /etc/os-release || { echo "ERROR: /etc/os-release is unavailable."; exit 64; }',
         ". /etc/os-release",
         'test "${ID:-}" = bazzite || { echo "ERROR: This workflow is available only on Bazzite."; exit 64; }',
@@ -156,7 +156,7 @@ def build_bazzite_async_compute_command(action: str) -> str:
         commands.extend((
             # Only installing depends on the release: whoever moved to a newer
             # Bazzite must still be able to check or remove what they have.
-            'case "${VERSION_ID:-}" in 44) ;; 45) echo "[WARN] Release v0.2.4 was reviewed on Bazzite 44; Bazzite 45 is allowed because its libraries resolve, but the driver is optional and per-game." ;; *) echo "ERROR: Release v0.2.4 supports Bazzite 44 and 45 only."; exit 64 ;; esac',
+            'case "${VERSION_ID:-}" in 44) ;; 45) echo "[WARN] Release v0.3.1 was reviewed on Bazzite 44; Bazzite 45 is allowed because its libraries resolve, but the driver is optional and per-game." ;; *) echo "ERROR: Release v0.3.1 supports Bazzite 44 and 45 only."; exit 64 ;; esac',
             'bc250_enabled_before=0; test -e /etc/environment.d/95-bc250-async-compute.conf && bc250_enabled_before=1',
             "bc250_found=0",
             "for bc250_device in /sys/bus/pci/devices/*; do",
@@ -165,13 +165,13 @@ def build_bazzite_async_compute_command(action: str) -> str:
             "done",
             'test "$bc250_found" = 1 || { echo "ERROR: AMD BC-250 PCI device 1002:13fe was not found."; exit 64; }',
             'bc250_kernel="$(uname -r)"',
-            'case "$bc250_kernel" in *-ogc*) ;; *) echo "ERROR: v0.2.4 was tested only with the Bazzite OGC kernel."; exit 64 ;; esac',
+            'case "$bc250_kernel" in *-ogc*) ;; *) echo "ERROR: v0.3.1 was tested only with the Bazzite OGC kernel."; exit 64 ;; esac',
             'bc250_kernel_base="${bc250_kernel%%-*}"',
-            'test "$(printf \'%s\\n\' 7.2.0 "$bc250_kernel_base" | sort -V | head -n 1)" = 7.2.0 || { echo "ERROR: v0.2.4 requires kernel 7.2.0-ogc4.1 or newer; running $bc250_kernel."; exit 64; }',
+            'test "$(printf \'%s\\n\' 7.2.0 "$bc250_kernel_base" | sort -V | head -n 1)" = 7.2.0 || { echo "ERROR: v0.3.1 requires kernel 7.2.0-ogc4.1 or newer; running $bc250_kernel."; exit 64; }',
             'if test "$bc250_kernel_base" = 7.2.0; then',
             '  bc250_ogc="${bc250_kernel#*-ogc}"; bc250_ogc="${bc250_ogc%%.*}.${bc250_ogc#*.}"',
             '  bc250_ogc_major="${bc250_ogc%%.*}"; bc250_ogc_rest="${bc250_kernel#*-ogc${bc250_ogc_major}.}"; bc250_ogc_minor="${bc250_ogc_rest%%.*}"',
-            '  test "$bc250_ogc_major" -gt 4 || { test "$bc250_ogc_major" -eq 4 && test "$bc250_ogc_minor" -ge 1; } || { echo "ERROR: v0.2.4 requires kernel 7.2.0-ogc4.1 or newer; running $bc250_kernel."; exit 64; }',
+            '  test "$bc250_ogc_major" -gt 4 || { test "$bc250_ogc_major" -eq 4 && test "$bc250_ogc_minor" -ge 1; } || { echo "ERROR: v0.3.1 requires kernel 7.2.0-ogc4.1 or newer; running $bc250_kernel."; exit 64; }',
             "fi",
         ))
     commands.extend((
@@ -196,7 +196,7 @@ def build_bazzite_async_compute_command(action: str) -> str:
             # file that was not there before means the installer enabled it (R-c8e76285).
             'if test "$bc250_enabled_before" = 0 && test -e /etc/environment.d/95-bc250-async-compute.conf; then echo "ERROR: per-game install unexpectedly enabled the driver system-wide."; exit 29; fi',
             'if test "$bc250_enabled_before" = 1; then echo "[INFO] The driver was already enabled system-wide by an earlier install and stays that way. Run: sudo bc250-async-compute always disable"; fi',
-            'echo "OK: async compute v0.2.4 installed as an optional per-game RADV driver."',
+            'echo "OK: async compute v0.3.1 installed as an optional per-game RADV driver."',
             f'''printf '%s\n' 'Steam launch option: VK_DRIVER_FILES={BAZZITE_ASYNC_COMPUTE_ICD} %command%' ''',
         ))
     else:
