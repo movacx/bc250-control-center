@@ -6532,7 +6532,7 @@
   "Use hibernation": "Hibernálás használata",
   "Use S3 (memory)": "S3 használata (memória)",
   "Install {program}?": "Telepíted: {program}?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Szerző: superkeka. Működővé teszi a rendszer saját alvását memóriában (S3) vagy lemezen. Kísérleti: szerzője csak SteamOS-en próbálta.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Szerző: superkeka. Valóban működővé teszi a Steam alvó módját és a rendszer felfüggesztését a BC-250-en, memóriában (S3) vagy lemezen (hibernálás), és újra felébreszti a lapot. Béta, nem tesztelt: a szerzője csak SteamOS-en próbálta ki. Ha kipróbálod és valami hibázik, szólj nekünk itt: Beállítások › Támogatás › Hiba jelentése.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Tudnia kell, mely magok vannak feloldva, és csak a szokásosakat ismeri, ezért bekapcsolt plusz magokkal nem érhető el.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Egy másik alvásbővítmény vagy az ACPI-javítás ugyanezeket a fájlokat használja. Előbb távolítsd el.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "A hibernáláshoz swap fájl vagy partíció kell a lemezen; most csak tömörített memória van.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "A használathoz frissítse vagy telepítse újra a Control Centert.",
   "Enter your Linux password": "Adja meg a Linux-jelszavát",
   "That password is not right. Try again.": "Ez a jelszó nem helyes. Próbálja újra.",
-  "Stop asking for it": "Ne kérje többet"
+  "Stop asking for it": "Ne kérje többet",
+  "Beta, untested": "Béta, nem tesztelt",
+  "For now only on SteamOS, the only system its author has tested it on.": "Egyelőre csak SteamOS-en, az egyetlen rendszeren, amelyen a szerzője tesztelte."
 }

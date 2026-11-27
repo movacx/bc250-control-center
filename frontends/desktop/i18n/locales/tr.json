@@ -6532,7 +6532,7 @@
   "Use hibernation": "Hazırda beklet'i kullan",
   "Use S3 (memory)": "S3 kullan (bellek)",
   "Install {program}?": "{program} kurulsun mu?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Yapan: superkeka. Sistemin kendi uykusunu bellekte (S3) veya diskte çalışır hale getirir. Deneysel: yapan yalnızca SteamOS'ta denedi.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Yazar: superkeka. Steam'in Uyku modunu ve sistemin askıya alma özelliğini BC-250'de gerçekten çalıştırır, bellekte (S3) ya da diskte (hazırda bekletme), ve kartı yeniden uyandırır. Beta, test edilmedi: yazarı yalnızca SteamOS'ta denedi. Denersen ve bir şey ters giderse Ayarlar › Destek › Sorun bildir bölümünden bize bildir.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Hangi çekirdeklerin açıldığını bilmesi gerekir ve yalnızca standartları bilir; ek çekirdekler açıkken sunulmaz.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Başka bir uyku eklentisi veya ACPI düzeltmesi aynı dosyaları kullanıyor. Önce onu kaldırın.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Hazırda bekletme diskte takas dosyası veya bölümü ister; şu an yalnızca sıkıştırılmış bellek var.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Bunu kullanmak için Control Center'ı güncelleyin veya yeniden yükleyin.",
   "Enter your Linux password": "Linux parolanızı girin",
   "That password is not right. Try again.": "Bu parola doğru değil. Yeniden deneyin.",
-  "Stop asking for it": "Artık sorma"
+  "Stop asking for it": "Artık sorma",
+  "Beta, untested": "Beta, test edilmedi",
+  "For now only on SteamOS, the only system its author has tested it on.": "Şimdilik yalnızca SteamOS'ta; yazarının denediği tek sistem bu."
 }

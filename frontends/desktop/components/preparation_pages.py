@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtWidgets import QPushButton as IconButton
 
+from bc250cc.application.system import accessory_rows
 from bc250cc.infrastructure.bazzite_async_compute import BAZZITE_ASYNC_COMPUTE_ICD
 from bc250cc.infrastructure.radv_async_compute import RADV_ASYNC_LAUNCH_OPTION
 from bc250cc.infrastructure.system_setup import CU_UNLOCK_THERMAL_NOTE
@@ -1001,9 +1002,8 @@ class PreparationPagesMixin:
         """superkeka's bc250-sleep: the system's own Suspend starts to work."""
         self.real_sleep_card = PreparationInfoCard(
             "Sleep · bc250-sleep",
-            "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). "
-            "Experimental: its author has only tested it on SteamOS.",
-            scope_text="Experimental",
+            accessory_rows.REAL_SLEEP_DETAIL,
+            scope_text=accessory_rows.REAL_SLEEP_TAG,
             status_text="Checking",
         )
         self.real_sleep_card.hide()

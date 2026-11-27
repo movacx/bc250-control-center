@@ -6532,7 +6532,7 @@
   "Use hibernation": "최대 절전 사용",
   "Use S3 (memory)": "S3 사용(메모리)",
   "Install {program}?": "{program}을(를) 설치할까요?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "제작: superkeka. 시스템의 절전을 메모리(S3)나 디스크(최대 절전)로 작동하게 합니다. 실험적: 제작자는 SteamOS에서만 시험했습니다.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "제작자: superkeka. BC-250에서 Steam의 절전 모드와 시스템 일시 중단이 메모리(S3) 또는 디스크(최대 절전 모드)로 실제로 동작하고 보드가 다시 깨어나게 합니다. 베타, 검증 안 됨: 제작자는 SteamOS에서만 시험했습니다. 사용해 보고 문제가 있으면 설정 › 지원 › 문제 신고에서 알려 주세요.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "어떤 코어가 풀렸는지 알아야 하는데 표준만 알고 있어, 추가 코어가 켜져 있는 동안은 제공되지 않습니다.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "다른 절전 플러그인이나 ACPI 수정이 같은 파일을 사용합니다. 먼저 제거하세요.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "최대 절전에는 디스크의 스왑이 필요합니다. 지금은 압축 메모리만 있습니다.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "이 기능을 사용하려면 Control Center를 업데이트하거나 다시 설치하세요.",
   "Enter your Linux password": "Linux 비밀번호 입력",
   "That password is not right. Try again.": "비밀번호가 올바르지 않습니다. 다시 시도하세요.",
-  "Stop asking for it": "더 이상 묻지 않기"
+  "Stop asking for it": "더 이상 묻지 않기",
+  "Beta, untested": "베타, 검증 안 됨",
+  "For now only on SteamOS, the only system its author has tested it on.": "지금은 제작자가 시험한 유일한 시스템인 SteamOS에서만 사용할 수 있습니다."
 }

@@ -6532,7 +6532,7 @@
   "Use hibernation": "Використати гібернацію",
   "Use S3 (memory)": "Використати S3 (пам'ять)",
   "Install {program}?": "Встановити {program}?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Автор: superkeka. Вмикає власний сон системи: у пам'яті (S3) або на диску (гібернація). Експериментально: автор перевіряв лише в SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Автор: superkeka. Змушує режим сну в Steam і призупинення системи справді працювати на BC-250, у пам'яті (S3) або на диску (гібернація), і знову будити плату. Бета, не перевірено: автор пробував його лише на SteamOS. Якщо спробуєте і щось піде не так, повідомте нам у Налаштування › Підтримка › Повідомити про проблему.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Йому треба знати, які ядра розблоковано, а відомі лише стандартні, тому за ввімкнених додаткових ядер він недоступний.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Інший плагін сну або виправлення ACPI використовує ті самі файли. Спершу вилучіть його.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Для гібернації потрібен файл або розділ підкачки на диску; зараз є лише стиснена пам'ять.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Оновіть або перевстановіть Control Center, щоб користуватися цим.",
   "Enter your Linux password": "Введіть пароль Linux",
   "That password is not right. Try again.": "Неправильний пароль. Спробуйте ще раз.",
-  "Stop asking for it": "Більше не питати"
+  "Stop asking for it": "Більше не питати",
+  "Beta, untested": "Бета, не перевірено",
+  "For now only on SteamOS, the only system its author has tested it on.": "Поки що лише на SteamOS — єдиній системі, де автор його перевіряв."
 }

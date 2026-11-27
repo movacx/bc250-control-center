@@ -6532,7 +6532,7 @@
   "Use hibernation": "Използване на хибернация",
   "Use S3 (memory)": "Използване на S3 (памет)",
   "Install {program}?": "Да се инсталира ли {program}?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Автор: superkeka. Прави собственото приспиване на системата да работи, в паметта (S3) или на диска (хибернация). Експериментално: тествано от автора само на SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Автор: superkeka. Кара режима на заспиване в Steam и приспиването на системата наистина да работят на BC-250, в паметта (S3) или на диска (хибернация), и платката отново да се събуди. Бета, непроверено: авторът го е пробвал само на SteamOS. Ако го пробвате и нещо се обърка, кажете ни в Настройки › Поддръжка › Докладвайте проблем.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Трябва да знае кои ядра са отключени и познава само стандартните, затова не се предлага, докато допълнителните ядра работят.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Друга добавка за сън или ACPI поправката използва същите файлове. Първо я премахнете.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Хибернацията изисква файл или дял за swap на диска; сега има само компресирана памет.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Обновете или преинсталирайте Control Center, за да използвате това.",
   "Enter your Linux password": "Въведете паролата си за Linux",
   "That password is not right. Try again.": "Паролата не е вярна. Опитайте отново.",
-  "Stop asking for it": "Да не се иска повече"
+  "Stop asking for it": "Да не се иска повече",
+  "Beta, untested": "Бета, непроверено",
+  "For now only on SteamOS, the only system its author has tested it on.": "Засега само на SteamOS, единствената система, на която авторът го е тествал."
 }

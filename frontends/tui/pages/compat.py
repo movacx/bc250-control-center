@@ -47,8 +47,7 @@ ACCESSORIES = (
      "OpenLinkHub replaces iCUE on Linux for Corsair hubs, AIOs, fans and lighting, with its own control panel. The "
      "NexGen3D Steam Machine PRO case uses it for its Commander Duo."),
 )
-SLEEP_DETAIL = ("Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). "
-                "Experimental: its author has only tested it on SteamOS.")
+SLEEP_DETAIL = accessory_rows.REAL_SLEEP_DETAIL
 LOCK_DETAIL = ("pacman keeps a lock file while it changes packages. An update that was cut off (power loss, a closed "
                "terminal) leaves it behind, and every later install fails with \"unable to lock database\".")
 LOCK_QUESTION = ("No package manager is running, so the lock was left behind by an interrupted update. This removes it "
@@ -187,7 +186,7 @@ def real_sleep(service, info: dict) -> Choice | None:
     if state in ("installed", "broken"):
         actions.append(Action(tr("Remove"), manage("remove"), tr(accessory_rows.REAL_SLEEP_REMOVE), True))
     status, tone = words[state]
-    return component("Sleep · bc250-sleep", tr(status), tone, " ".join(filter(None, (tr(SLEEP_DETAIL), tr(note)))),
+    return component(f"Sleep · bc250-sleep · {tr(accessory_rows.REAL_SLEEP_TAG)}", tr(status), tone, " ".join(filter(None, (tr(SLEEP_DETAIL), tr(note)))),
                      actions, risk=tr(accessory_rows.REAL_SLEEP_INSTALL), undo=tr(accessory_rows.REAL_SLEEP_REMOVE),
                      blocked=tr(reason))
 

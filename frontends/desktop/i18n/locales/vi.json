@@ -6532,7 +6532,7 @@
   "Use hibernation": "Dùng ngủ đông",
   "Use S3 (memory)": "Dùng S3 (bộ nhớ)",
   "Install {program}?": "Cài đặt {program}?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Tác giả: superkeka. Giúp chế độ ngủ của hệ thống hoạt động, trong bộ nhớ (S3) hoặc trên đĩa. Thử nghiệm: tác giả chỉ thử trên SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Tác giả: superkeka. Giúp chế độ Ngủ của Steam và chế độ tạm ngưng của hệ thống thực sự hoạt động trên BC-250, trong bộ nhớ (S3) hoặc trên đĩa (ngủ đông), và đánh thức bo mạch trở lại. Beta, chưa kiểm thử: tác giả mới thử trên SteamOS. Nếu bạn thử và có lỗi, hãy báo cho chúng tôi tại Cài đặt › Hỗ trợ › Báo cáo sự cố.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Nó cần biết nhân nào đã mở và chỉ biết loại tiêu chuẩn, nên không có sẵn khi các nhân thêm đang bật.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Một plugin ngủ khác hoặc bản sửa ACPI dùng cùng tệp. Hãy gỡ nó trước.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Ngủ đông cần tệp hoặc phân vùng swap trên đĩa; hiện chỉ có bộ nhớ nén.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Hãy cập nhật hoặc cài lại Control Center để dùng tính năng này.",
   "Enter your Linux password": "Nhập mật khẩu Linux của bạn",
   "That password is not right. Try again.": "Mật khẩu không đúng. Hãy thử lại.",
-  "Stop asking for it": "Đừng hỏi lại"
+  "Stop asking for it": "Đừng hỏi lại",
+  "Beta, untested": "Beta, chưa kiểm thử",
+  "For now only on SteamOS, the only system its author has tested it on.": "Hiện chỉ dành cho SteamOS, hệ thống duy nhất tác giả đã thử nghiệm."
 }

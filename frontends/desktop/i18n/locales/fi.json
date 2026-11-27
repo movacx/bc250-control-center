@@ -6532,7 +6532,7 @@
   "Use hibernation": "Käytä horrostilaa",
   "Use S3 (memory)": "Käytä S3:a (muisti)",
   "Install {program}?": "Asennetaanko {program}?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Tekijä: superkeka. Saa järjestelmän oman valmiustilan toimimaan muistissa (S3) tai levyllä. Kokeellinen: tekijä on testannut vain SteamOS:llä.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Tekijä: superkeka. Saa Steamin lepotilan ja järjestelmän valmiustilan toimimaan oikeasti BC-250:ssä, muistissa (S3) tai levyllä (horrostila), ja herättää levyn taas. Beta, testaamaton: tekijä on kokeillut sitä vain SteamOS:ssä. Jos kokeilet sitä ja jokin menee vikaan, kerro siitä kohdassa Asetukset › Tuki › Ilmoita ongelmasta.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Sen on tiedettävä, mitkä ytimet on avattu, ja se tuntee vain tavalliset, joten sitä ei tarjota lisäytimien ollessa päällä.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Toinen lepotilalisäosa tai ACPI-korjaus käyttää samoja tiedostoja. Poista se ensin.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Horrostila vaatii swap-tiedoston tai -osion levyllä; nyt on vain pakattua muistia.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Päivitä tai asenna Control Center uudelleen käyttääksesi tätä.",
   "Enter your Linux password": "Anna Linux-salasanasi",
   "That password is not right. Try again.": "Salasana on väärin. Yritä uudelleen.",
-  "Stop asking for it": "Älä kysy enää"
+  "Stop asking for it": "Älä kysy enää",
+  "Beta, untested": "Beta, testaamaton",
+  "For now only on SteamOS, the only system its author has tested it on.": "Toistaiseksi vain SteamOS:ssä, ainoassa järjestelmässä, jossa tekijä on testannut sitä."
 }

@@ -6532,7 +6532,7 @@
   "Use hibernation": "Χρήση αδρανοποίησης",
   "Use S3 (memory)": "Χρήση S3 (μνήμη)",
   "Install {program}?": "Εγκατάσταση του {program};",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Δημιουργός: superkeka. Κάνει την αναστολή του συστήματος να λειτουργεί, στη μνήμη (S3) ή στον δίσκο. Πειραματικό: δοκιμασμένο από τον δημιουργό μόνο σε SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Δημιουργός: superkeka. Κάνει την αναστολή του Steam και την αναστολή του συστήματος να λειτουργούν πραγματικά στην BC-250, στη μνήμη (S3) ή στον δίσκο (αδρανοποίηση), και ξυπνά ξανά την πλακέτα. Beta, χωρίς δοκιμή: ο δημιουργός του το έχει δοκιμάσει μόνο στο SteamOS. Αν το δοκιμάσετε και κάτι αποτύχει, ενημερώστε μας στο Ρυθμίσεις › Υποστήριξη › Αναφορά προβλήματος.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Πρέπει να ξέρει ποιοι πυρήνες ξεκλειδώθηκαν και γνωρίζει μόνο τους συνηθισμένους, γι' αυτό δεν προσφέρεται όσο είναι ενεργοί οι επιπλέον.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Άλλο πρόσθετο αναστολής ή η διόρθωση ACPI χρησιμοποιεί τα ίδια αρχεία. Αφαιρέστε το πρώτα.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Η αδρανοποίηση χρειάζεται αρχείο ή διαμέρισμα swap στον δίσκο· τώρα υπάρχει μόνο συμπιεσμένη μνήμη.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Ενημερώστε ή επανεγκαταστήστε το Control Center για να το χρησιμοποιήσετε.",
   "Enter your Linux password": "Εισαγάγετε τον κωδικό Linux",
   "That password is not right. Try again.": "Ο κωδικός δεν είναι σωστός. Δοκιμάστε ξανά.",
-  "Stop asking for it": "Να μη ζητείται ξανά"
+  "Stop asking for it": "Να μη ζητείται ξανά",
+  "Beta, untested": "Beta, χωρίς δοκιμή",
+  "For now only on SteamOS, the only system its author has tested it on.": "Προς το παρόν μόνο στο SteamOS, το μόνο σύστημα όπου το δοκίμασε ο δημιουργός του."
 }

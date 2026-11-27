@@ -6532,7 +6532,7 @@
   "Use hibernation": "使用休眠",
   "Use S3 (memory)": "使用 S3（内存）",
   "Install {program}?": "安装 {program}？",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "作者：superkeka。让系统自带的睡眠可用，保存在内存（S3）或磁盘（休眠）。实验性：作者仅在 SteamOS 上测试过。",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "作者：superkeka。让 Steam 的睡眠和系统的挂起在 BC-250 上真正生效，可存入内存 (S3) 或磁盘（休眠），并能再次唤醒主板。测试版，未经验证：作者只在 SteamOS 上试过。如果你试用后出现问题，请在 设置 › 支持 › 报告问题 告诉我们。",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "它需要知道解锁了哪些核心，而只认识标准的，因此额外核心开启时不可用。",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "其他睡眠插件或 ACPI 修复使用相同的文件，请先移除。",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "休眠需要磁盘上的交换文件或分区；目前只有压缩内存。",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "请更新或重新安装 Control Center 以使用此功能。",
   "Enter your Linux password": "输入您的 Linux 密码",
   "That password is not right. Try again.": "密码不正确，请重试。",
-  "Stop asking for it": "不再询问"
+  "Stop asking for it": "不再询问",
+  "Beta, untested": "测试版，未经验证",
+  "For now only on SteamOS, the only system its author has tested it on.": "目前仅限 SteamOS，这是作者唯一测试过的系统。"
 }

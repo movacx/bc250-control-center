@@ -6532,7 +6532,7 @@
   "Use hibernation": "ใช้ไฮเบอร์เนต",
   "Use S3 (memory)": "ใช้ S3 (หน่วยความจำ)",
   "Install {program}?": "ติดตั้ง {program} หรือไม่",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "ผู้สร้าง: superkeka ทำให้การพักเครื่องของระบบใช้งานได้ ในหน่วยความจำ (S3) หรือบนดิสก์ ทดลอง: ผู้สร้างทดสอบบน SteamOS เท่านั้น",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "ผู้สร้าง: superkeka ทำให้โหมดพักเครื่องของ Steam และการพักระบบใช้งานได้จริงบน BC-250 ทั้งในหน่วยความจำ (S3) หรือบนดิสก์ (ไฮเบอร์เนต) และปลุกบอร์ดกลับมาได้ เบต้า ยังไม่ได้ทดสอบ: ผู้สร้างลองใช้บน SteamOS เท่านั้น หากคุณลองแล้วมีปัญหา โปรดแจ้งเราที่ การตั้งค่า › การสนับสนุน › รายงานปัญหา",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "ต้องรู้ว่าปลดล็อกคอร์ใด และรู้จักเฉพาะแบบมาตรฐาน จึงใช้ไม่ได้ขณะเปิดคอร์เพิ่ม",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "ปลั๊กอินพักเครื่องอื่นหรือการแก้ ACPI ใช้ไฟล์เดียวกัน ลบออกก่อน",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "ไฮเบอร์เนตต้องมีไฟล์หรือพาร์ติชัน swap บนดิสก์ ตอนนี้มีเพียงหน่วยความจำบีบอัด",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "อัปเดตหรือติดตั้ง Control Center ใหม่เพื่อใช้งานสิ่งนี้",
   "Enter your Linux password": "ป้อนรหัสผ่าน Linux ของคุณ",
   "That password is not right. Try again.": "รหัสผ่านไม่ถูกต้อง ลองอีกครั้ง",
-  "Stop asking for it": "ไม่ต้องถามอีก"
+  "Stop asking for it": "ไม่ต้องถามอีก",
+  "Beta, untested": "เบต้า ยังไม่ได้ทดสอบ",
+  "For now only on SteamOS, the only system its author has tested it on.": "ตอนนี้ใช้ได้เฉพาะบน SteamOS ซึ่งเป็นระบบเดียวที่ผู้สร้างทดสอบแล้ว"
 }

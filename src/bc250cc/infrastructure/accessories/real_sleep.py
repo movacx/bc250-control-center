@@ -21,6 +21,10 @@ REVIEWED_REVISION = "9f1b0d2d48b0498d4e3406b0ec409189f09ac78c"
 VERSION = "1.2.3"
 #: Arch itself only: its author has a route for it and does not say it was tried.
 FAMILIES = frozenset({"steamos", "bazzite", "cachyos", "arch"})
+#: Where it is offered: its author has tested it on SteamOS only. The others keep
+#: Remove, for an installation made before this.
+OFFERED = frozenset({"steamos"})
+REASON_STEAMOS = "For now only on SteamOS, the only system its author has tested it on."
 #: Why it is not offered, shown on its row (and translated there).
 REASON_CORES = (
     "It needs to know which cores were unlocked and only knows the standard ones, "
@@ -171,15 +175,16 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
     footprint = [(root / path.lstrip("/")).is_file() for path in (BOOT_UNIT, DROPIN)]
     state, reason = "not-installed", ""
     distro = re.search(r"^ID=[\"']?([\w.-]+)", _read(root / "etc/os-release"), re.M)
-    if (family not in FAMILIES or _read(root / "sys/class/dmi/id/board_name") != "AMD BC-250"
-            or family == "arch" and (not distro or distro[1] != "arch")):
-        state, reason = "unsupported", "Real sleep requires an AMD BC-250 running SteamOS, Bazzite, CachyOS or Arch."
-    elif any(footprint):
+    if _read(root / "sys/class/dmi/id/board_name") != "AMD BC-250":
+        state, reason = "unsupported", "Real sleep requires an AMD BC-250 running SteamOS."
+    elif any(footprint) and family in FAMILIES and not (family == "arch" and (not distro or distro[1] != "arch")):
         required = ("bc250-sleep", "bc250-update", "system.sh", "setvar.py", "src/bc250_pm.ko")
         if all(footprint) and all((directory / name).is_file() for name in required) and mode in {"s3", "hibernate"} and _read(directory / "VERSION") == VERSION:
             state = "installed"
         else:
             state, reason = "broken", "The real sleep installation is incomplete or has an unexpected version or mode."
+    elif family not in OFFERED:
+        reason = REASON_STEAMOS
     elif blocked:
         reason = REASON_CORES
     elif conflicts:
@@ -344,12 +349,14 @@ def _bios_command(action: str) -> str:
 
 def install_command(family: str, *, mode: str = "s3", core_mask: int | None = None) -> str:
     """Build an explicit install workflow; the caller supplies a known mask."""
+    if str(family or "").strip().lower() not in OFFERED:
+        raise RuntimeError(REASON_STEAMOS)
     commands = _header(f"Experimental real sleep {VERSION}") + [_board_check()] + _mode_check(mode)
     # Embed the read-only probe so a terminal launched later checks live files,
     # rather than trusting stale inventory from the UI.
     probe = "import json, re\nfrom pathlib import Path\n"
     probe += f"REASON_CORES={REASON_CORES!r}\nREASON_CONFLICT={REASON_CONFLICT!r}\nREASON_TOOLS={REASON_TOOLS!r}\n"
-    probe += f"VERSION={VERSION!r}\nFAMILIES={set(FAMILIES)!r}\nDIRECTORY={DIRECTORY!r}\nBOOT_UNIT={BOOT_UNIT!r}\nDROPIN={DROPIN!r}\n"
+    probe += f"VERSION={VERSION!r}\nFAMILIES={set(FAMILIES)!r}\nOFFERED={set(OFFERED)!r}\nREASON_STEAMOS={REASON_STEAMOS!r}\nDIRECTORY={DIRECTORY!r}\nBOOT_UNIT={BOOT_UNIT!r}\nDROPIN={DROPIN!r}\n"
     probe += "".join(f"{name}={globals()[name]!r}\n" for name in ("POWEROFF_DROPIN", "UNLOCK_UNIT", "UNLOCK_LINK", "UNLOCK_STATE"))
     probe += "\n".join(inspect.getsource(function) for function in (_read, _homes, build_ready, resume_ready, unlocked_from_mask, inventory))
     probe += f"\ninfo = inventory({family.strip().lower()!r}, core_mask={core_mask!r})\n"

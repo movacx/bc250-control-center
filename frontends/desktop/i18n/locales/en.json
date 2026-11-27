@@ -6532,7 +6532,7 @@
   "Use hibernation": "Use hibernation",
   "Use S3 (memory)": "Use S3 (memory)",
   "Install {program}?": "Install {program}?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Update or reinstall Control Center to use this.",
   "Enter your Linux password": "Enter your Linux password",
   "That password is not right. Try again.": "That password is not right. Try again.",
-  "Stop asking for it": "Stop asking for it"
+  "Stop asking for it": "Stop asking for it",
+  "Beta, untested": "Beta, untested",
+  "For now only on SteamOS, the only system its author has tested it on.": "For now only on SteamOS, the only system its author has tested it on."
 }

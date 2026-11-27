@@ -52,6 +52,12 @@ CONFIGURE = {
 }
 
 #: What installing it does to the board, said before anything runs.
+REAL_SLEEP_DETAIL = (
+    "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) "
+    "or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on "
+    "SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem."
+)
+REAL_SLEEP_TAG = "Beta, untested"
 REAL_SLEEP_INSTALL = (
     "It changes the boot and, on BIOS P3.00, one BIOS option, which is put back when you remove it. "
     "If the board does not wake up, unplug it for 30 seconds. Only a USB device in a blue port wakes it."

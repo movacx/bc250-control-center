@@ -35,17 +35,25 @@ def installed(root):
     write(root, f"{real_sleep.DIRECTORY}/mode", "s3\n")
 
 
-@pytest.mark.parametrize("family", ["steamos", "bazzite", "cachyos", " SteamOS "])
+@pytest.mark.parametrize("family", ["steamos", " SteamOS "])
 def test_supported_board_without_installation(board, family):
     assert real_sleep.inventory(family, root=board) == {
         "state": "not-installed", "reason": "", "version": "1.2.3", "mode": "",
         "s3_supported": True, "spare_cores_blocked": False, "conflicts": (), "needs_swap": True, "power_off": "default",
-        "hibernate_ready": family != "cachyos",
+        "hibernate_ready": True,
     }
 
 
+@pytest.mark.parametrize("family", ["bazzite", "cachyos", "arch", "fedora", "ubuntu", "debian"])
+def test_other_systems_see_it_disabled_until_tested(board, family):
+    """Its author has tried it on SteamOS only: elsewhere the row stays, Install does not."""
+    info = real_sleep.inventory(family, root=board)
+    assert info["state"] == "not-installed" and info["reason"] == real_sleep.REASON_STEAMOS
+    with pytest.raises(RuntimeError):
+        real_sleep.install_command(family)
+
+
 def test_unsupported_family_and_board(board):
-    assert real_sleep.inventory("fedora", root=board)["state"] == "unsupported"
     write(board, "sys/class/dmi/id/board_name", "Another board")
     info = real_sleep.inventory("steamos", root=board)
     assert info["state"] == "unsupported" and info["reason"]
@@ -174,11 +182,11 @@ def test_bios_record_and_restore_order_and_validation():
 
 
 def test_bios_and_mask_guards_and_explicit_subcommands():
-    script = real_sleep.install_command("cachyos", core_mask=0x77)
+    script = real_sleep.install_command("steamos", core_mask=0x77)
     assert script.index("S3 requires BIOS P3.00") < script.index("git -c")
     assert "core_mask=119" in script and 'info["spare_cores_blocked"]' in script
     assert 'info["conflicts"]' in script
-    assert "S3 requires BIOS P3.00" not in real_sleep.install_command("bazzite", mode="hibernate")
+    assert "S3 requires BIOS P3.00" not in real_sleep.install_command("steamos", mode="hibernate")
     assert "S3 requires BIOS P3.00" in real_sleep.set_mode_command("s3")
     assert f"sudo {real_sleep.DIRECTORY}/bc250-sleep mode hibernate" in real_sleep.set_mode_command("hibernate")
     assert real_sleep.status_command().endswith("/bc250-sleep status")
@@ -198,7 +206,9 @@ def test_invalid_inputs_are_refused():
 def test_scripts_parse_without_executing_workflows(tmp_path, family):
     scripts = [real_sleep.remove_command(family), real_sleep.status_command()]
     for mode in ("s3", "hibernate"):
-        scripts += [real_sleep.install_command(family, mode=mode), real_sleep.set_mode_command(mode)]
+        scripts += [real_sleep.set_mode_command(mode)]
+        if family in real_sleep.OFFERED:
+            scripts += [real_sleep.install_command(family, mode=mode)]
     for index, script in enumerate(scripts):
         path = tmp_path / f"{index}.sh"
         path.write_text(script)
@@ -340,23 +350,17 @@ def arch(root, *, build=True, distro="arch"):
             write(root, f"usr/bin/{program}")
 
 
-def test_arch_itself_is_offered_and_its_derivatives_are_not(board):
-    arch(board)
-    info = real_sleep.inventory("arch", root=board)
-    assert info["state"] == "not-installed" and not info["reason"]
-    write(board, "etc/os-release", "ID=endeavouros\n")
-    assert real_sleep.inventory("arch", root=board)["state"] == "unsupported"
+def test_an_earlier_install_on_another_system_can_still_be_removed(board):
+    installed(board)
+    write(board, f"{real_sleep.DIRECTORY}/mode", "s3")
+    assert real_sleep.inventory("bazzite", root=board)["state"] == "installed"
+    assert "bc250-sleep" in real_sleep.remove_command("bazzite")
 
 
-def test_arch_without_headers_is_refused_before_a_partial_update(board):
-    arch(board, build=False)
-    assert real_sleep.inventory("arch", root=board)["reason"] == real_sleep.REASON_TOOLS
-    script = real_sleep.install_command("arch")
+def test_the_install_preflight_keeps_the_build_check(board):
+    script = real_sleep.install_command("steamos")
     assert 'info["reason"] == REASON_TOOLS' in script and "def build_ready" in script
-    # A kernel built with clang needs clang, not gcc.
-    arch(board)
-    write(board, "proc/version", "Linux version (clang version 21)\n")
-    assert real_sleep.inventory("arch", root=board)["reason"] == real_sleep.REASON_TOOLS
+    assert "REASON_STEAMOS=" in script and "OFFERED=" in script
 
 
 @pytest.mark.parametrize("conf,extra,cmdline,ready", [

@@ -6532,7 +6532,7 @@
   "Use hibernation": "休止状態を使う",
   "Use S3 (memory)": "S3を使う（メモリ）",
   "Install {program}?": "{program} をインストールしますか？",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "作者: superkeka。システム標準のサスペンドをメモリ（S3）またはディスク（休止）で動かします。実験的: 作者はSteamOSでのみ確認しています。",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "作者: superkeka。BC-250 で Steam のスリープとシステムのサスペンドを実際に動作させ、メモリ (S3) またはディスク (ハイバネーション) に保存し、ボードを再び起こします。ベータ版・未検証: 作者は SteamOS でしか試していません。試してみて問題があれば、設定 › サポート › 問題を報告 からお知らせください。",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "どのコアがアンロックされたかを知る必要があり、標準のものしか分からないため、追加コアが有効な間は使えません。",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "別のスリープ用プラグインかACPI修正が同じファイルを使っています。先に削除してください。",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "休止にはディスク上のスワップが必要です。今は圧縮メモリしかありません。",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "これを使うには Control Center を更新または再インストールしてください。",
   "Enter your Linux password": "Linux のパスワードを入力",
   "That password is not right. Try again.": "パスワードが正しくありません。もう一度お試しください。",
-  "Stop asking for it": "今後は求めない"
+  "Stop asking for it": "今後は求めない",
+  "Beta, untested": "ベータ版・未検証",
+  "For now only on SteamOS, the only system its author has tested it on.": "現在は SteamOS のみです。作者が試したのはこのシステムだけです。"
 }

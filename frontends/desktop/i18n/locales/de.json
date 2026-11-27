@@ -6532,7 +6532,7 @@
   "Use hibernation": "Ruhezustand verwenden",
   "Use S3 (memory)": "S3 verwenden (Speicher)",
   "Install {program}?": "{program} installieren?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Autor: superkeka. Damit funktioniert das Standby des Systems, im Speicher (S3) oder auf der Platte (Ruhezustand). Experimentell: vom Autor nur unter SteamOS getestet.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Autor: superkeka. Lässt den Ruhemodus von Steam und das Suspend des Systems auf der BC-250 wirklich funktionieren, im Arbeitsspeicher (S3) oder auf der Festplatte (Ruhezustand), und weckt die Platine wieder auf. Beta, ungetestet: der Autor hat es nur unter SteamOS ausprobiert. Wenn du es testest und etwas schiefgeht, sag uns Bescheid unter Einstellungen › Support › Problem melden.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Es muss wissen, welche Kerne freigeschaltet sind, und kennt nur die üblichen; solange die Zusatzkerne laufen, wird es nicht angeboten.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Ein anderes Schlaf-Plugin oder die ACPI-Korrektur nutzt dieselben Dateien. Zuerst entfernen.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Der Ruhezustand braucht eine Swap-Datei oder -Partition; derzeit gibt es nur komprimierten Speicher.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Aktualisieren oder installieren Sie Control Center neu, um dies zu nutzen.",
   "Enter your Linux password": "Linux-Passwort eingeben",
   "That password is not right. Try again.": "Dieses Passwort ist falsch. Versuchen Sie es erneut.",
-  "Stop asking for it": "Nicht mehr danach fragen"
+  "Stop asking for it": "Nicht mehr danach fragen",
+  "Beta, untested": "Beta, ungetestet",
+  "For now only on SteamOS, the only system its author has tested it on.": "Vorerst nur unter SteamOS, dem einzigen System, auf dem der Autor es getestet hat."
 }

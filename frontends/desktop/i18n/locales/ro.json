@@ -6532,7 +6532,7 @@
   "Use hibernation": "Folosește hibernarea",
   "Use S3 (memory)": "Folosește S3 (memorie)",
   "Install {program}?": "Instalezi {program}?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Autor: superkeka. Face să meargă suspendarea sistemului, în memorie (S3) sau pe disc (hibernare). Experimental: autorul a testat doar pe SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Autor: superkeka. Face ca modul Repaus din Steam și suspendarea sistemului să funcționeze cu adevărat pe BC-250, în memorie (S3) sau pe disc (hibernare), și trezește apoi placa. Beta, netestat: autorul l-a încercat doar pe SteamOS. Dacă îl încerci și ceva nu merge, spune-ne în Setări › Asistență › Raportează o problemă.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Trebuie să știe ce nuclee au fost deblocate și le știe doar pe cele standard, deci nu e oferit cu nucleele suplimentare pornite.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Alt plugin de suspendare sau corecția ACPI folosește aceleași fișiere. Elimină-l întâi.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Hibernarea cere un fișier sau o partiție swap pe disc; acum există doar memorie comprimată.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Actualizează sau reinstalează Control Center pentru a folosi această funcție.",
   "Enter your Linux password": "Introdu parola Linux",
   "That password is not right. Try again.": "Parola nu este corectă. Încearcă din nou.",
-  "Stop asking for it": "Nu o mai cere"
+  "Stop asking for it": "Nu o mai cere",
+  "Beta, untested": "Beta, netestat",
+  "For now only on SteamOS, the only system its author has tested it on.": "Deocamdată doar pe SteamOS, singurul sistem pe care autorul l-a testat."
 }

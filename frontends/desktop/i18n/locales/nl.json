@@ -6532,7 +6532,7 @@
   "Use hibernation": "Slaapstand op schijf gebruiken",
   "Use S3 (memory)": "S3 gebruiken (geheugen)",
   "Install {program}?": "{program} installeren?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Auteur: superkeka. Laat de slaapstand van het systeem werken, in het geheugen (S3) of op schijf. Experimenteel: de auteur testte het alleen op SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Auteur: superkeka. Laat de slaapstand van Steam en de systeemsluimerstand echt werken op de BC-250, in het geheugen (S3) of op schijf (hibernatie), en laat het bord weer ontwaken. Bèta, niet getest: de auteur heeft het alleen op SteamOS geprobeerd. Probeer je het en gaat er iets mis, laat het ons weten via Instellingen › Ondersteuning › Een probleem melden.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Het moet weten welke kernen zijn ontgrendeld en kent alleen de gewone, dus het is er niet zolang de extra kernen aan staan.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Een andere slaapplugin of de ACPI-fix gebruikt dezelfde bestanden. Verwijder die eerst.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Voor hibernatie is een swapbestand of -partitie op schijf nodig; er is nu alleen gecomprimeerd geheugen.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Werk Control Center bij of installeer het opnieuw om dit te gebruiken.",
   "Enter your Linux password": "Voer uw Linux-wachtwoord in",
   "That password is not right. Try again.": "Dat wachtwoord klopt niet. Probeer het opnieuw.",
-  "Stop asking for it": "Niet meer vragen"
+  "Stop asking for it": "Niet meer vragen",
+  "Beta, untested": "Bèta, niet getest",
+  "For now only on SteamOS, the only system its author has tested it on.": "Voorlopig alleen op SteamOS, het enige systeem waarop de auteur het heeft getest."
 }

@@ -6532,7 +6532,7 @@
   "Use hibernation": "Använd viloläge på disk",
   "Use S3 (memory)": "Använd S3 (minne)",
   "Install {program}?": "Installera {program}?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Upphovsman: superkeka. Får systemets eget vänteläge att fungera, i minnet (S3) eller på disk. Experimentellt: bara testat på SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Upphovsperson: superkeka. Får Steams viloläge och systemets strömsparläge att fungera på riktigt på BC-250, i minnet (S3) eller på disk (viloläge till disk), och väcker kortet igen. Beta, otestad: upphovspersonen har bara provat den på SteamOS. Om du provar den och något går fel, säg till i Inställningar › Support › Rapportera ett problem.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Det måste veta vilka kärnor som låsts upp och känner bara de vanliga, så det erbjuds inte med extrakärnorna på.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Ett annat vilotillägg eller ACPI-fixen använder samma filer. Ta bort det först.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Viloläge på disk kräver en växlingsfil eller -partition; nu finns bara komprimerat minne.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Uppdatera eller installera om Control Center för att använda detta.",
   "Enter your Linux password": "Ange ditt Linux-lösenord",
   "That password is not right. Try again.": "Lösenordet är fel. Försök igen.",
-  "Stop asking for it": "Sluta fråga efter det"
+  "Stop asking for it": "Sluta fråga efter det",
+  "Beta, untested": "Beta, otestad",
+  "For now only on SteamOS, the only system its author has tested it on.": "Tills vidare bara på SteamOS, det enda system där upphovspersonen har testat den."
 }

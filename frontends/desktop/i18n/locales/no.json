@@ -6532,7 +6532,7 @@
   "Use hibernation": "Bruk dvalemodus",
   "Use S3 (memory)": "Bruk S3 (minne)",
   "Install {program}?": "Installere {program}?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Forfatter: superkeka. Får systemets egen hvilemodus til å virke, i minnet (S3) eller på disk. Eksperimentell: bare testet av forfatteren på SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Forfatter: superkeka. Får hvilemodusen i Steam og systemets hvilemodus til å virke skikkelig på BC-250, i minnet (S3) eller på disk (dvalemodus), og vekker kortet igjen. Beta, ikke testet: forfatteren har bare prøvd det på SteamOS. Hvis du prøver det og noe feiler, si fra i Innstillinger › Støtte › Rapporter et problem.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Den må vite hvilke kjerner som er låst opp og kjenner bare de vanlige, så den tilbys ikke mens ekstrakjernene er på.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Et annet hvileprogramtillegg eller ACPI-rettelsen bruker de samme filene. Fjern det først.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Dvalemodus trenger en swapfil eller -partisjon på disken; nå finnes bare komprimert minne.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Oppdater eller installer Control Center på nytt for å bruke dette.",
   "Enter your Linux password": "Skriv inn Linux-passordet ditt",
   "That password is not right. Try again.": "Passordet er feil. Prøv igjen.",
-  "Stop asking for it": "Slutt å spørre om det"
+  "Stop asking for it": "Slutt å spørre om det",
+  "Beta, untested": "Beta, ikke testet",
+  "For now only on SteamOS, the only system its author has tested it on.": "Foreløpig bare på SteamOS, det eneste systemet forfatteren har testet det på."
 }

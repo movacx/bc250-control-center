@@ -6532,7 +6532,7 @@
   "Use hibernation": "Guna hibernasi",
   "Use S3 (memory)": "Guna S3 (memori)",
   "Install {program}?": "Pasang {program} sekarang?",
-  "Author: superkeka. Makes the system's own Suspend work, in memory (S3) or on disk (hibernation). Experimental: its author has only tested it on SteamOS.": "Pengarang: superkeka. Menjadikan Suspend sistem berfungsi, dalam memori (S3) atau cakera. Eksperimen: hanya diuji pengarangnya di SteamOS.",
+  "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem.": "Pengarang: superkeka. Menjadikan mod Tidur Steam dan penggantungan sistem benar-benar berfungsi pada BC-250, dalam memori (S3) atau pada cakera (hibernasi), dan membangunkan papan semula. Beta, belum diuji: pengarangnya hanya mencubanya pada SteamOS. Jika anda mencubanya dan ada yang gagal, beritahu kami di Tetapan › Sokongan › Laporkan masalah.",
   "It needs to know which cores were unlocked and only knows the standard ones, so it is not offered while the extra cores are on.": "Ia perlu tahu teras mana dibuka dan hanya mengenali yang biasa, jadi tidak ditawarkan semasa teras tambahan hidup.",
   "Another sleep plugin or the ACPI fix uses the same files. Remove it first to use this one.": "Pemalam tidur lain atau pembetulan ACPI menggunakan fail yang sama. Buang dahulu.",
   "Hibernation needs a swap file or partition on the disk; there is only compressed memory now.": "Hibernasi memerlukan fail atau partisi swap pada cakera; kini hanya ada memori termampat.",
@@ -6711,5 +6711,7 @@
   "Update or reinstall Control Center to use this.": "Kemas kini atau pasang semula Control Center untuk menggunakan ini.",
   "Enter your Linux password": "Masukkan kata laluan Linux anda",
   "That password is not right. Try again.": "Kata laluan tidak betul. Cuba lagi.",
-  "Stop asking for it": "Berhenti meminta"
+  "Stop asking for it": "Berhenti meminta",
+  "Beta, untested": "Beta, belum diuji",
+  "For now only on SteamOS, the only system its author has tested it on.": "Buat masa ini hanya pada SteamOS, satu-satunya sistem yang telah diuji oleh pengarangnya."
 }
