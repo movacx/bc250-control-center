@@ -273,3 +273,34 @@ def test_the_kernel_driver_wins_over_the_daemons_republished_copy(tmp_path):
     result = leer_telemetria_vrm(snapshot, hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
     kernel = leer_telemetria_vrm(tmp_path / "none.json", hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
     assert result == kernel and result["vrm_cpu_temperature_c"] != 99.0
+
+
+def test_a_driver_that_lost_its_currents_is_not_replaced_by_the_daemons_zeros(tmp_path):
+    import json
+    import time
+
+    from bc250cc.infrastructure.vrm_telemetry_reader import leer_telemetria_vrm
+
+    _driver(tmp_path / "hwmon", attributes={"curr1_input": None, "curr2_input": None,
+                                             "power1_input": None, "power2_input": None})
+    snapshot = tmp_path / "apu_telemetry.json"
+    rail = {"valid": True, "vin": 12.0, "vout": 0.9, "iout": 0.0, "pout": 0.0, "temp": 50.0}
+    snapshot.write_text(json.dumps({"timestamp": time.time(), "sources": {"vrm": "hwmon"}, "hardware": {
+        "cpu": rail, "gpu": rail, "total_power": 0.0, "total_power_valid": True}}))
+    result = leer_telemetria_vrm(snapshot, hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
+    assert result["vrm_total_power_w"] is None and result["vrm_cpu_current_a"] is None
+
+
+def test_a_hwmon_copy_without_the_driver_is_not_shown(tmp_path):
+    import json
+    import time
+
+    from bc250cc.infrastructure.vrm_telemetry_reader import leer_telemetria_vrm
+
+    (tmp_path / "hwmon").mkdir()
+    snapshot = tmp_path / "apu_telemetry.json"
+    rail = {"valid": True, "vin": 12.0, "vout": 0.9, "iout": 3.0, "pout": 2.7, "temp": 50.0}
+    snapshot.write_text(json.dumps({"timestamp": time.time(), "sources": {"vrm": "hwmon"}, "hardware": {
+        "cpu": rail, "gpu": rail, "total_power": 5.4, "total_power_valid": True}}))
+    result = leer_telemetria_vrm(snapshot, hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
+    assert result["vrm_available"] is False

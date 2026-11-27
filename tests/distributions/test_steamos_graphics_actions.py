@@ -224,7 +224,7 @@ def test_toolkit_setup_runs_inside_the_writable_root_guard_with_a_pacman_db_prob
     command = runtime._install_inside_writable_root("/opt/bc250.sh")
     assert "with-steamos-writable-root.sh" in command
     probe = command.index("/usr/lib/holo/pacmandb")
-    setup = command.index("/opt/bc250.sh setup")
+    setup = command.index("/opt/bc250.sh\" setup")
     assert probe < setup
     # The probe's error carries the OS wording IMMUTABLE-002 requires.
     assert "pacman database is still read-only: Read-only file system" in command
@@ -297,7 +297,7 @@ def test_setup_repairs_only_the_reported_pgp_archives_once(tmp_path, retry_statu
     files = [f"{cache}/{name}" for name in names]
     script = tmp_path / "setup.sh"
     script.write_text(
-        'read -r unexpected && exit 95\n'
+        'read -r answer; echo "answer=$answer" >> answers\n'
         'echo setup >> calls\n'
         f'if [[ $(wc -l < calls) -gt 1 ]]; then exit {retry_status}; fi\n'
         + "".join(f"echo ':: File {path} is corrupted (invalid or corrupted package (PGP signature)).'\n"
@@ -308,10 +308,12 @@ def test_setup_repairs_only_the_reported_pgp_archives_once(tmp_path, retry_statu
     )
     # Record privileged operations without executing any of them.
     command = 'sudo() { echo "$*" >> privileged; }; ' + _setup_with_keyring_repair(str(script))
-    result = subprocess.run(["bash", "-c", command], cwd=tmp_path, input="unexpected\n", text=True,
+    # The setup keeps its terminal: a question it asks still gets the answer.
+    result = subprocess.run(["bash", "-c", command], cwd=tmp_path, input="y\n", text=True,
                             capture_output=True, timeout=10)
     assert result.returncode == retry_status, result.stderr
     assert (tmp_path / "calls").read_text().splitlines() == ["setup", "setup"]
     assert (tmp_path / "privileged").read_text().splitlines() == [
-        "pacman-key --init", "pacman-key --populate archlinux holo", "rm -f -- " + " ".join(files),
+        "pacman-key --init", "pacman-key --populate archlinux holo", "rm -f -- " + " ".join(sorted(files)),
     ]
+    assert (tmp_path / "answers").read_text().splitlines()[0] == "answer=y"

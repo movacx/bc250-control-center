@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# Sube a la versión «web-builds» la web que anota frontends/web/web-build.json.
-# Sin ella, quien clone el repositorio en esa versión no puede instalar la web.
-# Uso: scripts/release/publish-web.sh   (necesita gh con sesión iniciada)
+# Sube a la versión «web-builds» la web que anota frontends/web/web-build.json en un tag (HEAD si no se da).
+# Sin ella, quien clone el repositorio en ese tag no puede instalar la web.
+# Uso: scripts/release/publish-web.sh [tag]   (necesita gh con sesión iniciada)
+# Lee la anotación guardada en git, no la copia de trabajo: volver a empaquetar
+# la reescribe y publicaría otro archivo sin arreglar el tag.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.."
-url="$(python3 -c 'import json; print(json.load(open("frontends/web/web-build.json"))["url"])')"
-sha="$(python3 -c 'import json; print(json.load(open("frontends/web/web-build.json"))["sha256"])')"
+ref="${1:-HEAD}"
+pin="$(git show "$ref:frontends/web/web-build.json")"
+url="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["url"])' "$pin")"
+sha="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["sha256"])' "$pin")"
 name="${url##*/}"
 file="dist/$name"
-[ -f "$file" ] || { echo "Falta $file: compila con scripts/development/build-web.sh y empaqueta con scripts/development/empaquetar_web.py" >&2; exit 1; }
-[ "$(sha256sum "$file" | cut -d' ' -f1)" = "$sha" ] || { echo "$file no coincide con la huella anotada en web-build.json." >&2; exit 1; }
+[ -f "$file" ] || { echo "Falta $file, el archivo que $ref anota. Solo lo tiene la copia donde se empaquetó." >&2; exit 1; }
+[ "$(sha256sum "$file" | cut -d' ' -f1)" = "$sha" ] || { echo "$file no coincide con la huella que $ref anota." >&2; exit 1; }
 if gh release view web-builds --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "$name"; then
   echo "Ya está publicada: $name"
   exit 0

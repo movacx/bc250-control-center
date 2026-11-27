@@ -7,12 +7,14 @@ dirección local, solo lo que falte. Al final muestra la dirección, la clave y 
 from __future__ import annotations
 
 import os
+import re
+import shutil
 import sys
 
 from bc250cc.application.system import web_access, web_pairing, web_setup
 from bc250cc.application.system.workflow_console import TERMINAL_AUTH_ENV
 from bc250cc.shared.errors import BoundaryError
-from frontends.desktop.i18n import normalize_language, set_language, tr
+from frontends.desktop.i18n import normalize_language, set_language, tr, tr_format
 from frontends.tui.runtime import describe_error
 
 
@@ -57,7 +59,17 @@ def mostrar_acceso(estado: dict) -> None:
         ficha = web_pairing.issue()
         enlace = web_access.pairing_link(direcciones[0], ficha)
         print()
-        print(dibujar_qr(web_access.pairing_matrix(enlace)))
+        dibujo = dibujar_qr(web_access.pairing_matrix(enlace))
+        renglones = dibujo.split("\n")
+        ancho = max(len(re.sub(r"\x1b\[[0-9;]*m", "", renglon)) for renglon in renglones)
+        terminal = shutil.get_terminal_size((80, 24))
+        if ancho > terminal.columns or len(renglones) + 2 > terminal.lines:
+            # Partido en renglones ya no se puede escanear.
+            print(tr_format("The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. "
+                            "Enlarge it, or use the address and key above.", width=ancho, height=len(renglones) + 2,
+                            columns=terminal.columns, lines=terminal.lines))
+            return
+        print(dibujo)
         print(tr("Scan to pair. The code works once and renews by itself."))
 
 

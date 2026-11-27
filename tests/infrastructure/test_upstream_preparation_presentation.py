@@ -330,7 +330,7 @@ def test_bazzite_async_compute_card_exposes_reviewed_release_action():
     }
     sidebar.set_state(state)
 
-    assert sidebar.gfx_card.scope.text() == "Bazzite 44 · Reviewed v0.2.4 release"
+    assert sidebar.gfx_card.scope.text() == "Bazzite 44/45 · Reviewed v0.3.1 release"
     assert sidebar.gfx_card.status.text() == "Bazzite release available"
     assert sidebar.gfx_primary_button.isEnabled()
     assert sidebar.gfx_primary_button.request_payload["action"] == "gfx1013_bazzite_install"

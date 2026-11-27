@@ -2822,7 +2822,7 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             summary=(
                 (tr("System"), "Bazzite 44"),
                 (tr("Running kernel"), str(state.get("kernel") or tr("Unknown"))),
-                (tr("Source"), "tri3gubki-ops/bc250-async-compute-bazzite v0.2.4"),
+                (tr("Source"), "tri3gubki-ops/bc250-async-compute-bazzite v0.3.1"),
                 (tr("System Mesa"), tr("Not modified")),
                 # Per game: a game uses it once its launch option sets
                 # VK_DRIVER_FILES; no log-out is involved (R-c8e76285).

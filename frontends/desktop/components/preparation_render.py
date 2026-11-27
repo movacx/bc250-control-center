@@ -301,7 +301,7 @@ class PreparationRenderMixin:
         )
         card.update_action(
             buttons["install"], text="Install", payload={"accessory": "real_sleep", "op": "install"},
-            visible=state != "installed", enabled=not reason, tooltip=reason,
+            visible=state != "installed" and info.get("installable", True), enabled=not reason, tooltip=reason,
         )
         card.update_action(
             buttons["configure"], text="Use S3 (memory)" if hibernate else "Use hibernation",
@@ -1656,7 +1656,7 @@ class PreparationRenderMixin:
                 if masta_supported
                 else "Arch family · Manual only"
             ),
-            "bazzite-release-managed": "Bazzite 44 · Reviewed v0.2.4 release",
+            "bazzite-release-managed": "Bazzite 44/45 · Reviewed v0.3.1 release",
             "bazzite-release-kernel-unsupported": "Bazzite 44 · Compatible kernel required",
             "bazzite-release-version-unsupported": "Bazzite · Version not supported",
         }.get(reason_key, "Ubuntu / Debian / other · Manual only")

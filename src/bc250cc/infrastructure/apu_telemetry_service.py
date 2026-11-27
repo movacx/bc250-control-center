@@ -64,6 +64,9 @@ STEAMOS_BUILD_IMAGE = (
 )
 SNAPSHOT_PATH = Path("/run/apu_telemetry.json")
 MARKER = "# Managed by BC250 Control Center: apu-telemetry"
+#: The second line of a managed unit: which reviewed revision it runs. Units
+#: from before it have none and are offered as an update.
+REVISION_PREFIX = "# BC250-Telemetry revision: "
 ACTIONS = frozenset({"install", "uninstall", "status"})
 
 #: Families that keep their own route: there is no systemd unit to install.
@@ -136,6 +139,8 @@ def apu_telemetry_state(
         state = "external"
     elif not binary.is_file():
         state = "invalid"
+    elif f"{REVISION_PREFIX}{APU_TELEMETRY_REVIEWED_COMMIT}" not in unit_text:
+        state = "outdated"
     elif snapshot.exists():
         state = "publishing"
     else:
@@ -163,6 +168,8 @@ def accessory_state(*, family: str, distro_id: str = "", immutable: bool = False
         state = "managed-elsewhere"
     elif raw == "publishing":
         state = "active"
+    elif raw == "outdated":
+        state = "update-available"
     elif raw in {"installed", "invalid"}:
         state = "installed"
     elif info["supported"]:
@@ -222,6 +229,17 @@ def _pull_build_image() -> tuple[str, ...]:
     )
 
 
+def _exec_start(binary: Path) -> str:
+    """The unit's ExecStart: the VRM source chosen when the service starts."""
+    daemon = shlex.quote(str(binary))
+    script = (
+        "if [ -d /sys/module/bc250_vrm ] && "
+        '! grep -Eqs "^[[:space:]]*vrm_source[[:space:]]*=" /etc/bc250-telemetry.conf; '
+        f"then exec {daemon} --vrm-source hwmon; else exec {daemon}; fi"
+    )
+    return "ExecStart=/bin/sh -c " + shlex.quote(script)
+
+
 def _install(checkout: Path, family: str = "") -> str:
     steamos = _is_steamos(family)
     binary_path = binary_path_for(family)
@@ -270,14 +288,17 @@ def _install(checkout: Path, family: str = "") -> str:
         *build_steps,
         'kill "$bc250_heartbeat" 2>/dev/null || true',
         'test -x "$bc250_stage/apu_telemetry" || { echo "ERROR: the built daemon is missing."; exit 30; }',
-        # With the kernel's bc250_vrm the daemon reads only its hwmon device and
-        # never opens the bus, even while the driver is still binding.
-        'bc250_vrm_args=""; modinfo bc250_vrm >/dev/null 2>&1 && bc250_vrm_args=" --vrm-source hwmon"',
-        # Our marker first, then upstream's unit with its binary path filled in.
+        # Decided at every start, not at install: with bc250_vrm loaded the
+        # daemon reads only its hwmon device and never opens the bus, even while
+        # the driver is still binding; a vrm_source the owner set in
+        # /etc/bc250-telemetry.conf wins, since the command line would override it.
+        f"printf '%s\\n' {shlex.quote(_exec_start(binary_path))} > \"$bc250_stage/exec-start\"",
+        # Our marker and revision first, then upstream's unit with our ExecStart.
         # systemd makes /run/bc250 for it, root's and empty on every start: the
         # daemon writes there as root and follows what it finds.
-        f'{{ printf \'%s\\n\' {marker}; sed -e "s|TELEMETRY_BIN_PATH|{binary_path}$bc250_vrm_args|g" '
-        f'-e "/^\\[Service\\]/a RuntimeDirectory=bc250\\nRuntimeDirectoryMode=0755" {quoted_checkout}/apu-telemetry.service; }} '
+        f'{{ printf \'%s\\n\' {marker} {shlex.quote(REVISION_PREFIX + APU_TELEMETRY_REVIEWED_COMMIT)}; '
+        f'sed -e "/^\\[Service\\]/a RuntimeDirectory=bc250\\nRuntimeDirectoryMode=0755" '
+        f'-e "/^ExecStart=TELEMETRY_BIN_PATH$/{{r $bc250_stage/exec-start" -e "d;}}" {quoted_checkout}/apu-telemetry.service; }} '
         '> "$bc250_stage/apu-telemetry.service"',
         'grep -qx "RuntimeDirectory=bc250" "$bc250_stage/apu-telemetry.service" || '
         "{ echo 'ERROR: the service unit could not be prepared.'; exit 30; }",

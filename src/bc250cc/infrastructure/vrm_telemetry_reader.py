@@ -253,11 +253,18 @@ def leer_telemetria_vrm(
     result = _empty_result()
     payload = _fresh_snapshot(path, max_age)
     hardware = payload.get("hardware") if isinstance(payload, dict) else None
-    # The kernel driver first: BC250-Telemetry 0.4 only republishes it then,
-    # keeping a channel up to 3 s and calling a missing current 0 A.
+    # The kernel driver whenever it has a device: BC250-Telemetry 0.4 only
+    # republishes it then, keeping a channel up to 3 s and calling a lost
+    # current 0 A, so its copy is never a second opinion. A snapshot that says
+    # it came from hwmon is that copy too. Rails the driver cannot read show
+    # as unavailable, not as the daemon's zeros.
     kernel = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock)
-    if _has_valid_rail(kernel) or not _has_valid_rail(hardware):
-        hardware = kernel or hardware
+    sources = payload.get("sources") if isinstance(payload, dict) else None
+    republished = isinstance(sources, dict) and sources.get("vrm") == "hwmon"
+    if kernel is not None or republished:
+        hardware = kernel
+    elif not _has_valid_rail(hardware):
+        hardware = None
     if not isinstance(hardware, dict):
         return result
 

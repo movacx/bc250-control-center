@@ -512,8 +512,8 @@ def settings_stylesheet() -> str:
 #: The BC-250 kernel reads the regulator itself; a service installed earlier
 #: can no longer open the bus.
 VRM_SERVICE_REDUNDANT = (
-    "This kernel reads the regulator itself (bc250_vrm), so the BC250-Telemetry service "
-    "is not needed and cannot open the bus. Remove it here."
+    "With bc250_vrm loaded, BC250-Telemetry reads that driver and leaves the bus alone. "
+    "It is still useful for the /run/bc250 files CoolerControl and MangoHud read."
 )
 
 class SettingsNavButton(_PlainButton):
@@ -765,10 +765,10 @@ def confirm_apu_telemetry(action: str, parent: QWidget | None) -> bool:
     if action == "install":
         confirmation = ConfirmDialog(
             "Install the BC250-Telemetry service?",
-            "Control Center builds the daemon from the reviewed upstream source and "
-            "installs it as a root service that reads the voltage regulators over "
-            "I2C. Without the physical I2C modification it finds nothing and only "
-            "keeps retrying. Building needs your password and an internet connection.",
+            "Control Center builds the daemon from the reviewed upstream source and installs it as a root service "
+            "that reads the voltage regulators: through the bc250_vrm driver when it is loaded, otherwise over the "
+            "I2C wires. Without either it finds nothing and only keeps retrying. Building needs your password and "
+            "an internet connection.",
             summary=(
                 ("Source", "github.com/onlinermm/BC250-Telemetry"),
                 ("Installs", "apu-telemetry.service"),
@@ -2863,9 +2863,7 @@ class SettingsPage(QWidget):
             button.setText(tr("Remove service"))
             button.setEnabled(True)
             if kernel_vrm_driver_present():
-                # Installed before booting the BC-250 kernel: harmless (the
-                # driver refuses it the bus, so nothing is read twice) but
-                # useless, and it retries forever.
+                # Since 0.4 it reads the driver beside it and keeps the bus free.
                 button.setToolTip(tr(VRM_SERVICE_REDUNDANT))
         else:
             button.setText(tr("Install service"))

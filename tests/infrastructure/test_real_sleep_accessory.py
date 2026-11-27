@@ -40,8 +40,26 @@ def test_supported_board_without_installation(board, family):
     assert real_sleep.inventory(family, root=board) == {
         "state": "not-installed", "reason": "", "version": "1.2.3", "mode": "",
         "s3_supported": True, "spare_cores_blocked": False, "conflicts": (), "needs_swap": True, "power_off": "default",
-        "hibernate_ready": True,
+        "hibernate_ready": True, "installable": True,
     }
+
+
+def test_a_broken_older_install_elsewhere_offers_only_remove(board):
+    from frontends.tui.pages import compat
+
+    installed(board)
+    (board / real_sleep.DIRECTORY.lstrip("/") / "system.sh").unlink()
+    info = real_sleep.inventory("bazzite", root=board)
+    assert info["state"] == "broken" and info["installable"] is False
+    seen = {}
+    monkeypatch_component = lambda *args, **kwargs: seen.setdefault("actions", args[4])  # noqa: E731
+    original, compat.component = compat.component, monkeypatch_component
+    try:
+        compat.real_sleep(object(), info)
+    finally:
+        compat.component = original
+    labels = [action.label for action in seen["actions"]]
+    assert labels == ["Remove"]
 
 
 @pytest.mark.parametrize("family", ["bazzite", "cachyos", "arch", "fedora", "ubuntu", "debian"])

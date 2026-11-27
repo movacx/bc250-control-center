@@ -423,3 +423,17 @@ def test_the_linux_console_gets_a_qr_of_coloured_spaces(monkeypatch):
     monkeypatch.setenv('TERM', 'linux')
     drawn = dibujar_qr(matrix)
     assert '▀' not in drawn and '▄' not in drawn and '\x1b[40m' in drawn
+
+
+def test_web_setup_says_how_big_the_terminal_must_be_instead_of_breaking_the_qr(monkeypatch, capsys):
+    import os
+
+    from frontends.web import comenzar
+
+    monkeypatch.setenv("TERM", "linux")
+    monkeypatch.setattr(comenzar.sys.stdout, "isatty", lambda: True)
+    monkeypatch.setattr(comenzar.shutil, "get_terminal_size", lambda fallback=None: os.terminal_size((80, 25)))
+    monkeypatch.setattr(comenzar.web_pairing, "issue", lambda: "abcdefghijklmnopqrstuvwx")
+    comenzar.mostrar_acceso({"urls": ["https://192.168.1.42:8443"], "key": "AB12-CD34"})
+    out = capsys.readouterr().out
+    assert "AB12-CD34" in out and "80x25" in out and "\x1b[40m" not in out

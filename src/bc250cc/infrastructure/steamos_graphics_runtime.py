@@ -423,18 +423,25 @@ _PACMAN_DB = "/usr/lib/holo/pacmandb"
 
 
 def _setup_with_keyring_repair(qscript: str) -> str:
-    # The reviewed setup owns the pacman invocation. Keep its first attempt
-    # visible and accept only pacman's own PGP verdict for a direct cache file.
+    # The reviewed setup owns the pacman invocation. ``script`` records the run
+    # while it keeps the terminal, so the setup's own questions (replacing an
+    # unmanaged RADV) still reach the user; without ``script`` it runs as
+    # before, with nothing to repair from. Only pacman's own PGP verdict for a
+    # direct cache file is acted on.
     return rf'''(
+        bc250_setup="LC_ALL=C /usr/bin/bash "{qscript}" setup"
+        if ! command -v script >/dev/null 2>&1; then
+            eval "$bc250_setup"; exit $?
+        fi
         log=$(mktemp) || exit 1
         trap 'rm -f -- "$log"' EXIT
-        LC_ALL=C /usr/bin/bash {qscript} setup </dev/null 2>&1 | tee "$log"
-        status=${{PIPESTATUS[0]}}
+        script -qefc "$bc250_setup" "$log"
+        status=$?
         (( status )) || exit 0
-        mapfile -t damaged < <(sed -nE '
-            s/^Do you want to delete it\? \[Y\/n\][[:space:]]*//
-            s!^:: File (/var/cache/pacman/pkg/[A-Za-z0-9_+@:.%-]+\.pkg\.tar\.(zst|xz|gz)) is corrupted \(invalid or corrupted package \(PGP signature\)\)\.\r?$!\1!p
-        ' "$log")
+        mapfile -t damaged < <(tr -d '\r' < "$log" | sed -nE '
+            s/^.*Do you want to delete it\? \[Y\/n\][[:space:]]*//
+            s!^:: File (/var/cache/pacman/pkg/[A-Za-z0-9_+@:.%-]+\.pkg\.tar\.(zst|xz|gz)) is corrupted \(invalid or corrupted package \(PGP signature\)\)\.$!\1!p
+        ' | sort -u)
         (( ${{#damaged[@]}} )) || exit "$status"
         echo "[INFO] Refreshing the Arch Linux and Valve package keys and downloading the rejected packages again."
         sudo pacman-key --init && sudo pacman-key --populate archlinux holo || {{
@@ -442,7 +449,7 @@ def _setup_with_keyring_repair(qscript: str) -> str:
             exit "$status"
         }}
         sudo rm -f -- "${{damaged[@]}}" || exit $?
-        LC_ALL=C /usr/bin/bash {qscript} setup </dev/null
+        script -qefc "$bc250_setup" /dev/null
     )'''
 
 

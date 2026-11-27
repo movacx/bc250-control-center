@@ -165,7 +165,7 @@ def real_sleep(service, info: dict) -> Choice | None:
         return lambda: service.manage_accessory("real_sleep", action)
 
     actions = []
-    if state != "installed" and not reason:
+    if state != "installed" and not reason and info.get("installable", True):
         actions.append(Action(tr("Install"), manage("install"), "\n\n".join(
             (tr(accessory_rows.REAL_SLEEP_INSTALL), tr(accessory_rows.REAL_SLEEP_POWER_OFF))), True))
     if state == "installed":

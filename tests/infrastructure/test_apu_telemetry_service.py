@@ -60,7 +60,7 @@ def test_steamos_builds_static_in_the_pinned_container_and_installs_to_var(tmp_p
     # /usr/local is wiped by the next update; the binary goes to /var.
     assert str(service.STEAMOS_BINARY_PATH) in command
     assert str(service.BINARY_PATH) not in command
-    assert f"s|TELEMETRY_BIN_PATH|{service.STEAMOS_BINARY_PATH}$bc250_vrm_args|g" in command
+    assert f"exec {service.STEAMOS_BINARY_PATH} --vrm-source hwmon" in command
     # Nothing here needs the read-only root unlocked.
     assert "steamos-readonly" not in command
     # The deck account without a password is caught before sudo asks.
@@ -111,9 +111,12 @@ def test_the_state_follows_the_files(tmp_path):
     assert _state(tmp_path)["state"] == "not-installed"
     assert _state(tmp_path, unit="[Unit]\n")["state"] == "external"
     assert _state(tmp_path, unit=f"{MARKER}\n[Unit]\n")["state"] == "invalid"
-    assert _state(tmp_path, unit=f"{MARKER}\n", binary=True)["state"] == "installed"
-    published = _state(tmp_path, unit=f"{MARKER}\n", binary=True, snapshot=True)
+    current = f"{MARKER}\n{service.REVISION_PREFIX}{APU_TELEMETRY_REVIEWED_COMMIT}\n"
+    assert _state(tmp_path, unit=current, binary=True)["state"] == "installed"
+    published = _state(tmp_path, unit=current, binary=True, snapshot=True)
     assert published["state"] == "publishing" and published["managed"] is True
+    # A unit from before the revision line, or for another revision, is offered as an update.
+    assert _state(tmp_path, unit=f"{MARKER}\n", binary=True, snapshot=True)["state"] == "outdated"
 
 
 def test_a_unit_from_upstreams_own_installer_is_never_called_ours(tmp_path):
@@ -273,6 +276,8 @@ def test_the_unit_gets_a_fresh_run_directory_and_hwmon_only_beside_the_kernel_dr
     from bc250cc.infrastructure.apu_telemetry_service import _install
 
     script = _install(Path("/x/checkout"), "arch")
-    assert "modinfo bc250_vrm" in script and '--vrm-source hwmon' in script
+    assert "/sys/module/bc250_vrm" in script and "--vrm-source hwmon" in script
+    assert "/etc/bc250-telemetry.conf" in script and "modinfo" not in script
+    assert service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT in script
     assert "RuntimeDirectory=bc250" in script and "RuntimeDirectoryMode=0755" in script
     assert "36580709e410" in script

@@ -289,20 +289,37 @@ bc250_running_kernel_replaced() {
 # "make dkms/install" calls "dkms install <path>", which DKMS 2 (Ubuntu 22.04)
 # does not have; these steps work with DKMS 2 and 3. Kbuild and the module
 # Makefile are copied too: since 3e48610 obj-m lives in Kbuild.
+# The reviewed revision is its own DKMS version, named by its commit date so a
+# later pin sorts higher. It is built before anything is replaced, and only
+# this kernel's module of an older version is uninstalled: other kernels keep
+# theirs, and a failed build leaves the working one in place.
+: "${BC250_NCT6687_DKMS_VERSION:=20261115}"
 bc250_nct6687_dkms_install() {
-  local stage="$1" kernel="$2" name="nct6687d" version="1" file
+  local stage="$1" kernel="$2" name="nct6687d" version="$BC250_NCT6687_DKMS_VERSION" file old
   local target="/usr/src/$name-$version"
   for file in dkms.conf Makefile nct6687.c; do
     [[ -f "$stage/$file" ]] || { error "Reviewed nct6687 source is missing $file"; return 22; }
   done
-  if as_root dkms status "$name/$version" 2>/dev/null | grep -q "^$name/$version"; then
-    as_root dkms remove "$name/$version" --all || return 22
+  # DKMS 3 prints "name/version, kernel, arch: state"; DKMS 2 "name, version, kernel, arch: state".
+  if ! as_root dkms status "$name/$version" 2>/dev/null | grep -Eq "^$name(/|, )$version[,: ]"; then
+    as_root rm -rf -- "$target"
+    as_root install -d -m 0755 "$target"
+    for file in Kbuild Makefile nct6687.c LICENSE; do
+      [[ -f "$stage/$file" ]] && as_root install -m 0644 "$stage/$file" "$target/$file"
+    done
+    sed "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$version\"/" "$stage/dkms.conf" | as_root tee "$target/dkms.conf" >/dev/null
+    as_root dkms add "$name/$version" || return 22
   fi
-  as_root rm -rf -- "$target"
-  as_root install -d -m 0755 "$target"
-  for file in dkms.conf Kbuild Makefile nct6687.c LICENSE; do
-    [[ -f "$stage/$file" ]] && as_root install -m 0644 "$stage/$file" "$target/$file"
-  done
+  as_root dkms build "$name/$version" -k "$kernel" ||
+    as_root dkms status "$name/$version" -k "$kernel" 2>/dev/null |
+      grep -Eq "^$name(/|, )$version, $kernel,.*: (built|installed)" || {
+    error "nct6687 $version did not build for $kernel; the module already installed was left in place."
+    return 22
+  }
+  while read -r old; do
+    [[ -n "$old" && "$old" != "$version" ]] || continue
+    as_root dkms uninstall "$name/$old" -k "$kernel" || true
+  done < <(as_root dkms status "$name" -k "$kernel" 2>/dev/null | sed -nE "s#^$name(/|, )([^,: ]+), $kernel,.*: installed.*#\2#p")
   as_root dkms install "$name/$version" -k "$kernel"
 }
 

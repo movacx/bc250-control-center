@@ -194,6 +194,9 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
     swaps = [line.split() for line in _read(root / "proc/swaps").splitlines()[1:]]
     return {
         "state": state, "reason": reason, "version": VERSION,
+        # Install (or reinstall over a broken copy) only where it is offered;
+        # an older installation elsewhere keeps Remove.
+        "installable": family in OFFERED,
         "mode": mode if mode in {"s3", "hibernate"} else "",
         "power_off": "wake" if (root / POWEROFF_DROPIN.lstrip("/")).is_file() else "default",
         "s3_supported": s3_supported, "spare_cores_blocked": blocked,

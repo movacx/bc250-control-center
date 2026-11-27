@@ -75,8 +75,8 @@ PREFERENCIAS = {
     "welcome_done": ((True, False), False),
 }
 
-VRM_REDUNDANTE = ("This kernel reads the regulator itself (bc250_vrm), so the BC250-Telemetry service "
-                  "is not needed and cannot open the bus. Remove it here.")
+VRM_REDUNDANTE = ("With bc250_vrm loaded, BC250-Telemetry reads that driver and leaves the bus alone. "
+                  "It is still useful for the /run/bc250 files CoolerControl and MangoHud read.")
 NOTA_GDDR6 = ("The SMU has one mailbox, shared with Cyan and CPU overclocking. If two programs use it "
               "at once the board can freeze until it is unplugged. Nothing is written to the BIOS.")
 AVISO_GDDR6 = ("Memory temperature readings will start even while Cyan may be writing to the same SMU mailbox. "

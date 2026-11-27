@@ -11,7 +11,8 @@ name: Release packages
 # The web interface is built here from the tag and goes into the packages. If
 # the build that frontends/web/web-build.json pins (what a git clone downloads)
 # is not on the "web-builds" release yet and this build is byte-identical to
-# it, it is uploaded too; otherwise run scripts/release/publish-web.sh.
+# it, it is uploaded too; otherwise the release stops before anything is
+# published: run scripts/release/publish-web.sh <tag> and re-run it.
 #
 # The Android app is attached when the repository has these secrets:
 #   ANDROID_KEYSTORE_BASE64   the keystore, base64-encoded
@@ -41,7 +42,24 @@ jobs:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+      HAS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+      HAS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
     steps:
+      # Before anything is published: all four signing secrets or none.
+      - name: Check the Android signing secrets
+        run: |
+          missing=()
+          [ "$HAS_KEYSTORE" = true ] || missing+=(ANDROID_KEYSTORE_BASE64)
+          [ "$HAS_STORE_PASSWORD" = true ] || missing+=(ANDROID_KEYSTORE_PASSWORD)
+          [ "$HAS_KEY_ALIAS" = true ] || missing+=(ANDROID_KEY_ALIAS)
+          [ "$HAS_KEY_PASSWORD" = true ] || missing+=(ANDROID_KEY_PASSWORD)
+          if [ "${#missing[@]}" -ne 0 ] && [ "${#missing[@]}" -ne 4 ]; then
+            echo "::error::Android signing is partly configured; missing: ${missing[*]}"
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
@@ -75,7 +93,10 @@ jobs:
               --title "Web builds" --notes "Built web interface for each version; frontends/web/web-build.json names the right one."
             gh release upload web-builds "dist/$PINNED_NAME"
           else
-            echo "::warning::$PINNED_NAME is not on web-builds and this build differs from it; run scripts/release/publish-web.sh so git clones of $TAG can install the web interface."
+            # A git clone of this tag downloads exactly the pinned file: without
+            # it the release would ship with the clone install broken.
+            echo "::error::$PINNED_NAME (pinned by $TAG) is not on web-builds and this build differs from it. Upload it with scripts/release/publish-web.sh $TAG, then re-run this workflow."
+            exit 1
           fi
 
       - uses: actions/upload-artifact@v4

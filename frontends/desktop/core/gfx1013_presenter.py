@@ -175,7 +175,7 @@ def _detail(reason: str, **state: bool) -> tuple[str, ...]:
     if state["bazzite_invalid"]:
         return ("The Bazzite async-compute installation is incomplete or is not the reviewed version. Repair it before enabling the patched RADV driver.",)
     if state["bazzite_session_active"]:
-        return ("The reviewed Bazzite 44 async-compute RADV driver is installed and active in this session. System Mesa remains unchanged.",)
+        return ("The reviewed Bazzite 44/45 async-compute RADV driver is installed and active in this session. System Mesa remains unchanged.",)
     if state["bazzite_current"] and state["bazzite_enabled"]:
         return ("The reviewed Bazzite async-compute driver is installed and enabled. Log out and back in before games and the desktop use it.",)
     if state["bazzite_current"]:
@@ -189,9 +189,9 @@ def _detail(reason: str, **state: bool) -> tuple[str, ...]:
     details = {
         "fedora-upstream-managed": "Control Center updates DryhoppedIPA's official main branch and invokes its combined kernel + Mesa/RADV workflow unchanged. Upstream performs the Fedora/kernel compatibility checks and keeps the stock boot entry as the recovery path.",
         "arch-family-manual-untested": "Upstream documents this Arch-family path as manual and untested. Control Center does not automate kernel/Mesa changes here.",
-        "bazzite-release-managed": "The reviewed v0.2.4 release installs a separate RADV driver under /usr/local for Bazzite 44. It does not replace system Mesa or patch the kernel; activation takes effect after logging out and back in.",
+        "bazzite-release-managed": "The reviewed v0.3.1 release installs a separate RADV driver under /usr/local for Bazzite 44/45. It does not replace system Mesa or patch the kernel; activation takes effect after logging out and back in.",
         "bazzite-release-kernel-unsupported": "This Bazzite 44 system is detected, but the reviewed release requires kernel 7.2.0-ogc4.1 or newer. Installation stays blocked until a compatible OGC kernel is running.",
-        "bazzite-release-version-unsupported": "The reviewed async-compute release supports Bazzite 44 only. Installation stays blocked on this Bazzite version.",
+        "bazzite-release-version-unsupported": "The reviewed async-compute release supports Bazzite 44/45 only. Installation stays blocked on this Bazzite version.",
     }
     if reason == "bazzite-release-managed":
         return (
