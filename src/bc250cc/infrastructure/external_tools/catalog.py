@@ -386,7 +386,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="apu_telemetry",
         upstream="https://github.com/onlinermm/BC250-Telemetry",
         license="MIT",
-        reviewed_revision="71ad42184012367ab43eac177942a8d8d9ef73c4",
+        reviewed_revision="36580709e4102c775e985d0b01e57b8efc1b40ed",  # v0.4.4-beta
         privilege_class="root-service",
         # The daemon writes one register: the standard PMBus PAGE selector that
         # picks the CPU or GPU rail before each read. It changes no regulator

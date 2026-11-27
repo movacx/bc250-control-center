@@ -60,7 +60,7 @@ def test_steamos_builds_static_in_the_pinned_container_and_installs_to_var(tmp_p
     # /usr/local is wiped by the next update; the binary goes to /var.
     assert str(service.STEAMOS_BINARY_PATH) in command
     assert str(service.BINARY_PATH) not in command
-    assert f"s|TELEMETRY_BIN_PATH|{service.STEAMOS_BINARY_PATH}|g" in command
+    assert f"s|TELEMETRY_BIN_PATH|{service.STEAMOS_BINARY_PATH}$bc250_vrm_args|g" in command
     # Nothing here needs the read-only root unlocked.
     assert "steamos-readonly" not in command
     # The deck account without a password is caught before sudo asks.
@@ -267,3 +267,12 @@ def test_the_repository_refuses_to_install_where_it_is_not_offered():
     repository.gestionar_apu_telemetry("status")
     with pytest.raises(ValueError):
         repository.gestionar_apu_telemetry("explode")
+
+
+def test_the_unit_gets_a_fresh_run_directory_and_hwmon_only_beside_the_kernel_driver():
+    from bc250cc.infrastructure.apu_telemetry_service import _install
+
+    script = _install(Path("/x/checkout"), "arch")
+    assert "modinfo bc250_vrm" in script and '--vrm-source hwmon' in script
+    assert "RuntimeDirectory=bc250" in script and "RuntimeDirectoryMode=0755" in script
+    assert "36580709e410" in script

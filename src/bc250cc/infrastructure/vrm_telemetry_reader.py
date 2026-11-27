@@ -253,10 +253,11 @@ def leer_telemetria_vrm(
     result = _empty_result()
     payload = _fresh_snapshot(path, max_age)
     hardware = payload.get("hardware") if isinstance(payload, dict) else None
-    if not _has_valid_rail(hardware):
-        # The daemon has nothing: on the BC-250 kernel it cannot even open the
-        # bus, but the kernel driver reads the same regulator itself.
-        hardware = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock) or hardware
+    # The kernel driver first: BC250-Telemetry 0.4 only republishes it then,
+    # keeping a channel up to 3 s and calling a missing current 0 A.
+    kernel = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock)
+    if _has_valid_rail(kernel) or not _has_valid_rail(hardware):
+        hardware = kernel or hardware
     if not isinstance(hardware, dict):
         return result
 

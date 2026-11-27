@@ -6398,7 +6398,7 @@
   "Show the dashboard band even when no source is detected, invalid readings included. Useful while wiring the I2C mod.": "即使未检测到数据源也显示仪表盘的供电栏，包括无效读数。适合在为 I2C 改装接线时使用。",
   "What the app finds right now.": "应用当前检测到的情况。",
   "Power delivery readings (I2C mod)": "供电读数（I2C 改装）",
-  "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators over the I2C wires soldered to the board: input voltage, rails and VRM temperatures. Needs the physical modification.": "作者：onlinermm，BC250-Telemetry。通过焊接在主板上的 I2C 线读取电压调节器的服务：输入电压、各路供电和 VRM 温度。需要硬件改装。",
+  "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators: input voltage, rails and VRM temperatures. With the bc250_vrm driver loaded it reads that driver and needs no modification; without it, it needs the I2C wires soldered to the board. It also writes the readings to /run/bc250 for CoolerControl and MangoHud.": "作者：onlinermm，BC250-Telemetry。读取电压调节器的服务：输入电压、各供电轨和 VRM 温度。加载了 bc250_vrm 驱动时直接读取该驱动，无需改装；否则需要焊接到主板上的 I2C 线。它还会把读数写入 /run/bc250，供 CoolerControl 和 MangoHud 使用。",
   "Installed with BC250-Telemetry's own installer, so Control Center leaves it alone.": "由 BC250-Telemetry 自带的安装程序安装，因此 Control Center 不会改动。",
   "Installed, but no regulator answers over I2C yet. Check the wiring of the modification.": "已安装，但尚无稳压器通过 I2C 响应。请检查改装的接线。",
   "Drag to resize. Double-click to restore the default width.": "拖动以调整大小。双击恢复默认宽度。",

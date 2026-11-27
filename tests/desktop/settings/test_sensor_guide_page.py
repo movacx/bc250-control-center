@@ -109,14 +109,11 @@ def test_every_reason_the_service_gives_is_translated(tmp_path):
     )
     from frontends.desktop.i18n.locale_catalog import COMPLETE_LOCALES, LOCALE_DIRECTORY
 
-    module = tmp_path / "bc250_vrm"
-    module.mkdir()
     reasons = {
-        apu_telemetry_supported(family="arch", kernel_module=module)[1],
         apu_telemetry_supported(family="nixos", immutable=True, kernel_module=tmp_path / "none")[1],
         *_BLOCKED_FAMILIES.values(),
     }
-    assert all(reasons) and len(reasons) == 3
+    assert all(reasons) and len(reasons) == 2
     for code in COMPLETE_LOCALES:
         catalog = json.loads((Path(LOCALE_DIRECTORY) / f"{code}.json").read_text(encoding="utf-8"))
         assert reasons <= set(catalog), (code, reasons - set(catalog))

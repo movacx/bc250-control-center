@@ -6398,7 +6398,7 @@
   "Show the dashboard band even when no source is detected, invalid readings included. Useful while wiring the I2C mod.": "ソースが検出されなくても、無効な値を含めてダッシュボードの帯を表示します。I2C 改造の配線中に便利です。",
   "What the app finds right now.": "アプリが現在検出しているもの。",
   "Power delivery readings (I2C mod)": "電源の計測値（I2C 改造）",
-  "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators over the I2C wires soldered to the board: input voltage, rails and VRM temperatures. Needs the physical modification.": "作者: onlinermm、BC250-Telemetry。ボードにはんだ付けした I2C 配線から電圧レギュレーターを読み取るサービスです（入力電圧、各レール、VRM 温度）。物理的な改造が必要です。",
+  "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators: input voltage, rails and VRM temperatures. With the bc250_vrm driver loaded it reads that driver and needs no modification; without it, it needs the I2C wires soldered to the board. It also writes the readings to /run/bc250 for CoolerControl and MangoHud.": "作者: onlinermm、BC250-Telemetry。電圧レギュレーターを読み取るサービスです: 入力電圧、各レール、VRM 温度。bc250_vrm ドライバーが読み込まれていればそれを読み、改造は不要です。無い場合はボードにはんだ付けした I2C 配線が必要です。読み取り値は CoolerControl と MangoHud 用に /run/bc250 にも書き出します。",
   "Installed with BC250-Telemetry's own installer, so Control Center leaves it alone.": "BC250-Telemetry 自身のインストーラーで導入されているため、Control Center は変更しません。",
   "Installed, but no regulator answers over I2C yet. Check the wiring of the modification.": "インストール済みですが、まだ I2C で応答するレギュレーターがありません。改造の配線を確認してください。",
   "Drag to resize. Double-click to restore the default width.": "ドラッグでサイズ変更。ダブルクリックで既定の幅に戻します。",

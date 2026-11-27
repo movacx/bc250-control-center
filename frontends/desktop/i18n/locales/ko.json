@@ -6398,7 +6398,7 @@
   "Show the dashboard band even when no source is detected, invalid readings included. Useful while wiring the I2C mod.": "소스가 감지되지 않아도 잘못된 값을 포함해 대시보드 띠를 표시합니다. I2C 개조 배선 중에 유용합니다.",
   "What the app finds right now.": "앱이 지금 찾은 것.",
   "Power delivery readings (I2C mod)": "전원부 측정값 (I2C 개조)",
-  "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators over the I2C wires soldered to the board: input voltage, rails and VRM temperatures. Needs the physical modification.": "제작자: onlinermm, BC250-Telemetry. 보드에 납땜한 I2C 배선으로 전압 레귤레이터를 읽는 서비스입니다: 입력 전압, 레일, VRM 온도. 물리적 개조가 필요합니다.",
+  "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators: input voltage, rails and VRM temperatures. With the bc250_vrm driver loaded it reads that driver and needs no modification; without it, it needs the I2C wires soldered to the board. It also writes the readings to /run/bc250 for CoolerControl and MangoHud.": "제작자: onlinermm, BC250-Telemetry. 전압 레귤레이터를 읽는 서비스입니다: 입력 전압, 레일, VRM 온도. bc250_vrm 드라이버가 로드되어 있으면 그 드라이버를 읽으므로 개조가 필요 없고, 없으면 보드에 납땜한 I2C 배선이 필요합니다. 읽은 값은 CoolerControl과 MangoHud용으로 /run/bc250에도 기록합니다.",
   "Installed with BC250-Telemetry's own installer, so Control Center leaves it alone.": "BC250-Telemetry 자체 설치 프로그램으로 설치되어 Control Center는 건드리지 않습니다.",
   "Installed, but no regulator answers over I2C yet. Check the wiring of the modification.": "설치되었지만 아직 I2C로 응답하는 레귤레이터가 없습니다. 개조 배선을 확인하세요.",
   "Drag to resize. Double-click to restore the default width.": "끌어서 크기를 조절합니다. 두 번 클릭하면 기본 너비로 돌아갑니다.",

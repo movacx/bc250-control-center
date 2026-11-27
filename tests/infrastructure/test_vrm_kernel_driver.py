@@ -145,18 +145,11 @@ def test_the_kernel_driver_is_recognised_by_its_module(tmp_path):
     assert kernel_vrm_driver_present(tmp_path / "bc250_vrm") is True
 
 
-def test_the_daemon_is_not_offered_where_the_kernel_reads_the_vrm_itself(tmp_path):
+def test_the_daemon_is_offered_beside_the_kernel_driver(tmp_path):
+    """Since v0.4 the daemon reads bc250_vrm's hwmon device and leaves the bus alone."""
     module = tmp_path / "bc250_vrm"
+    module.mkdir()
     assert apu_telemetry_supported(family="cachyos", kernel_module=module) == (True, "")
-    module.mkdir()
-    supported, reason = apu_telemetry_supported(family="cachyos", kernel_module=module)
-    assert supported is False
-    assert "bc250_vrm" in reason and "sensors" in reason
-
-
-def test_a_daemon_that_is_already_ours_can_still_be_removed_on_that_kernel(tmp_path):
-    module = tmp_path / "bc250_vrm"
-    module.mkdir()
     unit = tmp_path / "unit"
     unit.write_text(f"{MARKER}\n[Unit]\n")
     binary = tmp_path / "bin"
@@ -164,7 +157,7 @@ def test_a_daemon_that_is_already_ours_can_still_be_removed_on_that_kernel(tmp_p
     state = apu_telemetry_state(
         family="cachyos", unit=unit, binary=binary, snapshot=tmp_path / "run.json", kernel_module=module,
     )
-    assert state["supported"] is False and state["managed"] is True
+    assert state["supported"] is True and state["managed"] is True
 
 
 def _hold(path: Path, mode: int):
@@ -263,3 +256,20 @@ def test_a_loaded_driver_with_no_regulator_is_reported_as_unresponsive(tmp_path)
     missing = reader.sondear_telemetria_vrm(tmp_path / "none.json", hwmon_root=tmp_path,
                                             run_lock=tmp_path / "lock", module=tmp_path / "absent")
     assert missing["rails"] == {}
+
+
+def test_the_kernel_driver_wins_over_the_daemons_republished_copy(tmp_path):
+    """BC250-Telemetry 0.4 republishes bc250_vrm, holding channels and calling a lost current 0 A."""
+    import json
+    import time
+
+    from bc250cc.infrastructure.vrm_telemetry_reader import leer_telemetria_vrm
+
+    _driver(tmp_path / "hwmon")
+    snapshot = tmp_path / "apu_telemetry.json"
+    rail = {"valid": True, "vin": 12.0, "vout": 0.9, "iout": 0.0, "pout": 0.0, "temp": 99.0}
+    snapshot.write_text(json.dumps({"timestamp": time.time(), "hardware": {
+        "cpu": rail, "gpu": rail, "total_power": 0.0, "total_power_valid": True}}))
+    result = leer_telemetria_vrm(snapshot, hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
+    kernel = leer_telemetria_vrm(tmp_path / "none.json", hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
+    assert result == kernel and result["vrm_cpu_temperature_c"] != 99.0

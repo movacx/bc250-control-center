@@ -975,9 +975,9 @@ class PreparationPagesMixin:
         # installs on, the two kernel drivers only on Arch-based systems.
         self.apu_telemetry_card = PreparationInfoCard(
             "Power delivery readings (I2C mod)",
-            "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators over the "
-            "I2C wires soldered to the board: input voltage, rails and VRM temperatures. Needs the "
-            "physical modification.",
+            "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators: input voltage, rails and VRM "
+            "temperatures. With the bc250_vrm driver loaded it reads that driver and needs no modification; without it, it "
+            "needs the I2C wires soldered to the board. It also writes the readings to /run/bc250 for CoolerControl and MangoHud.",
             scope_text="Board sensor",
             status_text="Checking",
         )

@@ -24,8 +24,9 @@ TONES = {"green": "ok", "orange": "warn", "red": "bad", "blue": "accent", "gray"
 #: (key, title, what it is) of each accessory; the sleep row has its own function.
 SENSORS = (
     ("apu_telemetry", "Power delivery readings (I2C mod)",
-     "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators over the I2C wires soldered to "
-     "the board: input voltage, rails and VRM temperatures. Needs the physical modification."),
+     "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators: input voltage, rails and VRM "
+     "temperatures. With the bc250_vrm driver loaded it reads that driver and needs no modification; without it, it "
+     "needs the I2C wires soldered to the board. It also writes the readings to /run/bc250 for CoolerControl and MangoHud."),
     ("vrm_sensor", "Power delivery readings (kernel driver)",
      "Author: Liam McLoughlin (Hexxeh), bc250-vrm-dkms. Reads the voltage regulator through the fan chip, without the "
      "I2C wires: input voltage, CPU and GPU rails and VRM temperatures. Builds with DKMS on Arch, CachyOS and Manjaro."),
