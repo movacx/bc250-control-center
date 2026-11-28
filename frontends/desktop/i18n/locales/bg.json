@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR кодът изисква {width}x{height} знака, а този терминал има {columns}x{lines}. Увеличете го или използвайте адреса и ключа по-горе.",
   "Previous logs": "Предишни дневници",
   "View log": "Преглед на дневника",
-  "Earlier output is unavailable.": "По-ранният изход не е наличен."
+  "Earlier output is unavailable.": "По-ранният изход не е наличен.",
+  "What happened": "Какво се случи",
+  "Restoring missing C library headers before building OpenLinkHub.": "Възстановяване на заглавните файлове на библиотеката C преди компилиране на OpenLinkHub."
 }

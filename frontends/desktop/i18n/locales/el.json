@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "Ο κωδικός QR χρειάζεται {width}x{height} χαρακτήρες και αυτό το τερματικό έχει {columns}x{lines}. Μεγαλώστε το ή χρησιμοποιήστε τη διεύθυνση και το κλειδί παραπάνω.",
   "Previous logs": "Προηγούμενα αρχεία καταγραφής",
   "View log": "Προβολή καταγραφής",
-  "Earlier output is unavailable.": "Η προηγούμενη έξοδος δεν είναι διαθέσιμη."
+  "Earlier output is unavailable.": "Η προηγούμενη έξοδος δεν είναι διαθέσιμη.",
+  "What happened": "Τι συνέβη",
+  "Restoring missing C library headers before building OpenLinkHub.": "Επαναφορά των κεφαλίδων της βιβλιοθήκης C πριν από τη μεταγλώττιση του OpenLinkHub."
 }

@@ -270,3 +270,28 @@ def test_no_logs_means_no_failure_folder(tmp_path):
     (tmp_path / 'workspace').mkdir()
     runtime.clear_cache(tmp_path)
     assert not (tmp_path / runtime.FAILURE_LOGS).exists()
+
+
+def test_openlinkhub_restores_stripped_headers_even_when_glibc_is_installed(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(runtime, '_say', lambda text: None)
+    monkeypatch.setattr(runtime, 'run_preserving_root_mode', lambda command, initial: calls.append((command, initial)) or 0)
+    assert runtime._prepare_build_headers('openlinkhub-install', 'enabled', root=tmp_path) == 0
+    command, initial = calls[0]
+    assert initial == 'enabled' and command[:2] == ['/usr/bin/bash', '-c']
+    assert 'pacman -S --noconfirm glibc linux-api-headers' in command[2] and '--needed' not in command[2]
+    for name in ('errno.h', 'stdint.h', 'pthread.h', 'linux/types.h'):
+        path = tmp_path / 'usr/include' / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('/* header */')
+    calls.clear()
+    assert runtime._prepare_build_headers('openlinkhub-install', 'disabled', root=tmp_path) == 0
+    assert not calls
+    assert runtime._prepare_build_headers('status', 'enabled', root=tmp_path) == 0
+    assert not calls
+
+
+def test_openlinkhub_does_not_start_the_build_when_header_repair_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime, '_say', lambda text: None)
+    monkeypatch.setattr(runtime, 'run_preserving_root_mode', lambda *args: 29)
+    assert runtime._prepare_build_headers('openlinkhub-install', 'enabled', root=tmp_path) == 29

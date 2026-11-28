@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR ต้องการ {width}x{height} ตัวอักษร แต่เทอร์มินัลนี้มี {columns}x{lines} ขยายเทอร์มินัลหรือใช้ที่อยู่และคีย์ด้านบน",
   "Previous logs": "บันทึกก่อนหน้า",
   "View log": "ดูบันทึก",
-  "Earlier output is unavailable.": "ไม่มีผลลัพธ์ก่อนหน้าให้แสดง"
+  "Earlier output is unavailable.": "ไม่มีผลลัพธ์ก่อนหน้าให้แสดง",
+  "What happened": "เกิดอะไรขึ้น",
+  "Restoring missing C library headers before building OpenLinkHub.": "กำลังกู้คืนไฟล์ส่วนหัวของไลบรารี C ที่ขาดหายไปก่อนสร้าง OpenLinkHub"
 }

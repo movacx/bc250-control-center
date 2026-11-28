@@ -490,6 +490,23 @@ def _preflight_root(action: str) -> None:
              'update gives the space back.')
 
 
+def _prepare_build_headers(action: str, initial: str, *, root: Path = Path('/')) -> int:
+    """SteamOS can keep glibc installed while stripping its development headers."""
+    if action != 'openlinkhub-install':
+        return 0
+    headers = ('usr/include/errno.h', 'usr/include/stdint.h', 'usr/include/pthread.h', 'usr/include/linux/types.h')
+    if all((root / name).is_file() for name in headers):
+        return 0
+    _say('Restoring missing C library headers before building OpenLinkHub.')
+    # Do not use --needed: an installed glibc can have had its headers stripped.
+    # The existing root guard restores the original mode before the long build.
+    return run_preserving_root_mode([
+        '/usr/bin/bash', '-c',
+        'set -Eeuo pipefail; /usr/bin/steamos-readonly disable; '
+        '/usr/bin/pacman -S --noconfirm glibc linux-api-headers',
+    ], initial)
+
+
 def _begin_root_session(action: str) -> str:
     """The state to give back, written to disk before the toolkit can change anything."""
     reading = _read_root()
@@ -902,6 +919,10 @@ def run_action(action: str) -> int:
             print('The toolkit source could not be prepared. Its cache was cleared; '
                   'the next attempt downloads the latest version again.', file=sys.stderr, flush=True)
             raise
+        headers_status = _prepare_build_headers(action, initial)
+        if headers_status:
+            guard.clear_session(STATE_ROOT)
+            return headers_status
         # Do not pre-answer menus. The toolkit owns prompts, recovery choices
         # and privileged windows; the terminal remains interactive throughout.
         code = run_preserving_root_mode(['/usr/bin/bash', str(workspace / 'start.sh'),

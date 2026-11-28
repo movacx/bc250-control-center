@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "二维码需要 {width}x{height} 个字符，而此终端只有 {columns}x{lines}。请放大终端，或使用上面的地址和密钥。",
   "Previous logs": "以往日志",
   "View log": "查看日志",
-  "Earlier output is unavailable.": "先前的输出不可用。"
+  "Earlier output is unavailable.": "先前的输出不可用。",
+  "What happened": "发生了什么",
+  "Restoring missing C library headers before building OpenLinkHub.": "正在恢复缺失的 C 库头文件，然后编译 OpenLinkHub。"
 }

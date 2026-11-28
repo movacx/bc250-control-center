@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "Codul QR are nevoie de {width}x{height} caractere, iar acest terminal are {columns}x{lines}. Mărește-l sau folosește adresa și cheia de mai sus.",
   "Previous logs": "Jurnale anterioare",
   "View log": "Vezi jurnalul",
-  "Earlier output is unavailable.": "Ieșirea anterioară nu este disponibilă."
+  "Earlier output is unavailable.": "Ieșirea anterioară nu este disponibilă.",
+  "What happened": "Ce s-a întâmplat",
+  "Restoring missing C library headers before building OpenLinkHub.": "Se restaurează antetele bibliotecii C înainte de compilarea OpenLinkHub."
 }

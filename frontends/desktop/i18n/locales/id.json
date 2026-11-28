@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR memerlukan {width}x{height} karakter dan terminal ini berukuran {columns}x{lines}. Perbesar terminal atau gunakan alamat dan kunci di atas.",
   "Previous logs": "Log sebelumnya",
   "View log": "Lihat log",
-  "Earlier output is unavailable.": "Keluaran sebelumnya tidak tersedia."
+  "Earlier output is unavailable.": "Keluaran sebelumnya tidak tersedia.",
+  "What happened": "Yang terjadi",
+  "Restoring missing C library headers before building OpenLinkHub.": "Memulihkan header pustaka C sebelum membangun OpenLinkHub."
 }

@@ -560,7 +560,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
                 // La operación se ve desde el toque, sin esperar a la primera lectura.
                 trabajo = Trabajo(id = respuesta.datos.entero("job"), titulo = titulo, terminado = false)
                 anotarTrabajo(trabajo)
-                consolaVisible = !enTelefono
+                consolaVisible = !enTelefono && respuesta.datos.logico("show_console", defecto = true)
                 seguirTrabajo()
             } else {
                 avisar(respuesta.error.ifEmpty { t("Not connected") }, error = true)
@@ -633,6 +633,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
             withTimeoutOrNull(ESPERA_FINAL) { leerPagina(pagina) }
         }
         trabajo = nuevo
+        if (!enTelefono && (nuevo.esperaRespuesta || nuevo.fallo)) consolaVisible = true
         anotarTrabajo(nuevo)
         if (enTelefono && nuevo.terminado && nuevo.paginas > nuevo.prefijo.size) {
             val completo = completarRegistro(nuevo)

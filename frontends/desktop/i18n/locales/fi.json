@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR-koodi tarvitsee {width}x{height} merkkiä, ja tässä päätteessä on {columns}x{lines}. Suurenna sitä tai käytä yllä olevaa osoitetta ja avainta.",
   "Previous logs": "Aiemmat lokit",
   "View log": "Näytä loki",
-  "Earlier output is unavailable.": "Aiempi tuloste ei ole saatavilla."
+  "Earlier output is unavailable.": "Aiempi tuloste ei ole saatavilla.",
+  "What happened": "Mitä tapahtui",
+  "Restoring missing C library headers before building OpenLinkHub.": "Palautetaan C-kirjaston otsikkotiedostot ennen OpenLinkHubin kääntämistä."
 }

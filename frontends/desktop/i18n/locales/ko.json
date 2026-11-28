@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR에는 {width}x{height} 문자가 필요한데 이 터미널은 {columns}x{lines}입니다. 터미널을 키우거나 위의 주소와 키를 사용하세요.",
   "Previous logs": "이전 로그",
   "View log": "로그 보기",
-  "Earlier output is unavailable.": "이전 출력을 사용할 수 없습니다."
+  "Earlier output is unavailable.": "이전 출력을 사용할 수 없습니다.",
+  "What happened": "발생한 문제",
+  "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHub를 빌드하기 전에 누락된 C 라이브러리 헤더를 복원합니다."
 }

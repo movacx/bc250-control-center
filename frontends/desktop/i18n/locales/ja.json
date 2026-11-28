@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR には {width}x{height} 文字が必要ですが、この端末は {columns}x{lines} です。端末を広げるか、上のアドレスとキーを使ってください。",
   "Previous logs": "以前のログ",
   "View log": "ログを表示",
-  "Earlier output is unavailable.": "以前の出力は利用できません。"
+  "Earlier output is unavailable.": "以前の出力は利用できません。",
+  "What happened": "何が起きたか",
+  "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHubのビルド前に、不足しているCライブラリのヘッダーを復元しています。"
 }

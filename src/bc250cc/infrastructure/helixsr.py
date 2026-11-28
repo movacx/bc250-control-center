@@ -2676,12 +2676,17 @@ def update_helixsr_game(appid: str) -> dict:
     changed the kernel format, 1.7 moved the network into the DLL). The
     game's own FSR backup and OptiScaler.ini are not touched.
     """
-    if _layout3():
-        record = _bridge_records().get(str(appid))
-        return install_helixsr_bridge(appid, record.get("way", "fsr") if record else "fsr")
-    if not helixsr_state()["network_ready"]:
-        raise RuntimeError("Install HelixSR and build its network files first.")
     appid = str(appid or "").strip()
+    layout3 = _layout3()
+    # OptiScaler Client's manual ids are not Steam ids. Keep the integration
+    # and its INI instead of sending it to the standalone game bridge.
+    if layout3 and appid not in _optiscaler_records():
+        record = _bridge_records().get(appid)
+        return install_helixsr_bridge(appid, record.get("way", "fsr") if record else "fsr")
+    state = helixsr_state()
+    ready = state.get("ready", {}).get("hlx") if layout3 else state["network_ready"]
+    if not ready:
+        raise RuntimeError("Install HelixSR and build its network files first.")
     source = helixsr_dll_folder()
     version = helixsr_release()["version"]
     records = _records()

@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR kód potřebuje {width}x{height} znaků a tento terminál má {columns}x{lines}. Zvětšete ho, nebo použijte adresu a klíč výše.",
   "Previous logs": "Předchozí záznamy",
   "View log": "Zobrazit záznam",
-  "Earlier output is unavailable.": "Dřívější výstup není k dispozici."
+  "Earlier output is unavailable.": "Dřívější výstup není k dispozici.",
+  "What happened": "Co se stalo",
+  "Restoring missing C library headers before building OpenLinkHub.": "Obnovují se hlavičky knihovny C před sestavením OpenLinkHub."
 }

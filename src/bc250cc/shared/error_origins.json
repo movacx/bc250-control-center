@@ -2664,6 +2664,7 @@
    "refresh_workspace": "DIST-0153",
    "_require_invoking_user": "DIST-0181",
    "_preflight_root": "DIST-0195",
+   "_prepare_build_headers": "DIST-0254",
    "_begin_root_session": "DIST-0196",
    "_holder": "DIST-0213",
    "_wait_for_lock": "DIST-0214",

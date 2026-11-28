@@ -294,7 +294,8 @@ def revisar_rango(web, p):
             "This updates Oberon's two YAML endpoints to the upstream 1000 mV baseline and restarts the service if it is active."
         )
     else:
-        mensaje = ""
+        mensaje = tr("This updates only the active Cyan range through D-Bus. Persistent TOML limits are left unchanged; "
+                     "advanced safe-points are loaded only when explicitly enabled.")
     if not oberon and alto > int(estado.get("allowed_max") or 2000):
         mensaje += "\n\n" + tr(
             "Cyan will restart once to load the enabled high safe-points, then the requested D-Bus range will be verified."

@@ -745,6 +745,20 @@ _RULES = (
 # reason every pattern is here stays visible: the corpus test in
 # tests/desktop/test_error_diagnostics_coverage.py reads these messages.
 _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
+    "BC250-INTERNAL-001": (
+        r"(?:passive|daemon governor).*probe requires a valid argv",
+        r"command is not approved for (?:passive|daemon governor) telemetry",
+        r"(?:passive|daemon governor).*probe.*(?:budget|outside a refresh)",
+        r"passive telemetry subprocess.*(?:budget|outside a refresh)",
+        r"requires (?:an? )?(?:settings|activity) service",
+        r"source repository must use a canonical https url",
+        r"source destination cannot contain parent traversal", r"source branch contains unsupported characters",
+        r"real toolkit .*contract changed", r"adapted real toolkit entrypoint failed bash syntax validation",
+    ),
+    "BC250-PROTOCOL-001": (r"helper_version_mismatch",),
+    "BC250-AUTH-001": (r"real toolkit launcher requires sudo", r"launch real toolkit from the desktop user through sudo"),
+    "BC250-BUSY-001": (r"another web runtime preparation is still in progress", r"state source.*is still loading"),
+
     # Wording our own scripts print, found by the error-code audit: without
     # these the desktop fell back to GENERAL/PLATFORM/FAN for each of them.
     "BC250-KERNEL-001": (
@@ -753,7 +767,8 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
         r"was not installed for the active kernel", r"dkms installation did not produce a module",
         r"kernel-devel mismatch", r"matching kernel-devel is unavailable", r"rebuilt nct6687 has vermagic",
     ),
-    "BC250-STORAGE-001": (r"mb free and this needs", r"steamos keeps /var small", r"not enough free space on", r"insufficient disk space", r"no space left on device"),
+    "BC250-STORAGE-001": (
+        'real toolkit source preparation needs at least .*free',r"mb free and this needs", r"steamos keeps /var small", r"not enough free space on", r"insufficient disk space", r"no space left on device"),
     "BC250-IMMUTABLE-001": (
         r"steamos reports a writable root", r"steamos read-only state",
         r"failed to restore steamos read-only protection", r"systemd-sysext or another immutable layer",
@@ -768,6 +783,7 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
         r"\btachometer\b", r"reserved profile name", r"overheating: temperature at or above",
     ),
     "BC250-HELPER-001": (
+        'real toolkit (?:storage|workspace|guard runtime).*(?:absolute|symlink|protected|root-owned)', 'installed toolkit guard runtime is not protected', 'web server runtime path is a symbolic link',
         r"protected bc250 openrc service helper is missing",
         r"needs the installed, root-owned bc250 fan helper", r"protected gddr6 patch helper is not installed",
         r"reviewed root-owned steamos graphics backend is unavailable or changed",
@@ -799,6 +815,7 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
         r"helixsr bridge install is not recorded", r"bridge reports the network is not ready",
     ),
     "BC250-CONFIG-001": (
+        'invalid fan (?:profiles|labels)', 'gpu profile limits are invalid', 'active cyan service is using a different toml', 'cyan.s configuration does not turn on its d-bus controls', 'governor configuration could not be opened', 'profile backup directory cannot be a symbolic link',
         r"cyan configuration is not usable", r"invalid web network option", r"invalid browser session registry",
         r"choose a session duration between one minute and one year",
         # Both governors' own files, read, checked and rewritten by the helper.
@@ -812,10 +829,12 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
         r"passed requirement", r"invalid dll name", r"nested too deep", r"truncated value",
     ),
     "BC250-RANGE-001": (
+        'active voltage points', 'oberon.*(?:frequency|voltage) must be',
         r"no custom voltage values", r"duplicate voltage frequency", r"voltage outside (?:the )?editor range",
     ),
     "BC250-CMD-001": (r"(?:preview-voltage-level|apply-voltage-level|status) expects one",),
-    "BC250-SERVICE-003": (r"starting with the session needs systemd", r"the web server (?:did not start|could not restart)", r"systemctl is not available", r"service management is not supported", r"openrc is not the active", r"rc-service is not available"),
+    "BC250-SERVICE-003": (
+        'cyan is not running', 'openrc capability check is unavailable', 'cyan on openrc requires a ready privileged service environment',r"starting with the session needs systemd", r"the web server (?:did not start|could not restart)", r"systemctl is not available", r"service management is not supported", r"openrc is not the active", r"rc-service is not available"),
     "BC250-GPU-001": (r"no recorded metrics", r"current metrics sample could not be recorded", r"temp-read"),
     "BC250-AUTH-003": (r"pkexec is not available",),
     "BC250-TERMINAL-001": (r"requested terminal workflow is empty",),

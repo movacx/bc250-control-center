@@ -1172,6 +1172,7 @@ class PreparationRenderMixin:
         # Same here: its buttons were the toolkit's combined fix, verify and Proton,
         # each already a row ("Kernel and Mesa · GFX1013", "Toolkit management", "Proton · FSR4").
         self.gfx_card.setVisible(False)
+        self.gfx_tertiary_button.setEnabled(False)
         # No SteamOS route exists behind these two buttons (the backend answers
         # "No reviewed ... workflow for steamos"): SteamOS ships the firmware and
         # BlueZ, and packages added to its read-only root vanish with the next update.

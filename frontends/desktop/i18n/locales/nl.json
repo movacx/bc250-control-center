@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "De QR-code heeft {width}x{height} tekens nodig en deze terminal heeft er {columns}x{lines}. Vergroot hem of gebruik het adres en de sleutel hierboven.",
   "Previous logs": "Vorige logboeken",
   "View log": "Logboek bekijken",
-  "Earlier output is unavailable.": "Eerdere uitvoer is niet beschikbaar."
+  "Earlier output is unavailable.": "Eerdere uitvoer is niet beschikbaar.",
+  "What happened": "Wat er is gebeurd",
+  "Restoring missing C library headers before building OpenLinkHub.": "Ontbrekende C-bibliotheekheaders worden hersteld voordat OpenLinkHub wordt gebouwd."
 }

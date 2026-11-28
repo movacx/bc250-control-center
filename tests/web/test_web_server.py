@@ -811,3 +811,15 @@ def test_previous_log_is_frozen_before_backend_reuse_and_private_to_its_owner(cl
         assert client.post('/api/action', {'action': 'gpu.status'})[0].status == 200
     assert len(client.httpd.web.job_logs) == 5
     assert client.call('GET', path)[0].status == 404
+
+
+@pytest.mark.parametrize('enabled', [False, True])
+def test_passwordless_controls_choose_progress_without_changing_action_authorization(client, monkeypatch, enabled):
+    monkeypatch.setattr(server.quick_auth, 'enabled', lambda: enabled)
+    client.login()
+    response, data = client.post('/api/action', {'action': 'gpu.status'})
+    assert response.status == 200 and data['show_console'] is (not enabled)
+    assert client.call('GET', '/api/job')[1]['id'] == data['job']
+    # Preparation and firmware/memory actions are never classified as quiet controls.
+    assert {'gddr6.monitor', 'cpu.unlock', 'cu.prepare', 'fans.tools', 'settings.quick_auth'}.isdisjoint(server.QUIET_ACTIONS)
+    assert client.post('/api/action', {'action': 'gpu.profile', 'params': {'min': 1000, 'max': 1850}})[0].status == 403

@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "A QR-kódhoz {width}x{height} karakter kell, ez a terminál {columns}x{lines}. Nagyítsd fel, vagy használd a fenti címet és kulcsot.",
   "Previous logs": "Korábbi naplók",
   "View log": "Napló megtekintése",
-  "Earlier output is unavailable.": "A korábbi kimenet nem érhető el."
+  "Earlier output is unavailable.": "A korábbi kimenet nem érhető el.",
+  "What happened": "Mi történt",
+  "Restoring missing C library headers before building OpenLinkHub.": "A C könyvtár fejlécfájljainak helyreállítása az OpenLinkHub fordítása előtt."
 }

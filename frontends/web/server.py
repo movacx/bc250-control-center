@@ -44,6 +44,7 @@ from bc250cc.application.system.workflow_console import (
     TERMINAL_AUTH_ENV,
     set_translator,
 )
+from bc250cc.infrastructure import quick_auth
 from bc250cc.shared.errors import BoundaryError
 from frontends.desktop.i18n import (
     LANGUAGE_OPTIONS,
@@ -77,6 +78,13 @@ MAX_FAILS, LOCK_SECONDS = 5, 300
 MAX_BODY = 160 * 1024
 SMALL_ANSWER = 900  # bytes; less than one packet gains nothing from compression
 HARDWARE_PAGES = frozenset({"cpu", "cu", "gpu", "fans"})
+#: Presentation only: these operations use the narrowly authorized CPU/CU/GPU/fan helpers.
+QUIET_ACTIONS = frozenset({
+    "cpu.apply", "cpu.review", "cpu.persist", "cpu.persist_off", "cpu.export_decky",
+    "gpu.profile", "gpu.compat", "gpu.service", "gpu.high_points", "gpu.voltage", "gpu.voltage_custom",
+    "gpu.save_boot", "gpu.status", "cu.sync", "cu.apply", "cu.save", "cu.action", "cu.raw",
+    "fan.channel", "fan.label", "fan.profile", "fan.service", "fans.apply",
+})
 CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-+bHRyQ0Z1/Lb6dgSILtTESBRCIFl8jkBb/dPQA4Pdnw='; img-src 'self' data: blob:; connect-src 'self'; "
        "manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
@@ -589,7 +597,8 @@ class Handler:
             self.web.job_owner, self.web.job_backend = self.token(), terminal
             job = result["job"]
         self.web.live.forget()
-        self.json({"ok": True, "job": job})
+        self.json({"ok": True, "job": job,
+                   "show_console": not (body["action"] in QUIET_ACTIONS and quick_auth.enabled())})
 
     def setting(self, body: dict) -> None:
         """Save a preference: it touches no hardware, so it needs no console."""

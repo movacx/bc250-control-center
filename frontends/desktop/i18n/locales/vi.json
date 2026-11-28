@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "Mã QR cần {width}x{height} ký tự nhưng terminal này có {columns}x{lines}. Hãy phóng to hoặc dùng địa chỉ và khóa ở trên.",
   "Previous logs": "Nhật ký trước",
   "View log": "Xem nhật ký",
-  "Earlier output is unavailable.": "Không có đầu ra trước đó."
+  "Earlier output is unavailable.": "Không có đầu ra trước đó.",
+  "What happened": "Điều đã xảy ra",
+  "Restoring missing C library headers before building OpenLinkHub.": "Đang khôi phục các tệp tiêu đề thư viện C bị thiếu trước khi biên dịch OpenLinkHub."
 }

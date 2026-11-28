@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR-коду потрібно {width}x{height} символів, а цей термінал має {columns}x{lines}. Збільште його або скористайтеся адресою й ключем вище.",
   "Previous logs": "Попередні журнали",
   "View log": "Переглянути журнал",
-  "Earlier output is unavailable.": "Попередній вивід недоступний."
+  "Earlier output is unavailable.": "Попередній вивід недоступний.",
+  "What happened": "Що сталося",
+  "Restoring missing C library headers before building OpenLinkHub.": "Відновлення заголовків бібліотеки C перед збиранням OpenLinkHub."
 }

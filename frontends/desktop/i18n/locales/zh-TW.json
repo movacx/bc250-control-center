@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR 碼需要 {width}x{height} 個字元，而此終端機只有 {columns}x{lines}。請放大終端機，或使用上方的位址與金鑰。",
   "Previous logs": "先前的記錄",
   "View log": "檢視記錄",
-  "Earlier output is unavailable.": "先前的輸出無法使用。"
+  "Earlier output is unavailable.": "先前的輸出無法使用。",
+  "What happened": "發生了什麼",
+  "Restoring missing C library headers before building OpenLinkHub.": "正在還原缺少的 C 函式庫標頭檔，然後編譯 OpenLinkHub。"
 }

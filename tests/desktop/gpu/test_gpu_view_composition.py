@@ -8,6 +8,8 @@ range state and the ring shown while hardware work runs, now sits in the
 heading of the Cyan kernel compatibility panel.
 """
 
+import pytest
+
 from frontends.desktop.components.busy_spinner import BusyBadge
 from frontends.desktop.components.page_widgets import MetricTile
 from frontends.desktop.components.widgets import IconBadge
@@ -114,3 +116,16 @@ def test_the_profile_cards_show_the_voltage_range_from_config_toml(qtbot):
     # A point the curve does not reach falls back to the packaged value.
     assert GpuProfile("x", "X", 1000, 2400).voltage_range({1000: 800}) == "800 – 1150 mV"
     assert GpuProfile("o", "O", 1000, 2000, fixed_voltage=950).voltage_range(dict(curve)) == "950 mV"
+
+
+@pytest.mark.parametrize('ceiling', [2**32 - 1, 2**63, -1, 0, True])
+def test_corrupt_hardware_ceiling_never_overflows_qt_or_expands_the_profile_range(qtbot, ceiling):
+    from frontends.desktop.pages.gpu_governor_view import (
+        SAFE_CEILING,
+        GpuProfile,
+        ProfileCardEditable,
+    )
+    card = ProfileCardEditable(GpuProfile('test', 'Test', 1000, 1850))
+    qtbot.addWidget(card)
+    card.set_maximum_mhz(ceiling)
+    assert card._minimum_spin.maximum() == card._maximum_spin.maximum() == SAFE_CEILING

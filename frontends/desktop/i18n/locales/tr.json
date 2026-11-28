@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR kodu {width}x{height} karakter gerektiriyor ve bu terminal {columns}x{lines}. Terminali büyüt ya da yukarıdaki adresi ve anahtarı kullan.",
   "Previous logs": "Önceki günlükler",
   "View log": "Günlüğü görüntüle",
-  "Earlier output is unavailable.": "Önceki çıktı kullanılamıyor."
+  "Earlier output is unavailable.": "Önceki çıktı kullanılamıyor.",
+  "What happened": "Ne oldu",
+  "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHub derlenmeden önce eksik C kitaplığı başlıkları geri yükleniyor."
 }

@@ -1,11 +1,5 @@
 package org.bc250.controlcenter.componentes
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -17,12 +11,10 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -55,8 +47,6 @@ import org.jetbrains.compose.resources.DrawableResource
 private val AltoInicial = 280.dp
 private val AltoMenor = 140.dp
 private val AltoMayor = 500.dp
-private const val SALTO = 12f
-private const val DURACION_SALTO = 750
 
 /** El texto de una consola; se desplaza solo si su alto está fijado, si no crece con la ventana. */
 @Composable
@@ -252,21 +242,15 @@ private fun RespuestaConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
 @Composable
 fun BalizaConsola(aplicacion: Aplicacion, modifier: Modifier = Modifier) {
     val paleta = ColoresActuales.current
-    val movimiento = rememberInfiniteTransition()
-    val subida by movimiento.animateFloat(
-        initialValue = 0f,
-        targetValue = -SALTO,
-        animationSpec = infiniteRepeatable(tween(DURACION_SALTO, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-    )
-    Box(
-        modifier = modifier
-            .padding(end = 26.dp)
-            .offset(y = subida.dp)
-            .size(54.dp)
-            .background(paleta.color("blue"), CircleShape)
-            .pulsable { aplicacion.consolaVisible = true },
-        contentAlignment = Alignment.Center,
+    Row(
+        modifier = modifier.padding(end = 26.dp, bottom = 20.dp)
+            .marco(paleta.panelElevado, paleta.borde, 10.dp)
+            .pulsable { aplicacion.consolaVisible = true }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextoMono(">_", tamano = 18, color = paleta.sobreAcento)
+        org.bc250.controlcenter.movil.Giro()
+        Texto(t("Working"), tamano = 13, color = paleta.texto)
     }
 }

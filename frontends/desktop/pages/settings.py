@@ -2907,7 +2907,7 @@ class SettingsPage(QWidget):
             lambda: self.controller.gestionar_apu_telemetry(action),
             success,
             failure,
-            controls=(self.apu_telemetry_button,),
+            controls=(button,) if (button := getattr(self, "apu_telemetry_button", None)) is not None else (),
         )
 
     @staticmethod

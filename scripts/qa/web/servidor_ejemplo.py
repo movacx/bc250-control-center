@@ -59,6 +59,9 @@ class TerminalConClave(TerminalEjemplo):
             super().request(operacion, **valores)
             self.trabajo.update(done=False, ok=None, text=self.AVISO, waiting=True, interactive=True)
             self.desde, self.valida = None, False
+            if "--sin-clave" in sys.argv and valores["action"] in web_server.QUIET_ACTIONS:
+                self.trabajo.update(text="", waiting=False, interactive=False)
+                self.desde, self.valida = ahora, True
             return {"ok": True, "job": self.trabajo["id"]}
         if operacion == "input":
             self.desde, self.valida = ahora, valores["text"] != "mala"
@@ -100,6 +103,7 @@ def principal() -> int:
         web_server.web_devices.session = lambda _ficha: {"control": True, "id": "ejemplo"}
     clase = web_server.Web if con_clave else WebEjemplo
     web = clase(contenedor, terminal_factory=TerminalConClave if "--pide" in sys.argv else TerminalEjemplo)
+    web_server.quick_auth.enabled = lambda: "--sin-clave" in sys.argv
     web_server.set_language(web.language)
     certificado = None
     if "--https" in sys.argv:  # para probar la aplicación del teléfono

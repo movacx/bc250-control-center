@@ -126,7 +126,7 @@ class ServicioEjemplo:
 
     def estado_gddr6_memory_temp(self):
         if LECTURAS:
-            chips = [{"chip": i, "temperature_c": 54 + (i * 3) % 7} for i in range(8)]
+            chips = [{"chip": i, "temperature_c": 54 + (i * 2) % 8, "code": (94 + (i * 2) % 8) // 2} for i in range(8)]
             return {"hardware_supported": True, "repository_ready": True, "helper_ready": True, "kernel_driver": True,
                     "average_c": 56.5, "hotspot_c": 60, "chips": chips}
         return {"hardware_supported": True, "repository_ready": False, "helper_ready": False}

@@ -6725,5 +6725,7 @@
   "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "El QR necesita {width}x{height} caracteres y esta terminal tiene {columns}x{lines}. Agrándala o usa la dirección y la clave de arriba.",
   "Previous logs": "Registros anteriores",
   "View log": "Ver registro",
-  "Earlier output is unavailable.": "La salida anterior no está disponible."
+  "Earlier output is unavailable.": "La salida anterior no está disponible.",
+  "What happened": "Qué ocurrió",
+  "Restoring missing C library headers before building OpenLinkHub.": "Restaurando las cabeceras de la biblioteca C antes de compilar OpenLinkHub."
 }

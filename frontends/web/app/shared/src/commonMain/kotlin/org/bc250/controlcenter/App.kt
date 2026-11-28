@@ -125,7 +125,7 @@ fun App() {
                 DialogoConfirmacion(confirmacion, aplicacion)
             }
             if (!aplicacion.enTelefono && !aplicacion.consolaVisible && !aplicacion.trabajo.terminado) {
-                BalizaConsola(aplicacion, Modifier.align(Alignment.CenterEnd))
+                BalizaConsola(aplicacion, Modifier.align(Alignment.BottomEnd))
             }
             val aviso = aplicacion.aviso
             if (aviso != null) {
