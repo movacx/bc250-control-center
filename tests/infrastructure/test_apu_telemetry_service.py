@@ -277,13 +277,13 @@ def test_the_unit_gets_a_fresh_run_directory_and_hwmon_only_beside_the_kernel_dr
 
     script = _install(Path("/x/checkout"), "arch")
     assert "/sys/module/bc250_vrm" in script and "--vrm-source hwmon" in script
-    assert "/etc/bc250-telemetry.conf" in script and "modinfo" not in script
+    assert "/etc/bc250-telemetry.conf" not in script and "modinfo" not in script
     assert service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT in script
     assert "RuntimeDirectory=bc250" in script and "RuntimeDirectoryMode=0755" in script
     assert "36580709e410" in script
 
 
-def test_service_chooses_hwmon_at_each_start_and_respects_explicit_configuration(tmp_path):
+def test_service_chooses_hwmon_at_each_start_even_with_an_explicit_i2c_configuration(tmp_path):
     import shlex
     binary = tmp_path / 'daemon'
     binary.write_text('#!/bin/sh\nprintf "%s" "$*"\n')
@@ -300,4 +300,16 @@ def test_service_chooses_hwmon_at_each_start_and_respects_explicit_configuration
     config.write_text('# vrm_source = i2c\n')
     assert start() == '--vrm-source hwmon'
     config.write_text('  vrm_source = i2c\n')
+    assert start() == '--vrm-source hwmon'
+    assert config.read_text() == '  vrm_source = i2c\n'
+    module.rmdir()
     assert start() == ''
+
+
+def test_old_config_overriding_unit_is_offered_as_an_update(tmp_path):
+    unit, binary = tmp_path / 'unit', tmp_path / 'daemon'
+    binary.touch()
+    unit.write_text('\n'.join((service.MARKER,
+        service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT,
+        'ExecStart=/bin/sh -c "grep vrm_source /etc/bc250-telemetry.conf"')))
+    assert service.apu_telemetry_state(family='arch', unit=unit, binary=binary)['state'] == 'outdated'

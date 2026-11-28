@@ -6727,5 +6727,6 @@
   "View log": "Günlüğü görüntüle",
   "Earlier output is unavailable.": "Önceki çıktı kullanılamıyor.",
   "What happened": "Ne oldu",
-  "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHub derlenmeden önce eksik C kitaplığı başlıkları geri yükleniyor."
+  "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHub derlenmeden önce eksik C kitaplığı başlıkları geri yükleniyor.",
+  "Remove the external telemetry service before installing the driver.": "Sürücüyü kurmadan önce harici telemetri hizmetini kaldırın."
 }

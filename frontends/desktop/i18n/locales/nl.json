@@ -6727,5 +6727,6 @@
   "View log": "Logboek bekijken",
   "Earlier output is unavailable.": "Eerdere uitvoer is niet beschikbaar.",
   "What happened": "Wat er is gebeurd",
-  "Restoring missing C library headers before building OpenLinkHub.": "Ontbrekende C-bibliotheekheaders worden hersteld voordat OpenLinkHub wordt gebouwd."
+  "Restoring missing C library headers before building OpenLinkHub.": "Ontbrekende C-bibliotheekheaders worden hersteld voordat OpenLinkHub wordt gebouwd.",
+  "Remove the external telemetry service before installing the driver.": "Verwijder de externe telemetriedienst voordat je het stuurprogramma installeert."
 }

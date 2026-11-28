@@ -139,7 +139,8 @@ def apu_telemetry_state(
         state = "external"
     elif not binary.is_file():
         state = "invalid"
-    elif f"{REVISION_PREFIX}{APU_TELEMETRY_REVIEWED_COMMIT}" not in unit_text:
+    elif (f"{REVISION_PREFIX}{APU_TELEMETRY_REVIEWED_COMMIT}" not in unit_text
+          or "/etc/bc250-telemetry.conf" in unit_text):
         state = "outdated"
     elif snapshot.exists():
         state = "publishing"
@@ -233,14 +234,13 @@ def _exec_start(binary: Path) -> str:
     """The unit's ExecStart: the VRM source chosen when the service starts."""
     daemon = shlex.quote(str(binary))
     script = (
-        "if [ -d /sys/module/bc250_vrm ] && "
-        '! grep -Eqs "^[[:space:]]*vrm_source[[:space:]]*=" /etc/bc250-telemetry.conf; '
+        "if [ -d /sys/module/bc250_vrm ]; "
         f"then exec {daemon} --vrm-source hwmon; else exec {daemon}; fi"
     )
     return "ExecStart=/bin/sh -c " + shlex.quote(script)
 
 
-def _install(checkout: Path, family: str = "") -> str:
+def _install(checkout: Path, family: str = "", *, activate: bool = True) -> str:
     steamos = _is_steamos(family)
     binary_path = binary_path_for(family)
     quoted_checkout = shlex.quote(str(checkout))
@@ -255,6 +255,16 @@ def _install(checkout: Path, family: str = "") -> str:
     verify = (
         f'test "$(git -C {quoted_checkout} rev-parse HEAD)" = {APU_TELEMETRY_REVIEWED_COMMIT} || '
         "{ echo 'ERROR: the reviewed upstream revision was not checked out.'; exit 29; }"
+    )
+    activation = (
+        "sudo systemctl enable apu-telemetry.service",
+        "sudo systemctl restart apu-telemetry.service",
+        'echo "== Waiting for the first snapshot =="',
+        f'bc250_wait=0; while [ ! -e {snapshot} ] && [ "$bc250_wait" -lt 30 ]; do sleep 0.5; bc250_wait=$((bc250_wait + 1)); done',
+        f'if [ -e {snapshot} ]; then echo "[OK] The daemon is publishing {SNAPSHOT_PATH}."; '
+        "else echo '[WARN] The service started but has not published yet.'; "
+        "echo '       It needs the bc250_vrm driver or the physical I2C mod to find the regulator.'; "
+        "sudo journalctl -u apu-telemetry.service -n 12 --no-pager || true; fi",
     )
     return "\n".join((
         _header(),
@@ -290,8 +300,8 @@ def _install(checkout: Path, family: str = "") -> str:
         'test -x "$bc250_stage/apu_telemetry" || { echo "ERROR: the built daemon is missing."; exit 30; }',
         # Decided at every start, not at install: with bc250_vrm loaded the
         # daemon reads only its hwmon device and never opens the bus, even while
-        # the driver is still binding; a vrm_source the owner set in
-        # /etc/bc250-telemetry.conf wins, since the command line would override it.
+        # the driver is still binding. Explicit I2C settings cannot override
+        # driver ownership; the configuration file itself is left unchanged.
         f"printf '%s\\n' {shlex.quote(_exec_start(binary_path))} > \"$bc250_stage/exec-start\"",
         # Our marker and revision first, then upstream's unit with our ExecStart.
         # systemd makes /run/bc250 for it, root's and empty on every start: the
@@ -315,14 +325,7 @@ def _install(checkout: Path, family: str = "") -> str:
         f'sudo install -m 0644 "$bc250_stage/apu-telemetry.service" {unit}',
         f"command -v restorecon >/dev/null 2>&1 && sudo restorecon {binary} {unit} || true",
         "sudo systemctl daemon-reload",
-        "sudo systemctl enable apu-telemetry.service",
-        "sudo systemctl restart apu-telemetry.service",
-        'echo "== Waiting for the first snapshot =="',
-        f'bc250_wait=0; while [ ! -e {snapshot} ] && [ "$bc250_wait" -lt 30 ]; do sleep 0.5; bc250_wait=$((bc250_wait + 1)); done',
-        f'if [ -e {snapshot} ]; then echo "[OK] The daemon is publishing {SNAPSHOT_PATH}."; '
-        "else echo '[WARN] The service started but has not published yet.'; "
-        "echo '       It needs the bc250_vrm driver or the physical I2C mod to find the regulator.'; "
-        "sudo journalctl -u apu-telemetry.service -n 12 --no-pager || true; fi",
+        *(activation if activate else ()),
     ))
 
 

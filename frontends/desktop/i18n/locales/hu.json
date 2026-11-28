@@ -6727,5 +6727,6 @@
   "View log": "Napló megtekintése",
   "Earlier output is unavailable.": "A korábbi kimenet nem érhető el.",
   "What happened": "Mi történt",
-  "Restoring missing C library headers before building OpenLinkHub.": "A C könyvtár fejlécfájljainak helyreállítása az OpenLinkHub fordítása előtt."
+  "Restoring missing C library headers before building OpenLinkHub.": "A C könyvtár fejlécfájljainak helyreállítása az OpenLinkHub fordítása előtt.",
+  "Remove the external telemetry service before installing the driver.": "Az illesztőprogram telepítése előtt távolítsd el a külső telemetriai szolgáltatást."
 }

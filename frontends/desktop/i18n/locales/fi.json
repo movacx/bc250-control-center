@@ -6727,5 +6727,6 @@
   "View log": "Näytä loki",
   "Earlier output is unavailable.": "Aiempi tuloste ei ole saatavilla.",
   "What happened": "Mitä tapahtui",
-  "Restoring missing C library headers before building OpenLinkHub.": "Palautetaan C-kirjaston otsikkotiedostot ennen OpenLinkHubin kääntämistä."
+  "Restoring missing C library headers before building OpenLinkHub.": "Palautetaan C-kirjaston otsikkotiedostot ennen OpenLinkHubin kääntämistä.",
+  "Remove the external telemetry service before installing the driver.": "Poista ulkoinen telemetriapalvelu ennen ajurin asentamista."
 }

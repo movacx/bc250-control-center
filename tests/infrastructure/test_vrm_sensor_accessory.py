@@ -176,3 +176,115 @@ def test_repair_rebuilds_a_driver_from_the_old_recipe(monkeypatch):
     assert "dkms install" in vrm_sensor.repair_command("arch")
     monkeypatch.setattr(vrm_sensor, "_installed_build", lambda: vrm_sensor.DRIVER.build_id)
     assert vrm_sensor.repair_command("arch") == vrm_sensor.reload_command()
+
+
+@pytest.mark.parametrize('status', [0, 17, 130])
+@pytest.mark.parametrize('active', [False, True])
+@pytest.mark.parametrize('restart_status', [0, 23])
+def test_managed_reader_is_restored_after_driver_success_failure_or_cancel(board, monkeypatch, status, active, restart_status):
+    import os
+    import shlex
+
+    from bc250cc.infrastructure import apu_telemetry_service as service
+
+    unit = board / 'apu-telemetry.service'
+    current = '\n'.join((service.MARKER, service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT,
+                         service._exec_start(service.binary_path_for('arch')))) + '\n'
+    unit.write_text(service.MARKER + '\n# old unit\n')
+    monkeypatch.setattr(service, 'UNIT_PATH', unit)
+    calls, running = board / 'calls', board / 'running'
+    if active:
+        running.touch()
+    tools = board / 'bin'
+    tools.mkdir()
+    # No real systemctl, sudo, package manager or module command can run here.
+    sudo = tools / 'sudo'
+    sudo.write_text('#!/bin/sh\nif [ "$1" = pacman ]; then exit 0; fi\nexec "$@"\n')
+    systemctl = tools / 'systemctl'
+    systemctl.write_text('#!/bin/sh\ncase "$1" in\n'
+        f'is-active) test -f {shlex.quote(str(running))};;\n'
+        f'cat) cat {shlex.quote(str(unit))};;\n'
+        f'stop) echo stop >> {shlex.quote(str(calls))}; rm -f {shlex.quote(str(running))};;\n'
+        f'start) echo start >> {shlex.quote(str(calls))}; [ {restart_status} = 0 ] || exit {restart_status}; touch {shlex.quote(str(running))};;\n'
+        '*) exit 99;;\nesac\n')
+    sudo.chmod(0o755)
+    systemctl.chmod(0o755)
+    monkeypatch.setattr(service, '_install', lambda *args, **kw:
+        f"printf '%s' {shlex.quote(current)} > {shlex.quote(str(unit))}")
+    monkeypatch.setattr(_dkms, 'install_command', lambda *args, **kw:
+        f'test ! -e {shlex.quote(str(running))}\n'
+        f'echo driver >> {shlex.quote(str(calls))}\nexit {status}')
+    result = subprocess.run(['bash', '-c', vrm_sensor.install_command('arch')],
+                            env={**os.environ, 'PATH': str(tools) + ':' + os.environ['PATH']},
+                            capture_output=True, text=True)
+    assert result.returncode == (status or (restart_status if active else 0)), result.stderr
+    assert calls.read_text().splitlines() == (['stop', 'driver', 'start'] if active else ['driver'])
+    assert running.exists() == (active and restart_status == 0)
+    assert unit.read_text() == current
+
+
+def test_telemetry_migration_does_not_activate_or_enable_the_service():
+    from bc250cc.infrastructure import apu_telemetry_service as service
+
+    script = service._install(service.Path('/tmp/reviewed-telemetry'), 'arch', activate=False)
+    assert 'sudo systemctl daemon-reload' in script
+    assert 'sudo systemctl enable' not in script
+    assert 'sudo systemctl restart' not in script
+
+
+def test_external_service_is_not_replaced_or_stopped(board, monkeypatch):
+    import os
+
+    from bc250cc.infrastructure import apu_telemetry_service as service
+
+    unit = board / 'unit'
+    unit.write_text('# external unit\n')
+    monkeypatch.setattr(service, 'UNIT_PATH', unit)
+    monkeypatch.setattr(_dkms, 'install_command', lambda *a, **k: 'echo DRIVER_RAN; exit 99')
+    monkeypatch.setattr(service, '_install', lambda *a, **k: 'echo UPDATE_RAN; exit 99')
+    tools = board / 'bin'
+    tools.mkdir()
+    for name, body in {'sudo': 'echo SUDO_RAN; exit 99', 'systemctl': 'exit 0'}.items():
+        path = tools / name
+        path.write_text('#!/bin/sh\n' + body + '\n')
+        path.chmod(0o755)
+    result = subprocess.run(['bash', '-c', vrm_sensor.install_command('arch')],
+                            env={**os.environ, 'PATH': str(tools) + ':' + os.environ['PATH']},
+                            capture_output=True, text=True)
+    assert result.returncode == 68
+    assert 'external telemetry' in result.stdout
+    assert all(marker not in result.stdout for marker in ('SUDO_RAN', 'UPDATE_RAN', 'DRIVER_RAN'))
+    assert unit.read_text() == '# external unit\n'
+
+
+def test_external_execstart_override_is_rejected_before_stopping_any_service(board, monkeypatch):
+    import os
+    import shlex
+
+    from bc250cc.infrastructure import apu_telemetry_service as service
+
+    binary, unit = board / 'daemon', board / 'unit'
+    binary.touch()
+    binary.chmod(0o755)
+    monkeypatch.setattr(service, 'UNIT_PATH', unit)
+    monkeypatch.setattr(service, 'binary_path_for', lambda family: binary)
+    unit.write_text('\n'.join((service.MARKER,
+        service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT, service._exec_start(binary))))
+    monkeypatch.setattr(_dkms, 'install_command', lambda *a, **k: 'echo DRIVER_RAN; exit 99')
+    monkeypatch.setattr(service, '_install', lambda *a, **k: 'echo UPDATE_RAN; exit 99')
+    tools = board / 'bin'
+    tools.mkdir()
+    scripts = {
+        'sudo': 'echo SUDO_RAN; exit 99',
+        'systemctl': f'if [ "$1" = cat ]; then cat {shlex.quote(str(unit))}; '
+                     'printf "\\nExecStart=/external/daemon --vrm-source i2c\\n"; fi; exit 0',
+    }
+    for name, body in scripts.items():
+        path = tools / name
+        path.write_text('#!/bin/sh\n' + body + '\n')
+        path.chmod(0o755)
+    result = subprocess.run(['bash', '-c', vrm_sensor.install_command('arch')],
+                            env={**os.environ, 'PATH': str(tools) + ':' + os.environ['PATH']},
+                            capture_output=True, text=True)
+    assert result.returncode == 68
+    assert all(marker not in result.stdout for marker in ('SUDO_RAN', 'UPDATE_RAN', 'DRIVER_RAN'))

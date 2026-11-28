@@ -6727,5 +6727,6 @@
   "View log": "Xem nhật ký",
   "Earlier output is unavailable.": "Không có đầu ra trước đó.",
   "What happened": "Điều đã xảy ra",
-  "Restoring missing C library headers before building OpenLinkHub.": "Đang khôi phục các tệp tiêu đề thư viện C bị thiếu trước khi biên dịch OpenLinkHub."
+  "Restoring missing C library headers before building OpenLinkHub.": "Đang khôi phục các tệp tiêu đề thư viện C bị thiếu trước khi biên dịch OpenLinkHub.",
+  "Remove the external telemetry service before installing the driver.": "Gỡ dịch vụ đo từ xa bên ngoài trước khi cài trình điều khiển."
 }

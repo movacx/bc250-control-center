@@ -72,3 +72,28 @@ class DrmCompatibilityTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_linux_618_gfxoff_guard_keeps_its_original_gfx11_condition(tmp_path):
+    tree = tmp_path / 'tree'
+    target = tree / 'drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c'
+    target.parent.mkdir(parents=True)
+    fixture = SCRIPT.parents[2] / 'tests/fixtures/gfx1013/linux-6.18.65-compute-idle.c'
+    target.write_bytes(fixture.read_bytes())
+    function = SCRIPT.read_text().split('apply_compute_gfxoff_618() {', 1)[1].split('\nadapt_drm_exec()', 1)[0]
+    function = 'apply_compute_gfxoff_618() {' + function
+    result = subprocess.run(['bash', '-c', function + '\napply_compute_gfxoff_618 "$1"', 'compat', str(tree)],
+                            text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    changed = target.read_text()
+    assert 'bool bc250 = adev->pdev->device == 0x13FE;' in changed
+    assert 'AMDGPU_MES_VERSION_MASK) <= 64)) || bc250)' in changed
+    assert 'GFX1013 COMPUTE_GFXOFF_GUARD' in changed
+    assert '== 12' not in changed
+    # A changed predicate must fail without editing any source.
+    target.write_text(fixture.read_text().replace('<= 64', '<= 99'))
+    original = target.read_bytes()
+    result = subprocess.run(['bash', '-c', function + '\napply_compute_gfxoff_618 "$1"', 'compat', str(tree)],
+                            text=True, capture_output=True)
+    assert result.returncode != 0
+    assert target.read_bytes() == original

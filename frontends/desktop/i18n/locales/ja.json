@@ -6727,5 +6727,6 @@
   "View log": "ログを表示",
   "Earlier output is unavailable.": "以前の出力は利用できません。",
   "What happened": "何が起きたか",
-  "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHubのビルド前に、不足しているCライブラリのヘッダーを復元しています。"
+  "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHubのビルド前に、不足しているCライブラリのヘッダーを復元しています。",
+  "Remove the external telemetry service before installing the driver.": "ドライバーをインストールする前に、外部のテレメトリーサービスを削除してください。"
 }

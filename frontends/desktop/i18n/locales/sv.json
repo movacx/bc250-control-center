@@ -6727,5 +6727,6 @@
   "View log": "Visa logg",
   "Earlier output is unavailable.": "Tidigare utdata är inte tillgängliga.",
   "What happened": "Vad som hände",
-  "Restoring missing C library headers before building OpenLinkHub.": "Återställer C-bibliotekets headerfiler innan OpenLinkHub byggs."
+  "Restoring missing C library headers before building OpenLinkHub.": "Återställer C-bibliotekets headerfiler innan OpenLinkHub byggs.",
+  "Remove the external telemetry service before installing the driver.": "Ta bort den externa telemetritjänsten innan du installerar drivrutinen."
 }

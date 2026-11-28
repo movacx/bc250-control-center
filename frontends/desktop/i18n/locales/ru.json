@@ -6727,5 +6727,6 @@
   "View log": "Открыть журнал",
   "Earlier output is unavailable.": "Предыдущий вывод недоступен.",
   "What happened": "Что произошло",
-  "Restoring missing C library headers before building OpenLinkHub.": "Восстановление заголовков библиотеки C перед сборкой OpenLinkHub."
+  "Restoring missing C library headers before building OpenLinkHub.": "Восстановление заголовков библиотеки C перед сборкой OpenLinkHub.",
+  "Remove the external telemetry service before installing the driver.": "Удалите внешнюю службу телеметрии перед установкой драйвера."
 }

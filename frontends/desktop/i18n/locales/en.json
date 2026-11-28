@@ -6727,5 +6727,6 @@
   "View log": "View log",
   "Earlier output is unavailable.": "Earlier output is unavailable.",
   "What happened": "What happened",
-  "Restoring missing C library headers before building OpenLinkHub.": "Restoring missing C library headers before building OpenLinkHub."
+  "Restoring missing C library headers before building OpenLinkHub.": "Restoring missing C library headers before building OpenLinkHub.",
+  "Remove the external telemetry service before installing the driver.": "Remove the external telemetry service before installing the driver."
 }

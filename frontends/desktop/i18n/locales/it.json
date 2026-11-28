@@ -6727,5 +6727,6 @@
   "View log": "Visualizza registro",
   "Earlier output is unavailable.": "L’output precedente non è disponibile.",
   "What happened": "Cosa è successo",
-  "Restoring missing C library headers before building OpenLinkHub.": "Ripristino delle intestazioni della libreria C prima di compilare OpenLinkHub."
+  "Restoring missing C library headers before building OpenLinkHub.": "Ripristino delle intestazioni della libreria C prima di compilare OpenLinkHub.",
+  "Remove the external telemetry service before installing the driver.": "Rimuovi il servizio di telemetria esterno prima di installare il driver."
 }

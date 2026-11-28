@@ -6727,5 +6727,6 @@
   "View log": "查看日志",
   "Earlier output is unavailable.": "先前的输出不可用。",
   "What happened": "发生了什么",
-  "Restoring missing C library headers before building OpenLinkHub.": "正在恢复缺失的 C 库头文件，然后编译 OpenLinkHub。"
+  "Restoring missing C library headers before building OpenLinkHub.": "正在恢复缺失的 C 库头文件，然后编译 OpenLinkHub。",
+  "Remove the external telemetry service before installing the driver.": "安装驱动程序前，请移除外部遥测服务。"
 }

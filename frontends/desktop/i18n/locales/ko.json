@@ -6727,5 +6727,6 @@
   "View log": "로그 보기",
   "Earlier output is unavailable.": "이전 출력을 사용할 수 없습니다.",
   "What happened": "발생한 문제",
-  "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHub를 빌드하기 전에 누락된 C 라이브러리 헤더를 복원합니다."
+  "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHub를 빌드하기 전에 누락된 C 라이브러리 헤더를 복원합니다.",
+  "Remove the external telemetry service before installing the driver.": "드라이버를 설치하기 전에 외부 원격 측정 서비스를 제거하세요."
 }
