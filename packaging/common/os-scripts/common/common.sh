@@ -297,17 +297,19 @@ bc250_running_kernel_replaced() {
 bc250_nct6687_dkms_install() {
   local stage="$1" kernel="$2" name="nct6687d" version="$BC250_NCT6687_DKMS_VERSION" file old
   local target="/usr/src/$name-$version"
-  for file in dkms.conf Makefile nct6687.c; do
+  for file in dkms.conf Kbuild Makefile nct6687.c; do
     [[ -f "$stage/$file" ]] || { error "Reviewed nct6687 source is missing $file"; return 22; }
   done
   # DKMS 3 prints "name/version, kernel, arch: state"; DKMS 2 "name, version, kernel, arch: state".
   if ! as_root dkms status "$name/$version" 2>/dev/null | grep -Eq "^$name(/|, )$version[,: ]"; then
-    as_root rm -rf -- "$target"
-    as_root install -d -m 0755 "$target"
+    as_root rm -rf -- "$target" || return 22
+    as_root install -d -m 0755 "$target" || return 22
     for file in Kbuild Makefile nct6687.c LICENSE; do
-      [[ -f "$stage/$file" ]] && as_root install -m 0644 "$stage/$file" "$target/$file"
+      if [[ -f "$stage/$file" ]]; then
+        as_root install -m 0644 "$stage/$file" "$target/$file" || return 22
+      fi
     done
-    sed "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$version\"/" "$stage/dkms.conf" | as_root tee "$target/dkms.conf" >/dev/null
+    sed "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$version\"/" "$stage/dkms.conf" | as_root tee "$target/dkms.conf" >/dev/null || return 22
     as_root dkms add "$name/$version" || return 22
   fi
   as_root dkms build "$name/$version" -k "$kernel" ||

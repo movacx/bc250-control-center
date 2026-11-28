@@ -224,7 +224,7 @@ def test_toolkit_setup_runs_inside_the_writable_root_guard_with_a_pacman_db_prob
     command = runtime._install_inside_writable_root("/opt/bc250.sh")
     assert "with-steamos-writable-root.sh" in command
     probe = command.index("/usr/lib/holo/pacmandb")
-    setup = command.index("/opt/bc250.sh\" setup")
+    setup = command.index("/opt/bc250.sh setup")
     assert probe < setup
     # The probe's error carries the OS wording IMMUTABLE-002 requires.
     assert "pacman database is still read-only: Read-only file system" in command
@@ -317,3 +317,21 @@ def test_setup_repairs_only_the_reported_pgp_archives_once(tmp_path, retry_statu
         "pacman-key --init", "pacman-key --populate archlinux holo", "rm -f -- " + " ".join(sorted(files)),
     ]
     assert (tmp_path / "answers").read_text().splitlines()[0] == "answer=y"
+
+
+@pytest.mark.parametrize('available', [True, False])
+@pytest.mark.parametrize('exit_code', [0, 17])
+def test_setup_keeps_quoted_paths_answers_and_child_status_with_or_without_script(tmp_path, available, exit_code):
+    import shlex
+
+    from bc250cc.infrastructure.steamos_graphics_runtime import (
+        _setup_with_keyring_repair,
+    )
+    setup = tmp_path / "setup with 'quotes'.sh"
+    setup.write_text(f'read -r answer; printf "%s" "$answer" > answer\nexit {exit_code}\n')
+    hide = '' if available else 'command() { if [[ "$*" == "-v script" ]]; then return 1; fi; builtin command "$@"; }; '
+    command = "set -Eeuo pipefail; " + hide + _setup_with_keyring_repair(shlex.quote(str(setup)))
+    result = subprocess.run(['bash', '-c', command], cwd=tmp_path, input='yes\n', text=True,
+                            capture_output=True, timeout=10)
+    assert result.returncode == exit_code, result.stderr
+    assert (tmp_path / 'answer').read_text() == 'yes'

@@ -19,7 +19,7 @@ bold "${BC250_OS_LABEL:-Debian family}: preparing nct6687 PWM driver"
 if bc250_nct6687_already_usable "$KERNEL_RELEASE"; then exit 0; fi
 bc250_kernel_headers_preflight "$KERNEL_RELEASE" || true
 as_root apt-get update
-as_root apt-get install -y lm-sensors git build-essential dkms dh-dkms kmod
+as_root apt-get install -y lm-sensors git build-essential dkms kmod
 if ! bc250_find_matching_kernel_build_dir "$KERNEL_RELEASE"; then
   bold "Installing headers for the running Debian/Ubuntu kernel"
   if ! as_root apt-get install -y "linux-headers-$KERNEL_RELEASE"; then

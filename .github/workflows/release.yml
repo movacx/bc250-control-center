@@ -81,12 +81,16 @@ jobs:
           pinned_sha="$(jq -r .sha256 <<<"$pinned")"
           built_sha="$(jq -r .sha256 <<<"$built")"
           echo "PINNED_NAME=$pinned_name" >> "$GITHUB_ENV"
+          echo "PINNED_SHA=$pinned_sha" >> "$GITHUB_ENV"
           echo "SAME=$([ "$pinned_sha" = "$built_sha" ] && echo yes || echo no)" >> "$GITHUB_ENV"
           tar -C frontends/web -czf web-dist.tar.gz dist
 
       - name: Publish the pinned build for git clones
         run: |
           if gh release view web-builds --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "$PINNED_NAME"; then
+            mkdir -p "$RUNNER_TEMP/pinned-web"
+            gh release download web-builds --pattern "$PINNED_NAME" --dir "$RUNNER_TEMP/pinned-web"
+            echo "$PINNED_SHA  $RUNNER_TEMP/pinned-web/$PINNED_NAME" | sha256sum --check --status
             echo "The pinned web build is already published."
           elif [ "$SAME" = yes ]; then
             gh release view web-builds >/dev/null 2>&1 || gh release create web-builds --prerelease \

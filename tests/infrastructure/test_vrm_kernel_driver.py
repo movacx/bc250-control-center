@@ -84,13 +84,13 @@ def test_the_probe_says_the_kernel_answered(tmp_path):
     assert probe["total_power_valid"] is True
 
 
-def test_a_daemon_that_has_valid_rails_is_still_the_source(tmp_path):
+def test_diagnostics_also_prefer_the_driver_over_a_valid_daemon(tmp_path):
     _driver(tmp_path / "hwmon")
     snapshot = tmp_path / "apu.json"
     _daemon_snapshot(snapshot, valid=True)
     probe = sondear_telemetria_vrm(snapshot, hwmon_root=tmp_path / "hwmon")
-    assert probe["daemon"] == "running"
-    assert probe["rails"]["cpu"]["vout"] == pytest.approx(0.9)
+    assert probe["daemon"] == "kernel"
+    assert probe["rails"]["cpu"]["vout"] == pytest.approx(0.78)
 
 
 def test_a_daemon_that_gets_no_answer_does_not_hide_the_kernels_reading(tmp_path):
@@ -304,3 +304,17 @@ def test_a_hwmon_copy_without_the_driver_is_not_shown(tmp_path):
         "cpu": rail, "gpu": rail, "total_power": 5.4, "total_power_valid": True}}))
     result = leer_telemetria_vrm(snapshot, hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
     assert result["vrm_available"] is False
+
+
+def test_a_busy_driver_never_falls_back_to_the_daemons_snapshot(tmp_path):
+    import fcntl
+    _driver(tmp_path / 'hwmon')
+    snapshot = tmp_path / 'snapshot.json'
+    _daemon_snapshot(snapshot, valid=True)
+    lock = tmp_path / 'lock'
+    with lock.open('w') as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        result = leer_telemetria_vrm(snapshot, hwmon_root=tmp_path / 'hwmon', run_lock=lock)
+        probe = sondear_telemetria_vrm(snapshot, hwmon_root=tmp_path / 'hwmon', run_lock=lock)
+    assert not result['vrm_available'] and result['vrm_total_power_w'] is None
+    assert probe['rails'] == {} and probe['total_power_w'] is None

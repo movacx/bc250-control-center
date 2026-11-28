@@ -429,15 +429,17 @@ def _setup_with_keyring_repair(qscript: str) -> str:
     # before, with nothing to repair from. Only pacman's own PGP verdict for a
     # direct cache file is acted on.
     return rf'''(
-        bc250_setup="LC_ALL=C /usr/bin/bash "{qscript}" setup"
+        bc250_setup={shlex.quote('LC_ALL=C /usr/bin/bash ' + qscript + ' setup')}
         if ! command -v script >/dev/null 2>&1; then
             eval "$bc250_setup"; exit $?
         fi
         log=$(mktemp) || exit 1
         trap 'rm -f -- "$log"' EXIT
-        script -qefc "$bc250_setup" "$log"
-        status=$?
-        (( status )) || exit 0
+        if script -qefc "$bc250_setup" "$log"; then
+            exit 0
+        else
+            status=$?
+        fi
         mapfile -t damaged < <(tr -d '\r' < "$log" | sed -nE '
             s/^.*Do you want to delete it\? \[Y\/n\][[:space:]]*//
             s!^:: File (/var/cache/pacman/pkg/[A-Za-z0-9_+@:.%-]+\.pkg\.tar\.(zst|xz|gz)) is corrupted \(invalid or corrupted package \(PGP signature\)\)\.$!\1!p

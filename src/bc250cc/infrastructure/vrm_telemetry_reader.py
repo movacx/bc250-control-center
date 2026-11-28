@@ -261,7 +261,7 @@ def leer_telemetria_vrm(
     kernel = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock)
     sources = payload.get("sources") if isinstance(payload, dict) else None
     republished = isinstance(sources, dict) and sources.get("vrm") == "hwmon"
-    if kernel is not None or republished:
+    if kernel is not None or republished or _kernel_vrm_device(hwmon_root) is not None:
         hardware = kernel
     elif not _has_valid_rail(hardware):
         hardware = None
@@ -308,7 +308,8 @@ def sondear_telemetria_vrm(
     there is nothing: "missing", "unreadable" or "stale".
     """
     probe = _probe_daemon(path, max_age=max_age)
-    if any(rail.get("valid") for rail in probe["rails"].values()):
+    device = _kernel_vrm_device(hwmon_root)
+    if device is None and any(rail.get("valid") for rail in probe["rails"].values()):
         return probe
     hardware = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock)
     if hardware is None:
@@ -320,6 +321,8 @@ def sondear_telemetria_vrm(
                       **dict.fromkeys(("vin", "vout", "iout", "pout", "temp"))}
             return {"daemon": "kernel", "age_s": 0.0, "rails": {"cpu": dict(silent), "gpu": dict(silent)},
                     "total_power_w": None, "total_power_valid": False}
+        if device is not None:
+            return {**probe, "rails": {}, "total_power_w": None, "total_power_valid": False}
         return probe
     rails = {
         rail: {
@@ -373,6 +376,9 @@ def _probe_daemon(
         probe["daemon"] = "unreadable"
         return probe
     hardware = payload.get("hardware") if isinstance(payload, dict) else None
+    sources = payload.get("sources") if isinstance(payload, dict) else None
+    if isinstance(sources, dict) and sources.get("vrm") == "hwmon":
+        return probe
     if not isinstance(hardware, dict):
         probe["daemon"] = "unreadable"
         return probe

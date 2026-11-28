@@ -56,7 +56,7 @@ else
   warn "DKMS target failed; trying direct module build"
   (
     cd "$NCT_SOURCE_STAGE"
-    run make KVER="$KERNEL_RELEASE" build
+    run make KVER="$KERNEL_RELEASE" KDIR="$BC250_KERNEL_BUILD_DIR" modules
   )
   module_path="$(find "$NCT_SOURCE_STAGE" -type f -name nct6687.ko -print -quit)"
   [[ -n "$module_path" ]] || { error "nct6687.ko was not produced"; exit 22; }

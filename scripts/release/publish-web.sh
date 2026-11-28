@@ -15,6 +15,10 @@ file="dist/$name"
 [ -f "$file" ] || { echo "Falta $file, el archivo que $ref anota. Solo lo tiene la copia donde se empaquetó." >&2; exit 1; }
 [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$sha" ] || { echo "$file no coincide con la huella que $ref anota." >&2; exit 1; }
 if gh release view web-builds --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "$name"; then
+  check_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$check_dir"' EXIT
+  gh release download web-builds --pattern "$name" --dir "$check_dir"
+  echo "$sha  $check_dir/$name" | sha256sum --check --status
   echo "Ya está publicada: $name"
   exit 0
 fi

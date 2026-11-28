@@ -281,3 +281,23 @@ def test_the_unit_gets_a_fresh_run_directory_and_hwmon_only_beside_the_kernel_dr
     assert service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT in script
     assert "RuntimeDirectory=bc250" in script and "RuntimeDirectoryMode=0755" in script
     assert "36580709e410" in script
+
+
+def test_service_chooses_hwmon_at_each_start_and_respects_explicit_configuration(tmp_path):
+    import shlex
+    binary = tmp_path / 'daemon'
+    binary.write_text('#!/bin/sh\nprintf "%s" "$*"\n')
+    binary.chmod(0o755)
+    module, config = tmp_path / 'module', tmp_path / 'config'
+    command = service._exec_start(binary).removeprefix('ExecStart=')
+    command = command.replace('/sys/module/bc250_vrm', str(module)).replace('/etc/bc250-telemetry.conf', str(config))
+    argv = shlex.split(command)
+    def start():
+        return subprocess.run(argv, check=True, text=True, capture_output=True).stdout
+    assert start() == ''
+    module.mkdir()
+    assert start() == '--vrm-source hwmon'
+    config.write_text('# vrm_source = i2c\n')
+    assert start() == '--vrm-source hwmon'
+    config.write_text('  vrm_source = i2c\n')
+    assert start() == ''
