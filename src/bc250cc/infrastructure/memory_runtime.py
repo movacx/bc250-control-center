@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 GIB = 1024 ** 3
-TTM_GIB_PRESETS = (8, 10, 12)
+TTM_GIB_PRESETS = (8, 10, 12, 14)
 
 
 def _read_text(path: Path) -> str:

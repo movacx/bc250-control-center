@@ -37,7 +37,7 @@ def launch(tmp_path, monkeypatch):
         target = installed / relative
         target.write_bytes((ROOT / source).read_bytes())
         target.chmod(mode)
-    names = {action.function for action in provider.ACTIONS} | set(provider.GUARDED_FUNCTIONS)
+    names = {action.function for action in provider.ACTIONS + provider.DIRECT_ACTIONS} | set(provider.GUARDED_FUNCTIONS)
     functions = []
     for name in sorted(names):
         if name == 'run_revert_all':
@@ -125,17 +125,47 @@ def test_a_newer_upstream_commit_replaces_the_old_source_and_its_leftovers(launc
     assert [path.name for path in launch.state.glob('*.tar.gz')] == [NEWER + '.tar.gz']
 
 
-def test_a_failed_action_clears_the_cache_so_the_next_attempt_starts_from_scratch(launch, capsys):
+def test_a_failed_action_clears_what_it_built_and_keeps_the_archive(launch, capsys):
     launch.monkeypatch.setenv('BC250_FIXTURE_STATUS', '23')
     assert runtime.run_action('verify') == 23
     assert not (launch.state / 'workspace').exists()
-    assert not list(launch.state.glob('*.tar.gz'))
-    assert 'cache was cleared' in capsys.readouterr().out
+    assert list(launch.state.glob('*.tar.gz')), 'the same commit is not downloaded again'
+    assert 'build files were cleared' in capsys.readouterr().out
     assert (launch.state / 'runtime/bc250-steamos-toolkit-check').is_file(), 'the guard runtime stays'
     launch.upstream.revision = NEWER  # upstream published a fix meanwhile
     launch.monkeypatch.setenv('BC250_FIXTURE_STATUS', '0')
     assert runtime.run_action('verify') == 0
     assert launch.downloads == [provider.archive_url(REVISION), provider.archive_url(NEWER)]
+
+
+def test_ac3_without_the_combined_fix_stops_before_any_download(launch):
+    launch.monkeypatch.setattr(runtime, 'combined_module_active', lambda *_a, **_k: False)
+    with pytest.raises(RuntimeError, match='combined display, audio and graphics'):
+        runtime.run_action('ac3-install')
+    assert launch.downloads == [] and runtime.guard.read_session(launch.state) is None
+
+
+def test_the_session_names_the_action_already_while_it_downloads(launch):
+    seen = []
+    original = runtime.download_archive
+
+    def download(*args):
+        seen.append(runtime.guard.read_session(launch.state)['action'])
+        return original(*args)
+
+    launch.monkeypatch.setattr(runtime, 'download_archive', download)
+    assert runtime.run_action('verify') == 0
+    assert seen == ['verify'] and runtime.guard.read_session(launch.state) is None
+
+
+def test_a_second_action_waits_and_says_for_what(launch, capsys):
+    launch.state.mkdir()
+    runtime.guard.write_session(launch.state, initial='enabled', action='ac3-install')
+    lock = (launch.state / '.lock').open('w')
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    launch.monkeypatch.setattr(runtime.time, 'sleep', lambda _s: lock.close())
+    assert runtime.run_action('verify') == 0
+    assert 'Waiting for another Real Toolkit action to finish (ac3-install, started at' in capsys.readouterr().out
 
 
 @pytest.mark.parametrize('status', [130, 143])
@@ -172,6 +202,7 @@ def test_a_changed_upstream_shape_refuses_to_run_and_clears_the_cache(launch):
 
 
 def test_concurrent_launch_stops_before_cache_download_or_execution(launch):
+    launch.monkeypatch.setattr(runtime, 'LOCK_WAIT_SECONDS', 0)
     launch.state.mkdir()
     with (launch.state / '.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -371,3 +402,29 @@ def test_the_launcher_command_checks_for_a_sudo_password_first_and_is_valid_shel
     script = tmp_path / 'launch.sh'
     script.write_text('#!/bin/bash\n' + command + '\n')
     assert subprocess.run(['bash', '-n', str(script)], capture_output=True).returncode == 0
+
+
+@pytest.mark.parametrize('status, expected', [(0, 'combined-install'), (1, None), (78, 'combined-try-anyway')])
+def test_unprivileged_preflight_controls_whether_the_password_is_requested(tmp_path, monkeypatch, status, expected):
+    import zipfile
+
+    monkeypatch.setattr(provider, 'INSTALLED_RUNTIME_ROOT', tmp_path)
+    monkeypatch.setattr(provider, 'STEAMOS_PASSWORD_GUARD', 'bc250_require_password() { echo PASSWORD; }')
+    (tmp_path / 'lib').mkdir()
+    with zipfile.ZipFile(tmp_path / 'lib/bc250_steamos_toolkit_runtime.zip', 'w') as bundle:
+        bundle.writestr('bc250cc/__init__.py', '')
+        bundle.writestr('bc250cc/infrastructure/__init__.py', '')
+        bundle.writestr('bc250cc/infrastructure/steamos_real_toolkit_runtime.py',
+                        f'def show_preflight(action):\n    print("PREFLIGHT")\n    return {status}\n')
+    command = 'sudo() { printf "%s\\n" "${@: -1}"; }\n' + provider.launch_command('combined-install')
+    result = subprocess.run(['bash', '-c', command], capture_output=True, text=True, timeout=5)
+    assert result.stdout.splitlines() == (['PREFLIGHT', 'PASSWORD', expected] if expected else ['PREFLIGHT'])
+    assert result.returncode == (0 if expected else status)
+
+
+def test_root_refuses_a_known_bad_combined_build_before_preparing_sources(launch):
+    launch.monkeypatch.setattr(provider, 'known_combined_failure', lambda _: True)
+    with pytest.raises(RuntimeError, match='glibc 2.44'):
+        runtime.run_action('combined-install')
+    assert not launch.lookups
+    assert not launch.trace.exists()

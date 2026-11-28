@@ -43,12 +43,15 @@ from pathlib import Path
 from . import container_network
 from .source_checkout import clone_or_update_commit
 from .steamos_readonly import STEAMOS_PASSWORD_GUARD
-from .vrm_telemetry_reader import KERNEL_VRM_MODULE, kernel_vrm_driver_present
+from .vrm_telemetry_reader import KERNEL_VRM_MODULE
 
 APU_TELEMETRY_UPSTREAM = "https://github.com/onlinermm/BC250-Telemetry"
-#: Main at review time: the daemon reads sysfs and I2C, writes only the PMBus
+#: v0.4.4-beta: the daemon reads sysfs, hwmon and I2C, writes only the PMBus
 #: PAGE selector and files under /run, and runs no commands and opens no sockets.
-APU_TELEMETRY_REVIEWED_COMMIT = "71ad42184012367ab43eac177942a8d8d9ef73c4"
+#: With the kernel's bc250_vrm loaded it reads that driver's hwmon device and
+#: leaves the bus alone, so both can run. Only the daemon is built: upstream's
+#: memory/ (an SMU patcher) is never installed from here.
+APU_TELEMETRY_REVIEWED_COMMIT = "36580709e4102c775e985d0b01e57b8efc1b40ed"
 APU_TELEMETRY_DIRECTORY = "bc250-telemetry"
 
 UNIT_PATH = Path("/etc/systemd/system/apu-telemetry.service")
@@ -61,6 +64,9 @@ STEAMOS_BUILD_IMAGE = (
 )
 SNAPSHOT_PATH = Path("/run/apu_telemetry.json")
 MARKER = "# Managed by BC250 Control Center: apu-telemetry"
+#: The second line of a managed unit: which reviewed revision it runs. Units
+#: from before it have none and are offered as an update.
+REVISION_PREFIX = "# BC250-Telemetry revision: "
 ACTIONS = frozenset({"install", "uninstall", "status"})
 
 #: Families that keep their own route: there is no systemd unit to install.
@@ -105,11 +111,6 @@ def apu_telemetry_supported(
     # still left to its own route.
     if immutable and family not in _IMAGE_FAMILIES:
         return False, "Image-based systems are not covered by this installer."
-    if kernel_vrm_driver_present(kernel_module):
-        return False, (
-            "This kernel already reads the VRM itself (bc250_vrm, see: sensors bc250_vrm-*), "
-            "and its driver keeps the service from opening the bus, so it is not needed."
-        )
     return True, ""
 
 
@@ -138,6 +139,9 @@ def apu_telemetry_state(
         state = "external"
     elif not binary.is_file():
         state = "invalid"
+    elif (f"{REVISION_PREFIX}{APU_TELEMETRY_REVIEWED_COMMIT}" not in unit_text
+          or "/etc/bc250-telemetry.conf" in unit_text):
+        state = "outdated"
     elif snapshot.exists():
         state = "publishing"
     else:
@@ -165,6 +169,8 @@ def accessory_state(*, family: str, distro_id: str = "", immutable: bool = False
         state = "managed-elsewhere"
     elif raw == "publishing":
         state = "active"
+    elif raw == "outdated":
+        state = "update-available"
     elif raw in {"installed", "invalid"}:
         state = "installed"
     elif info["supported"]:
@@ -179,7 +185,7 @@ def _header() -> str:
         "set -Eeuo pipefail",
         'echo; echo "=========================================================================="',
         'echo "  BC250-Telemetry · power delivery daemon (apu-telemetry.service)"',
-        f'echo "  onlinermm/BC250-Telemetry · pinned {APU_TELEMETRY_REVIEWED_COMMIT[:12]} · needs the I2C mod"',
+        f'echo "  onlinermm/BC250-Telemetry · v0.4.4-beta · {APU_TELEMETRY_REVIEWED_COMMIT[:12]}"',
         'echo "=========================================================================="; echo',
     ))
 
@@ -224,7 +230,17 @@ def _pull_build_image() -> tuple[str, ...]:
     )
 
 
-def _install(checkout: Path, family: str = "") -> str:
+def _exec_start(binary: Path) -> str:
+    """The unit's ExecStart: the VRM source chosen when the service starts."""
+    daemon = shlex.quote(str(binary))
+    script = (
+        "if [ -d /sys/module/bc250_vrm ]; "
+        f"then exec {daemon} --vrm-source hwmon; else exec {daemon}; fi"
+    )
+    return "ExecStart=/bin/sh -c " + shlex.quote(script)
+
+
+def _install(checkout: Path, family: str = "", *, activate: bool = True) -> str:
     steamos = _is_steamos(family)
     binary_path = binary_path_for(family)
     quoted_checkout = shlex.quote(str(checkout))
@@ -239,6 +255,16 @@ def _install(checkout: Path, family: str = "") -> str:
     verify = (
         f'test "$(git -C {quoted_checkout} rev-parse HEAD)" = {APU_TELEMETRY_REVIEWED_COMMIT} || '
         "{ echo 'ERROR: the reviewed upstream revision was not checked out.'; exit 29; }"
+    )
+    activation = (
+        "sudo systemctl enable apu-telemetry.service",
+        "sudo systemctl restart apu-telemetry.service",
+        'echo "== Waiting for the first snapshot =="',
+        f'bc250_wait=0; while [ ! -e {snapshot} ] && [ "$bc250_wait" -lt 30 ]; do sleep 0.5; bc250_wait=$((bc250_wait + 1)); done',
+        f'if [ -e {snapshot} ]; then echo "[OK] The daemon is publishing {SNAPSHOT_PATH}."; '
+        "else echo '[WARN] The service started but has not published yet.'; "
+        "echo '       It needs the bc250_vrm driver or the physical I2C mod to find the regulator.'; "
+        "sudo journalctl -u apu-telemetry.service -n 12 --no-pager || true; fi",
     )
     return "\n".join((
         _header(),
@@ -272,9 +298,20 @@ def _install(checkout: Path, family: str = "") -> str:
         *build_steps,
         'kill "$bc250_heartbeat" 2>/dev/null || true',
         'test -x "$bc250_stage/apu_telemetry" || { echo "ERROR: the built daemon is missing."; exit 30; }',
-        # Our marker first, then upstream's unit with its binary path filled in.
-        f'{{ printf \'%s\\n\' {marker}; sed "s|TELEMETRY_BIN_PATH|{binary_path}|g" {quoted_checkout}/apu-telemetry.service; }} '
+        # Decided at every start, not at install: with bc250_vrm loaded the
+        # daemon reads only its hwmon device and never opens the bus, even while
+        # the driver is still binding. Explicit I2C settings cannot override
+        # driver ownership; the configuration file itself is left unchanged.
+        f"printf '%s\\n' {shlex.quote(_exec_start(binary_path))} > \"$bc250_stage/exec-start\"",
+        # Our marker and revision first, then upstream's unit with our ExecStart.
+        # systemd makes /run/bc250 for it, root's and empty on every start: the
+        # daemon writes there as root and follows what it finds.
+        f'{{ printf \'%s\\n\' {marker} {shlex.quote(REVISION_PREFIX + APU_TELEMETRY_REVIEWED_COMMIT)}; '
+        f'sed -e "/^\\[Service\\]/a RuntimeDirectory=bc250\\nRuntimeDirectoryMode=0755" '
+        f'-e "/^ExecStart=TELEMETRY_BIN_PATH$/{{r $bc250_stage/exec-start" -e "d;}}" {quoted_checkout}/apu-telemetry.service; }} '
         '> "$bc250_stage/apu-telemetry.service"',
+        'grep -qx "RuntimeDirectory=bc250" "$bc250_stage/apu-telemetry.service" || '
+        "{ echo 'ERROR: the service unit could not be prepared.'; exit 30; }",
         f'grep -qF {binary} "$bc250_stage/apu-telemetry.service" || '
         "{ echo 'ERROR: the service unit could not be prepared.'; exit 30; }",
         'echo "== Installing =="',
@@ -288,14 +325,7 @@ def _install(checkout: Path, family: str = "") -> str:
         f'sudo install -m 0644 "$bc250_stage/apu-telemetry.service" {unit}',
         f"command -v restorecon >/dev/null 2>&1 && sudo restorecon {binary} {unit} || true",
         "sudo systemctl daemon-reload",
-        "sudo systemctl enable apu-telemetry.service",
-        "sudo systemctl restart apu-telemetry.service",
-        'echo "== Waiting for the first snapshot =="',
-        f'bc250_wait=0; while [ ! -e {snapshot} ] && [ "$bc250_wait" -lt 30 ]; do sleep 0.5; bc250_wait=$((bc250_wait + 1)); done',
-        f'if [ -e {snapshot} ]; then echo "[OK] The daemon is publishing {SNAPSHOT_PATH}."; '
-        "else echo '[WARN] The service started but has not published yet.'; "
-        "echo '       Without the physical I2C mod it finds no PMIC and keeps retrying.'; "
-        "sudo journalctl -u apu-telemetry.service -n 12 --no-pager || true; fi",
+        *(activation if activate else ()),
     ))
 
 

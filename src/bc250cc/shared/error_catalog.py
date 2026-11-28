@@ -39,6 +39,9 @@ class ErrorCode:
     requires: str = ""
 
 
+COPR_UNREACHABLE = "Could not connect to copr.fedorainfracloud.org to download the Cyan governor."
+
+
 # Reserved: the terminal wrapper previously emitted BC250-TERM-<status> for any
 # status, including ones no table explained. Statuses now resolve through
 # ``for_exit_status`` and fall back to BC250-GENERAL-001 rather than minting an
@@ -48,6 +51,41 @@ class ErrorCode:
 # rules, so all 30 locales already translate it. Adding a status or marker
 # here costs no new translation work; inventing new sentences would.
 _CODES: tuple[ErrorCode, ...] = (
+    # First in the catalog on purpose: a later text rule wins, and these four
+    # name what stopped, never why. The lists apt could not refresh are often
+    # somebody else's broken repository (R-e33c7380, R-d798ec44).
+    ErrorCode(
+        "BC250-PKG-008",
+        "A package repository of this system could not be refreshed by apt.",
+        "The Err: lines above name it: usually a repository added earlier whose key is missing or whose certificate is not valid. apt goes on with its old list, so this may not be what stopped the action.",
+        "Fix what the lines above the error name, then run this action again.",
+        markers=("Some index files failed to download",),
+    ),
+    # R-fc1cfbe2, R-f4c9a114: pacman's last words, the cause is above them.
+    ErrorCode(
+        "BC250-PKG-009",
+        "pacman stopped without changing anything.",
+        "pacman aborted the installation. A full or read-only disk is the most common reason; the lines above the error name it when pacman knows it.",
+        "Fix what the lines above the error name, then run this action again.",
+        markers=("failed to commit transaction .transaction aborted",),
+    ),
+    # R-767bbe68, R-536c885c, R-d2cec179, R-a45942d4.
+    ErrorCode(
+        "BC250-UPSCALE-003",
+        "HelixSR's setup could not build its network files.",
+        "HelixSR builds them with a Windows shader compiler that runs in Wine. The compiler or Wine stopped, or a file it needs was missing. Games that already use HelixSR were not changed.",
+        "In Steam, verify the files of the Proton version in use, then run this action again.",
+        # No brackets: the terminal wrapper reads markers as regular expressions.
+        markers=("helixsr-setup. error:", "The network was not built. HelixSR is installed"),
+    ),
+    # The computer of R-f31ee6a1, R-90b7cec7 and R-3650e716 was not a BC-250.
+    ErrorCode(
+        "BC250-GPU-009",
+        "Cyan did not find the BC-250 GPU.",
+        "Cyan looks for the GPU at one fixed PCI address. Either this computer is not a BC-250, or another PCIe device moved the GPU to a different address.",
+        "This action is only for a BC-250. If this computer is one, send a report with this code.",
+        markers=("Cyan Skillfish GPU not found at expected PCI bus",),
+    ),
     ErrorCode(
         "BC250-CMD-001",
         "A required program or generated command is missing.",
@@ -150,7 +188,7 @@ _CODES: tuple[ErrorCode, ...] = (
         "Read the package named in the output. Enable the repository that provides it, or report the workflow with this code so the package list can be fixed.",
         markers=('nothing provides', 'has unmet dependencies', 'Unmet dependencies', 'unable to satisfy dependency', 'could not satisfy dependencies', 'error: target not found',
                  # rpm-ostree, for a layered package the repositories no longer carry (R-506fdded).
-                 'Packages not found',),
+                 'Packages not found', 'Could not depsolve transaction',),
     ),
     # Wine's loader, when kernel32.dll is missing from the prefix or the build.
     ErrorCode(
@@ -374,6 +412,15 @@ _CODES: tuple[ErrorCode, ...] = (
             'rebuilt nct6687 has vermagic',
         ),
     ),
+    # After FAN-001 and KERNEL-001, whose words the same output carries
+    # (R-e33c7380, R-adbf79fa: the computer was not a BC-250).
+    ErrorCode(
+        "BC250-FAN-003",
+        "No NCT668x fan chip answered.",
+        "The driver read an ID that does not belong to the fan chip of the BC-250, so it refused to load.",
+        "This action is only for a BC-250. If this computer is one, send a report with this code.",
+        markers=("chip ID 0xffff is outside the Nuvoton",),
+    ),
     ErrorCode(
         "BC250-CPU-001",
         "The CPU tuning result could not be applied or verified.",
@@ -391,7 +438,7 @@ _CODES: tuple[ErrorCode, ...] = (
         "The password dialog was cancelled, closed, timed out, or rejected the supplied password.",
         "Run the action again and finish the administrator password dialog.",
         exit_statuses=(),
-        markers=('sudo: timed out reading password', 'sudo: a password is required', 'Error executing command as another user: Not authorized', 'QUICK_ACCESS_AUTH',),
+        markers=('incorrect password attempt', 'sudo: timed out reading password', 'sudo: a password is required', 'Error executing command as another user: Not authorized', 'QUICK_ACCESS_AUTH',),
     ),
     # Quick Access refuses to run at all: not root, no systemd host, or no
     # BC-250 present. All three exit 10, so the marker decides which applies.
@@ -481,6 +528,8 @@ _CODES: tuple[ErrorCode, ...] = (
         "Run pacman-conf --repo-list | sort | uniq -d to see the repeated repository, keep one of its two definitions in /etc/pacman.conf or /etc/pacman.d, then run the action again.",
         markers=(
             "database already registered",
+            # paru's own words for the same libalpm error (R-4e20acd3).
+            "Database should be null",
         ),
     ),
     # R-f193b192: a package whose checksum does not match the repository's list
@@ -508,7 +557,9 @@ _CODES: tuple[ErrorCode, ...] = (
             "invalid or corrupted package",
             "unknown public key",
             "unknown trust",
-            "GPG check FAILED",
+            "GPG check FAILED", "package keyring could not be refreshed",
+            "cannot be verified and repo", "DIGESTS SIGNATURE: BAD",
+            "FIRMA: INCORRECTO", "FIRMA:  INCORRECTO",
         ),
     ),
     # SteamOS refused to unlock, or failed to relock, its read-only root.
@@ -554,7 +605,10 @@ _CODES: tuple[ErrorCode, ...] = (
             'Could not resolve host', 'Temporary failure in name resolution',
             # Not a bare "nghttp2": package lists carry libnghttp2.
             'nghttp2 shuts down connection', 'FRAME_SIZE_ERROR', 'returned error: 5',
+            'Could not connect to server for', 'Failed to connect to copr.fedorainfracloud.org',
             'Connection timed out', 'Operation timed out',
+            # curl 35 and 56 (R-c436fef5); not a bare reset, Wine prints that too.
+            'Recv failure: Connection reset', 'Send failure: Connection reset',
         ),
     ),
     # A compiler, linker or make stopped (R-bb33f44b). After NET-001 so a
@@ -584,6 +638,16 @@ _CODES: tuple[ErrorCode, ...] = (
         # The loader's own wording: "version `X' not found (required by Y)".
         requires="(required by",
     ),
+    # The compiler itself is broken, so whatever was being built is not the
+    # fault: R-12c6bac6 was reported as UMR and reinstalling UMR cannot work.
+    # After UMR-001 and BUILD-003 so it wins over both.
+    ErrorCode(
+        "BC250-BUILD-004",
+        "This system's compiler cannot link programs.",
+        "A file of the compiler (libgcc_s) is missing or does not match the compiler. An interrupted or partial system update usually causes it.",
+        "Update the whole system (sudo pacman -Syu on Arch-based systems), reinstall the gcc and gcc-libs packages, then run the action again.",
+        markers=("unable to find library -lgcc_s", "cannot find -lgcc_s"),
+    ),
     # The workflow printed its own [ERROR] lines, so its wording is shown
     # instead of a rule. This entry exists so the identifier is a registered
     # one that support can look up, not an invented string.
@@ -596,6 +660,20 @@ _CODES: tuple[ErrorCode, ...] = (
         # (unsupported firmware, governor starting, SMU busy) is the message.
         exit_statuses=(66,),
         markers=('per-game install unexpectedly enabled the driver system-wide', 'the reviewed SteamOS kernel backend supports', 'QUICK_ACCESS_GDDR6',),
+    ),
+    ErrorCode(
+        "BC250-KERNEL-002",
+        "The GFX1013 patch does not apply to this kernel.",
+        "The kernel source differs from the revision the patch expects.",
+        "Report the patch name and exact kernel version to the GFX1013 project.",
+        markers=("does not apply to linux-",),
+    ),
+    ErrorCode(
+        "BC250-TOOLKIT-001",
+        "SteamOS Real Toolkit cannot build the kernel with its downloaded Python.",
+        "The Python extension bundled by the toolkit requires glibc 2.44.",
+        "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.",
+        markers=("REAL_TOOLKIT_PYTHON_GLIBC",),
     ),
     # DryhoppedIPA's install.sh refuses to install over a release. Fedora's
     # Install / update now removes the old release after the build, so this is

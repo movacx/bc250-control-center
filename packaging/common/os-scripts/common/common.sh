@@ -76,15 +76,30 @@ rpm_ostree_layer() {
       sleep 5
     done
     log="$(mktemp)"
-    as_root rpm-ostree install --idempotent "$@" 2>&1 | tee "$log"
-    status=${PIPESTATUS[0]}
-    if (( status == 0 )); then rm -f "$log"; return 0; fi
+    # Inside an if: with set -e and the ERR trap, a bare failure ended the
+    # whole script here, and none of the retries below ever ran.
+    if as_root rpm-ostree install --idempotent "$@" 2>&1 | tee "$log"; then
+      rm -f "$log"
+      return 0
+    else
+      status=${PIPESTATUS[0]}
+    fi
     attempt=$((attempt + 1))
     if grep -q 'Transaction in progress' "$log"; then
       info "A system update started at the same moment; waiting and trying again..."
       sleep 5
     elif grep -qE 'Status code: 404|All mirrors were tried|Cannot download' "$log"; then
       info "Repository metadata is out of date; refreshing it and trying again..."
+      as_root rpm-ostree refresh-md --force || true
+    elif grep -q 'cannot be verified and repo' "$log" && (( attempt == 1 )); then
+      # A package already in rpm-ostree's cache fails its signature when the
+      # download was cut or the mirror sent a bad copy (R-a12e3e8f, Fedora's own
+      # repository). Drop that copy and the cached metadata, and download again.
+      local cached
+      cached="$(grep -m1 -oE '/var/cache/rpm-ostree/[^ :]+\.rpm' "$log" || true)"
+      info "A downloaded package failed its signature check; downloading it again..."
+      [[ -n "$cached" && "$cached" != *..* ]] && as_root rm -f -- "$cached"
+      as_root rpm-ostree cleanup --repomd || true
       as_root rpm-ostree refresh-md --force || true
     elif grep -q 'Packages not found:' "$log"; then
       warn "$(grep -m1 'Packages not found:' "$log"). If you layered it yourself and the repository no longer ships it for this release, remove it with: rpm-ostree uninstall <package>"
@@ -270,6 +285,46 @@ bc250_running_kernel_replaced() {
 # update merely removed its file. Boards set up by other toolkits used to be
 # sent through a full rebuild here, and after a kernel update that rebuild
 # failed on headers for a kernel that no longer existed.
+# The reviewed nct6687d tree through DKMS for the running kernel. Upstream's
+# "make dkms/install" calls "dkms install <path>", which DKMS 2 (Ubuntu 22.04)
+# does not have; these steps work with DKMS 2 and 3. Kbuild and the module
+# Makefile are copied too: since 3e48610 obj-m lives in Kbuild.
+# The reviewed revision is its own DKMS version, named by its commit date so a
+# later pin sorts higher. It is built before anything is replaced, and only
+# this kernel's module of an older version is uninstalled: other kernels keep
+# theirs, and a failed build leaves the working one in place.
+: "${BC250_NCT6687_DKMS_VERSION:=20261115}"
+bc250_nct6687_dkms_install() {
+  local stage="$1" kernel="$2" name="nct6687d" version="$BC250_NCT6687_DKMS_VERSION" file old
+  local target="/usr/src/$name-$version"
+  for file in dkms.conf Kbuild Makefile nct6687.c; do
+    [[ -f "$stage/$file" ]] || { error "Reviewed nct6687 source is missing $file"; return 22; }
+  done
+  # DKMS 3 prints "name/version, kernel, arch: state"; DKMS 2 "name, version, kernel, arch: state".
+  if ! as_root dkms status "$name/$version" 2>/dev/null | grep -Eq "^$name(/|, )$version[,: ]"; then
+    as_root rm -rf -- "$target" || return 22
+    as_root install -d -m 0755 "$target" || return 22
+    for file in Kbuild Makefile nct6687.c LICENSE; do
+      if [[ -f "$stage/$file" ]]; then
+        as_root install -m 0644 "$stage/$file" "$target/$file" || return 22
+      fi
+    done
+    sed "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$version\"/" "$stage/dkms.conf" | as_root tee "$target/dkms.conf" >/dev/null || return 22
+    as_root dkms add "$name/$version" || return 22
+  fi
+  as_root dkms build "$name/$version" -k "$kernel" ||
+    as_root dkms status "$name/$version" -k "$kernel" 2>/dev/null |
+      grep -Eq "^$name(/|, )$version, $kernel,.*: (built|installed)" || {
+    error "nct6687 $version did not build for $kernel; the module already installed was left in place."
+    return 22
+  }
+  while read -r old; do
+    [[ -n "$old" && "$old" != "$version" ]] || continue
+    as_root dkms uninstall "$name/$old" -k "$kernel" || true
+  done < <(as_root dkms status "$name" -k "$kernel" 2>/dev/null | sed -nE "s#^$name(/|, )([^,: ]+), $kernel,.*: installed.*#\2#p")
+  as_root dkms install "$name/$version" -k "$kernel"
+}
+
 bc250_nct6687_already_usable() {
   local release="$1" path=""
   local proc_modules="${BC250_PROC_MODULES:-/proc/modules}"
@@ -569,3 +624,33 @@ on_error() {
   exit "$status"
 }
 trap on_error ERR
+
+# The terminal interface authorizes with sudo and draws no window: there a
+# system needs neither polkit nor Qt, and may have no desktop to use them.
+bc250_terminal_only() { [[ "${BC250_TERMINAL_AUTH:-0}" == "1" ]]; }
+
+verify_authorization() {
+  if bc250_terminal_only; then verify_command sudo; else verify_command pkexec; fi
+}
+
+verify_python_runtime() {
+  if bc250_terminal_only; then
+    python3 -c 'import curses, psutil'
+  else
+    python3 -c 'from PyQt6.QtSvg import QSvgRenderer; from PyQt6.QtWidgets import QApplication; import psutil, pip, venv, ssl'
+  fi
+}
+
+# Take the desktop-only packages out of the named array for the terminal interface.
+bc250_fit_packages_to_interface() {
+  bc250_terminal_only || return 0
+  local -n bc250_packages="$1"
+  local bc250_package bc250_kept=()
+  for bc250_package in "${bc250_packages[@]}"; do
+    case "$bc250_package" in
+      *pyqt6*|*qt6-svg*|*qt6-qtsvg*|*qt6-qtbase*|py3-qt6|libqt6svg6|dev-qt/*|polkit|sys-auth/polkit) ;;
+      *) bc250_kept+=("$bc250_package") ;;
+    esac
+  done
+  bc250_packages=("${bc250_kept[@]}")
+}

@@ -15,17 +15,27 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from bc250cc.application.fan.board_actions import FanBoardError
+from bc250cc.shared.errors import ActionNeeded
 from bc250cc.shared.failure_text import describe_failure
+from bc250cc.shared.operation_contract import OperationCancelled
 
 from .i18n import tr, tr_format
 
 logger = logging.getLogger(__name__)
 
-HISTORY_SAMPLES = 120
+HISTORY_SAMPLES = 300
+SLOW_READ, BACK_OFF = 2.0, 15.0  # seconds: a read this long, and the pause after it
+
+
+def operation_tone(error: BaseException) -> str:
+    """Red only for a fault: a refusal or something to do first is neither."""
+    return "" if isinstance(error, OperationCancelled) else "warn" if isinstance(error, ActionNeeded) else "bad"
 
 
 def describe_error(error: BaseException) -> str:
     """An exception as text a person can act on, with the catalogue's code."""
+    if isinstance(error, (OperationCancelled, ActionNeeded)):
+        return tr(str(error))
     if isinstance(error, FanBoardError):
         text = tr_format(error.message, **error.values) if error.values else tr(error.message)
         if error.notice:
@@ -58,6 +68,7 @@ class Context:
     platform: Any = None
     metrics: dict[str, Any] = field(default_factory=dict)
     metrics_error: str = ""
+    metrics_at: float = 0.0  # when the last sample arrived (monotonic)
     history: dict[str, deque] = field(default_factory=dict)
     page_data: dict[str, Any] = field(default_factory=dict)
     page_error: dict[str, str] = field(default_factory=dict)
@@ -85,6 +96,11 @@ def record_metrics(ctx: Context, metrics: dict[str, Any]) -> None:
     gpu, cpu = _section(metrics, "gpu"), _section(metrics, "cpu")
     power, memory = _section(metrics, "power"), _section(metrics, "memory")
     sensors = _section(metrics, "sensors")
+    now = time.monotonic()
+    for name, value in (("gpu", gpu.get("temperature_c")), ("cpu", cpu.get("temperature_c")),
+                        ("vrm", sensors.get("vrm_temperature_c"))):
+        if isinstance(value, (int, float)):  # with its own moment: a missing reading leaves a gap, not a shift
+            ctx.history.setdefault(f"trace:{name}", deque(maxlen=HISTORY_SAMPLES)).append((now, float(value)))
     ctx.record("gpu_clock", gpu.get("frequency_mhz"))
     ctx.record("gpu_temp", gpu.get("temperature_c"))
     ctx.record("gpu_power", power.get("value_w") if power.get("value_w") is not None else gpu.get("power_w"))
@@ -130,6 +146,15 @@ class Poller:
         self._loaded.pop(self.active, None)
         self._wake.set()
 
+    def prefetch(self) -> None:
+        """Read every page once, so the command palette knows their actions."""
+        def read() -> None:
+            for key, page in self.pages.items():
+                if page.loads and key not in self._loaded and not self._stop.is_set():
+                    self._load(key, page)
+
+        threading.Thread(target=read, name="bc250-tui-prefetch", daemon=True).start()
+
     def _metrics_loop(self) -> None:
         while not self._stop.is_set():
             started = time.monotonic()
@@ -142,6 +167,7 @@ class Poller:
                 with self.ctx.lock:
                     self.ctx.metrics = metrics
                     self.ctx.metrics_error = ""
+                    self.ctx.metrics_at = time.monotonic()
                     record_metrics(self.ctx, self.ctx.metrics)
                     if recorder is not None:
                         recorder.record(metrics, readings)
@@ -150,7 +176,9 @@ class Poller:
                 with self.ctx.lock:
                     self.ctx.metrics_error = describe_error(error)
             self.dirty.set()
-            self._stop.wait(max(0.1, self.metrics_interval - (time.monotonic() - started)))
+            took = time.monotonic() - started
+            # A read that hangs means the SMU is not answering: asking again at once keeps it that way.
+            self._stop.wait(BACK_OFF if took > SLOW_READ else max(0.1, self.metrics_interval - took))
 
     def _page_loop(self) -> None:
         while not self._stop.is_set():

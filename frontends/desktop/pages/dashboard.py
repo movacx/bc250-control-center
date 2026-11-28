@@ -54,7 +54,11 @@ from ..core.error_diagnostics import (
     TELEMETRY_GUIDE_TITLE,
 )
 from ..core.external_links import open_external_url, update_checks_enabled
-from ..core.gddr6_monitor import EXTERNAL_SOURCE, KERNEL_SOURCE, gddr6_monitor_for
+from ..core.gddr6_monitor import (
+    EXTERNAL_SOURCE,
+    KERNEL_SOURCE,
+    gddr6_monitor_for,
+)
 from ..core.preferences import report_glow_enabled
 from ..core.state import DashboardState, state_cache_for
 from ..core.temperature_unit import format_temperature

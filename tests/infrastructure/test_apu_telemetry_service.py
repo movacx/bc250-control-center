@@ -60,7 +60,7 @@ def test_steamos_builds_static_in_the_pinned_container_and_installs_to_var(tmp_p
     # /usr/local is wiped by the next update; the binary goes to /var.
     assert str(service.STEAMOS_BINARY_PATH) in command
     assert str(service.BINARY_PATH) not in command
-    assert f"s|TELEMETRY_BIN_PATH|{service.STEAMOS_BINARY_PATH}|g" in command
+    assert f"exec {service.STEAMOS_BINARY_PATH} --vrm-source hwmon" in command
     # Nothing here needs the read-only root unlocked.
     assert "steamos-readonly" not in command
     # The deck account without a password is caught before sudo asks.
@@ -111,9 +111,12 @@ def test_the_state_follows_the_files(tmp_path):
     assert _state(tmp_path)["state"] == "not-installed"
     assert _state(tmp_path, unit="[Unit]\n")["state"] == "external"
     assert _state(tmp_path, unit=f"{MARKER}\n[Unit]\n")["state"] == "invalid"
-    assert _state(tmp_path, unit=f"{MARKER}\n", binary=True)["state"] == "installed"
-    published = _state(tmp_path, unit=f"{MARKER}\n", binary=True, snapshot=True)
+    current = f"{MARKER}\n{service.REVISION_PREFIX}{APU_TELEMETRY_REVIEWED_COMMIT}\n"
+    assert _state(tmp_path, unit=current, binary=True)["state"] == "installed"
+    published = _state(tmp_path, unit=current, binary=True, snapshot=True)
     assert published["state"] == "publishing" and published["managed"] is True
+    # A unit from before the revision line, or for another revision, is offered as an update.
+    assert _state(tmp_path, unit=f"{MARKER}\n", binary=True, snapshot=True)["state"] == "outdated"
 
 
 def test_a_unit_from_upstreams_own_installer_is_never_called_ours(tmp_path):
@@ -267,3 +270,46 @@ def test_the_repository_refuses_to_install_where_it_is_not_offered():
     repository.gestionar_apu_telemetry("status")
     with pytest.raises(ValueError):
         repository.gestionar_apu_telemetry("explode")
+
+
+def test_the_unit_gets_a_fresh_run_directory_and_hwmon_only_beside_the_kernel_driver():
+    from bc250cc.infrastructure.apu_telemetry_service import _install
+
+    script = _install(Path("/x/checkout"), "arch")
+    assert "/sys/module/bc250_vrm" in script and "--vrm-source hwmon" in script
+    assert "/etc/bc250-telemetry.conf" not in script and "modinfo" not in script
+    assert service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT in script
+    assert "RuntimeDirectory=bc250" in script and "RuntimeDirectoryMode=0755" in script
+    assert "36580709e410" in script
+
+
+def test_service_chooses_hwmon_at_each_start_even_with_an_explicit_i2c_configuration(tmp_path):
+    import shlex
+    binary = tmp_path / 'daemon'
+    binary.write_text('#!/bin/sh\nprintf "%s" "$*"\n')
+    binary.chmod(0o755)
+    module, config = tmp_path / 'module', tmp_path / 'config'
+    command = service._exec_start(binary).removeprefix('ExecStart=')
+    command = command.replace('/sys/module/bc250_vrm', str(module)).replace('/etc/bc250-telemetry.conf', str(config))
+    argv = shlex.split(command)
+    def start():
+        return subprocess.run(argv, check=True, text=True, capture_output=True).stdout
+    assert start() == ''
+    module.mkdir()
+    assert start() == '--vrm-source hwmon'
+    config.write_text('# vrm_source = i2c\n')
+    assert start() == '--vrm-source hwmon'
+    config.write_text('  vrm_source = i2c\n')
+    assert start() == '--vrm-source hwmon'
+    assert config.read_text() == '  vrm_source = i2c\n'
+    module.rmdir()
+    assert start() == ''
+
+
+def test_old_config_overriding_unit_is_offered_as_an_update(tmp_path):
+    unit, binary = tmp_path / 'unit', tmp_path / 'daemon'
+    binary.touch()
+    unit.write_text('\n'.join((service.MARKER,
+        service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT,
+        'ExecStart=/bin/sh -c "grep vrm_source /etc/bc250-telemetry.conf"')))
+    assert service.apu_telemetry_state(family='arch', unit=unit, binary=binary)['state'] == 'outdated'

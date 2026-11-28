@@ -949,7 +949,7 @@ def settle_service(host: Host, state: dict) -> None:
 
 def apply(host: Host, policy: str = "preserve", ttm_gib: int = 0,
           takeover_zram: bool = False, target_mount: str | None = None) -> dict:
-    if policy not in POLICIES or type(ttm_gib) is not int or ttm_gib not in {-1, 0, 8, 10, 12}:
+    if policy not in POLICIES or type(ttm_gib) is not int or ttm_gib not in {-1, 0, 8, 10, 12, 14}:
         raise SetupError("Invalid memory request")
     if ttm_gib:
         # A boot argument, with its own transaction (system_setup_ttm.py).

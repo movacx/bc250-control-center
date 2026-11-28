@@ -49,6 +49,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtWidgets import QPushButton as _PlainButton
 
+from bc250cc.application.system import quick_auth
 from bc250cc.application.system.feedback import reports as sent_reports_store
 from bc250cc.infrastructure import SystemdUserService
 from bc250cc.infrastructure.apu_telemetry_service import apu_telemetry_state
@@ -94,6 +95,7 @@ from ..core.diagnostic_history import (
     diagnostic_report,
     history_entries,
 )
+from ..core.official_repositories import OFFICIAL_REPOSITORIES as OFFICIAL_REPOSITORIES
 from ..core.preferences import REPORT_GLOW_KEY, UiPreferences, application_settings
 from ..core.raw_errors import remember
 from ..core.state import state_cache_for
@@ -113,57 +115,6 @@ from ..i18n import (
 from ..theme import COLORS, application_stylesheet, scale_stylesheet
 
 DAEMON_SERVICE = "bc250-control-centerd.service"
-OFFICIAL_REPOSITORIES = (
-    ("CachyOS patched pahole build recipe", "CachyOS/CachyOS-PKGBUILDS", "https://github.com/CachyOS/CachyOS-PKGBUILDS"),
-    ("BC250 Control Center", "movacx/bc250-control-center", "https://github.com/movacx/bc250-control-center"),
-    ("cyan-skillfish-governor", "filippor/cyan-skillfish-governor/tree/smu", "https://github.com/filippor/cyan-skillfish-governor/tree/smu"),
-    ("Oberon Governor", "mothenjoyer69/oberon-governor", "https://gitlab.com/mothenjoyer69/oberon-governor"),
-    ("bc250_smu_oc", "bc250-collective/bc250_smu_oc", "https://github.com/bc250-collective/bc250_smu_oc"),
-    ("bc250-cu-live-manager (runtime workflow)", "WinnieLV/bc250-cu-live-manager", "https://github.com/WinnieLV/bc250-cu-live-manager"),
-    ("bc250-cu-live-manager SteamOS (runtime workflow)", "F5GO/bc250-cu-live-manager-SteamOS", "https://github.com/F5GO/bc250-cu-live-manager-SteamOS"),
-    ("bc250-40cu-unlock", "duggasco/bc250-40cu-unlock", "https://github.com/duggasco/bc250-40cu-unlock"),
-    ("bc250-core-unlock (cloned upstream tool)", "rw-r-r-0644/bc250-core-unlock", "https://github.com/rw-r-r-0644/bc250-core-unlock"),
-    ("bc250-steamos AMDGPU/RADV workflow", "keyboardspecialist/bc250-steamos", "https://github.com/keyboardspecialist/bc250-steamos"),
-    ("GFX1013 fix (official upstream workflow)", "DryhoppedIPA/bc250-gfx1013-fix", "https://github.com/DryhoppedIPA/bc250-gfx1013-fix"),
-    ("GFX1013 async compute for Bazzite", "tri3gubki-ops/bc250-async-compute-bazzite", "https://github.com/tri3gubki-ops/bc250-async-compute-bazzite"),
-    ("SteamOS real toolkit reference", "rpf16rj/bc250-steamos-real-toolkit", "https://github.com/rpf16rj/bc250-steamos-real-toolkit"),
-    ("BC250 toolkit reference", "redbeard1083/bc250-toolkit", "https://github.com/redbeard1083/bc250-toolkit"),
-    ("BC250 patched Bazzite image reference", "62fixolab/Latest-Bazzite-AMD-BC-250-Patched-Images", "https://github.com/62fixolab/Latest-Bazzite-AMD-BC-250-Patched-Images"),
-    ("Arch/CachyOS kernel + Mesa/GFX1013 (opt-in workflow)", "MastaG/linux-cachyos-bc250", "https://github.com/MastaG/linux-cachyos-bc250"),
-    ("BC250 FSR4 V3 (isolated per-game workflow)", "dmorazasanchez/bc250-fsr4", "https://github.com/dmorazasanchez/bc250-fsr4"),
-    ("BC250 FSR4 fork (OptiScaler Client build)", "daniel-h-0/bc250-fsr4-fork", "https://github.com/daniel-h-0/bc250-fsr4-fork"),
-    ("HelixSR (DLSS and FSR 4 networks per game)", "lonewolf0622/HelixSR", "https://github.com/lonewolf0622/HelixSR"),
-    ("DirectMesh (mesh shaders for DX12 Ultimate games)", "lonewolf0622/Mesh-Shaders-for-Rdna-1-", "https://github.com/lonewolf0622/Mesh-Shaders-for-Rdna-1-"),
-    ("BC250 live telemetry (VRM sensor read)", "onlinermm/BC250-Telemetry", "https://github.com/onlinermm/BC250-Telemetry"),
-    ("BC250 GDDR6 memory temperature (SMU inspection workflow)", "pan-Rijovich/bc250-memory-temperature", "https://github.com/pan-Rijovich/bc250-memory-temperature"),
-    ("BC250 VRM sensors kernel module (reference)", "Hexxeh/bc250-vrm-dkms", "https://github.com/Hexxeh/bc250-vrm-dkms"),
-    ("BC250 GDDR6 sensors kernel module (reference)", "Hexxeh/bc250-memory-dkms", "https://github.com/Hexxeh/bc250-memory-dkms"),
-    ("BC250 Batocera tools reference", "tmghd272/bc250-batocera-tools", "https://github.com/tmghd272/bc250-batocera-tools"),
-    ("BC250 ACPI fix", "e-tho/bc250-acpi-fix", "https://github.com/e-tho/bc250-acpi-fix"),
-    ("BC250 VA-API driver (hardware video)", "simpmix/bc250-encoding-decoding-fix", "https://github.com/simpmix/bc250-encoding-decoding-fix"),
-    ("BC250 ACPI fix updated", "mendesrr/bc250-acpi-fix-updated-8c", "https://github.com/mendesrr/bc250-acpi-fix-updated-8c"),
-    ("BC250 native mesh shaders reference", "lonewolf0622/BC250-Native-Mesh-Shaders-", "https://github.com/lonewolf0622/BC250-Native-Mesh-Shaders-"),
-    ("BC250 memory configuration reference", "fanoush/bc250_memcfg", "https://github.com/fanoush/bc250_memcfg"),
-    ("BC250 EFI core unlock reference", "Hexxeh/bc250-efi-core-unlock", "https://github.com/Hexxeh/bc250-efi-core-unlock"),
-    ("BC250 UEFI shell and MeiMeiDXE firmware", "Forbidden-Darkness/AMD-BC-250-UEFI-v2.2-Firmware-Menu-Script", "https://github.com/Forbidden-Darkness/AMD-BC-250-UEFI-v2.2-Firmware-Menu-Script"),
-    ("BC250 stock and Chipset Menu BIOS", "TuxThePenguin0/bc250-bios", "https://gitlab.com/TuxThePenguin0/bc250-bios"),
-    ("ASRock BIOS update kit mirror", "kenavru/BC-250", "https://github.com/kenavru/BC-250"),
-    ("BC250 custom boot logo reference", "tmghd272/bc250-custom-bios-logo", "https://github.com/tmghd272/bc250-custom-bios-logo"),
-    ("nct6687d fan driver", "Fred78290/nct6687d", "https://github.com/Fred78290/nct6687d"),
-    ("BC250 core unlock boot service", "movacx/core_unlock_bc250_boot_service", "https://github.com/movacx/core_unlock_bc250_boot_service"),
-    ("OpenLinkHub (Corsair devices)", "jurkovic-nikola/OpenLinkHub", "https://github.com/jurkovic-nikola/OpenLinkHub"),
-    ("Thermalright LCD coolers on Linux", "Lexonight1/thermalright-trcc-linux", "https://github.com/Lexonight1/thermalright-trcc-linux"),
-    ("Decky Loader installer", "SteamDeckHomebrew/decky-installer", "https://github.com/SteamDeckHomebrew/decky-installer"),
-    ("cecd HDMI-CEC daemon (Valve)", "holo/linux-cec", "https://gitlab.steamos.cloud/holo/linux-cec"),
-    ("USB Wi-Fi compatibility reference", "morrownr/USB-WiFi", "https://github.com/morrownr/USB-WiFi"),
-    ("CUPS printing reference", "OpenPrinting/cups", "https://github.com/OpenPrinting/cups"),
-    ("ipp-usb printing reference", "OpenPrinting/ipp-usb", "https://github.com/OpenPrinting/ipp-usb"),
-    ("system-config-printer reference", "OpenPrinting/system-config-printer", "https://github.com/OpenPrinting/system-config-printer"),
-    ("foomatic-db printing reference", "OpenPrinting/foomatic-db", "https://github.com/OpenPrinting/foomatic-db"),
-    ("PAPPL printing reference", "michaelrsweet/pappl", "https://github.com/michaelrsweet/pappl"),
-    ("pappl-retrofit printing reference", "OpenPrinting/pappl-retrofit", "https://github.com/OpenPrinting/pappl-retrofit"),
-    ("BlueZ Bluetooth reference", "bluez/bluez", "https://github.com/bluez/bluez"),
-)
 #: Repositories whose owner has archived them: still the reference for what they were, no longer updated.
 ARCHIVED_REPOSITORIES = frozenset({"duggasco/bc250-40cu-unlock"})
 
@@ -561,8 +512,8 @@ def settings_stylesheet() -> str:
 #: The BC-250 kernel reads the regulator itself; a service installed earlier
 #: can no longer open the bus.
 VRM_SERVICE_REDUNDANT = (
-    "This kernel reads the regulator itself (bc250_vrm), so the BC250-Telemetry service "
-    "is not needed and cannot open the bus. Remove it here."
+    "With bc250_vrm loaded, BC250-Telemetry reads that driver and leaves the bus alone. "
+    "It is still useful for the /run/bc250 files CoolerControl and MangoHud read."
 )
 
 class SettingsNavButton(_PlainButton):
@@ -814,10 +765,10 @@ def confirm_apu_telemetry(action: str, parent: QWidget | None) -> bool:
     if action == "install":
         confirmation = ConfirmDialog(
             "Install the BC250-Telemetry service?",
-            "Control Center builds the daemon from the reviewed upstream source and "
-            "installs it as a root service that reads the voltage regulators over "
-            "I2C. Without the physical I2C modification it finds nothing and only "
-            "keeps retrying. Building needs your password and an internet connection.",
+            "Control Center builds the daemon from the reviewed upstream source and installs it as a root service "
+            "that reads the voltage regulators: through the bc250_vrm driver when it is loaded, otherwise over the "
+            "I2C wires. Without either it finds nothing and only keeps retrying. Building needs your password and "
+            "an internet connection.",
             summary=(
                 ("Source", "github.com/onlinermm/BC250-Telemetry"),
                 ("Installs", "apu-telemetry.service"),
@@ -2174,6 +2125,11 @@ class SettingsPage(QWidget):
         ))
         layout.addWidget(startup)
 
+        permissions = SettingsGroup("Permissions")
+        self.quick_auth_button = self._button("Disable" if quick_auth.enabled() else "Enable", self._quick_auth_clicked)
+        permissions.add_row(SettingRow(quick_auth.TITLE, quick_auth.DETAIL, self.quick_auth_button))
+        layout.addWidget(permissions)
+
         help_group = SettingsGroup("Help")
         help_group.add_row(SettingRow(
             "Guided tour",
@@ -2907,9 +2863,7 @@ class SettingsPage(QWidget):
             button.setText(tr("Remove service"))
             button.setEnabled(True)
             if kernel_vrm_driver_present():
-                # Installed before booting the BC-250 kernel: harmless (the
-                # driver refuses it the bus, so nothing is read twice) but
-                # useless, and it retries forever.
+                # Since 0.4 it reads the driver beside it and keeps the bus free.
                 button.setToolTip(tr(VRM_SERVICE_REDUNDANT))
         else:
             button.setText(tr("Install service"))
@@ -2953,7 +2907,7 @@ class SettingsPage(QWidget):
             lambda: self.controller.gestionar_apu_telemetry(action),
             success,
             failure,
-            controls=(self.apu_telemetry_button,),
+            controls=(button,) if (button := getattr(self, "apu_telemetry_button", None)) is not None else (),
         )
 
     @staticmethod
@@ -2997,6 +2951,22 @@ class SettingsPage(QWidget):
             self.app_settings.setValue("settings/gddr6_manual_override", "false")
             return
         self.gddr6_manual_changed.emit(bool(enabled))
+
+    def _quick_auth_clicked(self) -> None:
+        enable = not quick_auth.enabled()
+        if enable:
+            dialog = ConfirmDialog(quick_auth.TITLE, quick_auth.WARNING, confirm_text="Enable", tone="red", parent=self)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+
+        def success(_result: object) -> None:
+            self.quick_auth_button.setText(tr("Disable" if quick_auth.enabled() else "Enable"))
+
+        def failure(message: str) -> None:
+            InfoDialog(quick_auth.TITLE, message, icon_name="warning_orange", parent=self, tone="red").exec()
+
+        self._start_task(lambda: self.controller.gestionar_acciones_sin_clave(enable), success, failure,
+                         controls=(self.quick_auth_button,))
 
     def _confirm_gddr6_manual(self) -> bool:
         dialog = ConfirmDialog(

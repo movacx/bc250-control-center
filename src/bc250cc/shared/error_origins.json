@@ -76,6 +76,7 @@
    "_get_bit": "CORE-0201"
   },
   "bc250cc/application/compute_units/operations.py": {
+   "ComputeUnitsPreparationNeeded.__init__": "CU-0185",
    "validate_cu_masks": "CU-0106",
    "plan_cu_mask_operations": "CU-0107"
   },
@@ -85,6 +86,9 @@
    "ApplicationContainer.system_status": "CORE-0003"
   },
   "bc250cc/application/cpu/core_unlock.py": {
+   "is_six_core_mask": "CPU-0372",
+   "reported_core_mask": "CPU-0373",
+   "accepted_mask": "CPU-0374",
    "core_unlock_controls": "CPU-0333"
   },
   "bc250cc/application/cpu/use_cases.py": {
@@ -140,6 +144,10 @@
   },
   "bc250cc/application/fan/calibration.py": {
    "calibrate": "FAN-0502"
+  },
+  "bc250cc/application/fan/calibration_io.py": {
+   "read_int": "FAN-0570",
+   "hottest_temperature": "FAN-0571"
   },
   "bc250cc/application/fan/channels.py": {
    "LocalConfig.read_local_config": "FAN-0338",
@@ -271,6 +279,11 @@
    "preparation_plan": "PREP-0018",
    "verification_shell": "PREP-0019"
   },
+  "bc250cc/application/preparation/distribution_rows.py": {
+   "distribution_group": "PREP-0150",
+   "acpi_offered": "PREP-0151",
+   "native_row_offered": "PREP-0152"
+  },
   "bc250cc/application/preparation/gpu_dependency_plan.py": {
    "GpuDependencyPlan.has_conflicts": "GPU-0402",
    "GpuDependencyPlan.include_pwm": "GPU-0403",
@@ -286,9 +299,19 @@
   },
   "bc250cc/application/preparation/steamos_providers.py": {
    "real_toolkit_action_keys": "PREP-0134",
+   "real_toolkit_direct_action_keys": "PREP-0143",
+   "real_toolkit_running": "PREP-0142",
    "alternative_action_keys": "PREP-0135",
    "_components": "PREP-0136",
-   "protected_actions": "PREP-0137"
+   "protected_actions": "PREP-0137",
+   "steamos_ownership": "PREP-0144"
+  },
+  "bc250cc/application/preparation/toolkit_rows.py": {
+   "installed_status": "PREP-0145",
+   "toolkit_presentation": "PREP-0146",
+   "primary_label": "PREP-0147",
+   "is_removal": "PREP-0148",
+   "reads_only": "PREP-0149"
   },
   "bc250cc/application/recovery/release_gates.py": {
    "qualification_requirements": "SET-0134",
@@ -305,6 +328,9 @@
    "RecoveryRepository.recovery_plan": "SET-0143",
    "RecoveryRepository.export_recovery_snapshot": "SET-0144"
   },
+  "bc250cc/application/system/accessory_rows.py": {
+   "removal_text": "CORE-0350"
+  },
   "bc250cc/application/system/activity_service.py": {
    "ActivityService.__init__": "CORE-0004",
    "ActivityService.record": "CORE-0005",
@@ -318,8 +344,13 @@
    "build_runtime_metric": "SYS-0016",
    "governor_warning_needed": "SYS-0017"
   },
+  "bc250cc/application/system/daemon_service.py": {
+   "running": "SYS-0350",
+   "command": "SYS-0351"
+  },
   "bc250cc/application/system/diagnostics.py": {
    "collect_diagnostics": "CORE-0137",
+   "system_rows": "CORE-0369",
    "collect_readonly_attachments": "CORE-0242"
   },
   "bc250cc/application/system/process_termination_policy.py": {
@@ -352,6 +383,29 @@
    "SystemStatus.from_capabilities": "CORE-0009",
    "SystemStatus.to_dict": "CORE-0010",
    "detect_system_status": "CORE-0011"
+  },
+  "bc250cc/application/system/temperature_unit.py": {
+   "normalize_unit": "CORE-0351",
+   "unit_symbol": "CORE-0352",
+   "celsius_to_fahrenheit": "CORE-0353",
+   "fahrenheit_to_celsius": "CORE-0354",
+   "to_display": "CORE-0355",
+   "from_display": "CORE-0356",
+   "to_display_int": "CORE-0357",
+   "from_display_int": "CORE-0358",
+   "to_display_delta": "CORE-0359",
+   "from_display_delta": "CORE-0360",
+   "format_temperature": "CORE-0361",
+   "format_temperature_delta": "CORE-0362",
+   "temperature_number": "CORE-0363",
+   "_convert_number": "CORE-0364",
+   "localize_temperature_text": "CORE-0365"
+  },
+  "bc250cc/application/system/web_setup.py": {
+   "pending": "CORE-0371",
+   "may_follow": "CORE-0372",
+   "_settled_name": "CORE-0373",
+   "apply": "CORE-0374"
   },
   "bc250cc/domain/common/proceso.py": {
    "Proceso.__init__": "PROC-0091",
@@ -674,6 +728,24 @@
    "install_command": "DRV-0115",
    "remove_command": "DRV-0116"
   },
+  "bc250cc/infrastructure/accessories/real_sleep.py": {
+   "_read": "DRV-0185",
+   "_homes": "DRV-0186",
+   "build_ready": "DRV-0200",
+   "resume_ready": "DRV-0201",
+   "unlocked_from_mask": "DRV-0198",
+   "inventory": "DRV-0187",
+   "_header": "DRV-0188",
+   "_board_check": "DRV-0189",
+   "_mode_check": "DRV-0190",
+   "_checkout": "DRV-0191",
+   "_bios_command": "DRV-0192",
+   "install_command": "DRV-0193",
+   "remove_command": "DRV-0194",
+   "set_mode_command": "DRV-0195",
+   "set_power_off_command": "DRV-0199",
+   "status_command": "DRV-0196"
+  },
   "bc250cc/infrastructure/accessories/thermalright.py": {
    "route_for": "DRV-0117",
    "_installed_version": "DRV-0118",
@@ -681,6 +753,7 @@
    "inventory": "DRV-0120",
    "_enable_service_steps": "DRV-0121",
    "_asset_url": "DRV-0141",
+   "_rpm_download_steps": "DRV-0197",
    "install_command": "DRV-0122",
    "remove_command": "DRV-0123",
    "configure_argv": "DRV-0124"
@@ -722,6 +795,7 @@
    "_host_build": "TEL-0284",
    "_container_build": "TEL-0285",
    "_pull_build_image": "TEL-0286",
+   "_exec_start": "TEL-0441",
    "_install": "TEL-0287",
    "_uninstall": "TEL-0288",
    "_status": "TEL-0289",
@@ -854,6 +928,12 @@
   },
   "bc250cc/infrastructure/container_network.py": {
    "setup_lines": "DIST-0016"
+  },
+  "bc250cc/infrastructure/core_unlock_attempts.py": {
+   "attempts_path": "CPU-0368",
+   "chosen_mask": "CPU-0369",
+   "record_attempt": "CPU-0370",
+   "recent_attempts": "CPU-0371"
   },
   "bc250cc/infrastructure/core_unlock_persistence.py": {
    "CoreUnlockPersistence.boot_service_active": "CPU-0308",
@@ -1104,6 +1184,7 @@
    "DependenciasRepository.gestionar_solo_lectura_steamos": "PREP-0028",
    "DependenciasRepository.gestionar_opciones_kernel": "PREP-0029",
    "DependenciasRepository.gestionar_smt_vivo": "PREP-0030",
+   "DependenciasRepository.gestionar_acciones_sin_clave": "PREP-0153",
    "DependenciasRepository.gestionar_acpi": "PREP-0031",
    "DependenciasRepository.liberar_bloqueo_pacman": "PREP-0128",
    "DependenciasRepository.reparar_cabeceras_kernel": "PREP-0141",
@@ -1141,6 +1222,7 @@
    "DependenciasRepository._probe_runtime_inventory": "PREP-0060",
    "DependenciasRepository._has_unresolved_libraries": "PREP-0061",
    "DependenciasRepository._system_dbus_ready": "PREP-0062",
+   "DependenciasRepository._probe_cpu_oc_source": "PREP-0154",
    "DependenciasRepository._probe_repository_inventory": "PREP-0063",
    "DependenciasRepository._probe_platform_inventory": "PREP-0064",
    "DependenciasRepository._probe_external_integration_inventory": "PREP-0065",
@@ -1669,12 +1751,18 @@
    "build_gpu_state_snapshot": "GPU-0609"
   },
   "bc250cc/infrastructure/hardware_identity.py": {
+   "_platform_text_identity": "SYS-0346",
    "is_bc250_platform": "SYS-0041",
+   "_bc250_drm_present": "SYS-0347",
    "bc250_identity": "SYS-0326",
    "require_bc250_hardware": "SYS-0327",
    "cpu_threads_present": "SYS-0332",
    "amdgpu_blocked_by_cmdline": "SYS-0341",
    "amdgpu_blocked_message": "SYS-0342"
+  },
+  "bc250cc/infrastructure/hardware_tools.py": {
+   "hardware_only": "CORE-0378",
+   "hardware_tools": "CORE-0379"
   },
   "bc250cc/infrastructure/helixsr.py": {
    "_data_home": "UPS-0076",
@@ -1815,6 +1903,7 @@
    "_bridge_save": "UPS-0284",
    "_migrate_native_game": "UPS-0293",
    "install_helixsr_bridge": "UPS-0285",
+   "_remove_with_bridge": "UPS-0325",
    "remove_helixsr_bridge": "UPS-0286",
    "rollback_helixsr_bridge": "UPS-0287",
    "_apply_saved_scaler_settings": "UPS-0289",
@@ -1824,6 +1913,7 @@
    "_scaler_versions": "UPS-0194",
    "_recorded_scaler_rows": "UPS-0195",
    "_has_windows_exe": "UPS-0306",
+   "_has_linux_program": "UPS-0329",
    "_refuse_native_game": "UPS-0272",
    "_refuse_other_helixsr": "UPS-0196",
    "_scaler_result": "UPS-0197",
@@ -1879,6 +1969,14 @@
    "_fedora_steps": "CORE-0344",
    "_debian_steps": "CORE-0345",
    "repair_command": "CORE-0346"
+  },
+  "bc250cc/infrastructure/memory_autoload.py": {
+   "_read": "MEM-0055",
+   "loaded": "MEM-0056",
+   "loads_by_alias": "MEM-0057",
+   "denied_by": "MEM-0058",
+   "corrected": "MEM-0059",
+   "steps": "MEM-0060"
   },
   "bc250cc/infrastructure/memory_runtime.py": {
    "_read_text": "MEM-0001",
@@ -1937,6 +2035,7 @@
   },
   "bc250cc/infrastructure/pacman_lock.py": {
    "lock_path": "CORE-0281",
+   "_pacman_query": "CORE-0366",
    "running_package_managers": "CORE-0282",
    "boot_time": "CORE-0283",
    "lock_state": "CORE-0284",
@@ -2049,6 +2148,8 @@
    "_agent_running": "SYS-0056",
    "_ordered_candidates": "SYS-0057",
    "ensure_graphical_polkit_agent": "SYS-0058",
+   "uses_sudo": "SYS-0352",
+   "authorization_command": "SYS-0353",
    "pkexec_prefix": "SYS-0059",
    "pkexec_argv": "SYS-0060",
    "normalize_polkit_error": "SYS-0061"
@@ -2076,6 +2177,9 @@
    "_word": "CORE-0127",
    "_ipv6": "CORE-0128",
    "_uuids": "CORE-0129",
+   "_journal_hosts": "CORE-0347",
+   "_volumes": "CORE-0348",
+   "redact_patterns": "CORE-0349",
    "redact_machine": "CORE-0130"
   },
   "bc250cc/infrastructure/privilege_repository.py": {
@@ -2126,6 +2230,10 @@
    "suggested_cores": "DIAG-0167",
    "history_items": "DIAG-0168",
    "os_release_subset": "DIAG-0169",
+   "condense_log": "DIAG-0184",
+   "without_repeats": "DIAG-0185",
+   "_same_log": "DIAG-0186",
+   "earlier_report": "DIAG-0187",
    "clean_log": "DIAG-0170"
   },
   "bc250cc/infrastructure/process_inventory.py": {
@@ -2185,6 +2293,10 @@
    "cu_mode": "DECKY-0040",
    "fan_system_preset": "DECKY-0041"
   },
+  "bc250cc/infrastructure/quick_auth.py": {
+   "enabled": "CORE-0376",
+   "available": "CORE-0377"
+  },
   "bc250cc/infrastructure/radv_async_compute.py": {
    "_kernel_version": "DIST-0032",
    "_read": "DIST-0033",
@@ -2228,6 +2340,10 @@
    "_size_key": "CORE-0093",
    "_application_files": "CORE-0094",
    "_workflow_logs": "CORE-0095",
+   "_recent_actions": "DIAG-0188",
+   "_running_now": "DIAG-0189",
+   "_toolchain": "DIAG-0190",
+   "_upstream_logs": "DIAG-0191",
    "_mtime": "CORE-0096",
    "_packages_full": "CORE-0097",
    "_application_log": "DIAG-0173",
@@ -2237,6 +2353,8 @@
    "collect_system_state": "CORE-0098",
    "split_sections": "DIAG-0171",
    "collect_attachments": "CORE-0099",
+   "report_area": "DIAG-0192",
+   "for_area": "DIAG-0193",
    "collect_readonly_attachments": "DIAG-0177"
   },
   "bc250cc/infrastructure/report_identity.py": {
@@ -2286,6 +2404,7 @@
    "SensorInventory.cpu_name": "TEL-0330",
    "SensorInventory.read": "TEL-0331",
    "SensorInventory._hwmon": "TEL-0332",
+   "SensorInventory._raw": "TEL-0439",
    "SensorInventory._thread_clocks": "TEL-0333",
    "SensorInventory._cpu_readings": "TEL-0334",
    "SensorInventory._gpu_readings": "TEL-0335",
@@ -2460,6 +2579,7 @@
    "_graphics_status_report_command": "DIST-0037",
    "_until_reboot_is_allowed": "DIST-0132",
    "build_steamos_graphics_command": "DIST-0038",
+   "_setup_with_keyring_repair": "DIST-0253",
    "_install_inside_writable_root": "DIST-0140",
    "_regular_file": "DIST-0039",
    "_regular_directory": "DIST-0040",
@@ -2486,6 +2606,9 @@
   },
   "bc250cc/infrastructure/steamos_real_toolkit.py": {
    "_guard_shell": "DIST-0161",
+   "kernel_series": "DIST-0223",
+   "old_glibc": "DIST-0224",
+   "known_combined_failure": "DIST-0225",
    "launch_command": "DIST-0151",
    "action_for": "DIST-0147",
    "guarded_component": "DIST-0171",
@@ -2494,9 +2617,24 @@
    "valid_revision": "DIST-0183",
    "archive_url": "DIST-0184",
    "prepare_entrypoint": "DIST-0149",
-   "prepare_snapshot": "DIST-0150"
+   "prepare_snapshot": "DIST-0150",
+   "read_toolkit_text": "DIST-0226",
+   "_icd_valid": "DIST-0227",
+   "graphics_evidence": "DIST-0228",
+   "component_evidence": "DIST-0229",
+   "build_id": "DIST-0230",
+   "read_install_record": "DIST-0231",
+   "tracked_evidence": "DIST-0232",
+   "record_scope": "DIST-0233",
+   "lost_after_update": "DIST-0234",
+   "toolkit_restore_actions": "DIST-0235"
   },
   "bc250cc/infrastructure/steamos_real_toolkit_recovery.py": {
+   "_protected_path": "DIST-0236",
+   "unsafe_grub_recovery": "DIST-0237",
+   "unsafe_boot_paths": "DIST-0238",
+   "unsafe_recovery": "DIST-0239",
+   "refuse_unsafe_install": "DIST-0240",
    "adapt_revert_all": "DIST-0177",
    "adapt_recovery_flag": "DIST-0172",
    "adapt_recovery_ctl": "DIST-0173"
@@ -2505,6 +2643,10 @@
    "_read_root": "DIST-0191",
    "_root_mode": "DIST-0174",
    "_say": "DIST-0192",
+   "_adopt_orphans": "DIST-0218",
+   "_children": "DIST-0219",
+   "_writer_in": "DIST-0221",
+   "_end_descendants": "DIST-0220",
    "_interactive_signal_relay": "DIST-0178",
    "_restore_root": "DIST-0193",
    "run_preserving_root_mode": "DIST-0175",
@@ -2515,19 +2657,36 @@
    "_cached_revision": "DIST-0186",
    "download_archive": "DIST-0152",
    "clear_cache": "DIST-0187",
+   "clear_workspace": "DIST-0212",
    "_keep_failure_logs": "DIST-0194",
    "_prune_other_archives": "DIST-0188",
    "_workspace_revision": "DIST-0189",
    "refresh_workspace": "DIST-0153",
    "_require_invoking_user": "DIST-0181",
    "_preflight_root": "DIST-0195",
+   "_prepare_build_headers": "DIST-0254",
    "_begin_root_session": "DIST-0196",
+   "_holder": "DIST-0213",
+   "_wait_for_lock": "DIST-0214",
+   "combined_module_active": "DIST-0215",
+   "_require_prerequisites": "DIST-0216",
+   "_reachable": "DIST-0241",
+   "_preflight_space": "DIST-0242",
+   "preflight": "DIST-0243",
+   "_preflight_ownership": "DIST-0244",
+   "show_preflight": "DIST-0245",
+   "_recovery_block": "DIST-0246",
+   "_installation_evidence": "DIST-0247",
+   "_pending_restore": "DIST-0248",
+   "_put_back": "DIST-0249",
+   "_installed_components": "DIST-0250",
+   "_update_install_record": "DIST-0251",
    "run_action": "DIST-0154",
    "_resolve_or_cached": "DIST-0190"
   },
   "bc250cc/infrastructure/steamos_real_toolkit_state.py": {
-   "_text": "DIST-0155",
-   "_icd_valid": "DIST-0156",
+   "_alternative_kernel": "DIST-0222",
+   "_alternative_proton": "DIST-0252",
    "probe_real_toolkit": "DIST-0157"
   },
   "bc250cc/infrastructure/steamos_rescue.py": {
@@ -2669,6 +2828,7 @@
    "SistemaService.gestionar_solo_lectura_steamos": "SYS-0181",
    "SistemaService.gestionar_opciones_kernel": "SYS-0182",
    "SistemaService.gestionar_smt_vivo": "SYS-0183",
+   "SistemaService.gestionar_acciones_sin_clave": "SYS-0362",
    "SistemaService.gestionar_acpi": "SYS-0184",
    "SistemaService.liberar_bloqueo_pacman": "SYS-0331",
    "SistemaService.reparar_cabeceras_kernel": "SYS-0344",
@@ -2689,6 +2849,7 @@
    "SistemaService.gestionar_fsr4_bc250": "SYS-0194",
    "SistemaService.gestionar_helixsr": "SYS-0195",
    "SistemaService.guardar_ajustes_helixsr": "SYS-0196",
+   "SistemaService.gestionar_directmesh": "SYS-0348",
    "SistemaService.gestionar_gfx1013_fedora": "SYS-0197",
    "SistemaService.gestionar_gfx1013_bazzite": "SYS-0198",
    "SistemaService.gestionar_gfx1013_source": "SYS-0199",
@@ -2754,6 +2915,7 @@
    "SistemaService.ultima_temperatura_vram": "SYS-0257",
    "SistemaService.comando_monitorizar_vram": "SYS-0258",
    "SistemaService.comando_aplicar_parche_vram": "SYS-0259",
+   "SistemaService._require_cu_runtime": "SYS-0349",
    "SistemaService.obtener_mapa_cu": "SYS-0260",
    "SistemaService.obtener_dashboard_cu": "SYS-0261",
    "SistemaService.ejecutar_cu_manager": "SYS-0262",
@@ -2811,6 +2973,7 @@
    "_evidence_capture_shell": "SYS-0284",
    "_first_error_shell": "SYS-0285",
    "_evidence_render_shell": "SYS-0286",
+   "_stale_pacman_lock_check_shell": "SYS-0345",
    "_stale_pacman_lock_shell": "SYS-0328",
    "workflow_wrapper": "SYS-0287",
    "_environment_candidates": "SYS-0288",
@@ -2827,6 +2990,16 @@
    "TerminalRepository._write_launch_script": "SYS-0297",
    "TerminalRepository._try_embedded_terminal": "SYS-0298",
    "TerminalRepository._abrir_terminal": "SYS-0299"
+  },
+  "bc250cc/infrastructure/terminal_sudo.py": {
+   "sudo_argv": "SYS-0354",
+   "missing_password": "SYS-0361",
+   "_descends_from": "SYS-0355",
+   "_answer": "SYS-0356",
+   "front": "SYS-0357",
+   "serve": "SYS-0358",
+   "request": "SYS-0359",
+   "main": "SYS-0360"
   },
   "bc250cc/infrastructure/terminal_transcript.py": {
    "log_sync_path": "SYS-0300",
@@ -2904,6 +3077,7 @@
    "sondear_telemetria_vrm": "TEL-0355",
    "_probe_daemon": "TEL-0356",
    "_kernel_memory_chips": "TEL-0393",
+   "_read_kernel_memory_chips": "TEL-0440",
    "leer_memoria_telemetria": "TEL-0357",
    "_with_kernel_memory": "TEL-0394",
    "_memory_chips": "TEL-0358",
@@ -2917,9 +3091,10 @@
    "new_pin": "CORE-0141",
    "access_key": "CORE-0142",
    "options": "CORE-0143",
-   "ssh_target": "CORE-0202",
    "tls_certificate": "CORE-0203",
    "pairing_svg": "CORE-0204",
+   "pairing_link": "CORE-0375",
+   "pairing_matrix": "CORE-0370",
    "certificate_fingerprint": "CORE-0205",
    "_pid_path": "CORE-0144",
    "write_pid": "CORE-0145",
@@ -3147,12 +3322,14 @@
    "Operation.__post_init__": "CORE-0026"
   },
   "bc250cc/shared/operation_contract.py": {
+   "OperationCancelled.__init__": "CORE-0367",
    "OperationEvent.successful": "CORE-0027",
    "OperationReport.successful": "CORE-0028",
    "OperationReport.has_structured_evidence": "CORE-0029",
    "OperationReport.verified_success": "CORE-0030",
    "OperationReport.component_failures": "CORE-0031",
    "OperationReport.reboot_required": "CORE-0032",
+   "OperationReport.cancelled": "CORE-0368",
    "OperationReport.safe_next_action": "CORE-0033",
    "parse_result_line": "CORE-0034",
    "parse_operation_log": "CORE-0035"
@@ -3576,9 +3753,6 @@
    "PreparationComponentCard.gamepad_activate": "DASH-0092",
    "PreparationComponentCard.keyPressEvent": "DASH-0093",
    "PreparationComponentCard.set_capability": "DASH-0094",
-   "_undo_rows": "DASH-0095",
-   "_bridge_cells": "DASH-0316",
-   "game_matrix_rows": "DASH-0096",
    "PreparationInfoCard._status_tone": "DASH-0097",
    "PreparationInfoCard.__init__": "DASH-0098",
    "PreparationInfoCard._is_link_action": "DASH-0099",
@@ -3985,6 +4159,7 @@
    "PreparationPagesMixin._kernel_options_panel": "UPS-0005",
    "PreparationPagesMixin._compatibility_page": "UPS-0006",
    "PreparationPagesMixin._build_vram_sensor_card": "UPS-0307",
+   "PreparationPagesMixin._build_real_sleep_card": "UPS-0326",
    "PreparationPagesMixin._build_directmesh_card": "UPS-0275",
    "PreparationPagesMixin._directmesh_action": "UPS-0323",
    "PreparationPagesMixin.set_directmesh_versions_visible": "UPS-0324",
@@ -4019,6 +4194,7 @@
    "PreparationRenderMixin._render_mesa": "UPS-0018",
    "PreparationRenderMixin._render_vaapi": "UPS-0019",
    "PreparationRenderMixin._render_accessories": "UPS-0020",
+   "PreparationRenderMixin._render_real_sleep": "UPS-0327",
    "PreparationRenderMixin._reflow": "UPS-0021",
    "PreparationRenderMixin._render_gfx1013_source": "UPS-0022",
    "PreparationRenderMixin._render_debian_kernel": "UPS-0023",
@@ -4038,12 +4214,15 @@
    "PreparationRenderMixin._render_fsr4_games": "UPS-0034",
    "PreparationRenderMixin._hide_superseded_native_rows": "UPS-0305",
    "PreparationRenderMixin._label_steamos_origins": "UPS-0304",
+   "PreparationRenderMixin._render_steamos_provider_details": "UPS-0328",
    "PreparationRenderMixin._apply_compatibility_filter": "UPS-0035",
    "PreparationRenderMixin.set_state": "UPS-0036"
   },
   "frontends/desktop/components/real_toolkit.py": {
    "_localized": "UI-0783",
+   "_detail": "UI-0874",
    "action_label": "UI-0777",
+   "action_question": "UI-0875",
    "_primary_label": "UI-0784",
    "ToolRows.__init__": "UI-0789",
    "ToolRows.cards_for": "UI-0790",
@@ -4052,10 +4231,11 @@
    "ToolRows.set_enabled": "UI-0793",
    "ToolRows.set_visible": "UI-0794",
    "RealToolkitRows.__init__": "UI-0795",
+   "RealToolkitRows.set_running": "UI-0872",
+   "RealToolkitRows._look_again": "UI-0873",
    "RealToolkitRows.set_root_state": "UI-0799",
    "RealToolkitRows._apply_root_status": "UI-0800",
    "RealToolkitRows.set_provider_state": "UI-0796",
-   "_installed": "UI-0801",
    "SteamOSAlternativeRows.__init__": "UI-0797",
    "SteamOSAlternativeRows.set_provider_state": "UI-0798"
   },
@@ -4146,6 +4326,7 @@
    "ttm_state_text": "PREP-0001",
    "_apply_ttm_capability": "PREP-0002",
    "vram_size_label": "PREP-0003",
+   "initial_distribution_tools": "PREP-0155",
    "is_bazzite_host": "PREP-0004",
    "is_steamos_host": "PREP-0005",
    "bazzite_ui_preview_enabled": "PREP-0006",
@@ -4243,6 +4424,7 @@
    "UpdateDialog._password_requested": "UPD-0037",
    "UpdateDialog._workflow_finished": "UPD-0038",
    "UpdateDialog._follow_install_tail": "UPD-0039",
+   "UpdateDialog._cancelled": "UPD-0087",
    "UpdateDialog._fail": "UPD-0040",
    "UpdateDialog.resumable": "UPD-0041",
    "UpdateDialog._show_terminal": "UPD-0042",
@@ -4654,6 +4836,7 @@
    "_masks": "CU-0001",
    "_bounded_integer": "CU-0002",
    "_cus": "CU-0003",
+   "cus_found_at_driver_start": "CU-0183",
    "_topology_values": "CU-0004",
    "_persistence_values": "CU-0005",
    "_topology_freshness": "CU-0006",
@@ -4996,6 +5179,7 @@
    "view_definition": "TEL-0376",
    "MetricHistory.__init__": "TEL-0377",
    "MetricHistory.append": "TEL-0378",
+   "MetricHistory.recent": "TEL-0438",
    "MetricHistory.peak": "TEL-0379",
    "MetricHistory.average": "TEL-0380",
    "MetricHistory.low": "TEL-0381",
@@ -5060,6 +5244,29 @@
    "UiPreferences._migrate_legacy_safety_preferences": "SET-0014",
    "UiPreferences._normalize_stored_codes": "SET-0015",
    "report_glow_enabled": "SET-0016"
+  },
+  "frontends/desktop/core/process_entries.py": {
+   "formato_bytes": "PROC-0144",
+   "ProcessEntry.memory_exact": "PROC-0145",
+   "ProcessEntry.memory": "PROC-0146",
+   "ProcessEntry.cpu": "PROC-0147",
+   "ProcessEntry.gpu": "PROC-0148",
+   "ProcessEntry.vram": "PROC-0149",
+   "ProcessEntry.vram_only": "PROC-0150",
+   "ProcessEntry.gtt": "PROC-0151",
+   "ProcessEntry.memory_tooltip": "PROC-0152",
+   "ProcessEntry.gpu_memory_tooltip": "PROC-0153",
+   "ProcessEntry.threads": "PROC-0154",
+   "ProcessEntry.closable": "PROC-0155",
+   "ProcessEntry.protected_count": "PROC-0156",
+   "ProcessEntry.fully_protected": "PROC-0157",
+   "ProcessEntry.paused": "PROC-0158",
+   "ProcessEntry.started": "PROC-0159",
+   "ProcessEntry.subtitle": "PROC-0160",
+   "ProcessEntry.status": "PROC-0161",
+   "ProcessEntry.sort_value": "PROC-0162",
+   "localized_name": "PROC-0163",
+   "build_entries": "PROC-0164"
   },
   "frontends/desktop/core/raw_errors.py": {
    "capture": "UI-0536",
@@ -5126,15 +5333,14 @@
   },
   "frontends/desktop/core/temperature_unit.py": {
    "temperature_unit_notifier": "UI-0850",
-   "normalize_unit": "UI-0851",
    "_settings": "UI-0852",
    "load_temperature_unit": "UI-0853",
    "temperature_unit": "UI-0854",
    "set_temperature_unit": "UI-0855",
+   "use_unit": "UI-0876",
    "is_fahrenheit": "UI-0856",
+   "_unit": "UI-0877",
    "unit_symbol": "UI-0857",
-   "celsius_to_fahrenheit": "UI-0858",
-   "fahrenheit_to_celsius": "UI-0859",
    "to_display": "UI-0860",
    "from_display": "UI-0861",
    "to_display_int": "UI-0862",
@@ -5144,9 +5350,14 @@
    "format_temperature": "UI-0866",
    "format_temperature_delta": "UI-0867",
    "temperature_number": "UI-0868",
-   "_convert_number": "UI-0869",
    "localize_temperature_text": "UI-0870",
    "reset_for_tests": "UI-0871"
+  },
+  "frontends/desktop/core/upscaling_rows.py": {
+   "_mapping": "UI-0878",
+   "_undo_rows": "UI-0879",
+   "_bridge_cells": "UI-0880",
+   "game_matrix_rows": "UI-0881"
   },
   "frontends/desktop/core/voltage_keypad_guard.py": {
    "_direct_edit_active": "GPU-0032",
@@ -5175,6 +5386,7 @@
    "governor_fix_label": "I18N-0001",
    "firmware_persistence_label": "I18N-0002",
    "normalize_language": "I18N-0003",
+   "_normalize_language_code": "I18N-0037",
    "system_language": "I18N-0004",
    "resolve_language": "I18N-0005",
    "set_language": "I18N-0006",
@@ -5404,9 +5616,12 @@
    "WelcomeOverlay.terminal_open": "ONB-0169"
   },
   "frontends/desktop/pages/additional_settings.py": {
+   "_read_package_state": "PREP-0156",
    "AdditionalSettingsPage.__init__": "PREP-0009",
    "AdditionalSettingsPage.apply_state": "PREP-0010",
    "AdditionalSettingsPage.showEvent": "PREP-0011",
+   "AdditionalSettingsPage.hideEvent": "PREP-0157",
+   "AdditionalSettingsPage._apply_package_state": "PREP-0158",
    "AdditionalSettingsPage._render_pending_state": "PREP-0012",
    "AdditionalSettingsPage._on_compatibility": "PREP-0125",
    "AdditionalSettingsPage._tab_selected": "PREP-0126",
@@ -5519,6 +5734,7 @@
    "ComputeUnitsPage.remove_service": "CU-0090",
    "ComputeUnitsPage._run_confirmed_action": "CU-0091",
    "ComputeUnitsPage.prepare_tools": "CU-0092",
+   "ComputeUnitsPage._start_tool_preparation": "CU-0184",
    "ComputeUnitsPage._run_task": "CU-0093",
    "ComputeUnitsPage._watch_dependency_preparation": "CU-0094",
    "ComputeUnitsPage._worker_finished": "CU-0095",
@@ -5558,6 +5774,8 @@
    "install_unified_cpu_control": "CPU-0059"
   },
   "frontends/desktop/pages/cpu_control_view.py": {
+   "core_mask_hint": "CPU-0358",
+   "ignore_core_mask_hint": "CPU-0359",
    "CpuProfile.summary": "CPU-0060",
    "CpuProfile.detail": "CPU-0061",
    "CpuProfile.values": "CPU-0062",
@@ -5581,6 +5799,9 @@
    "CheckLine.retranslate": "CPU-0080",
    "CheckLine.eventFilter": "CPU-0081",
    "CoreMaskLine.__init__": "CPU-0334",
+   "CoreMaskLine._text": "CPU-0362",
+   "CoreMaskLine.set_board_mask": "CPU-0363",
+   "CoreMaskLine._pick_board_mask": "CPU-0364",
    "CoreMaskLine.mask": "CPU-0335",
    "CoreMaskLine.force": "CPU-0336",
    "CoreMaskLine.setToolTip": "CPU-0337",
@@ -5642,6 +5863,9 @@
    "CpuControlView._persistence_link": "CPU-0301",
    "CpuControlView._link_clicked": "CPU-0302",
    "CpuControlView._action_clicked": "CPU-0303",
+   "CpuControlView._mask_force_toggled": "CPU-0365",
+   "CpuControlView._allow_masks": "CPU-0366",
+   "CpuControlView.set_board_core_mask": "CPU-0367",
    "CpuControlView._apply_unlock": "CPU-0119",
    "CpuControlView._apply_persistent_unlock": "CPU-0304",
    "CpuControlView._select_profile_matching": "CPU-0120",
@@ -5861,8 +6085,6 @@
    "_combo": "FAN-0401",
    "_set_combo": "FAN-0402",
    "_restyle": "FAN-0403",
-   "_read_int": "FAN-0485",
-   "_hottest_temperature": "FAN-0486",
    "_wait": "FAN-0487",
    "_alignment": "FAN-0404",
    "ChannelTableModel.__init__": "FAN-0405",
@@ -6729,30 +6951,9 @@
    "SensorBoard.retranslate": "TEL-0268"
   },
   "frontends/desktop/pages/processes.py": {
-   "formato_bytes": "PROC-0001",
    "_percent_text": "PROC-0002",
    "icono_app": "PROC-0003",
    "process_stylesheet": "PROC-0004",
-   "ProcessEntry.memory_exact": "PROC-0005",
-   "ProcessEntry.memory": "PROC-0006",
-   "ProcessEntry.cpu": "PROC-0007",
-   "ProcessEntry.gpu": "PROC-0008",
-   "ProcessEntry.vram": "PROC-0009",
-   "ProcessEntry.vram_only": "PROC-0010",
-   "ProcessEntry.gtt": "PROC-0011",
-   "ProcessEntry.memory_tooltip": "PROC-0012",
-   "ProcessEntry.gpu_memory_tooltip": "PROC-0013",
-   "ProcessEntry.threads": "PROC-0014",
-   "ProcessEntry.closable": "PROC-0015",
-   "ProcessEntry.protected_count": "PROC-0016",
-   "ProcessEntry.fully_protected": "PROC-0017",
-   "ProcessEntry.paused": "PROC-0018",
-   "ProcessEntry.started": "PROC-0019",
-   "ProcessEntry.subtitle": "PROC-0020",
-   "ProcessEntry.status": "PROC-0021",
-   "ProcessEntry.sort_value": "PROC-0022",
-   "localized_name": "PROC-0023",
-   "build_entries": "PROC-0024",
    "ProcessTask.__init__": "PROC-0025",
    "ProcessTask._performance": "PROC-0026",
    "ProcessTask._snapshot": "PROC-0027",
@@ -6844,8 +7045,11 @@
    "RemoteAccessPage._update_device_actions": "UI-0675",
    "RemoteAccessPage._approve_selected_device": "UI-0711",
    "RemoteAccessPage._disconnect_selected_device": "UI-0677",
+   "RemoteAccessPage._show_quick_auth": "UI-0883",
+   "RemoteAccessPage._quick_auth_toggled": "UI-0884",
    "RemoteAccessPage._run": "UI-0670",
    "RemoteAccessPage._revoke_all": "UI-0672",
+   "RemoteAccessPage._prepare_connection": "UI-0882",
    "RemoteAccessPage._repair_firewall": "UI-0706",
    "RemoteAccessPage._repair_local_name": "UI-0704",
    "RemoteAccessPage._toggle_web": "UI-0658",
@@ -6979,6 +7183,7 @@
    "SettingsPage.describe_vrm_detection": "SET-0072",
    "SettingsPage.refresh_vrm_detection": "SET-0073",
    "SettingsPage._gddr6_manual_toggled": "SET-0074",
+   "SettingsPage._quick_auth_clicked": "SET-0350",
    "SettingsPage._confirm_gddr6_manual": "SET-0075",
    "SettingsPage._build_reports_page": "SET-0077",
    "SettingsPage._build_diagnostics_page": "SET-0078",
@@ -7105,11 +7310,17 @@
  },
  "retired": [
   "CORE-0086",
+  "CORE-0202",
   "CORE-0315",
   "CPU-0314",
   "CPU-0315",
+  "CPU-0360",
+  "CPU-0361",
   "DASH-0012",
   "DASH-0029",
+  "DASH-0095",
+  "DASH-0096",
+  "DASH-0316",
   "DASH-0322",
   "DASH-0325",
   "DECKY-0046",
@@ -7149,7 +7360,10 @@
   "DIAG-0141",
   "DIAG-0142",
   "DIST-0129",
+  "DIST-0155",
+  "DIST-0156",
   "DIST-0164",
+  "DIST-0217",
   "DRV-0153",
   "DRV-0154",
   "DRV-0159",
@@ -7276,6 +7490,8 @@
   "FAN-0418",
   "FAN-0456",
   "FAN-0470",
+  "FAN-0485",
+  "FAN-0486",
   "GPU-0203",
   "GPU-0216",
   "GPU-0217",
@@ -7297,6 +7513,27 @@
   "ONB-0162",
   "ONB-0163",
   "ONB-0166",
+  "PROC-0001",
+  "PROC-0005",
+  "PROC-0006",
+  "PROC-0007",
+  "PROC-0008",
+  "PROC-0009",
+  "PROC-0010",
+  "PROC-0011",
+  "PROC-0012",
+  "PROC-0013",
+  "PROC-0014",
+  "PROC-0015",
+  "PROC-0016",
+  "PROC-0017",
+  "PROC-0018",
+  "PROC-0019",
+  "PROC-0020",
+  "PROC-0021",
+  "PROC-0022",
+  "PROC-0023",
+  "PROC-0024",
   "SET-0048",
   "SET-0049",
   "SET-0076",
@@ -7394,6 +7631,11 @@
   "UI-0785",
   "UI-0786",
   "UI-0787",
-  "UI-0788"
+  "UI-0788",
+  "UI-0801",
+  "UI-0851",
+  "UI-0858",
+  "UI-0859",
+  "UI-0869"
  ]
 }

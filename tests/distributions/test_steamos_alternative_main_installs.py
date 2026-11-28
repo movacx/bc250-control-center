@@ -2,8 +2,8 @@
 
 That release staged keyboardspecialist v0.30.0 (``e1563f2``) in the protected
 backend, built the module with its markers and installed Mesa 26.2.2 RADV with
-profile ``production-fsr4-v4``. After the pin moved to v0.40.0, Check and
-Restore must still accept that copy; Install / update and Remove stage v0.40.0
+profile ``production-fsr4-v4``. After the pin moved to v0.40.1, Check and
+Restore must still accept that copy; Install / update and Remove stage v0.40.1
 first. Upstream code never runs here: the staged scripts are stand-ins that
 print the v0.30.0 texts.
 """
@@ -247,7 +247,7 @@ def test_the_dashboard_probe_shows_a_main_radv_as_installed_with_an_update(tmp_p
     state = graphics.probe_steamos_graphics_runtime(
         home=home, driver_path=driver, icd_path=icd, generator_path=generator)
     assert state["radv"]["state"] == "ready"  # shown "Installed", never "Incomplete"
-    assert state["radv"]["current"] is False  # Install / update offers v0.40.0
+    assert state["radv"]["current"] is False  # Install / update offers v0.40.1
     assert state["incomplete"] is False
 
 

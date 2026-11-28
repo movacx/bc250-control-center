@@ -30,8 +30,10 @@ def _usb(root: Path, *ids: str) -> Path:
 
 @pytest.fixture
 def no_usb(tmp_path, monkeypatch):
-    monkeypatch.setattr(_shared, "USB_DEVICES", tmp_path / "usb")
-    return tmp_path / "usb"
+    root = tmp_path / "usb"
+    monkeypatch.setattr(thermalright, "present_usb_ids", lambda ids: _shared.present_usb_ids(ids, root))
+    monkeypatch.setattr(openlinkhub, "present_usb_vendor", lambda vendor: _shared.present_usb_vendor(vendor, root))
+    return root
 
 
 # ------------------------------------------------------------- detection
@@ -172,7 +174,7 @@ def _installed(tools: Path, version: str = openlinkhub.VERSION) -> None:
 
 def test_openlinkhub_states(olh, monkeypatch):
     assert openlinkhub.inventory(olh)["state"] == "not-installed"
-    _installed(olh, "0.9.1")
+    _installed(olh, "0.9.2")
     assert openlinkhub.inventory(olh)["state"] == "update-available"
     (olh / openlinkhub.FOLDER / openlinkhub.VERSION_MARKER).write_text(openlinkhub.VERSION, encoding="utf-8")
     assert openlinkhub.inventory(olh)["state"] == "active"
@@ -190,7 +192,7 @@ def test_another_install_of_openlinkhub_is_left_alone(olh, tmp_path):
 def test_openlinkhub_is_verified_and_skips_upstreams_chmod(olh):
     command = openlinkhub.install_command(olh)
     assert command.index(openlinkhub.ARCHIVE_SHA256) < command.index("tar -xzf")
-    assert f"/releases/download/{openlinkhub.VERSION}/{openlinkhub.ARCHIVE}" in command
+    assert "/releases/download/0.9.5/OpenLinkHub_0.9.5_amd64.tar.gz" in command
     # Upstream's installer strips the execute bit from /etc/udev/rules.d; the
     # only chmod allowed is the download folder's, so apt can read it.
     assert command.replace('chmod 755 "$bc250_stage"', "").count("chmod") == 0
@@ -240,3 +242,12 @@ def test_trcc_says_so_when_there_is_no_systemd_user_manager():
     check = command.index("systemctl --user show-environment")
     assert check < command.index("systemctl --user daemon-reload")
     assert "no systemd user manager" in command and "exit 66" in command
+
+
+def test_fedora_45_gets_the_package_for_its_python(family="bazzite"):
+    command = thermalright.install_command(family)
+    assert '"$bc250_fedora" -ge 45' in command
+    assert "/releases/download/v9.12.2/trcc-linux-9.12.2-1.fc45.noarch.rpm" in command
+    assert "/releases/download/v9.11.2/trcc-linux-9.11.2-1.fc44.noarch.rpm" in command
+    assert 'sudo rpm-ostree install "$bc250_package"' in command
+    assert __import__("subprocess").run(["bash", "-n", "-c", command], check=False).returncode == 0

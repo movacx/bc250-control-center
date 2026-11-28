@@ -10,6 +10,8 @@ import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from frontends.desktop.core.temperature_unit import localize_temperature_text
+
 # Tones ("", ok, warn, bad, dim, accent) map to terminal palette colours, so a
 # light or dark terminal keeps its own contrast: no background is ever painted.
 
@@ -120,6 +122,28 @@ class Raw:
 
 
 @dataclass(slots=True)
+class Spans:
+    """Lines already split into coloured pieces (a chart, a schematic)."""
+
+    lines: Sequence[Sequence[tuple[str, str]]]
+
+
+@dataclass(slots=True)
+class Readings:
+    """Short readings on one line, name then value, wrapped when they do not fit."""
+
+    items: Sequence[tuple[str, str]]
+
+
+@dataclass(slots=True)
+class Gauges:
+    """Small labelled bars in as many columns as fit (the eight memory chips)."""
+
+    items: Sequence["Meter"]
+    minimum: int = 26
+
+
+@dataclass(slots=True)
 class Gap:
     pass
 
@@ -167,6 +191,7 @@ class PadRow:
     cells: Sequence[PadCell]
     tail: str = ""
     tail_tone: str = ""
+    extra: Sequence[tuple[str, str]] = ()  # (text, tone) of the read-only columns
 
 
 @dataclass(slots=True)
@@ -185,6 +210,11 @@ class Pad:
     tail_header: str = ""
     place: Callable[[int, int], None] | None = None  # a tap on a cell puts the cursor there first
     corner: str = ""  # over the row names; any header may carry a second line after "\n"
+    whole: bool = False  # a row is one item: the cursor lights all of it
+    classic: bool = False  # drawn with + - | like a command-line tool's own table, in every terminal
+    info: "Info | None" = None
+    nudge: Callable[[int], None] | None = None  # + and - step the value under the cursor
+    extra: Sequence[str] = ()  # headers of read-only columns between the cells and the tail
 
 
 @dataclass(slots=True)
@@ -206,6 +236,8 @@ class Chart:
     heatmap: bool = False
     window: float = 120.0
     ticks: Sequence[float] = ()  # round values to label and rule across the plot
+    end: float = 0.0  # the moment of the right edge, when it is not the newest sample's
+    mark: Callable[[float], str] | None = None  # how a tick reads, when shorter than ``show``
     now: str = "Now"
 
 
@@ -223,6 +255,24 @@ class Choice:
     dense: bool = False  # a row of a long list: no touch spacing (the whole row is already the target)
     badge: str = ""  # a status chip at the row's right edge (Active, Not installed…)
     badge_tone: str = "dim"
+    info: "Info | None" = None  # what the Details pane says while the row is selected
+    mark: bool | None = None  # one of a set of options: a filled or empty radio before the label
+    edit: Callable[[object], None] | None = None  # what the "e" key changes (a profile's own numbers)
+    id: str = ""  # what the row is, when its label changes with every reading
+
+    @property
+    def identity(self) -> str:
+        return self.id or self.label
+
+
+@dataclass(frozen=True, slots=True)
+class Info:
+    """What a person should know before opening a row."""
+
+    summary: str = ""
+    risk: str = ""
+    undo: str = ""
+    blocked: str = ""
 
 
 @dataclass(slots=True)
@@ -239,6 +289,7 @@ class Panel:
     badge_tone: str = "dim"
     action: "Choice | None" = None  # a button on the title row (Export to Decky, Show ›)
     danger: bool = False
+    wide: bool = False  # keeps the page's whole width
 
 
 @dataclass(slots=True)
@@ -279,6 +330,18 @@ class Split:
 
 
 @dataclass(slots=True)
+class Side:
+    """Readings kept at the right of a page: ``head`` stays put, ``body`` scrolls on its own.
+
+    ``least_left`` is the width the page itself cannot do without.
+    """
+
+    head: Sequence["Block"]
+    body: Sequence["Block"]
+    least_left: int = 0
+
+
+@dataclass(slots=True)
 class Slider:
     """The desktop's range rail: evenly spaced stops, the chosen span heavy, stops past ``danger`` red."""
 
@@ -296,7 +359,7 @@ class Legend:
 
 
 Block = Heading | Field | Meter | Trend | Note | Grid | Raw | Gap | Choice | Card | Columns | Track | Pad | Chart \
-    | Panel | Tiles | Buttons | Split | Slider | Legend
+    | Panel | Tiles | Buttons | Split | Slider | Legend | Spans | Gauges | Readings | Side
 
 
 def percent(value: object, default: float | None = None) -> float | None:
@@ -311,7 +374,8 @@ def number(value: object, unit: str = "", digits: int = 0, missing: str = "--") 
         shown = f"{float(value):.{digits}f}"
     except (TypeError, ValueError):
         return missing
-    return f"{shown} {unit}".rstrip()
+    text = f"{shown} {unit}".rstrip()
+    return localize_temperature_text(text) if unit == "°C" else text
 
 
 def size(value: object, missing: str = "--") -> str:

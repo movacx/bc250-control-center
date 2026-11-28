@@ -12,6 +12,7 @@ from __future__ import annotations
 import sys
 import time
 import zipfile
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -37,6 +38,8 @@ class _Transport:
 
     def __init__(self, status: int, late: int = 0):
         self.status, self.late, self.reads, self.writes = status, late, 0, []
+
+    _transaction = staticmethod(nullcontext)
 
     def write_smu_reg(self, address, value):
         self.writes.append((address, value))
@@ -82,4 +85,31 @@ def test_the_public_default_is_five_seconds_and_the_ledger_says_why():
         assert "timeout: float = 5.0" in archive.read("bc250_smu/mailbox.py").decode()
         ledger = archive.read("BC250CC_PATCHES").decode()
     assert "0004-time-based-mailbox-timeout.patch" in ledger
-    assert "0001-transaction-level-flock.patch" in ledger
+    assert "Upstream #8" in ledger
+
+
+@pytest.mark.parametrize("access", ["read", "write"])
+def test_one_flock_covers_the_register_pair(mailbox_module, monkeypatch, access):
+    import fcntl
+    from unittest.mock import Mock, call
+
+    from bc250_smu import transport
+
+    pci = transport.Bc250PciTransport("unused")
+    pci._fd = 123
+    calls = Mock()
+    monkeypatch.setattr(transport, "fcntl", calls)
+    monkeypatch.setattr(transport, "os", calls)
+    calls.LOCK_EX, calls.LOCK_UN = fcntl.LOCK_EX, fcntl.LOCK_UN
+    register = b"\x05\x00\x00\x00"
+    calls.pread.return_value = register
+    if access == "read":
+        assert pci.read_smu_reg(5) == 5
+        data_access = call.pread(123, 4, 0xBC)
+    else:
+        pci.write_smu_reg(5, 5)
+        data_access = call.pwrite(123, register, 0xBC)
+    assert calls.mock_calls == [
+        call.flock(123, fcntl.LOCK_EX), call.pwrite(123, register, 0xB8),
+        data_access, call.flock(123, fcntl.LOCK_UN),
+    ]

@@ -20,13 +20,17 @@ after the source's checksum and checked. The fan driver is never touched.
 
 What must not run beside it is the BC250-Telemetry service on the wired bus:
 two masters paging the same regulator mix up each other's readings, so the
-installer refuses while that service is active.
+installer migrates its own service to hwmon before loading the driver. An
+externally managed service is left alone and must be stopped first.
 """
 
 from __future__ import annotations
 
+import shlex
+from dataclasses import replace
 from pathlib import Path
 
+from .. import apu_telemetry_service as telemetry
 from . import _dkms
 
 REPOSITORY = "https://github.com/Hexxeh/bc250-vrm-dkms"
@@ -134,10 +138,62 @@ def _installed_build() -> str:
 
 
 def install_command(family: str) -> str:
-    return _dkms.install_command(
-        DRIVER, family, board_name_path=BOARD_NAME_PATH, bios_version_path=BIOS_VERSION_PATH,
+    driver_script = _dkms.install_command(
+        replace(DRIVER, preflight=()), family,
+        board_name_path=BOARD_NAME_PATH, bios_version_path=BIOS_VERSION_PATH,
         hwmon_root=HWMON_ROOT,
     )
+    unit = shlex.quote(str(telemetry.UNIT_PATH))
+    marker = shlex.quote(telemetry.MARKER)
+    binary = shlex.quote(str(telemetry.binary_path_for(family)))
+    start = shlex.quote(telemetry._exec_start(telemetry.binary_path_for(family)))
+    revision = shlex.quote(telemetry.REVISION_PREFIX + telemetry.APU_TELEMETRY_REVIEWED_COMMIT)
+    # A subshell keeps the driver's staging cleanup separate from restoring
+    # telemetry, including when a build, modprobe, or cancellation fails.
+    # Only our own units are upgraded. Never replace an external service.
+    update = telemetry._install(
+        Path.home() / ".cache/bc250-control-center/bc250-telemetry", family, activate=False,
+    )
+    return "\n".join((
+        "set -Eeuo pipefail",
+        "bc250_restore_telemetry=0",
+        "bc250_restore_reader() {",
+        "  bc250_result=$?; trap - EXIT",
+        "  if [ \"$bc250_restore_telemetry\" = 1 ]; then",
+        "    sudo systemctl start apu-telemetry.service || { bc250_restart=$?; "
+        "[ \"$bc250_result\" != 0 ] || bc250_result=$bc250_restart; }",
+        "  fi",
+        "  exit \"$bc250_result\"",
+        "}",
+        "trap bc250_restore_reader EXIT",
+        f'[ "$(cat {shlex.quote(str(BOARD_NAME_PATH))} 2>/dev/null)" = {shlex.quote(_dkms.BOARD_NAME)} ] '
+        "|| { echo 'ERROR: this is not an AMD BC-250 board; the driver only works there.'; exit 64; }",
+        "if systemctl is-active --quiet apu-telemetry.service 2>/dev/null; then bc250_restore_telemetry=1; fi",
+        f"if grep -qxF {marker} {unit} 2>/dev/null; then",
+        f"  if [ ! -x {binary} ] || ! grep -qxF {revision} {unit} || ! grep -qxF {start} {unit}; then",
+        "    sudo pacman -S --needed --noconfirm git base-devel",
+        "    (",
+        update,
+        "    )",
+        "  fi",
+        f"  if ! {{ grep -qxF {marker} {unit} && grep -qxF {revision} {unit} && grep -qxF {start} {unit}; }}; then",
+        "    bc250_restore_telemetry=0; exit 68",
+        "  fi",
+        "elif [ \"$bc250_restore_telemetry\" = 1 ] || systemctl cat apu-telemetry.service >/dev/null 2>&1; then",
+        "  bc250_restore_telemetry=0",
+        "  echo 'ERROR: Remove the external telemetry service before installing the driver.'; exit 68",
+        "fi",
+        # A user drop-in can replace ExecStart even when our main unit is current.
+        f"if [ -e {unit} ] && [ \"$(systemctl cat apu-telemetry.service 2>/dev/null | "
+        "sed -n '/^ExecStart=./h;${g;p;}')\" != " + start + " ]; then",
+        "  bc250_restore_telemetry=0",
+        "  echo 'ERROR: Remove the external telemetry service before installing the driver.'; exit 68",
+        "fi",
+        "if [ \"$bc250_restore_telemetry\" = 1 ]; then sudo systemctl stop apu-telemetry.service; fi",
+        "(",
+        driver_script,
+        ")",
+    ))
 
 
 def remove_command(family: str) -> str:

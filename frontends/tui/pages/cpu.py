@@ -2,21 +2,34 @@
 
 from __future__ import annotations
 
-from bc250cc.application.cpu.core_unlock import core_unlock_controls
+from bc250cc.application.cpu.core_unlock import (
+    CORE_MASK_BOOT_RISK,
+    CORE_MASK_PICK_HINT,
+    CORE_MASK_READ_TEXT,
+    CORE_MASK_SEEN,
+    CORE_MASK_SEEN_TEXT,
+    CORE_MASK_STANDARD_TEXT,
+    CORE_MASK_STOCK,
+    CORE_MASK_WARNINGS,
+    IGNORE_CORE_MASK_HINT,
+    accepted_mask,
+    core_unlock_controls,
+    reported_core_mask,
+)
 from frontends.desktop.core.cpu_refresh_presenter import (
     present_cpu_persistence,
     present_cpu_tuning,
 )
 
-from ..compact import terminal_form
 from ..content import (
     Buttons,
     Choice,
     Field,
+    Gauges,
+    Info,
     Meter,
     Note,
     Panel,
-    Split,
     Tile,
     Tiles,
     load_tone,
@@ -24,8 +37,18 @@ from ..content import (
     percent,
 )
 from ..i18n import tr, tr_format
-from .base import Page, check, guarded, metric_blocks, stepper
+from .base import (
+    Page,
+    check,
+    guarded,
+    load_meter,
+    metric_blocks,
+    stepper,
+    switch,
+    temperature_meter,
+)
 from .dashboard import _safe
+from .sensor_list import CPU_FIRST, beside
 
 # Mirrors cpu_command_policy.validate_detection_target, which stays the authority.
 FREQUENCY_MHZ = (3100, 4200)
@@ -49,6 +72,24 @@ def said(text) -> str:
         else tr(text.template)
 
 
+def valid_profile(saved, shipped: dict) -> dict:
+    """A saved profile, or the shipped one when anything in it is out of range."""
+    if not isinstance(saved, dict):
+        return dict(shipped)
+    for key, (low, high) in (("frequency", FREQUENCY_MHZ), ("vid", VID_MV), ("temperature", TEMPERATURE_C)):
+        if not isinstance(saved.get(key), int) or not low <= saved[key] <= high:
+            return dict(shipped)
+    return {**shipped, **{key: saved[key] for key in ("frequency", "vid", "temperature")}, "name": str(saved.get("name") or shipped["name"])}
+
+
+def mask_text(mask: int, board_mask: int | None) -> str:
+    if mask == CORE_MASK_STOCK:
+        return tr(CORE_MASK_STANDARD_TEXT)
+    text = tr_format(CORE_MASK_READ_TEXT if mask == board_mask else CORE_MASK_SEEN_TEXT, mask=f"0x{mask:02X}")
+    warning = CORE_MASK_WARNINGS.get(mask)
+    return f"{text} ({tr(warning)})" if warning else text
+
+
 class CpuPage(Page):
     key = "cpu"
     title = "CPU / SMU"
@@ -66,14 +107,25 @@ class CpuPage(Page):
             "detection": _safe(service.estado_resultado_deteccion_cpu),
             "scale": _safe(service.estado_prueba_escala_cpu),
             "quick": _safe(service.estado_cpu_qam_runtime),
+            "config": _safe(ctx.settings.read_local_config) if ctx.settings is not None else {},
         }
 
     def build(self, ctx, data, tab, ui):
         service, data = ctx.service, data or {}
         mine = ctx.state(self.key)
-        profiles = mine.setdefault("profiles", [dict(item) for item in PROFILES])
+        if "profiles" not in mine:
+            kept = {item.get("key"): item for item in (data.get("config") or {}).get("tui_cpu_profiles") or () if isinstance(item, dict)}
+            mine["profiles"] = [valid_profile(kept.get(item["key"]), item) for item in PROFILES]
+        profiles = mine["profiles"]
         target = mine.setdefault("target", {"profile": 0, "scale": -34, "manual": False, "force_mask": False})
-        chosen = profiles[target["profile"]]
+        # The values on screen are a draft: stepping one never rewrites the saved profile it came from.
+        chosen = target.setdefault("values", dict(profiles[target["profile"]]))
+
+        def take(index):
+            target.update(profile=index, values=dict(profiles[index]))
+
+        base = profiles[target["profile"]]
+        edited = any(chosen[key] != base[key] for key in ("frequency", "vid", "temperature"))
         persistent, unlock = data.get("persistent") or {}, data.get("unlock") or {}
         processor = unlock.get("processor") or {}
         cpu = metric_blocks(ctx)["cpu"]
@@ -91,15 +143,40 @@ class CpuPage(Page):
                     return
                 profile[key] = value
             profiles[index] = {**profile, "name": name.strip() or profile["name"]}
+            take(index)
+            if ctx.settings is not None:
+                ctx.settings.save_local_config({"tui_cpu_profiles": [dict(item) for item in profiles]})
 
         def export(ui_):
             payload = [{key: item[key] for key in ("key", "name", "frequency", "vid", "temperature")} for item in profiles]
             guarded(ui_, tr("Export to Decky"), lambda: service.exportar_perfiles_cpu_decky(payload))
 
-        cards = Tiles([Tile(tr(item["name"]), f"{item['frequency']} MHz", f"{item['vid']} mV · {item['temperature']} °C",
-                            handler=lambda ui_, i=index: target.update(profile=i), active=index == target["profile"],
-                            edit=lambda ui_, i=index: edit(ui_, i), edit_label=tr("Edit")) for index, item in enumerate(profiles)], minimum=20)
-        profile_panel = Panel(tr("Operating profile"), [cards])
+        def pick_profile(ui_):
+            index = ui_.choose(tr("Operating profile"), [(i, f"{tr(item['name'])}   {item['frequency']} MHz · {item['vid']} mV")
+                                                         for i, item in enumerate(profiles)])
+            if index is not None:
+                take(index)
+
+        def value_row(key, label, unit, low, high, by):
+            def adjust(ui_, direction):
+                chosen[key] = max(low, min(high, chosen[key] + by * direction))
+
+            def type_in(ui_):
+                value = ui_.ask_int(f"{tr(label)} ({unit})", low, high, chosen[key])
+                if value is not None:
+                    chosen[key] = value
+
+            return Choice(tr(label), type_in, f"< {chosen[key]} {unit} >", adjust=adjust, id=key, info=Info(tr(
+                "This is the voltage limit used by automatic detection. A lower VID asks the detector to use less voltage. It is a detection target, not a fixed voltage saved for boot."))
+                if key == "vid" else None)
+
+        cards = [
+            Choice(tr("Operating profile"), pick_profile, f"< {tr('Custom') if edited else tr(base['name'])} >", id="profile",
+                   adjust=lambda ui_, d: take((target["profile"] + d) % len(profiles)),
+                   edit=lambda ui_: edit(ui_, target["profile"])),
+            value_row("frequency", "Frequency", "MHz", *FREQUENCY_MHZ, 50),
+            value_row("vid", "VID", "mV", *VID_MV, 5),
+            value_row("temperature", "Temperature cap", "°C", *TEMPERATURE_C, 1)]
 
         # -- live scale test, then the one apply button
         def apply(ui_):
@@ -113,15 +190,23 @@ class CpuPage(Page):
                 if guarded(ui_, tr("CPU / SMU"), lambda: service.ejecutar_cpu_oc_temporal(f, v, t)):
                     mine["last"] = f
 
-        scale_panel = Panel(tr("Live scale test"), [
-            check(tr("Use manual scale"), target["manual"], lambda ui_: target.update(manual=not target["manual"])),
-            *([stepper(tr("Scale"), target, "scale", *SCALE, 1, "scale")] if target["manual"] else [])])
+        scale_rows = [
+            switch(tr("Use manual scale"), target["manual"], lambda ui_: target.update(manual=not target["manual"]),
+                   info=Info(tr("Scale is not mV. More negative means less voltage. Test it live first; only then can it be saved for boot."))),
+            *([stepper(tr("Scale"), target, "scale", *SCALE, 1, "scale")] if target["manual"] else [])]
         apply_button = Buttons([Choice(tr("Apply temporary OC + manual scale") if target["manual"]
-                                       else tr("Apply configuration + automatic scale"), apply, tone="primary")])
+                                       else tr("Apply configuration + automatic scale"), apply, tone="primary"),
+                                Choice(tr("Export to Decky"), export, info=Info(tr("Sends these three cards to the Decky Quick Access panel, so in Game Mode you pick the same profiles with the controller. Edit here, export, and Decky shows your names and values.")))])
+        profile_panel = Panel(tr("Operating profile"), [*cards, *scale_rows, apply_button])
+        clock = cpu.get("frequency_mhz")
+        live_panel = Panel(tr("Live"), [
+            Meter(tr("Frequency"), percent(float(clock) / FREQUENCY_MHZ[1] * 100) if clock else None, number(clock, "MHz"), ""),
+            temperature_meter(tr("Temperature"), cpu.get("temperature_c")),
+            load_meter(tr("CPU usage"), cpu.get("usage_percent"))])
 
         overview = [Field(tr(label), str(processor.get(key) or tr("Not exposed"))) for key, label in OVERVIEW]
         overview.append(Field(tr("Total CPU load"), number(processor.get("total_usage_percent", cpu.get("usage_percent")), "%", 0)))
-        overview_panel = Panel(tr("Processor overview"), [Split(overview[:4], overview[4:], ratio=0.5, minimum=90)])
+        overview_panel = Panel(tr("Processor overview"), overview)
 
         # -- runtime status: what this session uses and what the next boot does
         enabled = str(persistent.get("enabled") or "").lower() == "enabled"
@@ -129,14 +214,11 @@ class CpuPage(Page):
         tuning = present_cpu_tuning(persistent, data.get("detection") or {}, data.get("scale") or {}, data.get("quick"),
                                     last_applied_frequency=mine.get("last"), scale_override_enabled=target["manual"])
         last = mine.get("last")
-        live = f"{number(cpu.get('temperature_c'), '°C', 0)} | {number(cpu.get('frequency_mhz'), 'MHz')}"
         runtime = Panel(tr("Runtime status"), [Tiles([
-            Tile(tr("Boot persistence"), said(stored.status_value), tone="ok" if enabled else ""),
-            Tile(tr("Last operation"), f"{last} MHz" if last else tr("None")),
+            *([Tile(tr("Last operation"), f"{last} MHz")] if last else []),
             Tile(tr("Applied tuning"), said(tuning.applied_value)),
             Tile(tr("Detection reference"), said(tuning.detection_value)),
-            Tile(tr("Active scale"), said(tuning.live_value)),
-            Tile(tr("Live CPU status"), live)], minimum=20)],
+            Tile(tr("Active scale"), said(tuning.live_value))], minimum=20)],
             badge=tr("Persistence" if enabled else "Temporary"), badge_tone="accent" if enabled else "ok")
 
         # -- live cores: eight slots, the ones the board hides read "Hidden"
@@ -149,7 +231,7 @@ class CpuPage(Page):
         for index in range(8):
             item = cores.get(index)
             if item is None:
-                slots.append(Field(f"N{index + 1}", tr("Hidden"), "dim"))
+                slots.append(Meter(f"N{index + 1}", None, tr("Hidden")))
                 continue
             usage, clock = item.get("usage_percent"), item.get("frequency_mhz")
             slots.append(Meter(f"N{index + 1}", percent(usage),
@@ -157,8 +239,8 @@ class CpuPage(Page):
                                load_tone(usage)))
         shape = tr_format("{cores} cores / {threads} threads", cores=unlock.get("physical_cores") or "--",
                           threads=unlock.get("logical_cpus") or "--")
-        cores_panel = Panel(tr("Live core monitor"), [Split(slots[:4], slots[4:], ratio=0.5, minimum=64)],
-                            badge=shape, badge_tone="accent")
+        cores_panel = Panel(tr("Live core monitor"), [Gauges(slots, minimum=25)],
+                            badge=shape, badge_tone="dim")
 
         # -- boot persistence
         def save_boot(ui_):
@@ -191,6 +273,16 @@ class CpuPage(Page):
             "Already unlocked" if unlock.get("unlocked") else "Unlock cores and restart"
         )
 
+        # The mask a tool read on this board, when one has said it.
+        board_mask = reported_core_mask((unlock.get("persistence") or {}).get("boot_service_note"))
+        target.setdefault("mask", board_mask or CORE_MASK_STOCK)
+        masks = list(dict.fromkeys((CORE_MASK_STOCK, *([board_mask] if board_mask else []), *CORE_MASK_SEEN)))
+
+        def pick_mask(ui_):
+            chosen = ui_.choose(tr("Core mask of this board"), [(mask, mask_text(mask, board_mask)) for mask in masks])
+            if chosen is not None:
+                target["mask"] = chosen
+
         def unlock_cores(ui_):
             message = tr(unlock_label)
             if persistent_mode:
@@ -201,11 +293,16 @@ class CpuPage(Page):
                     "unlock, the service stops itself after two restarts. To skip it for one "
                     "boot, add bc250.core_unlock=0 to the kernel command line."
                 )
+            if target["force_mask"]:
+                message += "\n\n" + tr(IGNORE_CORE_MASK_HINT) + "\n\n" + tr(CORE_MASK_BOOT_RISK)
+            elif target["mask"] != CORE_MASK_STOCK:
+                message += "\n\n" + mask_text(target["mask"], board_mask) + "\n\n" + tr(CORE_MASK_BOOT_RISK)
             if ui_.confirm(message, danger=True):
                 command = (service.comando_persistir_desbloqueo_nucleos_cpu if persistent_mode
                            else service.comando_desbloquear_nucleos_cpu)
+                mask = accepted_mask(target["mask"], target["force_mask"])
                 guarded(ui_, tr("Unlock cores"), lambda: ui_.shell(
-                    command(ignore_core_mask=target["force_mask"])))
+                    command(ignore_core_mask=target["force_mask"], accept_mask=mask)))
 
         def remove_unlock_persistence(ui_):
             if ui_.confirm(tr(
@@ -218,19 +315,19 @@ class CpuPage(Page):
         def guide(ui_):
             ui_.show_text(tr("Firmware persistence guide"), GUIDE_URL)
 
-        danger = Panel(tr("DANGER ZONE"), [
-            Note(tr("Unlock hidden CPU cores"), "bad"),
+        danger = Panel(tr("Unlock hidden CPU cores"), [
             Choice(tr("Temporary"), lambda ui_: target.update(unlock_mode="temporary"),
-                   detail=tr("Until the next full power-off. Nothing is installed."),
-                   badge=tr("Selected") if not persistent_mode else ""),
+                   mark=not persistent_mode, info=Info(tr("Until the next full power-off. Nothing is installed."))),
             Choice(tr("Persistence"), lambda ui_: target.update(unlock_mode="persistent"),
-                   detail=tr("Applied again by itself on every cold boot, without flashing the BIOS."),
-                   badge=tr("Selected") if persistent_mode else tr(controls["status"]),
-                   enabled=controls["offered"]),
+                   mark=persistent_mode, info=Info(tr("Applied again by itself on every cold boot, without flashing the BIOS.")),
+                   badge="" if persistent_mode else tr(controls["status"]), enabled=controls["offered"]),
             *([Field(tr("Status"), tr(controls["status"]))] if persistent_mode else []),
             *([Note(tr(controls["note"]), "bad")] if controls["note"] else []),
             *([Note(tr(controls["hint"]), "dim")] if controls["hint"] and
               (persistent_mode or not controls["offered"]) else []),
+            Choice(tr("Core mask of this board"), pick_mask, mask_text(target["mask"], board_mask) + " ›",
+                   enabled=unlock_allowed and not target["force_mask"],
+                   info=Info(tr(CORE_MASK_PICK_HINT), tr(CORE_MASK_BOOT_RISK))),
             check(tr("Force a non-standard core mask (-f)"), target["force_mask"],
                   lambda ui_: target.update(force_mask=not target["force_mask"]), enabled=unlock_allowed),
             Buttons([Choice(tr(unlock_label), unlock_cores, tone="bad", enabled=unlock_allowed),
@@ -240,7 +337,7 @@ class CpuPage(Page):
             *([] if persistent_mode else [Choice(tr("Firmware persistence guide") + " ›", guide)]),
         ], danger=True)
 
-        sections = {"tuning": [profile_panel, scale_panel, apply_button, persistence, Buttons([Choice(tr("Export to Decky"), export)])],
+        sections = {"tuning": [profile_panel, persistence],
                     "monitor": [runtime, cores_panel, overview_panel],
                     "boot": [persistence], "cores": [cores_panel, danger]}
-        return terminal_form(sections.get(tab, sections["tuning"]))
+        return beside(ctx, ui, sections.get(tab, sections["tuning"]), [live_panel], CPU_FIRST)

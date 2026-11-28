@@ -411,7 +411,7 @@ def test_ostree_fedora_and_non_bc250_are_not_mutable_targets(sandbox):
     assert not memory.status(sandbox.host)["supported"]
 
 
-@pytest.mark.parametrize("ttm", [8, 10, 12])
+@pytest.mark.parametrize("ttm", [8, 10, 12, 14])
 def test_ttm_is_a_boot_argument_restored_on_its_own(sandbox, ttm):
     """amdgpu sizes GTT once, at driver init: only a boot argument reaches it."""
     sandbox.grub()
@@ -2033,7 +2033,7 @@ def test_the_state_says_what_the_next_boot_uses_and_that_a_reboot_is_needed(sand
     state = ttm_setup.status(sandbox.host)
     assert state["supported"] and state["backend"] == "limine"
     assert state["configured_pages"] is None and not state["reboot_required"]
-    assert state["presets_gib"] == [8, 10, 12]  # 15.3 GiB visible
+    assert state["presets_gib"] == [8, 10, 12, 14]  # 15.3 GiB visible
     state = ttm_setup.apply(sandbox.host, 10)
     assert state["managed"] and state["managed_pages"] == PAGES_10
     assert state["configured_pages"] == PAGES_10 and state["reboot_required"]
@@ -2476,4 +2476,40 @@ def test_unprivileged_steamos_boot_detection_keeps_ttm_and_options_available(san
     assert {'mitigations=off', 'nosmt', 'loglevel=0'} == set(options['allowed'])
     assert ttm.summary(sandbox.host)['supported']
     # Inventory remains read-only; the privileged apply revalidates the menu.
+    assert not sandbox.host.path(kernel_args.GRUB_DROPIN).exists()
+
+
+@pytest.mark.parametrize('distribution,loader', [
+    ('arch','grub'), ('cachyos','limine'), ('manjaro','grub'), ('endeavouros','grub'),
+    ('ubuntu','grub'), ('debian','grub'), ('fedora','grubby'), ('nobara','grubby'),
+    ('bazzite','rpm-ostree'), ('steamos','steamos-grub'),
+])
+def test_14_gib_ttm_is_applied_and_restored_on_every_distribution_route(sandbox, distribution, loader):
+    sandbox.put('/etc/os-release', f'ID={distribution}\n')
+    if loader == 'grub':
+        sandbox.grub()
+    elif loader == 'limine':
+        sandbox.put(kernel_args.LIMINE_CONFIG, 'TIMEOUT=5\n')
+    elif loader == 'rpm-ostree':
+        _bazzite(sandbox)
+    elif loader == 'steamos-grub':
+        _steamos_grub(sandbox)
+    original = sandbox.host.read(memory.TTM)
+    state = ttm_setup.apply(sandbox.host, 14)
+    assert state['backend'] == loader
+    assert state['configured_pages'] == 14 * 1024 ** 3 // os.sysconf('SC_PAGE_SIZE')
+    assert state['reboot_required']
+    assert sandbox.host.read(memory.TTM) == original
+    restored = ttm_setup.apply(sandbox.host, ttm_setup.DEFAULT)
+    assert not restored['managed']
+
+
+def test_14_gib_is_refused_without_enough_visible_ram(sandbox):
+    sandbox.grub()
+    sandbox.put('/proc/meminfo', f'MemTotal: {13 * 1024 ** 2} kB\n')
+    assert 14 not in ttm_setup.status(sandbox.host)['presets_gib']
+    before = list(sandbox.calls)
+    with pytest.raises(SetupError):
+        ttm_setup.apply(sandbox.host, 14)
+    assert sandbox.calls == before
     assert not sandbox.host.path(kernel_args.GRUB_DROPIN).exists()

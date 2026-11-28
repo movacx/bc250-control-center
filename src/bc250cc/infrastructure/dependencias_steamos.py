@@ -511,5 +511,12 @@ class SteamosDependenciesMixin:
         )
         self.estado_herramientas_cache = None
         if action in {'install', 'update'}:
-            command = self._join_shell_commands(('set -Eeuo pipefail', alternative_guard_command(), command))
+            guard = protected_backend_guard(reviewed_revision=STEAMOS_FIX_REVIEWED_COMMIT)
+            stage = self._steamos_alternative_stage_command(self._tool_dir() / STEAMOS_FIX_DIRECTORY)
+            # Prepare the reviewed runtime manager, not the kernel or Mesa.
+            # A missing manager alone must not force a full graphics installation.
+            prepare_manager = f"if ! {{ {guard}; }}; then (set -Eeuo pipefail; {stage}); fi"
+            command = self._join_shell_commands((
+                'set -Eeuo pipefail', alternative_guard_command(), prepare_manager, command,
+            ))
         return self._abrir_terminal(command, 'SteamOS · BC-250 GE-Proton')

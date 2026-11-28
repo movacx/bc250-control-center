@@ -53,6 +53,7 @@ from bc250cc.infrastructure.hardware_identity import (
     amdgpu_blocked_message,
     require_bc250_hardware,
 )
+from bc250cc.infrastructure.hardware_tools import hardware_tools
 from bc250cc.infrastructure.polkit_session import pkexec_argv
 from bc250cc.infrastructure.telemetry_policy import (
     daemon_governor_probe_budget,
@@ -64,7 +65,7 @@ from bc250cc.platform.init.services import (
     parse_openrc_status,
     service_key,
 )
-from bc250cc.shared.errors import ActionNeeded
+from bc250cc.shared.errors import ActionNeeded, ActionNeededValue
 from bc250cc.shared.failure_text import describe_failure
 
 #: The device upstream's v0.4.15 Cyan unit is bound to (its udev rule's alias).
@@ -120,7 +121,7 @@ class GPURepository:
         """
         if selected != CYAN_GOVERNOR or detect_init_manager().kind != "openrc":
             return
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         preflight = tools.get("openrc_preflight")
         if not isinstance(preflight, dict):
             raise TypeError(
@@ -1130,7 +1131,7 @@ class GPURepository:
         if int(allowed[0]) <= minimo <= maximo <= int(allowed[1]):
             return
         if minimo < int(allowed[0]):
-            raise ValueError(
+            raise ActionNeededValue(
                 f"{minimo} MHz is below Cyan's active minimum of {allowed[0]} MHz."
             )
         high_state = GovernorTomlEditor(
@@ -1139,8 +1140,15 @@ class GPURepository:
         enabled = tuple(
             int(value) for value in high_state.get("enabled_frequencies") or ()
         )
-        if maximo <= 2000 or not enabled or maximo > max(enabled):
-            raise ValueError(
+        if maximo <= 2000:
+            # The advanced safe-points start above 2000 MHz: they cannot help here
+            # (R-a0a24f24, R-c310d1a4).
+            raise ActionNeededValue(
+                f"{maximo} MHz is above Cyan's active maximum of {allowed[1]} MHz. "
+                "Choose a lower maximum, or raise the range in Cyan's configuration."
+            )
+        if not enabled or maximo > max(enabled):
+            raise ActionNeededValue(
                 f"{maximo} MHz is not loaded by Cyan. Enable the advanced TOML "
                 "safe-points first, then apply the frequency again."
             )
@@ -1508,7 +1516,7 @@ class GPURepository:
         require_bc250_hardware()  # nothing to change on a computer without a BC-250
         service = self._GOVERNOR_SERVICE
         if not self._service_is_active(service):
-            raise RuntimeError(
+            raise ActionNeeded(
                 "The Cyan governor must be active before changing its voltage curve."
             )
         previous_range = self._leer_rango_governor("Current")
@@ -1539,8 +1547,8 @@ class GPURepository:
             "error": str(error),
         }
 
-    def _safe_points_config(self):
-        path = self._cyan_runtime_config_path()
+    def _safe_points_config(self, path=None):
+        path = self._cyan_runtime_config_path() if path is None else path
         try:
             diagnostics = GovernorTomlEditor(path).safe_point_diagnostics()
             diagnostics["error"] = ""
@@ -1623,7 +1631,13 @@ class GPURepository:
 
     def _cyan_configuration_state(self):
         """Read all Cyan files defensively while keeping telemetry usable."""
-        safe_info = self._safe_points_config()
+        identity = self._cyan_runtime_identity()
+        path = (
+            Path(str(identity.get("config_path") or self._GOVERNOR_CONFIG))
+            if callable(getattr(self, "_ejecutar", None))
+            else Path(self._GOVERNOR_CONFIG)
+        )
+        safe_info = self._safe_points_config(path)
         editor = GovernorTomlEditor(safe_info["config_path"])
         try:
             telemetry = editor.gpu_telemetry_state()
@@ -1637,7 +1651,6 @@ class GPURepository:
             }
         runtime = detect_cyan_frequency_fix_runtime(self)
         runtime.update(detect_cyan_metrics_fix_runtime(self))
-        identity = self._cyan_runtime_identity()
         telemetry.update(
             {
                 "runtime_config_path": str(identity.get("config_path") or ""),
@@ -1883,7 +1896,7 @@ class GPURepository:
         oberon_state, safe_info, frequency_range, high_points, cyan_telemetry = (
             config_state
         )
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         runtime = self._governor_runtime_state(
             selected_governor, selected_spec, oberon_state
         )

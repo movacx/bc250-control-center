@@ -178,7 +178,8 @@ def test_steamos_graphics_status_uses_real_toolkit_verification(tmp_path, monkey
 def test_steamos_graphics_install_uses_the_combined_upstream_transaction(tmp_path, monkeypatch):
     repository = _repository(tmp_path, monkeypatch)
     command = repository.gestionar_graficos_steamos('install')
-    assert 'bc250-steamos-toolkit combined-install' in command
+    assert 'bc250_action=combined-install' in command
+    assert 'bc250-steamos-toolkit "$bc250_action"' in command
     assert 'ResourceTools' not in command and 'keyboardspecialist' not in command
     assert subprocess.run(['bash', '-n', '-c', command]).returncode == 0
 
@@ -222,7 +223,7 @@ def test_steamos_fan_source_is_pinned_and_root_guarded():
     source = Path(
         "packaging/common/os-scripts/steamos/prepare-fan-pwm.sh"
     ).read_text(encoding="utf-8")
-    assert "163ffdcc3928a2bb04acdf9607e45f98eeb46b8a" in source
+    assert "3e4861052c5d7931e66b6cb6a6484e733ff8a419" in source
     assert "bc250_steamos_unlock_root" in source
     assert "bc250_steamos_restore_root" in source
     assert "bc250_stage_reviewed_git_tree" in source
@@ -336,7 +337,8 @@ def test_real_toolkit_owns_its_kernel_profile_prerequisites(tmp_path, monkeypatc
 def test_compatibility_uses_the_real_toolkit_build_lifecycle(tmp_path, monkeypatch):
     repository = _repository(tmp_path, monkeypatch)
     command = repository.preparar_compatibilidad_steamos()
-    assert 'bc250-steamos-toolkit combined-install' in command
+    assert 'bc250_action=combined-install' in command
+    assert 'bc250-steamos-toolkit "$bc250_action"' in command
     assert 'build-bc250cc.sh' not in command
     assert 'telemetry-oc-overlay' not in command
     assert 'clean.sh --all' not in command

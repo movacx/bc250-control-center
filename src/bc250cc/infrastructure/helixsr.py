@@ -2111,7 +2111,11 @@ if test "${{#bc250_dlss_args[@]}}" -eq 0; then
   echo "License: {DLSS_LICENSE}"
   bc250_answer=""
   printf 'Download it now? [y/N] '
-  read -r bc250_answer || bc250_answer=""
+  if ! read -r bc250_answer; then
+    rm -rf -- "$bc250_dlss_dir"
+    echo "ERROR: no answer could be read from this terminal; nothing was downloaded."
+    exit 1
+  fi
   case "$bc250_answer" in
     y|Y|yes|YES) ;;
     *)
@@ -2174,6 +2178,11 @@ while :; do
     continue
   fi
   kill "$bc250_progress" 2>/dev/null || true
+  # What the setup wrote, kept for a problem report: the work folder goes away.
+  bc250_kept="${{XDG_DATA_HOME:-$HOME/.local/share}}/HelixSR/last-failed-build.log"
+  {{ echo "HelixSR {version}"; tail -c 400000 -- "$bc250_wine_log"
+    find "$bc250_work" -type f -name '*.log' ! -path "$bc250_wine_log" -size -4M -exec sh -c 'for f do echo "[${{f##*/}}]"; tail -n 200 -- "$f"; done' sh {{}} +
+  }} > "$bc250_kept" 2>/dev/null || true
   rm -rf -- "$bc250_dlss_dir" "$bc250_work"
   echo
   echo "The network was not built. HelixSR is installed; use Build network files to try again."
@@ -2196,7 +2205,7 @@ def _fetch_check() -> str:
   command -v "$bc250_command" >/dev/null 2>&1 || { echo "ERROR: $bc250_command is required."; exit 69; }
 done
 if command -v curl >/dev/null 2>&1; then
-  bc250_fetch() { curl -fL --retry 3 --connect-timeout 20 --progress-bar -o "$1" "$2"; }
+  bc250_fetch() { curl -fL --retry 3 --retry-all-errors --retry-max-time 90 --connect-timeout 20 --speed-limit 1024 --speed-time 60 --progress-bar -o "$1" "$2"; }
 elif command -v wget >/dev/null 2>&1; then
   # BusyBox wget (Alpine) has no --show-progress and refuses the download.
   if wget --help 2>&1 | grep -q -- --show-progress; then
@@ -2667,12 +2676,17 @@ def update_helixsr_game(appid: str) -> dict:
     changed the kernel format, 1.7 moved the network into the DLL). The
     game's own FSR backup and OptiScaler.ini are not touched.
     """
-    if _layout3():
-        record = _bridge_records().get(str(appid))
-        return install_helixsr_bridge(appid, record.get("way", "fsr") if record else "fsr")
-    if not helixsr_state()["network_ready"]:
-        raise RuntimeError("Install HelixSR and build its network files first.")
     appid = str(appid or "").strip()
+    layout3 = _layout3()
+    # OptiScaler Client's manual ids are not Steam ids. Keep the integration
+    # and its INI instead of sending it to the standalone game bridge.
+    if layout3 and appid not in _optiscaler_records():
+        record = _bridge_records().get(appid)
+        return install_helixsr_bridge(appid, record.get("way", "fsr") if record else "fsr")
+    state = helixsr_state()
+    ready = state.get("ready", {}).get("hlx") if layout3 else state["network_ready"]
+    if not ready:
+        raise RuntimeError("Install HelixSR and build its network files first.")
     source = helixsr_dll_folder()
     version = helixsr_release()["version"]
     records = _records()
@@ -3042,6 +3056,15 @@ def install_helixsr_bridge(appid: str, way: str) -> dict:
     return result
 
 
+def _remove_with_bridge(folder: Path) -> None:
+    """Take HelixSR out of ``folder``; already out is the wanted result (R-c52d4a45)."""
+    try:
+        _run_bridge("remove", "--game", str(folder))
+    except RuntimeError as error:
+        if "HelixSR is not installed in" not in str(error):
+            raise
+
+
 def remove_helixsr_bridge(appid: str) -> dict:
     """Take HelixSR out of a game, whoever put it in.
 
@@ -3086,7 +3109,7 @@ def remove_helixsr_bridge(appid: str) -> dict:
             _forget_bridge_games()
             return {"game": str(game["name"]), "forgotten": True}
         _refuse_running(folder)
-        _run_bridge("remove", "--game", str(folder))
+        _remove_with_bridge(folder)
         _forget_bridge_games()
         return {"game": str(game["name"])}
     folder = Path(record["folder"])
@@ -3098,7 +3121,7 @@ def remove_helixsr_bridge(appid: str) -> dict:
         _forget_bridge_games()
         return {"game": record["name"], "forgotten": True}
     _refuse_running(folder)
-    _run_bridge("remove", "--game", str(folder))
+    _remove_with_bridge(folder)
     _forget_bridge_games()
     del records[appid]
     _write_json(_bridge_records_path(), records)
@@ -3215,6 +3238,22 @@ def _has_windows_exe(folder: Path) -> bool:
     )
 
 
+def _has_linux_program(folder: Path) -> bool:
+    """An ELF file, or the .sh that starts one, anywhere in the game."""
+    for root, _dirs, names in os.walk(folder):
+        for name in names:
+            path = Path(root) / name
+            if name.lower().endswith((".sh", ".x86_64", ".so")):
+                return True
+            try:
+                with path.open("rb") as handle:
+                    if handle.read(4) == b"\x7fELF":
+                        return True
+            except OSError:
+                continue
+    return False
+
+
 def _refuse_native_game(folder: Path) -> None:
     """HelixSR Scaler goes next to a Windows .exe that runs through Proton.
 
@@ -3224,6 +3263,10 @@ def _refuse_native_game(folder: Path) -> None:
     if not folder.is_dir():
         return
     if not _has_windows_exe(folder):
+        # R-fa5bd3c2: a Windows game on an external drive whose folder held no
+        # game was told it ran natively. Only a Linux program says that.
+        if not _has_linux_program(folder):
+            raise ActionNeeded("There is no game in its folder. Check that the drive is connected and that Steam shows the game as installed.")
         raise ActionNeeded(
             "This game runs natively on Linux: it has no Windows .exe. "
             "HelixSR only works with games that run through Proton."

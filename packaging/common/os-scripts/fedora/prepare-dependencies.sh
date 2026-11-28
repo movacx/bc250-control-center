@@ -9,6 +9,7 @@ runtime_packages=(
   vulkan-tools polkit kmod curl ca-certificates make gcc elfutils-libelf-devel
   kernel-devel kernel-headers dkms dnf-plugins-core jq
 )
+bc250_fit_packages_to_interface runtime_packages
 
 install_runtime() {
   bold "${BC250_OS_LABEL:-Fedora family}: installing BC250 runtime dependencies"
@@ -18,12 +19,22 @@ install_runtime() {
   as_root dnf install -y bsdtar || warn "Optional bsdtar is unavailable; the Firmware page cannot unpack 7z BIOS images"
 }
 
-install_governor() {
-  as_root dnf -y copr enable filippor/bazzite
-  as_root dnf install -y cyan-skillfish-governor-smu
+install_governor() (
+  local log status=0
+  log="$(mktemp)"
+  trap 'rm -f -- "$log"' EXIT
+  { as_root dnf -y copr enable filippor/bazzite 2>&1 | tee "$log" &&
+     as_root dnf install -y cyan-skillfish-governor-smu 2>&1 | tee "$log"; } || status=$?
+  if (( status )); then
+    if ! grep -Eiq 'Curl error [(](6|7|28)[)].*(copr[.]fedorainfracloud[.]org|copr[^/ ]*[.]cloud[.]fedoraproject[.]org)' "$log"; then
+      return "$status"
+    fi
+    warn "The Fedora COPR server did not respond. Trying the reviewed Cyan release from GitHub."
+    BC250_CYAN_TARGET_FAMILY=fedora bash "$SCRIPT_DIR/../common/install-cyan-upstream-release.sh" --fetch-reviewed-source
+  fi
   hash -r
   verify_command cyan-skillfish-governor-smu
-}
+)
 install_stress() { as_root dnf install -y stress; verify_command stress; }
 install_sensors() { as_root dnf install -y lm_sensors; verify_command sensors; }
 install_umr() {
@@ -36,7 +47,7 @@ install_umr() {
   verify_command umr
 }
 
-check_runtime() { verify_command python3; verify_command openssl; verify_command git; verify_command lspci; verify_command pkexec; verify_command jq; python3 -c 'from PyQt6.QtSvg import QSvgRenderer; from PyQt6.QtWidgets import QApplication; import psutil, pip, venv, ssl'; }
+check_runtime() { verify_command python3; verify_command openssl; verify_command git; verify_command lspci; verify_authorization; verify_command jq; verify_python_runtime; }
 check_governor() { verify_command cyan-skillfish-governor-smu; }
 check_stress() { verify_command stress; }
 check_sensors() { verify_command sensors; }

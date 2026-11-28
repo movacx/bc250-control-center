@@ -17,8 +17,8 @@ required=(
   LICENSE
   docs/THIRD_PARTY_NOTICES.md
   frontends/desktop/main.py
-  frontends/web/dist/index.html
-  frontends/web/dist/app.js
+  frontends/web/web-build.json
+  scripts/lib/fetch_web.py
   src/bc250cc/__init__.py
   frontends/desktop/features/gpu/presenter.py
   frontends/desktop/console/__init__.py
@@ -28,6 +28,7 @@ required=(
   privileged/helpers/bc250-system-setup-helper
   privileged/lib/system_setup_common.py
   privileged/lib/system_setup_web_firewall.py
+  privileged/lib/system_setup_quick_auth.py
   privileged/lib/system_setup_mdns.py
   privileged/lib/system_setup_memory.py
   privileged/lib/system_setup_acpi.py
@@ -86,6 +87,7 @@ expected_root_scripts=(
   install-decky-quick-access.sh
   install-local.sh
   install-tui.sh
+  install-web.sh
   uninstall-local.sh
 )
 # Plain Bash rather than GNU find -printf: BusyBox find (Alpine) has no

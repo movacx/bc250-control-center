@@ -284,3 +284,54 @@ def test_graphics_status_shows_the_directmesh_release(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "DirectMesh             directmesh-v1.4" in result.stdout
     assert "[ACTIVE    ] RADV GFX1013 mesh/task shaders (directmesh-v1.4)" in result.stdout
+
+
+@pytest.mark.parametrize("retry_status", [0, 29])
+def test_setup_repairs_only_the_reported_pgp_archives_once(tmp_path, retry_status):
+    from bc250cc.infrastructure.steamos_graphics_runtime import (
+        _setup_with_keyring_repair,
+    )
+
+    cache = "/var/cache/pacman/pkg"
+    names = ["ninja-1.13.2-3-x86_64.pkg.tar.zst", "meson-1.0-1-any.pkg.tar.zst"]
+    files = [f"{cache}/{name}" for name in names]
+    script = tmp_path / "setup.sh"
+    script.write_text(
+        'read -r answer; echo "answer=$answer" >> answers\n'
+        'echo setup >> calls\n'
+        f'if [[ $(wc -l < calls) -gt 1 ]]; then exit {retry_status}; fi\n'
+        + "".join(f"echo ':: File {path} is corrupted (invalid or corrupted package (PGP signature)).'\n"
+                  for path in [files[0], f"{cache}/../outside.pkg.tar.zst", "/tmp/other.pkg.tar.zst"])
+        + f"echo 'Do you want to delete it? [Y/n] :: File {files[1]} is corrupted (invalid or corrupted package (PGP signature)).'\n"
+        + f"echo ':: File {cache}/keep.pkg.tar.zst is corrupted (invalid or corrupted package (checksum)).'\n"
+          "exit 7\n"
+    )
+    # Record privileged operations without executing any of them.
+    command = 'sudo() { echo "$*" >> privileged; }; ' + _setup_with_keyring_repair(str(script))
+    # The setup keeps its terminal: a question it asks still gets the answer.
+    result = subprocess.run(["bash", "-c", command], cwd=tmp_path, input="y\n", text=True,
+                            capture_output=True, timeout=10)
+    assert result.returncode == retry_status, result.stderr
+    assert (tmp_path / "calls").read_text().splitlines() == ["setup", "setup"]
+    assert (tmp_path / "privileged").read_text().splitlines() == [
+        "pacman-key --init", "pacman-key --populate archlinux holo", "rm -f -- " + " ".join(sorted(files)),
+    ]
+    assert (tmp_path / "answers").read_text().splitlines()[0] == "answer=y"
+
+
+@pytest.mark.parametrize('available', [True, False])
+@pytest.mark.parametrize('exit_code', [0, 17])
+def test_setup_keeps_quoted_paths_answers_and_child_status_with_or_without_script(tmp_path, available, exit_code):
+    import shlex
+
+    from bc250cc.infrastructure.steamos_graphics_runtime import (
+        _setup_with_keyring_repair,
+    )
+    setup = tmp_path / "setup with 'quotes'.sh"
+    setup.write_text(f'read -r answer; printf "%s" "$answer" > answer\nexit {exit_code}\n')
+    hide = '' if available else 'command() { if [[ "$*" == "-v script" ]]; then return 1; fi; builtin command "$@"; }; '
+    command = "set -Eeuo pipefail; " + hide + _setup_with_keyring_repair(shlex.quote(str(setup)))
+    result = subprocess.run(['bash', '-c', command], cwd=tmp_path, input='yes\n', text=True,
+                            capture_output=True, timeout=10)
+    assert result.returncode == exit_code, result.stderr
+    assert (tmp_path / 'answer').read_text() == 'yes'

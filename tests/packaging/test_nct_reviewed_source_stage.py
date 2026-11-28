@@ -66,7 +66,8 @@ def test_all_nct_build_scripts_clean_the_temporary_reviewed_source_stage():
         source = (scripts / family / "prepare-fan-pwm.sh").read_text(encoding="utf-8")
         assert "NCT_SOURCE_STAGE" in source, family
         assert 'rm -rf -- "$NCT_SOURCE_STAGE"' in source, family
-        assert 'cd "$NCT_SOURCE_STAGE"' in source or 'BUILD_WORK="$NCT_SOURCE_STAGE' in source, family
+        assert ('cd "$NCT_SOURCE_STAGE"' in source or 'BUILD_WORK="$NCT_SOURCE_STAGE' in source
+                or 'bc250_nct6687_dkms_install "$NCT_SOURCE_STAGE"' in source), family
 
 
 def test_dkms_wrappers_clean_root_owned_staging_with_matching_authority():

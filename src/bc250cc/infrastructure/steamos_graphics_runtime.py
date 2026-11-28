@@ -25,7 +25,7 @@ CURRENT_FSR4_PATCH_SHA256 = (
 STEAMOS_FSR4_LAUNCH_OPTION = (
     '"$HOME/.local/share/bc250-mesh-shader/fsr4/bc250-fsr4-run" %command%'
 )
-#: What ``bc250-mesh-shader.sh setup`` of the reviewed revision (v0.40.0) builds.
+#: What ``bc250-mesh-shader.sh setup`` of the reviewed revision (v0.40.1) builds.
 CURRENT_MESA_TAG = "mesa-26.3.0"
 CURRENT_DIRECTMESH_RELEASE = "directmesh-v1.4"
 #: The global RADV manifest gained two optional fields in toolkit v0.29: the
@@ -422,6 +422,39 @@ def build_steamos_graphics_command(
 _PACMAN_DB = "/usr/lib/holo/pacmandb"
 
 
+def _setup_with_keyring_repair(qscript: str) -> str:
+    # The reviewed setup owns the pacman invocation. ``script`` records the run
+    # while it keeps the terminal, so the setup's own questions (replacing an
+    # unmanaged RADV) still reach the user; without ``script`` it runs as
+    # before, with nothing to repair from. Only pacman's own PGP verdict for a
+    # direct cache file is acted on.
+    return rf'''(
+        bc250_setup={shlex.quote('LC_ALL=C /usr/bin/bash ' + qscript + ' setup')}
+        if ! command -v script >/dev/null 2>&1; then
+            eval "$bc250_setup"; exit $?
+        fi
+        log=$(mktemp) || exit 1
+        trap 'rm -f -- "$log"' EXIT
+        if script -qefc "$bc250_setup" "$log"; then
+            exit 0
+        else
+            status=$?
+        fi
+        mapfile -t damaged < <(tr -d '\r' < "$log" | sed -nE '
+            s/^.*Do you want to delete it\? \[Y\/n\][[:space:]]*//
+            s!^:: File (/var/cache/pacman/pkg/[A-Za-z0-9_+@:.%-]+\.pkg\.tar\.(zst|xz|gz)) is corrupted \(invalid or corrupted package \(PGP signature\)\)\.$!\1!p
+        ' | sort -u)
+        (( ${{#damaged[@]}} )) || exit "$status"
+        echo "[INFO] Refreshing the Arch Linux and Valve package keys and downloading the rejected packages again."
+        sudo pacman-key --init && sudo pacman-key --populate archlinux holo || {{
+            echo "[ERROR] The SteamOS package keyring could not be refreshed. See the pacman-key error above."
+            exit "$status"
+        }}
+        sudo rm -f -- "${{damaged[@]}}" || exit $?
+        script -qefc "$bc250_setup" /dev/null
+    )'''
+
+
 def _install_inside_writable_root(qscript: str) -> str:
     """The toolkit's setup inside Control Center's writable-root window.
 
@@ -437,7 +470,7 @@ def _install_inside_writable_root(qscript: str) -> str:
         f"if test -d {db}; then sudo sh -c 't=\"$1/.bc250-rw.$$\"; : > \"$t\" && rm -f -- \"$t\"' sh {db} || {{ "
         'echo "[ERROR] SteamOS reports a writable root, but the pacman database is still read-only: '
         'Read-only file system"; exit 71; }; fi',
-        f"/usr/bin/bash {qscript} setup || {{ bc250_status=$?; "
+        f"{_setup_with_keyring_repair(qscript)} || {{ bc250_status=$?; "
         'echo "[INFO] Mounts at the failure:"; '
         f"findmnt -no TARGET,FSTYPE,OPTIONS / /usr {db} 2>/dev/null | sed 's/^/[INFO]   /' || true; "
         'echo "[INFO] steamos-readonly: $(steamos-readonly status 2>&1 || true)"; '

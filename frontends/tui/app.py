@@ -80,14 +80,17 @@ def main(argv: list[str] | None = None) -> int:
         set_embedded_terminal_launcher,
         set_translator,
     )
+    from frontends.desktop.core.temperature_unit import use_unit
 
+    from . import preferences
+    from .console import SUDO
     from .i18n import set_language, tr
     from .pages import build_pages
     from .runtime import Context, Poller
-    from .screen import SIDEBAR_ORDER, Screen
-    from .support import check_in_background
+    from .screen import Screen
+    from .support import check_in_background, desktop_temperature_unit
 
-    # Passwords are asked in the console pane (pkttyagent, sudo), never in a desktop window.
+    # Passwords are asked in the console pane with sudo; polkit is never involved.
     os.environ[TERMINAL_AUTH_ENV] = "1"
     container = ApplicationContainer.production()
     if container.system_service is None or container.settings_service is None:
@@ -98,7 +101,8 @@ def main(argv: list[str] | None = None) -> int:
         config = container.settings_service.read_local_config()
     except Exception:  # an unreadable config must not stop the interface
         logging.getLogger(__name__).warning("Could not read the saved settings", exc_info=True)
-    set_language(args.lang or config.get("idioma", "auto"))
+    set_language(args.lang or config.get("tui_language") or config.get("idioma", "auto"))
+    use_unit(config.get("tui_temperature_unit") or desktop_temperature_unit())
     set_translator(tr)  # what the workflow wrapper prints (Completed, the log path) in this language
     ctx = Context(
         service=container.system_service, settings=container.settings_service,
@@ -106,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     theme = resolve_theme(args.theme, config)
     pages = build_pages()
-    poller = Poller(ctx, pages)
+    poller = Poller(ctx, pages, metrics_interval=float(preferences.read(config)["tui_interval"]))
 
     def start(stdscr) -> None:
         screen = Screen(stdscr, ctx, pages, poller, theme=theme)
@@ -114,22 +118,45 @@ def main(argv: list[str] | None = None) -> int:
         set_embedded_terminal_launcher(screen.launch_workflow)
         check_in_background(ctx)  # the title bar names a newer version when there is one
         ctx.state("ui")["theme"] = theme
-        if args.page in SIDEBAR_ORDER:
-            screen.focus = "content"
-            screen._go(screen.order.index(args.page))
+        first = args.page or (screen.prefs["tui_last_page"] if screen.prefs["tui_reopen"] else "") or screen.prefs["tui_start_page"]
+        if first in screen.order:
+            screen.focus = "content" if args.page or screen.collapsed else "sidebar"
+            screen._go(screen.order.index(first))
+        # Its charts have a past from the first visit. The sensor list, whose reads go
+        # over buses other programs share, waits until that page is opened.
+        pages["performance"].recorder(ctx).sensors = False
         poller.start()
+        if crashed:
+            screen.open_report("BC250 Control Center · " + tr("Operation failed"), error=crashed[0])
         try:
             screen.loop()
         finally:
             set_embedded_terminal_launcher(None)
+            SUDO.stop()
             poller.stop()
+            last = ctx.state("ui").get("last_page")
+            if last and last != config.get("tui_last_page"):
+                try:
+                    container.settings_service.save_local_config({"tui_last_page": last})
+                except Exception:  # only where to start next time
+                    logging.getLogger(__name__).debug("Could not save the last page", exc_info=True)
 
     os.environ.setdefault("ESCDELAY", "25")
     # Let ncurses query the actual TTY instead of stale exported dimensions.
     os.environ.pop("LINES", None)
     os.environ.pop("COLUMNS", None)
-    curses.wrapper(start)
-    return 0
+    crashed: list[Exception] = []
+    while True:  # an interface that falls over comes back once, on the report of why
+        try:
+            curses.wrapper(start)
+            return 0
+        except Exception as error:
+            logging.getLogger(__name__).exception("The interface stopped")
+            if crashed:
+                print(f"{tr('Operation failed')}: {error}", file=sys.stderr)
+                return 1
+            crashed.append(error)
+            poller = Poller(ctx, pages, metrics_interval=float(preferences.read(config)["tui_interval"]))
 
 
 if __name__ == "__main__":

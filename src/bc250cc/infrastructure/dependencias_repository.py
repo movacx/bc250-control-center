@@ -12,6 +12,7 @@ from bc250cc.application.preparation.component_engine import (
     normalize_components,
     unavailable_components,
 )
+from bc250cc.infrastructure import memory_autoload, quick_auth
 from bc250cc.infrastructure.accessories import accessory_inventory
 from bc250cc.infrastructure.apu_telemetry_service import (
     APU_TELEMETRY_DIRECTORY,
@@ -150,6 +151,7 @@ from bc250cc.infrastructure.governor_install_shell import (
 )
 from bc250cc.infrastructure.gpu_driver_probe import gpu_driver_state
 from bc250cc.infrastructure.hardware_identity import require_bc250_hardware
+from bc250cc.infrastructure.hardware_tools import HARDWARE_ONLY
 from bc250cc.infrastructure.helixsr import (
     add_helixsr_folder,
     add_optiscaler_folder,
@@ -190,6 +192,7 @@ from bc250cc.infrastructure.opticlient_undo import (
     remove_opticlient_installation,
     restore_opticlient_backup,
 )
+from bc250cc.infrastructure.polkit_session import uses_sudo
 from bc250cc.infrastructure.preparation_workflow import (
     PreparationContext,
     build_preparation_command,
@@ -217,6 +220,7 @@ from bc250cc.infrastructure.steamos_readonly import (
 from bc250cc.infrastructure.steamos_real_toolkit import STATE_ROOT as TOOLKIT_STATE_ROOT
 from bc250cc.infrastructure.steamos_root_guard import RootReading, session_summary
 from bc250cc.infrastructure.steamos_shell import wrap_steamos_writable_command
+from bc250cc.infrastructure.system_setup import MEMORY_SENSOR_OPTION
 from bc250cc.infrastructure.system_setup import command as system_setup_command
 from bc250cc.infrastructure.system_setup import inventory as system_setup_inventory
 from bc250cc.infrastructure.tool_inventory import (
@@ -350,10 +354,13 @@ class DependenciasRepository(SteamosDependenciesMixin):
         if family == 'steamos' and set(options) - {'mitigations=off', 'nosmt', 'loglevel=0'}:
             # SteamOS's boot menu takes everything here except the CU unlock.
             raise RuntimeError('Only mitigations=off, nosmt and loglevel=0 can be managed on SteamOS.')
-        return self._abrir_terminal(
-            system_setup_command('kernel-options-set', kernel_options=tuple(options)),
-            'BC250 kernel boot options',
-        )
+        wanted = set(options)
+        memory = memory_autoload.steps(MEMORY_SENSOR_OPTION in wanted)
+        if memory_autoload.loads_by_alias():
+            # Its alias loads it, or its denylist does not: never the command line.
+            wanted.discard(MEMORY_SENSOR_OPTION)
+        command = system_setup_command('kernel-options-set', kernel_options=tuple(wanted))
+        return self._abrir_terminal(command + memory, 'BC250 kernel boot options')
 
     def gestionar_smt_vivo(self, mode: str):
         """Switch simultaneous multithreading now; the next boot starts as its boot options say."""
@@ -361,6 +368,13 @@ class DependenciasRepository(SteamosDependenciesMixin):
         if mode not in {"on", "off"}:
             raise ValueError("Unsupported SMT action.")
         return self._abrir_terminal(system_setup_command('smt-live', smt=mode), 'BC250 SMT (now)')
+
+    def gestionar_acciones_sin_clave(self, enable: bool):
+        """CPU, CU, GPU and fan helpers without the password, for this account only."""
+        if not quick_auth.available():
+            raise ActionNeeded('Update or reinstall Control Center to use this.')
+        action = 'quick-auth-enable' if enable else 'quick-auth-disable'
+        return self._abrir_terminal(system_setup_command(action), 'Actions without password')
 
     def gestionar_acpi(self, action: str):
         # SteamOS keeps the archive beside the kernel in /boot, which is part
@@ -1186,8 +1200,13 @@ class DependenciasRepository(SteamosDependenciesMixin):
 
     def estado_herramientas_bc250(self):
         ahora = time.monotonic()
-        if self.estado_herramientas_cache is not None and ahora - self.estado_herramientas_cache_time < 10:
-            return deepcopy(self.estado_herramientas_cache)
+        partial = HARDWARE_ONLY.get()
+        kept = self.estado_herramientas_cache
+        # What a full inventory knows and a hardware one leaves out travels inside it, so that
+        # two readers publishing at once can never mark one as the other.
+        usable = kept is not None and (partial or not kept.get('hardware_only'))
+        if usable and ahora - self.estado_herramientas_cache_time < 10:
+            return deepcopy(kept)
 
         os_repository = self._os_repository()
         os_info = os_repository.info
@@ -1206,7 +1225,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
             is_steamos=is_steamos,
             expected_steamos_repo=expected_steamos_repo,
         )
-        external_integrations = self._probe_external_integration_inventory()
+        external_integrations = {} if partial else self._probe_external_integration_inventory()
         smu_path = repository_probe['smu_path']
         cyan_repo = self._tool_dir() / CYAN_GOVERNOR_DIRECTORY
         core_unlock_repo = self._tool_dir() / CORE_UNLOCK_DIRECTORY
@@ -1281,7 +1300,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
         init_preflight = (
             openrc_preflight(
                 commands=[name for name, path in runtime_probe.items() if path],
-                has_polkit=bool(runtime_probe.get('pkexec')),
+                has_polkit=bool(runtime_probe.get('pkexec')) or (uses_sudo() and bool(shutil.which('sudo'))),
                 has_dbus=bool(runtime_probe.get('system_dbus')),
             )
             if init_manager.kind == 'openrc' else {}
@@ -1462,9 +1481,11 @@ class DependenciasRepository(SteamosDependenciesMixin):
                 if not item.get('feature_available', item['available'])
             ],
         }
+        if partial:
+            resultado['hardware_only'] = True
         self.estado_herramientas_cache = deepcopy(resultado)
-        self.estado_herramientas_cache_time = ahora
-        return deepcopy(resultado)
+        self.estado_herramientas_cache_time = time.monotonic()
+        return resultado
 
     @staticmethod
     def _optional_inventory_probe(probe, default):
@@ -1646,14 +1667,23 @@ class DependenciasRepository(SteamosDependenciesMixin):
             return False
         return int(getattr(result, 'returncode', 1)) == 0
 
-    def _probe_repository_inventory(self, os_repository):
-        """Inspect optional local source trees without coupling their failures."""
+    def _probe_cpu_oc_source(self):
+        """Locate detector evidence without probing unrelated tools."""
         safe = self._optional_inventory_probe
-        tools = self._tool_dir()
         smu_path = str(safe(
             lambda: self._buscar_directorio_con('bc250_detect.py', 'bc250_smu_oc'),
             '',
         ) or '')
+        return {
+            'smu_path': smu_path,
+            'smu_exists': bool(smu_path and safe(lambda: Path(smu_path).exists(), False)),
+        }
+
+    def _probe_repository_inventory(self, os_repository):
+        """Inspect optional local source trees without coupling their failures."""
+        safe = self._optional_inventory_probe
+        tools = self._tool_dir()
+        smu = self._probe_cpu_oc_source()
         cyan = tools / CYAN_GOVERNOR_DIRECTORY
         core = tools / CORE_UNLOCK_DIRECTORY
         core_script = core / CORE_UNLOCK_SCRIPT
@@ -1665,11 +1695,12 @@ class DependenciasRepository(SteamosDependenciesMixin):
             {'supported': False, 'state': 'probe-failed'},
         )
         fsr4 = safe(opticlient_state, {'installed': False, 'installer_available': False})
-        helixsr = safe(helixsr_state, {'installed': False, 'installer_available': False})
+        helixsr = {'installed': False, 'installer_available': False}
+        if not HARDWARE_ONLY.get():
+            helixsr = safe(helixsr_state, helixsr)
         directmesh = safe(lambda: directmesh_state(family=getattr(getattr(os_repository, 'info', None), 'family', ''), distro_id=getattr(getattr(os_repository, 'info', None), 'distro_id', ''), version_id=str(read_os_release().get('VERSION_ID', '')).strip()), {'supported': False})
         return {
-            'smu_path': smu_path,
-            'smu_exists': bool(smu_path and safe(lambda: Path(smu_path).exists(), False)),
+            **smu,
             'cyan_exists': bool(safe(lambda: (cyan / 'src/gpu_frequency_fix.rs').is_file(), False)),
             'core_unlock_script_exists': bool(safe(core_script.is_file, False)),
             'core_unlock_persistent_script_exists': bool(safe(core_persistent_script.is_file, False)),
@@ -1760,7 +1791,8 @@ class DependenciasRepository(SteamosDependenciesMixin):
             'git': ('Community tool preparation', 'git is required to clone or update upstream BC-250 tools.'),
             'lspci': ('PCI device details', 'pciutils is required for detailed PCI hardware detection.'),
             'vulkaninfo': ('Vulkan details', 'vulkan-tools is required for Vulkan capability reporting.'),
-            'pkexec': ('Privileged actions', 'polkit/pkexec is required for authenticated system changes.'),
+            **({} if uses_sudo() else {
+                'pkexec': ('Privileged actions', 'polkit/pkexec is required for authenticated system changes.')}),
             'dkms': ('Fan driver preparation', 'dkms is required to keep the nct6687 fan driver across kernel updates.'),
             'make': ('Driver builds', 'make is required to compile the optional fan kernel module.'),
             'gcc': ('Driver builds', 'gcc is required to compile the optional fan kernel module.'),

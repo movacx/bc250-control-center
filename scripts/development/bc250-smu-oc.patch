@@ -1,0 +1,71 @@
+--- a/bc250_detect.py
++++ b/bc250_detect.py
+@@ -94,5 +94,5 @@
+     delay_long = 10
+ 
+-    f_start = 3500 + (f_target % f_step)
++    f_start = f_target if f_target <= 3500 else 3500 + (f_target % f_step)
+     f_test = f_start
+     f_safe = f_start
+--- a/bc250_limits.py
++++ b/bc250_limits.py
+@@ -1,3 +1,3 @@
+-freq_min = 3500
++freq_min = 3100
+ freq_max = 4500
+ 
+--- a/bc250_smu/api.py
++++ b/bc250_smu/api.py
+@@ -27,5 +27,5 @@
+         use_flock: bool = True,
+         queue_addrs: Optional[Dict[int, Tuple[int, int, int]]] = None,
+-        timeout: int = 100,
++        timeout: float = 5.0,
+     ) -> None:
+         self._allow_queue0 = allow_queue0
+--- a/bc250_smu/mailbox.py
++++ b/bc250_smu/mailbox.py
+@@ -1,3 +1,4 @@
+ import threading
++import time
+ from typing import Optional
+ 
+@@ -18,5 +19,5 @@
+         rsp_addr: int,
+         arg_addr: int,
+-        timeout: int = 100,
++        timeout: float = 5.0,
+         lock: Optional[threading.Lock] = None,
+     ) -> None:
+@@ -34,5 +35,5 @@
+             self._transport.write_smu_reg(self._arg_addr + 4, 0 if arg_high is None else arg_high)
+             self._transport.write_smu_reg(self._cmd_addr, msg_id)
+-            return self._wait_done()
++            return self._wait_done(msg_id)
+ 
+     def read_arg(self) -> int:
+@@ -44,5 +45,5 @@
+             return self._transport.read_smu_reg(self._arg_addr + 4)
+ 
+-    def _wait_done(self) -> int:
++    def _wait_done(self, msg_id: int) -> int:
+         done_statuses = {
+             self.SMU_RETURN_OK,
+@@ -52,10 +53,13 @@
+             self.SMU_RETURN_REJECTED_BUSY,
+         }
+-        remaining = self._timeout
++        deadline = time.monotonic() + self._timeout
+         last_status = 0
+-        while remaining > 0:
+-            remaining -= 1
++        while time.monotonic() < deadline:
+             last_status = self._transport.read_smu_reg(self._rsp_addr)
+             if last_status in done_statuses:
+                 return last_status
+-        return last_status
++            time.sleep(0.001)
++        raise RuntimeError(
++            f"smu timed out after {self._timeout:g}s for msg 0x{msg_id:02X} "
++            f"(last status 0x{last_status:02X})"
++        )

@@ -2,7 +2,7 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../common/common.sh"
 SOURCE_DIR="${BC250_NCT6687_SOURCE_DIR:-$BC250_TOOLS_DIR/nct6687d}"
-: "${BC250_NCT6687_REVIEWED_COMMIT:=163ffdcc3928a2bb04acdf9607e45f98eeb46b8a}"
+: "${BC250_NCT6687_REVIEWED_COMMIT:=3e4861052c5d7931e66b6cb6a6484e733ff8a419}"
 KERNEL_RELEASE="$(bc250_running_kernel_release)"
 NCT_SOURCE_STAGE=""
 
@@ -50,16 +50,13 @@ bc250_kernel_headers_preflight "$KERNEL_RELEASE" || true
 install_build_dependencies
 bc250_stage_reviewed_git_tree https://github.com/Fred78290/nct6687d "$SOURCE_DIR" "$BC250_NCT6687_REVIEWED_COMMIT" NCT_SOURCE_STAGE
 [[ -f "$NCT_SOURCE_STAGE/Makefile" ]] || { error "Reviewed nct6687 source is incomplete"; exit 22; }
-if (
-  cd "$NCT_SOURCE_STAGE"
-  as_root make dkms/install
-); then
+if bc250_nct6687_dkms_install "$NCT_SOURCE_STAGE" "$KERNEL_RELEASE"; then
   info "Installed nct6687 through upstream DKMS target"
 else
   warn "DKMS target failed; trying direct module build"
   (
     cd "$NCT_SOURCE_STAGE"
-    run make build
+    run make KVER="$KERNEL_RELEASE" KDIR="$BC250_KERNEL_BUILD_DIR" modules
   )
   module_path="$(find "$NCT_SOURCE_STAGE" -type f -name nct6687.ko -print -quit)"
   [[ -n "$module_path" ]] || { error "nct6687.ko was not produced"; exit 22; }

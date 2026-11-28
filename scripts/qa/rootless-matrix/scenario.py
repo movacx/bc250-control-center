@@ -97,7 +97,7 @@ expected_backend = {
     "cachyos-limine": "limine", "fedora-grubby": "grubby", "nobara-grubby": "grubby", "bazzite": "rpm-ostree",
 }[kind]
 check(f"backend is {expected_backend}", state.get("backend") == expected_backend and state.get("supported") is True, json.dumps(state)[:240])
-check("12 GiB fits 15.5 GB; nothing hidden", state.get("presets_gib") == [8, 10, 12])
+check("14 GiB fits 15.5 GB; nothing hidden", state.get("presets_gib") == [8, 10, 12, 14])
 check("nothing set yet", state.get("managed") is False and state.get("configured_pages") is None and state.get("reboot_required") is False)
 
 files = {

@@ -385,3 +385,59 @@ def test_declining_the_package_manager_is_a_calm_cancel(tmp_path):
 def test_a_real_failure_after_a_yes_is_still_diagnosed(tmp_path):
     output = _terminal(":: Proceed with installation? [Y/n] y\nerror: failed to commit transaction", tmp_path)
     assert "Diagnostic code" in output
+
+
+def test_failures_that_had_no_code_of_their_own():
+    from bc250cc.shared import error_catalog
+    from frontends.desktop.core.error_diagnostics import diagnose_error
+
+    for text, code in (
+        ('Error: Message("Cyan Skillfish GPU not found at expected PCI bus location")', "BC250-GPU-009"),
+        ("nct6687: chip ID 0xffff is outside the Nuvoton NCT668x range (0xD000-0xDFFF)", "BC250-FAN-003"),
+        ("[helixsr-setup] error: the setup stopped (exit 1)", "BC250-UPSCALE-003"),
+        ("W: Some index files failed to download. They have been ignored, or old ones used instead.", "BC250-PKG-008"),
+        ("error: failed to commit transaction (transaction aborted)", "BC250-PKG-009"),
+    ):
+        assert diagnose_error(text).code == code
+        assert error_catalog.BY_CODE[code]
+    # A full disk is why pacman aborted: the precise code keeps winning.
+    assert diagnose_error(
+        "No space left on device\nerror: failed to commit transaction (transaction aborted)"
+    ).code == "BC250-STORAGE-001"
+
+
+@pytest.mark.parametrize(("detail", "expected"), [
+    ("error: importing RPMs: package llvm21-libs cannot be verified and repo updates is GPG enabled: "
+     "/var/cache/rpm-ostree/llvm21-libs.rpm could not be verified.\n"
+     "/var/cache/rpm-ostree/llvm21-libs.rpm:  RESÚMENE:  FIRMA:  INCORRECTO", "BC250-PKG-002"),
+    ("llvm21-libs.rpm: DIGESTS SIGNATURE: BAD", "BC250-PKG-002"),
+    (">>> Curl error (7): Could not connect to server for https://copr.fedorainfracloud.org/api_3/rpmrepo/"
+     "filippor/bazzite/fedora-44/ [Failed to connect to copr.fedorainfracloud.org port 443 after 194 ms]\n"
+     "Failed to download files\nBC250_RESULT status=error component=governor code=1 message=apply\\ failed",
+     "BC250-NET-001"),
+    ("1 out of 1 hunk FAILED\n[ERROR] 0002-gfx1013-compute-gfxoff-guard.patch does not apply to "
+     "linux-6.18.65; this kernel is not supported yet.", "BC250-KERNEL-002"),
+    (AUDIO_GLIBC + "\nSteamOS Real Toolkit combined-install failed.", "BC250-TOOLKIT-001"),
+])
+def test_package_and_kernel_reports_reach_both_interfaces(tmp_path, detail, expected):
+    output = _terminal(detail, tmp_path)
+    diagnosis = diagnose_error(detail)
+    assert _code(output) == diagnosis.code == expected
+    if expected == "BC250-NET-001":
+        assert "copr.fedorainfracloud.org" in diagnosis.summary
+        assert diagnosis.summary in output
+    if expected == "BC250-TOOLKIT-001":
+        assert "rpf16rj/bc250-steamos-real-toolkit" in diagnosis.action
+        assert diagnosis.action in output
+
+
+def test_cyan_rollback_is_a_service_failure():
+    detail = "Cyan rejected the requested compatibility settings and the automatic rollback also failed: exit 1"
+    assert diagnose_error(detail, context="Could not update Cyan compatibility settings").code == "BC250-SERVICE-003"
+
+
+
+def test_combined_install_attributes_only_its_bundled_python_to_the_toolkit(tmp_path):
+    other_dependency = AUDIO_GLIBC.replace("deps/usr/lib/python3.14", "deps/usr/lib/other")
+    detail = other_dependency + "\nSteamOS Real Toolkit combined-install failed."
+    assert _code(_terminal(detail, tmp_path)) == diagnose_error(detail).code == "BC250-RUNTIME-001"

@@ -10,10 +10,10 @@ Nothing here needs root.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
-import pwd
 import secrets
 import shlex
 import signal
@@ -27,7 +27,7 @@ from pathlib import Path
 from bc250cc.infrastructure.blackbox_control import systemd_available
 from bc250cc.infrastructure.persistence.config_paths import app_config_dir, app_data_dir
 from bc250cc.infrastructure.remote_access import addresses
-from bc250cc.shared.errors import ActionNeeded, BoundaryError, ErrorDetail
+from bc250cc.shared.errors import ActionNeeded
 
 UNIT_FILE_NAME = "bc250-web.service"
 UNIT_MARKER = "# Managed by BC250 Control Center"
@@ -84,30 +84,6 @@ def options() -> dict:
             "lan_password": bool(data.get("lan_password", False)), "tls": bool(data.get("tls", True))}
 
 
-def ssh_target() -> dict:
-    """Pin loopback SSH to host keys read from the local, root-owned SSH configuration."""
-    from bc250cc.infrastructure.remote_access import _port
-
-    port = _port()
-    keys = []
-    for path in Path("/etc/ssh").glob("ssh_host_*_key.pub"):
-        try:
-            if path.stat().st_uid != 0 or path.stat().st_mode & 0o022:
-                continue
-            fields = path.read_text(encoding="ascii").split()
-            if len(fields) >= 2:
-                keys.append(f"[127.0.0.1]:{port} {fields[0]} {fields[1]}\n")
-                if port == 22:
-                    keys.append(f"127.0.0.1 {fields[0]} {fields[1]}\n")
-        except (OSError, UnicodeError):
-            continue
-    if not keys:
-        raise BoundaryError(ErrorDetail("BC250-CMD-001",
-                                        "No SSH server is installed. Install the openssh-server package first."))
-    return {"port": port, "user": pwd.getpwuid(os.getuid()).pw_name, "known_hosts": "".join(keys),
-            "root": str(APP_ROOT), "pythonpath": f"{APP_ROOT / 'src'}:{APP_ROOT}", "python": sys.executable}
-
-
 def tls_certificate() -> tuple[Path, Path]:
     from bc250cc.infrastructure.web_tls import certificate
     return certificate()
@@ -121,6 +97,25 @@ def pairing_svg(url: str) -> bytes:
     squares = "".join(f"M{x+4},{y+4}h1v1h-1z" for y in range(size) for x in range(size) if qr.get_module(x, y))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size+8} {size+8}">'
             f'<rect width="100%" height="100%" fill="white"/><path d="{squares}" fill="black"/></svg>').encode()
+
+
+def pairing_link(address: str, token: str) -> str:
+    """The QR's link. It carries the local authority's fingerprint so the phone app can trust this board at once."""
+    from bc250cc.infrastructure import web_tls
+
+    digest = bytes.fromhex(web_tls.fingerprint(web_tls.folder() / "authority.crt").replace(":", ""))
+    mark = f"&ca={base64.urlsafe_b64encode(digest).rstrip(b'=').decode()}" if digest else ""
+    return f"{address}#pair={token}{mark}"
+
+
+def pairing_matrix(url: str) -> list[list[bool]]:
+    """The same QR as rows of modules (dark is true), with the quiet zone scanners need."""
+    from bc250cc._vendor.qrcodegen import QrCode
+
+    qr = QrCode.encode_text(url, QrCode.Ecc.LOW)  # a terminal shows it without damage: the fewest cells
+    size = qr.get_size()
+    return [[0 <= x < size and 0 <= y < size and qr.get_module(x, y) for x in range(-2, size + 2)]
+            for y in range(-2, size + 2)]
 
 
 def certificate_fingerprint() -> str:
@@ -387,7 +382,9 @@ def last_server_error() -> str:
 
 def configure(**changes) -> dict:
     """Validate a restart before stopping the working endpoint; restore on failure."""
-    if set(changes) - {"lan", "tls"} or any(not isinstance(value, bool) for value in changes.values()):
+    port = changes.get("port", DEFAULT_PORT)
+    if set(changes) - {"lan", "tls", "port"} or type(port) is not int or not 1024 <= port <= 65535 \
+            or any(not isinstance(value, bool) for name, value in changes.items() if name != "port"):
         raise ValueError("Invalid web network option")
     previous = options()
     running = _listening(previous["port"])
@@ -471,11 +468,12 @@ def set_autostart(enabled: bool) -> dict:
 
 def repair_local_name() -> dict:
     """Only the installed, protected helper may change resolver configuration."""
+    from bc250cc.infrastructure.polkit_session import pkexec_argv
     from bc250cc.infrastructure.system_setup import HELPER
 
     if not HELPER.is_file() or '"mdns-repair"' not in HELPER.read_text(encoding="utf-8"):
         raise ActionNeeded("Update or reinstall Control Center to install the local name repair helper.")
-    result = subprocess.run(["pkexec", str(HELPER), "mdns-repair"], capture_output=True,
+    result = subprocess.run(pkexec_argv("pkexec", str(HELPER), "mdns-repair"), capture_output=True,
                             text=True, timeout=240, check=False)
     if result.returncode:
         raise ActionNeeded(result.stderr.strip() or "Local name repair was cancelled or failed.")

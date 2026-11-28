@@ -513,6 +513,11 @@ class ProfileCardEditable(EditableCardNavigation, QFrame):
         self._sync_view()
 
     def set_maximum_mhz(self, maximum_mhz: int | None) -> None:
+        # A corrupt hardware ceiling must never overflow Qt's signed integer or
+        # widen the offered range. Keep the stock ceiling when it is implausible.
+        if maximum_mhz is not None and (isinstance(maximum_mhz, bool)
+                or not isinstance(maximum_mhz, int) or not FLOOR <= maximum_mhz <= ABSOLUTE_CEILING):
+            maximum_mhz = SAFE_CEILING
         self._maximum_mhz = maximum_mhz
         ceiling = maximum_mhz or ABSOLUTE_CEILING
         self._minimum_spin.setMaximum(ceiling)

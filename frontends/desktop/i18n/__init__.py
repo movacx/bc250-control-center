@@ -112,6 +112,12 @@ def firmware_persistence_label(language: str | None = None) -> str:
 
 def normalize_language(value: object) -> str:
     raw = str(value or "auto").strip().split(".", 1)[0].replace("_", "-").lower()
+    return _normalize_language_code(raw)
+
+
+@lru_cache(maxsize=128)
+def _normalize_language_code(raw: str) -> str:
+    """Aliases are fixed; avoid rebuilding their tables for every label."""
     aliases = {
         "automatic": "auto", "automático": "auto", "automatico": "auto", "system": "auto",
         "english": "en", "español": "es", "spanish": "es", "português": "pt", "portuguese": "pt",

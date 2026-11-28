@@ -21,6 +21,10 @@ WORKFLOW_FOOTER = (
 )
 
 REPLAYS = [
+    ("INST-03", "llvm21-libs.rpm:  RESÚMENE:  FIRMA:  INCORRECTO"),
+    ("INST-03", "llvm21-libs.rpm: DIGESTS SIGNATURE: BAD"),
+    ("INST-03", 'error: ninja: signature from "GitLab CI Package Builder" is invalid\n'
+                ':: File /var/cache/pacman/pkg/ninja.pkg.tar.zst is corrupted (invalid or corrupted package (PGP signature)).'),
     # A sudo prompt sits in almost every workflow; the cause is elsewhere.
     ("STEAM-07", "[sudo] password for deck:\n[ERROR] SteamOS write verification needs interactive sudo "
                  "authorization.\n[ERROR] Run this installer from a terminal, or authorize its Polkit prompt, "

@@ -70,7 +70,7 @@ def test_the_state_comes_from_the_desktops_helper_and_only_its_documented_fields
     assert command == [str(helper.SYSTEM_SETUP_HELPER), "ttm-status"]
 
 
-@pytest.mark.parametrize("value,argument", [("8", "8"), ("10", "10"), ("12", "12"), ("default", "-1")])
+@pytest.mark.parametrize("value,argument", [("8", "8"), ("10", "10"), ("12", "12"), ("14", "14"), ("default", "-1")])
 def test_each_choice_is_one_fixed_argument(helper, capsys, value, argument):
     assert helper.main(["helper", "ttm-apply", value]) == 0
     payload = json.loads(capsys.readouterr().out)
@@ -152,8 +152,9 @@ def test_the_backend_validates_then_runs_one_operation(monkeypatch):
         return {"ok": True, "ttm": STATE}
 
     monkeypatch.setattr(plugin, "_run", fake_run)
-    assert asyncio.run(plugin.apply_ttm_limit(10))["ok"] is True
-    assert calls[-1][0] == ("ttm-apply", "10") and calls[-1][1] >= 240
+    for value in (8, 10, 12, 14, "14"):
+        assert asyncio.run(plugin.apply_ttm_limit(value))["ok"] is True
+        assert calls[-1][0] == ("ttm-apply", str(value)) and calls[-1][1] >= 240
     assert asyncio.run(plugin.apply_ttm_limit("default"))["ok"] is True
     for bad in (16, True, "8 GiB", None, 8.0):
         assert asyncio.run(plugin.apply_ttm_limit(bad))["ok"] is False
@@ -169,3 +170,10 @@ def test_steamos_without_the_desktops_helper_still_gets_the_real_reason(helper_m
     assert helper_module.main(["helper", "ttm-status"]) == 0
     payload = json.loads(capsys.readouterr().out)["ttm"]
     assert payload["supported"] is False and "SteamOS" in payload["reason"]
+
+
+def test_14_gib_and_its_manual_argument_survive_the_decky_protocol(helper_module):  # noqa: F811 - fixture
+    data = helper_module.ttm_payload({**STATE, 'presets_gib': [8, 10, 12, 14],
+        'manual_arguments': {'14': 'ttm.pages_limit=3670016'}})
+    assert data['presets_gib'] == [8, 10, 12, 14]
+    assert data['manual_arguments']['14'] == 'ttm.pages_limit=3670016'

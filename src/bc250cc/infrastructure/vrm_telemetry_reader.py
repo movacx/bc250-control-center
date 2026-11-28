@@ -56,6 +56,9 @@ _KERNEL_CACHE_SECONDS = 1.0
 #: ``bc250-cpu-smu-helper``). Reading the VRM driver means PMBus traffic on the
 #: bus the SMU also uses, so nothing is read while a run holds it.
 SMU_RUN_LOCK = Path("/run/bc250-smu-run.lock")
+#: Least seconds between two reads of the GDDR6 chips through the kernel.
+KERNEL_MEMORY_SECONDS = 15.0
+_memory_cache: dict[str, tuple[float, list[dict[str, Any]] | None]] = {}
 _kernel_cache: dict[str, tuple[float, dict[str, Any] | None]] = {}
 
 #: Status bits the PMIC raises on its own. A warning is the rail asking for
@@ -250,10 +253,18 @@ def leer_telemetria_vrm(
     result = _empty_result()
     payload = _fresh_snapshot(path, max_age)
     hardware = payload.get("hardware") if isinstance(payload, dict) else None
-    if not _has_valid_rail(hardware):
-        # The daemon has nothing: on the BC-250 kernel it cannot even open the
-        # bus, but the kernel driver reads the same regulator itself.
-        hardware = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock) or hardware
+    # The kernel driver whenever it has a device: BC250-Telemetry 0.4 only
+    # republishes it then, keeping a channel up to 3 s and calling a lost
+    # current 0 A, so its copy is never a second opinion. A snapshot that says
+    # it came from hwmon is that copy too. Rails the driver cannot read show
+    # as unavailable, not as the daemon's zeros.
+    kernel = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock)
+    sources = payload.get("sources") if isinstance(payload, dict) else None
+    republished = isinstance(sources, dict) and sources.get("vrm") == "hwmon"
+    if kernel is not None or republished or _kernel_vrm_device(hwmon_root) is not None:
+        hardware = kernel
+    elif not _has_valid_rail(hardware):
+        hardware = None
     if not isinstance(hardware, dict):
         return result
 
@@ -297,7 +308,8 @@ def sondear_telemetria_vrm(
     there is nothing: "missing", "unreadable" or "stale".
     """
     probe = _probe_daemon(path, max_age=max_age)
-    if any(rail.get("valid") for rail in probe["rails"].values()):
+    device = _kernel_vrm_device(hwmon_root)
+    if device is None and any(rail.get("valid") for rail in probe["rails"].values()):
         return probe
     hardware = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock)
     if hardware is None:
@@ -309,6 +321,8 @@ def sondear_telemetria_vrm(
                       **dict.fromkeys(("vin", "vout", "iout", "pout", "temp"))}
             return {"daemon": "kernel", "age_s": 0.0, "rails": {"cpu": dict(silent), "gpu": dict(silent)},
                     "total_power_w": None, "total_power_valid": False}
+        if device is not None:
+            return {**probe, "rails": {}, "total_power_w": None, "total_power_valid": False}
         return probe
     rails = {
         rail: {
@@ -362,6 +376,9 @@ def _probe_daemon(
         probe["daemon"] = "unreadable"
         return probe
     hardware = payload.get("hardware") if isinstance(payload, dict) else None
+    sources = payload.get("sources") if isinstance(payload, dict) else None
+    if isinstance(sources, dict) and sources.get("vrm") == "hwmon":
+        return probe
     if not isinstance(hardware, dict):
         probe["daemon"] = "unreadable"
         return probe
@@ -384,9 +401,22 @@ def _probe_daemon(
 def _kernel_memory_chips(root: Path) -> list[dict[str, Any]]:
     """The chips ``bc250_memory`` publishes, or nothing when it is not loaded.
 
-    The kernel does the SMU work and caches it for a second, so this is a plain
-    sysfs read; one missing or implausible chip invalidates the sample.
+    A read costs eight SMU messages outside the lock the governor and amdgpu
+    share, so the sample is kept for a while and nothing is read during a CPU
+    tuning run. One missing or implausible chip invalidates the sample.
     """
+    at, kept = _memory_cache.get(str(root), (0.0, None))
+    now = time.monotonic()
+    if kept is not None and now - at < KERNEL_MEMORY_SECONDS:
+        return [dict(chip) for chip in kept]
+    if _smu_run_in_progress(SMU_RUN_LOCK):
+        return []
+    chips = _read_kernel_memory_chips(root)
+    _memory_cache[str(root)] = (now, chips)
+    return [dict(chip) for chip in chips]
+
+
+def _read_kernel_memory_chips(root: Path) -> list[dict[str, Any]]:
     device = _named_hwmon(root, KERNEL_MEMORY_HWMON_NAME)
     if device is None:
         return []

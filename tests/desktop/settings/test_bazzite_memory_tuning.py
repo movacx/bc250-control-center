@@ -7,8 +7,9 @@ from bc250cc.infrastructure.bazzite_memory_tuning import (
 )
 
 
-def test_zswap_policy_builds_a_btrfs_backed_reboot_transaction():
-    command = build_bazzite_memory_tuning_command("zswap-16", 8)
+@pytest.mark.parametrize("ttm", [8, 10, 12, 14])
+def test_zswap_policy_builds_a_btrfs_backed_reboot_transaction(ttm):
+    command = build_bazzite_memory_tuning_command("zswap-16", ttm)
 
     assert "btrfs filesystem mkswapfile" in command
     assert "systemd-escape --path --suffix=swap" in command

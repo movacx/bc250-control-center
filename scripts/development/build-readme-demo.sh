@@ -5,7 +5,7 @@
 #   scripts/development/build-readme-demo.sh [width] [seconds-per-picture]
 #
 # The pictures and their order are listed below. Output is written next to
-# the screenshots, with desktop, mobile and Game Mode previews on one canvas.
+# the screenshots: desktop, two mobile montages, TUI, then Game Mode.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 command -v ffmpeg >/dev/null || { echo "ffmpeg is required" >&2; exit 69; }
@@ -20,8 +20,9 @@ PICTURES=(
   additional-compatibility.png kernel-boot-options.png additional-scaling.png memory-swap.png additional-drivers.png
   monitor-1.png fan-control.png black-box.png firmware-bios.png
   settings-general.png settings-appearance.png settings-terminal.png
-  mobile-dashboard.jpg mobile-cpu-tuning.jpg mobile-compute-units.jpg
-  mobile-gpu-governor.jpg mobile-performance-sensors.jpg mobile-fan-control.jpg
+  mobile-interface.png mobile-settings.png
+  tui-dashboard.png tui-cpu-tuning.png tui-compute-units.png tui-gpu-governor.png
+  tui-compatibility.png tui-performance.png tui-fan-control.png
   decky-quick-access.png decky-quick-access-monitoring.png
 )
 size=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "assets/screenshots/${PICTURES[0]}")
@@ -57,7 +58,7 @@ duration=$(awk -v offset="$offset" -v fade="$FADE" 'BEGIN { printf "%.3f", offse
 filter="${labels}${chain}[${previous}]trim=duration=${duration},split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
 staged=$(mktemp assets/screenshots/demo.XXXXXX.gif)
 trap 'rm -f -- "$staged"' EXIT
-ffmpeg -hide_banner -loglevel error -y "${inputs[@]}" -filter_complex "$filter" -loop 0 "$staged"
+ffmpeg -hide_banner -loglevel error -filter_complex_threads 1 -y "${inputs[@]}" -filter_complex "$filter" -loop 0 "$staged"
 chmod 0644 "$staged"
 mv -- "$staged" assets/screenshots/demo.gif
 ls -l assets/screenshots/demo.gif

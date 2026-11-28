@@ -38,6 +38,7 @@ from bc250cc.application.preparation.gpu_dependency_plan import (
     DEFAULT_PREPARATION_COMPONENTS,
     GpuDependencyPlan,
 )
+from bc250cc.application.system.kernel_option_rows import CONFIRMATIONS
 from bc250cc.domain.gpu.oberon import OBERON_DESKTOP_PROFILES
 from bc250cc.domain.gpu.profiles import (
     default_cyan_profiles,
@@ -51,17 +52,8 @@ from bc250cc.infrastructure.gpu.governor_toml import (
     VOLTAGE_BOOST_START_MHZ,
 )
 from bc250cc.infrastructure.system_setup import (
-    CH7218_QUIRK_OPTION,
-    CH7218_VRR_OPTION,
     CU_UNLOCK_OPTION,
     CU_UNLOCK_THERMAL_NOTE,
-    HDMI21_OFF_OPTION,
-    HIDE_BOOT_MESSAGES_OPTION,
-    MEMORY_SENSOR_OPTION,
-    PCON_FORCE_DSC_OPTION,
-    RELINK_AT_BOOT_OPTION,
-    RELINK_OFF_OPTION,
-    SCHED_POLICY_OPTION,
 )
 
 from ..components.async_tools import AsyncRefresh, BackgroundExecutor
@@ -82,6 +74,7 @@ from ..components.system_setup_controls import (
 from ..components.toast import show_toast
 from ..components.voltage_lab_drawer import VoltageLabDrawer
 from ..components.widgets import InfoDialog
+from ..core import compatibility_dialogs
 from ..core.external_links import open_external_url, open_local_file
 from ..core.gfx1013_presenter import RADV_ROUTE_SECOND_FIX, present_gfx1013
 from ..core.operation_gate import OperationGate
@@ -1173,119 +1166,9 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
         if changed in options:
             # Adding any of them changes how the board runs, so it is asked
             # first; restoring needs no question.
+            title, body, confirm_text, tone = CONFIRMATIONS.get(changed, CONFIRMATIONS["nosmt"])
             if changed == CU_UNLOCK_OPTION:
-                title = "Unlock all 40 compute units with the kernel"
-                body = (
-                    "The BC-250 kernel unlocks the compute units by itself when amdgpu starts, so umr "
-                    "and the CU live manager are not needed. Turn off the live manager's boot service "
-                    "so only one of them sets the CUs. A board with a damaged CU pair cannot run all "
-                    "40. The change applies after reboot and can be restored from Control Center."
-                )
                 body = tr(body) + "\n\n" + tr(CU_UNLOCK_THERMAL_NOTE)
-                confirm_text, tone = "Unlock 40 CUs", "orange"
-            elif changed == "mitigations=off":
-                title = "Disable CPU security mitigations"
-                body = (
-                    "This disables optional kernel protections against multiple CPU vulnerabilities. "
-                    "It may improve performance in some workloads. The change applies after reboot "
-                    "and can be restored from Control Center."
-                )
-                confirm_text, tone = "Disable mitigations", "red"
-            elif changed == HIDE_BOOT_MESSAGES_OPTION:
-                title = "Hide the kernel's boot messages"
-                body = (
-                    "The BC-250's CPU makes the kernel print a warning about its random-number "
-                    "instructions (RDSEED) at every boot. This hides it by silencing all kernel messages "
-                    "on screen while the system starts, errors included, so a boot problem will show "
-                    "nothing there. It fixes nothing: the messages stay in dmesg and the system log. "
-                    "The change applies after reboot and can be restored from Control Center."
-                )
-                confirm_text, tone = "Hide boot messages", "orange"
-            elif changed == SCHED_POLICY_OPTION:
-                title = "Use the non-HWS GPU scheduler"
-                body = (
-                    "Some systems and games run smoother with the software GPU scheduler "
-                    "(amdgpu.sched_policy=2), others slower, so measure yours. ROCm and KFD work needs it. "
-                    "The change applies after reboot and can be restored from Control Center."
-                )
-                confirm_text, tone = "Use non-HWS scheduling", "orange"
-            elif changed == HDMI21_OFF_OPTION:
-                title = "Turn HDMI 2.1 negotiation off"
-                body = (
-                    "This removes 4K120 at 4:4:4 through a DisplayPort to HDMI 2.1 adapter. Only do it if "
-                    "that negotiation gives you a black screen or flicker. The change applies after "
-                    "reboot and can be restored from Control Center."
-                )
-                confirm_text, tone = "Turn HDMI 2.1 off", "orange"
-            elif changed == RELINK_OFF_OPTION:
-                title = "Turn picture recovery off"
-                body = (
-                    "The kernel re-detects the display when the picture stays off after a mode change. "
-                    "Turning this off leaves a lost picture as it is. The change applies after reboot "
-                    "and can be restored from Control Center."
-                )
-                confirm_text, tone = "Turn recovery off", "orange"
-            elif changed == CH7218_QUIRK_OPTION:
-                title = "Turn the CH7218 adapter fix on"
-                body = (
-                    "Only for a DisplayPort to HDMI 2.1 adapter with a Chrontel CH7218 chip (UGREEN and "
-                    "others) where 4K60 works but 4K90 or 4K120 gives a black screen. It makes the driver "
-                    "treat the adapter as the HDMI 2.1 converter it is. Many CH7218 adapters work without "
-                    "it and nothing tells them apart, so leave it off unless you have that symptom. It "
-                    "needs HDMI 2.1 negotiation on. The change applies after reboot and can be restored "
-                    "from Control Center."
-                )
-                confirm_text, tone = "Turn the CH7218 fix on", "orange"
-            elif changed == CH7218_VRR_OPTION:
-                title = "Force VRR on the CH7218 adapter"
-                body = (
-                    "UGREEN's 07.00.69 firmware for the CH7218 adapter no longer tells the driver that it "
-                    "supports VRR, so none is offered although the TV has it. This makes the driver assume "
-                    "it does. It was tested on one setup: if the picture misbehaves with VRR on, turn it "
-                    "off again. It needs HDMI 2.1 negotiation on. The change applies after reboot and can "
-                    "be restored from Control Center."
-                )
-                confirm_text, tone = "Force VRR on the adapter", "orange"
-            elif changed == PCON_FORCE_DSC_OPTION:
-                title = "Force DSC on the adapter"
-                body = (
-                    "Experimental. For a DisplayPort to HDMI 2.1 adapter that reports no DSC decoder, such "
-                    "as the Cable Matters 102101 (VMM7100), and so gives 4K120 in 4:2:2 instead of RGB. "
-                    "The driver then drives it as if it had DSC. Either 4K120 comes out in full colour, or "
-                    "the screen stays black at 4K120 and you turn it off again. The change applies after "
-                    "reboot and can be restored from Control Center."
-                )
-                confirm_text, tone = "Force DSC", "orange"
-            elif changed == RELINK_AT_BOOT_OPTION:
-                title = "Recover the picture at boot"
-                body = (
-                    "Experimental. Re-detects the display once on the first screen of each boot, for an "
-                    "adapter that was already stuck before the machine started. Each re-detect costs a real "
-                    "mode change, so leave it off unless you have that symptom. The change applies after "
-                    "reboot and can be restored from Control Center."
-                )
-                confirm_text, tone = "Recover at boot", "orange"
-            elif changed == MEMORY_SENSOR_OPTION:
-                title = "Load the GDDR6 memory driver at boot"
-                body = (
-                    "The kernel's bc250_memory driver then publishes the temperature of the eight GDDR6 "
-                    "chips all the time, without pressing Monitor live. To read it, the driver patches the "
-                    "SMU firmware in memory, and it asks the SMU for readings through the same single "
-                    "mailbox that Cyan and CPU overclocking use. It does not make the board more stable: "
-                    "it adds one more user to that mailbox, and if two of them collide the board can "
-                    "freeze until it is switched off at the plug. Leave it off unless you need the "
-                    "temperature all the time. The change applies after reboot; to undo the patch, "
-                    "switch the board off completely."
-                )
-                confirm_text, tone = "Load at boot", "orange"
-            else:
-                title = "Disable simultaneous multithreading"
-                body = (
-                    "The CPU runs one thread per core: 6 or 8 threads instead of 12 or 16. Some games "
-                    "run smoother, others slower; measure yours. The change applies after reboot and "
-                    "can be restored from Control Center."
-                )
-                confirm_text, tone = "Disable SMT", "orange"
             confirmation = ConfirmDialog(
                 tr(title),
                 # The unlock's body is already translated: it carries the
@@ -1523,7 +1406,7 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             body = tr(
                 "Bazzite installs Decky through its native ujust setup-decky install workflow. BC250 then installs only its local Quick Access panel. Continue?"
                 if bazzite_native
-                else "Decky Loader is an external third-party root-plugin service. This Beta workflow downloads its official stable installer to a temporary file and displays its SHA-256 in the terminal before it runs. Your confirmation in this dialog authorizes that explicit action. BC250 then installs only its local Quick Access panel. Continue?"
+                else compatibility_dialogs.DECKY_BOOTSTRAP
             )
             decky_method = (
                 "ujust setup-decky install"
@@ -1718,11 +1601,11 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             raise ValueError("Unsupported CachyOS BC-250 action.")
         title, packages, recovery = actions[action]
         body = tr(
-            "This is not a standard dependency. It adds MastaG's external pacman repository, whose packages are unsigned (Optional TrustAll). Continue only if you trust that upstream repository."
+            compatibility_dialogs.MASTAG_TRUST
         )
         if action == "meta":
             body += " " + tr(
-                "The bundle brings its own Dolby 5.1 output and its own CEC service. If Control Center's 5.1 output or TV control is set up, remove those first: two of each get in each other's way."
+                compatibility_dialogs.MASTAG_BUNDLE
             )
         confirmation = ConfirmDialog(
             title,
@@ -2608,38 +2491,7 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
         self, action: str, *, dialog_parent: QWidget | None
     ) -> None:
         """The independent GFX1013 source build: confirm, then run it in the terminal."""
-        copy = {
-            "install": (
-                "Build and install the GFX1013 fix",
-                "This builds DryhoppedIPA's V33 amdgpu patches for the running kernel and RADV with the compute-queue patch, then installs them beside the stock driver and Mesa, which stay untouched. amdgpu is then loaded by a small boot service: if a boot with the fix does not reach the desktop, the next boot uses the stock driver and switches the fix off by itself. To skip it for one boot, press e in the boot menu and add bc250.gfx1013=0. Building needs your password, an internet connection and 15-30 minutes.",
-                "Build and install",
-                "orange",
-            ),
-            "rebuild": (
-                "Rebuild for this kernel",
-                "The kernel was updated, so the patched module has to be built again for it. The private RADV stays as it is. This takes a few minutes and a restart.",
-                "Rebuild",
-                "blue",
-            ),
-            "enable": (
-                "Switch the GFX1013 fix on",
-                "The patched driver is used again from the next boot, with the same automatic fallback if that boot fails.",
-                "Switch on",
-                "blue",
-            ),
-            "disable": (
-                "Switch the GFX1013 fix off",
-                "The stock amdgpu and system Mesa are used from the next boot. The fix stays installed and can be switched on again.",
-                "Switch off",
-                "blue",
-            ),
-            "uninstall": (
-                "Remove the GFX1013 fix",
-                "Removes the patched module, the private RADV and the boot service, and rebuilds the initramfs. The stock driver is used from the next boot.",
-                "Remove",
-                "orange",
-            ),
-        }.get(action)
+        copy = compatibility_dialogs.GFX1013_SOURCE.get(action)
         if copy is None:
             raise ValueError("Unsupported GFX1013 source-build action.")
         title, body, confirm, tone = copy
@@ -2683,11 +2535,11 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             "Install from backports",
             (
                 tr(
-                    "Debian 13 ships a kernel and a Mesa that do not know the BC-250 GPU, so the desktop is drawn by the CPU. This adds the Debian backports suite in its own source file and installs from it a newer Mesa, a newer kernel with its headers and the GPU firmware. The current kernel stays installed and in the boot menu under Advanced options. Restart afterwards, then build the GFX1013 fix from this same card. Needs your password and an internet connection."
+                    compatibility_dialogs.DEBIAN_KERNEL
                 )
                 if with_kernel
                 else tr(
-                    "Debian 13 ships a Mesa that does not know the BC-250 GPU, so the desktop is drawn by the CPU. This adds the Debian backports suite in its own source file and installs the newer Mesa from it. Restart afterwards. Needs your password and an internet connection."
+                    compatibility_dialogs.DEBIAN_MESA
                 )
             ),
             summary=tuple(summary),
@@ -2714,7 +2566,7 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
         confirmation = ConfirmDialog(
             "Update Mesa",
             tr(
-                "This adds the kisak-mesa PPA (ppa:kisak/kisak-mesa), a third-party source, in its own source file after checking that its signing key is the expected one, and updates Mesa and, if present, its 32-bit libraries from it. Other packages are not touched. To go back, delete the source file and key and downgrade Mesa; the terminal prints the commands. Restart afterwards. Needs your password and an internet connection."
+                compatibility_dialogs.MESA_PPA
             ),
             summary=(
                 (tr("Source"), "ppa.launchpadcontent.net · kisak/kisak-mesa"),
@@ -2740,32 +2592,7 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
 
     def _manage_vaapi(self, action: str, *, dialog_parent: QWidget | None) -> None:
         """The BC-250 VA-API driver: confirm what changes, then run it in the terminal."""
-        copy = {
-            "install": (
-                "Install hardware video",
-                "Downloads simpmix's VA-API driver at a reviewed version, checks it, and builds it in a container: about 5 minutes and a few hundred MB the first time. It is switched on only after it starts and offers H.264 and HEVC. Programs that use VA-API (Sunshine, OBS, Steam Remote Play, ffmpeg, browsers) then encode and decode with it. For streaming while you play, choose H.264: HEVC encodes mostly on the CPU. Log out and back in afterwards.",
-                "Build and install",
-                "orange",
-            ),
-            "install32": (
-                "Add the 32-bit video driver",
-                "Steam Remote Play and Steam Link are 32-bit programs and use software video without a 32-bit driver. This installs the signed 32-bit libraries (on SteamOS it turns the read-only protection off for the install and back on), builds the 32-bit driver in a container from the same reviewed source, checks it starts on this GPU, and only then adds it beside the 64-bit one. A SteamOS update removes the 32-bit libraries; this button then reads Repair 32-bit driver and brings them back without rebuilding. Log out and back in afterwards.",
-                "Add",
-                "orange",
-            ),
-            "flatpak": (
-                "Allow Flatpak apps to use hardware video",
-                "Flatpak apps (GPU Screen Recorder, OBS, Steam) run in a sandbox that cannot see the driver, so they list H.264 as not available. This gives them read-only access to the driver folder and the two libva variables, for your user only. Restart those apps afterwards.",
-                "Allow",
-                "orange",
-            ),
-            "uninstall": (
-                "Remove hardware video",
-                "Removes the driver and the two files that switch it on. Programs go back to software video from the next login.",
-                "Remove",
-                "orange",
-            ),
-        }.get(action)
+        copy = compatibility_dialogs.VAAPI.get(action)
         if action == "test":
             copy = None
         elif copy is None:
@@ -2802,32 +2629,7 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
         self, action: str, *, dialog_parent: QWidget | None
     ) -> None:
         """The RADV-only async compute: confirm what changes, then run it in the terminal."""
-        copy = {
-            "install": (
-                "Build and install async compute",
-                "This builds RADV with the GFX1013 compute-queue patch from tri3gubki-ops' Bazzite release and installs it as a second Vulkan driver beside the system Mesa, which stays untouched. Kernel 7.2 or newer needs no patched amdgpu for it: its amdgpu is the one that release runs on. New sessions use it: log out and back in, and games need no launch options. If the desktop does not come back, press e in the boot menu and add bc250.async=0. Building needs your password, an internet connection and 10-20 minutes.",
-                "Build and install",
-                "orange",
-            ),
-            "enable": (
-                "Switch async compute on",
-                "Sessions started from now on use the patched RADV. Log out and back in to apply.",
-                "Switch on",
-                "blue",
-            ),
-            "disable": (
-                "Switch async compute off",
-                "Sessions started from now on use the system driver. The patched RADV stays installed, and one game can still use it with the launch option bc250cc-async-compute run %command%.",
-                "Switch off",
-                "blue",
-            ),
-            "uninstall": (
-                "Remove async compute",
-                "Removes the patched RADV, its test tools and the session switch. The system driver is used from the next login.",
-                "Remove",
-                "orange",
-            ),
-        }.get(action)
+        copy = compatibility_dialogs.RADV_ASYNC.get(action)
         if action in {"status", "test"}:
             copy = None
         elif copy is None:
@@ -3020,7 +2822,7 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             summary=(
                 (tr("System"), "Bazzite 44"),
                 (tr("Running kernel"), str(state.get("kernel") or tr("Unknown"))),
-                (tr("Source"), "tri3gubki-ops/bc250-async-compute-bazzite v0.2.4"),
+                (tr("Source"), "tri3gubki-ops/bc250-async-compute-bazzite v0.3.1"),
                 (tr("System Mesa"), tr("Not modified")),
                 # Per game: a game uses it once its launch option sets
                 # VK_DRIVER_FILES; no log-out is involved (R-c8e76285).
@@ -3094,14 +2896,14 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
     def _manage_real_toolkit(self, action: str, *, dialog_parent=None) -> None:
         from bc250cc.infrastructure.steamos_real_toolkit import action_for
 
-        from ..components.real_toolkit import action_label
+        from ..components.real_toolkit import action_question
 
         action_for(action)
-        if action not in {'verify', 'kyty-status', 'cec-status'}:
+        if action != 'verify' and not action.endswith('-status'):
             confirmation = ConfirmDialog(
-                'SteamOS Real Toolkit', action_label(action),
+                'SteamOS Real Toolkit', action_question(action),
                 confirm_text='Continue',
-                tone='red' if 'revert' in action else 'orange',
+                tone='red' if 'revert' in action or action.endswith('-remove') else 'orange',
                 parent=dialog_parent or self,
             )
             if confirmation.exec() != QDialog.DialogCode.Accepted:

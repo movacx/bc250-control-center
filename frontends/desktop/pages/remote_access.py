@@ -12,6 +12,7 @@ from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QBoxLayout,
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -26,12 +27,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from bc250cc.application.system import web_access, web_pairing
+from bc250cc.application.system import quick_auth, web_access, web_pairing, web_setup
 
 from ..components.async_tools import BackgroundExecutor
 from ..components.buttons import WrappingButton as QPushButton
 from ..components.full_diagnosis_dialog import ResizeGrip
-from ..components.page_widgets import SectionCard
+from ..components.page_widgets import ConfirmDialog, SectionCard
 from ..components.responsive import configure_responsive_scroll_area
 from ..components.toast import show_toast
 from ..components.toggle_switch import ToggleSwitch
@@ -55,6 +56,7 @@ class RemoteAccessPage(QWidget):
         super().__init__(parent)
         self.setProperty("processPage", True)
         self._background = BackgroundExecutor(self)
+        self.hardware = None  # the system service, for the one permission that is not the web's own
         self._web_state = {}
         self._firewall_repair_pending = False
         self._name_health_display = None
@@ -123,6 +125,10 @@ class RemoteAccessPage(QWidget):
         status.addWidget(self.key_row, 1)
         self.web_open_button = self._button("Open in browser", self._open_web)
         self.web_switch_button = self._button("Start web access", self._toggle_web, primary=True)
+        # Everything a phone still needs, as one press; hidden when nothing is missing.
+        self.web_prepare_button = self._button("Prepare the connection", self._prepare_connection, primary=True)
+        self.web_prepare_button.hide()
+        status.addWidget(self.web_prepare_button)
         status.addWidget(self.web_open_button)
         status.addWidget(self.web_switch_button)
         body.addWidget(status_panel)
@@ -245,6 +251,21 @@ class RemoteAccessPage(QWidget):
         actions.addWidget(self.revoke_all_button)
         device_box.addLayout(actions)
         body.addWidget(device_panel)
+
+        # -- Permissions --------------------------------------------------------------------------
+        permission_panel, permissions = self._panel(QVBoxLayout)
+        permissions.setSpacing(8)
+        permissions.addWidget(self._label("Permissions", strong=True))
+        self.quick_auth_switch = ToggleSwitch()
+        self.quick_auth_switch.setAccessibleName(tr(quick_auth.TITLE))
+        self.quick_auth_switch.toggled.connect(self._quick_auth_toggled)
+        line = QHBoxLayout()
+        line.setSpacing(10)
+        line.addWidget(self.quick_auth_switch, 0, Qt.AlignmentFlag.AlignVCenter)
+        line.addWidget(self._label(quick_auth.TITLE), 1)
+        permissions.addLayout(line)
+        permissions.addWidget(self._label(quick_auth.DETAIL))
+        body.addWidget(permission_panel)
 
         # The fingerprint is still kept for anyone who wants to compare it; it is just not shown.
         self.web_fingerprint_box = self._code("")
@@ -380,6 +401,7 @@ class RemoteAccessPage(QWidget):
         return ""
 
     def _render_web(self):
+        self._show_quick_auth()
         state = self._web_state
         health = self._name_health_display if self._name_health_display is not None else state.get("name_health") or {}
         messages = {
@@ -418,6 +440,11 @@ class RemoteAccessPage(QWidget):
         urls = state.get("urls") or []
         available = urls or ([state["local_url"]] if state.get("local_url") else [])
         self.web_state_label.setText(tr("Web access is active" if running else "Web access is stopped"))
+        steps = web_setup.pending(state) if state else []
+        preparing = self._background.is_running("prepare_connection")
+        self.web_prepare_button.setVisible(bool(steps) or preparing)
+        self.web_prepare_button.setEnabled(not preparing)
+        self.web_prepare_button.setToolTip("\n".join(tr(web_setup.LABELS[step]) for step in steps))
         notice = self._notice(state, firewall)
         self.web_notice.setText(tr(notice) if notice else "")
         self.web_notice.setVisible(bool(notice))
@@ -483,7 +510,7 @@ class RemoteAccessPage(QWidget):
             self.web_qr_image.clear()
             self.web_qr_image.setText(tr("Start web access and enable the local network to display your QR here."))
             return
-        renderer = QSvgRenderer(QByteArray(web_access.pairing_svg(address + "#pair=" + token)))
+        renderer = QSvgRenderer(QByteArray(web_access.pairing_svg(web_access.pairing_link(address, token))))
         pixmap = QPixmap(self.web_qr_image.size())
         pixmap.fill(Qt.GlobalColor.white)
         painter = QPainter(pixmap)
@@ -595,6 +622,20 @@ class RemoteAccessPage(QWidget):
         if device:
             self._run("revoke", lambda: web_access.revoke(device["id"]))
 
+    def _show_quick_auth(self):
+        self.quick_auth_switch.blockSignals(True)
+        self.quick_auth_switch.setChecked(quick_auth.enabled())
+        self.quick_auth_switch.blockSignals(False)
+
+    def _quick_auth_toggled(self, wanted):
+        if wanted:
+            dialog = ConfirmDialog(quick_auth.TITLE, quick_auth.WARNING, confirm_text="Enable", tone="red", parent=self)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return self._show_quick_auth()
+        if self.hardware is not None:
+            self._run("quick-auth", lambda: self.hardware.gestionar_acciones_sin_clave(bool(wanted)))
+        return None
+
     def _run(self, name, work):
         self._background.start(name, work, on_success=lambda _r: self.refresh(),
                                on_error=lambda message: show_toast(self, tr("Remote access"), tr(message), tone="red"))
@@ -603,6 +644,33 @@ class RemoteAccessPage(QWidget):
         self._run("revoke_all", web_access.revoke_all)
 
     # -- network repairs --------------------------------------------------------------------------
+
+    def _prepare_connection(self):
+        """Web access, local network, firewall and local name: what is missing, in order."""
+        steps = web_setup.pending(self._web_state)
+        if not steps or self._background.is_running("prepare_connection"):
+            return
+        follow = web_setup.may_follow(steps)
+        message = tr("Control Center does these steps in order and stops at the first that fails:") + "\n\n" \
+            + "\n".join(f"{number}. {tr(web_setup.LABELS[step])}" for number, step in enumerate(steps, 1))
+        if follow:
+            message += "\n\n" + tr("Firewall and local address are checked at the end and fixed only if needed.")
+        if follow or web_setup.FIREWALL in steps:
+            message += "\n\n" + tr("Configure LAN firewall") + ": " + tr("Allow this web port only from the connected private networks? Existing firewall rules are preserved. Administrator authorization is required.")
+        if follow or web_setup.NAME in steps:
+            message += "\n\n" + tr("Repair local address") + ": " + tr("Repair local name discovery and lookup? This may install Avahi and its resolver module, enable the Avahi service and update the system resolver configuration. A configuration backup is saved and failed resolver changes are reverted. Administrator authorization is required.")
+        if QMessageBox.question(self, tr("Prepare the connection"), message,
+                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return
+        self._background.start(
+            "prepare_connection", web_setup.apply,
+            on_success=lambda _result: show_toast(
+                self, tr("Remote access"), tr("The connection is ready: scan the code with your phone."), tone="green"),
+            on_error=lambda text: show_toast(self, tr("Remote access"), tr(text), tone="red"),
+            on_finished=self.refresh,
+        )
+        self._render_web()
 
     def _repair_firewall(self):
         if self._firewall_repair_pending:

@@ -47,6 +47,7 @@ class Settings:
 def web(monkeypatch, tmp_path):
     monkeypatch.setattr("frontends.tui.console.shutil.which", lambda _name: None)  # no pkttyagent in tests
     web_access.save_settings(pin=KEY, lan_password=False)
+    web_devices.revoke_all()  # each test starts with no device: the list is bounded
     service = Service()
     container = SimpleNamespace(system_service=service, settings_service=Settings(), activity_service=None, platform=None)
     class Terminal:
@@ -287,7 +288,7 @@ def test_the_password_is_only_typed_on_this_computer_unless_the_owner_allowed_it
 def test_the_action_list_is_closed_and_runs_nothing_outside_the_service_layer():
     assert set(actions.ACTIONS) == {
         "gddr6.monitor", "gddr6.prepare", "gpu.profile", "gpu.compat", "gpu.service", "gpu.high_points", "gpu.voltage", "gpu.voltage_custom", "gpu.save_boot",
-        "gpu.status", "cpu.apply", "cpu.unlock", "cpu.unlock_persist", "cpu.unlock_persist_off", "cpu.persist", "cpu.persist_off", "cu.sync", "cu.apply", "cu.save",
+        "gpu.status", "cpu.apply", "cpu.unlock", "cpu.unlock_persist", "cpu.unlock_persist_off", "cpu.persist", "cpu.persist_off", "cpu.export_decky", "cpu.review", "cu.sync", "cu.apply", "cu.save",
         "cu.action", "fan.channel", "fan.label", "fan.profile", "fan.service"}
     source = Path(actions.__file__).read_text(encoding="utf-8")
     assert not re.search(r"\b(subprocess|os\.system|eval|exec|open)\(|import (subprocess|os)\b", source)
@@ -301,8 +302,24 @@ def test_every_string_the_page_asks_for_is_in_the_catalogue():
 
 
 def test_the_theme_is_the_desktops_palette(client):
-    css = client.call("GET", "/theme.css")[1].decode()
-    assert "--c-panel:#FFFFFF" in css and "--c-blue-soft:" in css and "prefers-color-scheme:dark" in css
+    data = client.call("GET", "/api/theme")[1]
+    assert data["palettes"]["formal/light/green"]["panel"] == "#FFFFFF" and "blue_soft" in data["palettes"]["formal/dark/violet"]
+
+
+def test_a_preference_needs_the_csrf_token_and_only_listed_ones_exist(client):
+    client.login()
+    assert client.post("/api/setting", {"action": "cpu.apply", "params": {}})[0].status == 400
+    assert client.post("/api/setting", {"action": "cpu.profile", "params": {"key": "other"}})[0].status == 400
+    csrf, client.csrf = client.csrf, "wrong"
+    assert client.post("/api/setting", {"action": "cpu.profile", "params": {}})[0].status == 403
+    client.csrf = csrf
+
+
+@pytest.mark.parametrize("mask", [0, 0xFF, -1, "0x77", True, 3.5])
+def test_the_core_unlock_takes_only_six_core_masks(client, mask):
+    client.login()
+    assert client.action("cpu.unlock", {"force_mask": False, "mask": mask}, confirm=True) == 400
+    assert client.httpd.service.calls == []
 
 
 def test_host_and_address_helpers():
@@ -329,8 +346,6 @@ def test_plain_http_lan_never_accepts_passwords_even_with_the_old_option(client,
     client.login()
     monkeypatch.setattr(server, "is_loopback", lambda _address: False)
     web_access.save_settings(lan_password=True)
-    assert client.post("/api/ssh/start", {})[0].status == 403
-    assert client.post("/api/ssh/input", {"text": "secret"})[0].status == 403
     assert client.post("/api/job/input", {"text": "secret"})[0].status == 403
     client.httpd.secure = True
     assert client.call("GET", "/api/session")[1]["password"] is True
@@ -352,11 +367,17 @@ def test_another_browser_cannot_read_or_interrupt_a_job(client):
     assert other.post("/api/job/interrupt", {})[0].status == 403
 
 
-def test_ssh_endpoints_require_login_and_csrf(client):
-    for path in ("ssh/start", "ssh/input", "ssh/close"):
-        assert client.call("POST", "/api/" + path, {})[0].status == 401
+def test_no_endpoint_opens_a_terminal(client):
     client.login()
-    assert client.call("POST", "/api/ssh/start", {})[0].status == 403
+    for path in ("ssh", "ssh/start", "ssh/input", "ssh/close", "shell", "terminal"):
+        assert client.post("/api/" + path, {"text": "id"})[0].status == 404
+        assert client.call("GET", "/api/" + path)[0].status == 404
+    assert not any(name.startswith(("ssh", "shell")) for name in actions.all_actions())
+
+
+def test_input_reaches_nothing_when_no_action_asks_for_it(client):
+    client.login()
+    assert client.post("/api/job/input", {"text": "id"})[1] == {"ok": False}
 
 
 def test_failed_inherited_workflow_never_falls_back_to_another_terminal(monkeypatch):
@@ -367,7 +388,7 @@ def test_failed_inherited_workflow_never_falls_back_to_another_terminal(monkeypa
     request = SimpleNamespace(argv=("bash", "workflow.sh"), title="test", status_file="status", log_file="log")
     assert terminal(request).terminal == "bc250-web"
     assert calls == [["bash", "workflow.sh"]]
-    assert terminal.failed
+    assert terminal.status == 1
 
 
 def test_http_errors_do_not_log_the_client_address(client, caplog):
@@ -381,7 +402,7 @@ def test_display_translation_never_changes_protocol_values(client):
     client.login()
     _, data = client.call("GET", "/api/i18n?lang=es", headers={"X-BC250-Language": "es"})
     assert data["language"] == "es"
-    assert data["strings"]["Connect SSH"] == "Conectar SSH"
+    assert data["strings"]["Boot persistence"] == "Persistencia de arranque"
     _, session = client.call("GET", "/api/session", headers={"X-BC250-Language": "es"})
     assert session["authenticated"] is True
     assert session["csrf"] == client.csrf
@@ -422,10 +443,11 @@ def test_a_custom_port_does_not_overwrite_the_installed_server_pid(tmp_path, mon
 
 def test_job_panel_masks_native_sudo_password_and_rejects_control_input():
     from frontends.tui.console import Console
-    from frontends.web.ssh import SSHSession
-    session = SSHSession.__new__(SSHSession)
+    from frontends.web.console_session import ConsoleSession
+    session = ConsoleSession.__new__(ConsoleSession)
     session.job_console = Console("authorization")
     session._job_id, session._active = 1, True
+    session._started, session._log_head, session._log_epoch = "", None, 0
     session._state_lock = threading.Lock()
     session.console = SimpleNamespace(send=lambda _: True)
     session.job_console.write("Continue? ")
@@ -484,8 +506,8 @@ def test_build_identity_is_public_and_asset_urls_change_with_it(client):
     assert re.fullmatch(r"[a-f0-9]{16}", version)
     html = client.call("GET", "/")[1].decode()
     assert f'name="bc250-build" content="{version}"' in html
-    assert f'app.js?v={version}' in html and f'app.css?v={version}' in html
-    assert client.call("GET", f"/app.js?v={version}")[0].status == 200
+    assert f'webApp.js?v={version}' in html and f'styles.css?v={version}' in html
+    assert client.call("GET", f"/webApp.js?v={version}")[0].status == 200
 
 
 def test_build_updates_are_detected_without_restarting_the_server(client, tmp_path, monkeypatch):
@@ -533,8 +555,8 @@ def test_new_device_can_monitor_but_cannot_self_grant_hardware_control(client):
     assert client.call("GET", "/api/live")[0].status == 200
     assert client.call("GET", "/api/session")[1]["control"] is False
     for route, body in (("/api/action", {"action": "gpu.status"}),
-                        ("/api/action", {"action": "fan.service", "params": {"operation": "enable"}}), ("/api/ssh/start", {}),
-                        ("/api/job/input", {"text": "password"}), ("/api/ssh/input", {"text": "password"})):
+                        ("/api/action", {"action": "fan.service", "params": {"operation": "enable"}}),
+                        ("/api/job/input", {"text": "password"})):
         assert client.post(route, {**body, "control": True, "confirm": True})[0].status == 403
     assert not client.httpd.web.local_sessions
     device = web_devices.devices()[0]
@@ -763,3 +785,41 @@ def test_a_real_server_process_restarts_on_the_new_code(tmp_path):
     result = subprocess.run([sys.executable, str(program)], capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stderr
     assert marks.read_text().split() == ["run", "run"]
+
+
+def test_previous_log_is_frozen_before_backend_reuse_and_private_to_its_owner(client):
+    client.login()
+    assert client.post('/api/action', {'action': 'gpu.status'})[0].status == 200
+    backend = client.httpd.web.job_backend
+    backend.job.update(label='First job', text='tail', log_pages=1, log_epoch=3, log_overlap=0, time='12:34')
+    backend.log_page = lambda page, epoch: f'earlier job {backend.job["id"]}' if page == 0 and epoch == 3 else None
+    first = backend.job['id']
+    assert client.call('GET', f'/api/job?id={first}&page=0&epoch=3')[1] == {'text': f'earlier job {first}'}
+    assert client.post('/api/action', {'action': 'gpu.status'})[0].status == 200
+    assert backend.job['id'] != first
+    response, job = client.call('GET', f'/api/job?id={first}')
+    assert response.status == 200 and job['label'] == 'First job' and job['time'] == '12:34'
+    path = f'/api/job?id={first}&page=0&epoch=3'
+    assert client.call('GET', path)[1] == {'text': f'earlier job {first}'}
+    other = Client(client.httpd)
+    assert other.call('GET', path)[0].status == 401
+    other.login()
+    assert other.call('GET', path)[0].status == 404
+    for suffix in ('&page=0&epoch=2', '&page=1&epoch=3', '&page=-2', '&page=invalid', '&epoch=bad'):
+        assert client.call('GET', f'/api/job?id={first}' + suffix)[0].status in (400, 404)
+    for _ in range(7):
+        assert client.post('/api/action', {'action': 'gpu.status'})[0].status == 200
+    assert len(client.httpd.web.job_logs) == 5
+    assert client.call('GET', path)[0].status == 404
+
+
+@pytest.mark.parametrize('enabled', [False, True])
+def test_passwordless_controls_choose_progress_without_changing_action_authorization(client, monkeypatch, enabled):
+    monkeypatch.setattr(server.quick_auth, 'enabled', lambda: enabled)
+    client.login()
+    response, data = client.post('/api/action', {'action': 'gpu.status'})
+    assert response.status == 200 and data['show_console'] is (not enabled)
+    assert client.call('GET', '/api/job')[1]['id'] == data['job']
+    # Preparation and firmware/memory actions are never classified as quiet controls.
+    assert {'gddr6.monitor', 'cpu.unlock', 'cu.prepare', 'fans.tools', 'settings.quick_auth'}.isdisjoint(server.QUIET_ACTIONS)
+    assert client.post('/api/action', {'action': 'gpu.profile', 'params': {'min': 1000, 'max': 1850}})[0].status == 403

@@ -219,47 +219,21 @@ def _steamos_fsr4_ready_state(option: str):
 
 
 def test_the_superseded_steamos_fsr4_step_stays_off_the_graphics_card():
-    """1.20.3 moved per-game FSR4 to the OptiScaler client (FSR INT8)."""
+    """The combined fix and Proton actions have their own Toolkit rows now."""
     sidebar = _sidebar()
     sidebar.set_state(_steamos_fsr4_ready_state('"$HOME/x/bc250-fsr4-run" %command%'))
-    assert not sidebar.gfx_card.isHidden()
+    assert sidebar.gfx_card.isHidden()
     assert sidebar.steamos_fsr4_launch_row.isHidden()
     assert not sidebar.gfx_tertiary_button.isEnabled()
 
 
-def test_steamos_ready_fsr4_is_offered_on_the_graphics_card(monkeypatch):
-    # The backend is kept for a later return; with the flag on, the card
-    # must still offer it exactly as before.
+def test_steamos_legacy_graphics_card_stays_hidden_even_with_fsr4_flag(monkeypatch):
     for module in (dashboard_widgets, preparation_pages, preparation_render):
         if hasattr(module, "GFX1013_FSR4_UI_ENABLED"):
             monkeypatch.setattr(module, "GFX1013_FSR4_UI_ENABLED", True)
     sidebar = _sidebar()
-    option = (
-        '"$HOME/.local/share/bc250-mesh-shader/fsr4/bc250-fsr4-run" %command%'
-    )
-    state = _state("steamos", {})
-    state.preparation_tools["gfx1013_compute"] = {
-        "reason_key": "steamos-dedicated-backend",
-        "steamos_kernel_ready": True,
-        "steamos_external_radv_state": "ready",
-        "steamos_external_radv_current": True,
-        "steamos_external_fsr4_state": "ready",
-        "steamos_external_fsr4_current": True,
-        "steamos_external_fsr4_launch_option": option,
-    }
-
-    sidebar.set_state(state)
-
-    assert not sidebar.gfx_card.isHidden()
-    # FSR4 is installed and current here, so its launch option is shown
-    # instead of being hidden behind a developer flag.
-    assert not sidebar.steamos_fsr4_launch_row.isHidden()
-    assert not sidebar.gfx_tertiary_button.isHidden()
-    assert sidebar.steamos_fsr4_copy_button.width() == 30
-    assert sidebar.steamos_fsr4_copy_button.height() == 30
-    sidebar.steamos_fsr4_copy_button.click()
-    assert QApplication.clipboard().text() == option
-    assert "$HOME" in QApplication.clipboard().text()
+    sidebar.set_state(_steamos_fsr4_ready_state('"$HOME/x/bc250-fsr4-run" %command%'))
+    assert sidebar.gfx_card.isHidden()
 
 
 def test_steamos_fsr4_copy_stays_hidden_until_the_profile_is_current():
@@ -330,7 +304,7 @@ def test_bazzite_async_compute_card_exposes_reviewed_release_action():
     }
     sidebar.set_state(state)
 
-    assert sidebar.gfx_card.scope.text() == "Bazzite 44 · Reviewed v0.2.4 release"
+    assert sidebar.gfx_card.scope.text() == "Bazzite 44/45 · Reviewed v0.3.1 release"
     assert sidebar.gfx_card.status.text() == "Bazzite release available"
     assert sidebar.gfx_primary_button.isEnabled()
     assert sidebar.gfx_primary_button.request_payload["action"] == "gfx1013_bazzite_install"

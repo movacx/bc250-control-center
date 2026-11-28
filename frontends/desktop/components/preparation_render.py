@@ -13,6 +13,13 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtWidgets import QPushButton as IconButton
 
+from bc250cc.application.preparation import distribution_rows
+from bc250cc.application.preparation.steamos_providers import steamos_ownership
+from bc250cc.application.preparation.toolkit_rows import (
+    COMBINED_GLIBC_REASON,
+    COMBINED_NATIVE_ROUTE,
+    RECOVERY_REMOVE,
+)
 from bc250cc.application.system.cachyos_kernel import DEPENDENCY_NOTE
 
 from ..core.feature_visibility import (
@@ -43,6 +50,17 @@ def _directmesh_version(tag: object) -> tuple[int, ...]:
 
 #: Hexxeh's kernel drivers (bc250-vrm, bc250-memory) listed on Compatibility.
 SENSOR_DRIVERS = frozenset({"vram_sensor", "vrm_sensor", "apu_telemetry"})
+
+_STEAMOS_COMPONENT_NAMES = {
+    "amdgpu": "AMDGPU", "radv": "Mesa / RADV", "acpi": "ACPI power management",
+    "audio": "Audio and TV", "ac3": "Dolby Digital · AC-3", "dual-audio": "Dual audio output",
+    "video": "Hardware video · VA-API", "recovery": "Boot recovery · GRUB", "proton": "Proton · FSR4",
+    "alternative-proton": "BC-250 GE-Proton", "xbox-adapter": "Xbox wireless adapter",
+    "aic8800": "AIC8800 · Wi-Fi / Bluetooth", "dualsense": "DualSense",
+    "cec": "HDMI-CEC", "cec-retrain": "HDMI-CEC", "be200": "Intel BE200",
+    "cpu": "CPU / SMU", "gpu": "GPU Governor", "cu": "Compute units", "cores": "Unlock cores",
+    "fans": "Fans", "openlinkhub": "OpenLinkHub",
+}
 
 
 #: Games taken off the Upscaling table with their trash button, by key.
@@ -185,6 +203,9 @@ class PreparationRenderMixin:
             info = _mapping(accessories.get(key))
             state = str(info.get("state") or "")
             buttons = self.accessory_buttons[key]
+            if key == "real_sleep":
+                self._render_real_sleep(info)
+                continue
             if state not in self._ACCESSORY_STATES:
                 card.set_status("Checking", "gray")
                 for name in ("install", "configure", "remove"):
@@ -258,6 +279,48 @@ class PreparationRenderMixin:
             )
             self._accessory_notes[key].setText(tr(note))
             self._accessory_notes[key].setVisible(bool(note))
+
+    def _render_real_sleep(self, info: Mapping) -> None:
+        """Its row exists only where its author supports it."""
+        card, buttons = self.real_sleep_card, self.accessory_buttons["real_sleep"]
+        state = str(info.get("state") or "")
+        card.setVisible(state in {"not-installed", "installed", "broken"})
+        if state not in {"not-installed", "installed", "broken"}:
+            return
+        status, tone = {
+            "installed": ("Installed", "blue"), "broken": ("Incomplete", "orange"),
+        }.get(state, ("Not installed", "gray"))
+        card.set_status(status, tone)
+        reason = str(info.get("reason") or "") if state == "not-installed" else ""
+        hibernate = info.get("mode") == "hibernate"
+        note = reason or (
+            "Hibernation needs a swap file or partition on the disk; there is only compressed memory now."
+            if info.get("needs_swap") and (hibernate or not info.get("s3_supported")) else
+            "Only S3 (memory) here: this system's initramfs does not bring a hibernated session back."
+            if info.get("hibernate_ready") is False else ""
+        )
+        card.update_action(
+            buttons["install"], text="Install", payload={"accessory": "real_sleep", "op": "install"},
+            visible=state != "installed" and info.get("installable", True), enabled=not reason, tooltip=reason,
+        )
+        card.update_action(
+            buttons["configure"], text="Use S3 (memory)" if hibernate else "Use hibernation",
+            payload={"accessory": "real_sleep", "op": "mode-s3" if hibernate else "mode-hibernate"},
+            visible=state == "installed" and (
+                bool(info.get("s3_supported")) if hibernate else info.get("hibernate_ready") is not False),
+        )
+        card.update_action(
+            buttons["remove"], text="Remove", payload={"accessory": "real_sleep", "op": "remove"},
+            visible=state in {"installed", "broken"},
+        )
+        wake = info.get("power_off") == "wake"
+        card.update_action(
+            buttons["poweroff"], text="Normal power off" if wake else "Turn on with a gamepad",
+            payload={"accessory": "real_sleep", "op": "poweroff-default" if wake else "poweroff-wake"},
+            visible=state == "installed",
+        )
+        self._accessory_notes["real_sleep"].setText(tr(note) if note else "")
+        self._accessory_notes["real_sleep"].setVisible(bool(note))
 
     def _reflow(self, width: int) -> None:
         tab_columns = (
@@ -1076,11 +1139,10 @@ class PreparationRenderMixin:
 
     #: Where the provider's own row replaces ours on SteamOS. Ours stays visible for
     #: anyone who already has it installed, so it can still be updated or removed.
-    _SUPERSEDED_WHEN = frozenset({"", "not-installed", "unsupported", "managed-elsewhere", "hardware-vcn", "unknown"})
+    _SUPERSEDED_WHEN = distribution_rows.SUPERSEDED_WHEN
 
     #: ACPI states that mean this application put something there.
-    _NATIVE_ACPI_PRESENT = frozenset({"active", "pending-reboot", "not-active", "incomplete",
-                                      "outdated", "needs-repair", "needs-check"})
+    _NATIVE_ACPI_PRESENT = distribution_rows.NATIVE_ACPI_PRESENT
 
     def _hide_superseded_native_rows(self) -> None:
         """SteamOS offers the Real Toolkit's VA-API, AC-3, HDMI-CEC and Proton rows.
@@ -1110,6 +1172,7 @@ class PreparationRenderMixin:
         # Same here: its buttons were the toolkit's combined fix, verify and Proton,
         # each already a row ("Kernel and Mesa · GFX1013", "Toolkit management", "Proton · FSR4").
         self.gfx_card.setVisible(False)
+        self.gfx_tertiary_button.setEnabled(False)
         # No SteamOS route exists behind these two buttons (the backend answers
         # "No reviewed ... workflow for steamos"): SteamOS ships the firmware and
         # BlueZ, and packages added to its read-only root vanish with the next update.
@@ -1126,6 +1189,30 @@ class PreparationRenderMixin:
             card = getattr(self, name, None)
             if card is not None:
                 card.set_scope(NATIVE_SCOPE)
+
+    def _render_steamos_provider_details(self, toolkit, alternative) -> None:
+        cards = self.real_toolkit_rows.cards
+        ownership = steamos_ownership(toolkit, alternative)
+        management = cards["verify"]
+        summary = [
+            tr_format("Files from {provider} were found for {components}.", provider=tr(name),
+                      components=", ".join(tr(_STEAMOS_COMPONENT_NAMES[key]) for key in ownership[provider]))
+            for provider, name in (("real-toolkit", "Real Toolkit"), ("keyboardspecialist", "keyboardspecialist"),
+                                   ("native", "BC250 Control Center")) if ownership[provider]
+        ]
+        if summary:
+            summary.append(tr("To switch providers, remove the component with its current provider, restart, then install it with the other provider."))
+        if missing := toolkit.get("lost_after_update"):
+            components = ", ".join(tr(_STEAMOS_COMPONENT_NAMES[item["component"]]) for item in missing)
+            summary.append(tr_format("Missing since the SteamOS update ({components}).", components=components))
+        if summary:
+            management.detail.setText(" ".join((management.detail.text(), *summary)))
+        if toolkit.get("unsafe_recovery"):
+            recovery = cards["recovery-remove"]
+            recovery.set_status("Unsafe recovery entry", "red")
+            recovery.detail.setText(tr(RECOVERY_REMOVE))
+        if toolkit.get("combined_build_blocked") and not toolkit.get("foreign_graphics"):
+            cards["combined-install"].detail.setText(" ".join((tr(COMBINED_GLIBC_REASON), tr(COMBINED_NATIVE_ROUTE))))
 
     def _apply_compatibility_filter(self) -> None:
         self._restore_compatibility_preview_actions()
@@ -1272,7 +1359,12 @@ class PreparationRenderMixin:
         # reapply an older disabled snapshot over freshly detected components.
         self._restore_compatibility_preview_actions()
         self._last_preparation_state = state
-        tools = _mapping(getattr(state, "preparation_tools", {}))
+        tools = dict(_mapping(getattr(state, "preparation_tools", {})))
+        # A failed or partial inventory cannot erase the already known platform.
+        if not any(tools.get(key) for key in ("os_family", "os_id", "os_label")):
+            for key in ("os_family", "os_id", "os_label", "os_variant", "os_immutable"):
+                if key in self._tools:
+                    tools[key] = self._tools[key]
         self._tools = tools
         setup = _mapping(tools.get("system_setup"))
         acpi = _mapping(setup.get("acpi"))
@@ -1570,7 +1662,7 @@ class PreparationRenderMixin:
                 if masta_supported
                 else "Arch family · Manual only"
             ),
-            "bazzite-release-managed": "Bazzite 44 · Reviewed v0.2.4 release",
+            "bazzite-release-managed": "Bazzite 44/45 · Reviewed v0.3.1 release",
             "bazzite-release-kernel-unsupported": "Bazzite 44 · Compatible kernel required",
             "bazzite-release-version-unsupported": "Bazzite · Version not supported",
         }.get(reason_key, "Ubuntu / Debian / other · Manual only")
@@ -1605,14 +1697,17 @@ class PreparationRenderMixin:
         self.real_toolkit_rows.set_provider_state(real_toolkit)
         # Someone who installed with an earlier version has keyboardspecialist's kernel
         # fix and Mesa/RADV: show that on its own rows so it stays manageable.
-        self.steamos_alternative_rows.set_provider_state({
+        alternative = {
             **_mapping(gfx_state.get("steamos_alternative_graphics")),
             "kernel": {
                 "installed": bool(gfx_state.get("steamos_kernel_installed")),
                 "ready": bool(gfx_state.get("steamos_kernel_ready")),
                 "reboot_pending": bool(gfx_state.get("steamos_kernel_reboot_pending")),
             },
-        })
+        }
+        self.steamos_alternative_rows.set_provider_state(alternative)
+        if real_toolkit:
+            self._render_steamos_provider_details(real_toolkit, alternative)
         if reason_key == "steamos-dedicated-backend":
             proton = _mapping(real_toolkit.get("proton"))
             graphics_label, graphics_tone = gfx.status, gfx.tone

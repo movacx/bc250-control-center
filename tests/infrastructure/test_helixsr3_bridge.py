@@ -415,3 +415,37 @@ def test_a_failed_bridge_scan_keeps_the_helixsr2_install(release, monkeypatch):
     with pytest.raises(h.ActionNeeded, match="current HelixSR was kept"):
         h.install_helixsr_bridge('1', 'fsr')  # the fake lists no game
     assert removed == []
+
+
+@pytest.mark.parametrize("ready", [False, True])
+def test_updating_a_manual_optiscaler_game_keeps_its_route(release, monkeypatch, ready):
+    directory, game = release
+    source = directory / "HelixSR"
+    source.mkdir()
+    (source / h.HELIXSR_DLL).write_bytes(b"new helixsr")
+    for name in h.HELIXSR_NETWORK_FILES:
+        (source / name).write_bytes(b"network")
+    monkeypatch.setattr(h, "helixsr_dll_folder", lambda: source)
+    target = game / h.OPTISCALER_FOLDER
+    target.mkdir()
+    for name in (h.LOADER_DLL, h.UPSCALER_DLL):
+        (target / name).write_bytes(b"old helixsr")
+    ini = game / "OptiScaler.ini"
+    ini.write_text("Keep my settings")
+    record = {"root": str(game), "name": "Manual game", "version": "3.2.0"}
+    monkeypatch.setattr(h, '_optiscaler_records', lambda: {"Manual_123": record})
+    monkeypatch.setattr(h, '_records', lambda: {})
+    monkeypatch.setattr(h, '_optiscaler_state', lambda row: "installed")
+    monkeypatch.setattr(h, 'helixsr_state', lambda: {"ready": {"hlx": ready}, "network_ready": False})
+    monkeypatch.setattr(h, 'helixsr_release', lambda: {"version": "3.3.0", "tag": "v3.3.0"})
+    monkeypatch.setattr(h, '_game', lambda appid: pytest.fail("OptiScaler ids must not reach Steam lookup"))
+    monkeypatch.setattr(h, 'install_helixsr_bridge', lambda *args: pytest.fail("Do not replace OptiScaler"))
+    if ready:
+        assert h.update_helixsr_game("Manual_123")["version"] == "3.3.0"
+        for name in (h.LOADER_DLL, h.UPSCALER_DLL):
+            assert (target / name).read_bytes() == b"new helixsr"
+    else:
+        with pytest.raises(RuntimeError, match="build its network"):
+            h.update_helixsr_game("Manual_123")
+        assert (target / h.LOADER_DLL).read_bytes() == b"old helixsr"
+    assert ini.read_text() == "Keep my settings"

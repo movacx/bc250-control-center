@@ -32,7 +32,7 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
     if policy not in {"current", "preserve", *ZSWAP_POLICIES, *ZRAM_SWAP_POLICIES}:
         raise ValueError("Unsupported Bazzite memory policy.")
     if type(ttm_gib) is not int or ttm_gib not in {TTM_DEFAULT, 0, *TTM_GIB_PRESETS}:
-        raise ValueError("TTM must be unchanged, default, or one of 8, 10, or 12 GiB.")
+        raise ValueError("Choose a supported GPU memory limit.")
     lines = [
         "set -Eeuo pipefail",
         "test \"$(id -u)\" -ne 0 || { echo 'ERROR: run this workflow as the Desktop Mode user, not root'; exit 60; }",

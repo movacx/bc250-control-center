@@ -38,6 +38,36 @@ set -Eeuo pipefail
 # a module built correctly as "does not match kernel".
 export PATH="${PATH:-/usr/bin:/bin}:/usr/sbin:/sbin"
 
+# Linux 6.18 has no GFX12 arm in this predicate. Preserve its own GFX11
+# behaviour and add the same BC250 guard as the reviewed V33 patch.
+apply_compute_gfxoff_618() {
+    local compat_patch
+    compat_patch="$(cat <<'GFXOFF618'
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+@@ -1,9 +1,14 @@
+ void amdgpu_amdkfd_set_compute_idle(struct amdgpu_device *adev, bool idle)
+ {
+ 	enum amd_powergating_state state = idle ? AMD_PG_STATE_GATE : AMD_PG_STATE_UNGATE;
+-	if (IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 11 &&
+-	    ((adev->mes.kiq_version & AMDGPU_MES_VERSION_MASK) <= 64)) {
++	bool bc250 = adev->pdev->device == 0x13FE;
++	if ((IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 11 &&
++	    ((adev->mes.kiq_version & AMDGPU_MES_VERSION_MASK) <= 64)) || bc250) {
+ 		pr_debug("GFXOFF is %s\n", idle ? "enabled" : "disabled");
++		if (bc250)
++			dev_dbg(adev->dev,
++				"GFX1013 COMPUTE_GFXOFF_GUARD idle=%d action=%s\n",
++				idle, idle ? "enable" : "disable");
+ 		amdgpu_gfx_off_ctrl(adev, idle);
+ 	} else if ((IP_VERSION_MAJ(amdgpu_ip_version(adev, GC_HWIP, 0)) == 9) &&
+ 		(adev->flags & AMD_IS_APU)) {
+GFXOFF618
+)"
+    printf '%s\n' "$compat_patch" | patch -p1 -s --dry-run -d "$1" || return 1
+    printf '%s\n' "$compat_patch" | patch -p1 -s -d "$1"
+}
+
 # Distribution kernels may backport the DRM iterator that owns its index.
 # Detect the header API rather than guessing from uname's major/minor version.
 adapt_drm_exec() {
@@ -329,9 +359,15 @@ build() {
     tar -C "$work" -xf "$tarball" --wildcards "linux-$base/drivers/gpu/drm/amd"
     local patch_file
     for patch_file in "$source"/patches/kernel/v33/*.patch; do
-        patch -p1 -s --dry-run -d "$tree" < "$patch_file" \
-            || die "$(basename "$patch_file") does not apply to linux-$base; this kernel is not supported yet."
-        patch -p1 -s -d "$tree" < "$patch_file"
+        if patch -p1 -s --dry-run -d "$tree" < "$patch_file"; then
+            patch -p1 -s -d "$tree" < "$patch_file"
+        elif [[ $base == 6.18.* && $(basename "$patch_file") == 0002-gfx1013-compute-gfxoff-guard.patch ]] &&
+            [[ $(sha256sum "$patch_file" | cut -d' ' -f1) == f44fa410667531a346abc4f45f2886c268b06136b351a10d1cf4581090878bc1 ]]; then
+            apply_compute_gfxoff_618 "$tree" \
+                || die "$(basename "$patch_file") does not apply to linux-$base; this kernel is not supported yet."
+        else
+            die "$(basename "$patch_file") does not apply to linux-$base; this kernel is not supported yet."
+        fi
         printf '   applied %s\n' "$(basename "$patch_file")"
     done
     adapt_drm_exec "$headers" "$tree/drivers/gpu/drm/amd"

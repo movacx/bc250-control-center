@@ -161,7 +161,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="cpu_smu_oc",
         upstream="https://github.com/bc250-collective/bc250_smu_oc",
         license="MIT",
-        reviewed_revision="327014d6515d7108b1144adfa7203b4cc2eefd0b",
+        reviewed_revision="17294cb495cf80bbd27254c711af4742c979d951",
         privilege_class="live-hardware",
         hardware_writes=True,
         automated=True,
@@ -173,7 +173,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="core_unlock",
         upstream="https://github.com/rw-r-r-0644/bc250-core-unlock",
         license="MIT",
-        reviewed_revision="fb7e5bceab0e38369006cd1a0e53b768517f6030",
+        reviewed_revision="569785a36bd19008f8d83eb91c0b3ee80596c430",
         privilege_class="live-hardware-reboot",
         hardware_writes=True,
         automated=True,
@@ -238,7 +238,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="steamos_amdgpu",
         upstream="https://github.com/keyboardspecialist/bc250-steamos",
         license="mixed-per-subproject",
-        # v0.40.0 (master, 2026-11-17), used unmodified. Its kernel module is
+        # v0.40.1 (master, 2026-11-19), used unmodified. Its kernel module is
         # the one v0.30.0 built (same patches, GFX1013 d3e6dc06 and the
         # smu-8core-metrics-r1 markers); v0.38 builds it with dependencies
         # from the installed SteamOS channel (fetch-build-deps.sh), so the
@@ -246,7 +246,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         # 26.3.0 with DirectMesh 1.4 and FSR4 (profile
         # directmesh-1.4-mesa-26.3-fsr4-v7), which needs
         # bc250-mesa-patches/libdrm-2.4.134-wrap.patch in the protected copy.
-        reviewed_revision="6aee5530a07f2c1a4fd2f23c00a87986030c5b35",
+        reviewed_revision="0d567d3264faae02006b7324caf4b76fbc2b15c6",
         privilege_class="boot-kernel-initramfs",
         hardware_writes=False,
         automated=True,
@@ -257,9 +257,9 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="steamos_proton",
         upstream="https://github.com/keyboardspecialist/bc250-steamos",
         license="mixed-per-subproject",
-        # Last revision a person reviewed (v0.40.0; bc250-proton.sh is
+        # Last revision a person reviewed (v0.40.1; bc250-proton.sh is
         # unchanged since 5fe7ae9). The checkout follows master.
-        reviewed_revision="6aee5530a07f2c1a4fd2f23c00a87986030c5b35",
+        reviewed_revision="0d567d3264faae02006b7324caf4b76fbc2b15c6",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,
@@ -277,7 +277,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         # Upstream publishes no LICENSE file, so redistribution stays gated and
         # the integration remains runtime-fetch only.
         license="not-declared-upstream",
-        reviewed_revision="6173651fa3a5a557cba2c2ff802e2d6f49881bc1",
+        reviewed_revision="fd4e9dc760241f61e5fe5c77b1cd5ef862b82134",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,
@@ -291,12 +291,12 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="fsr4_opticlient",
         upstream="https://github.com/daniel-h-0/bc250-fsr4-fork",
         license="GPL-3.0-or-later (OptiScaler Client) · MIT (BC250 additions)",
-        reviewed_revision="528f13b17e48bfba5b153f17ec4ebdfb3afa5bcb",
+        reviewed_revision="23d3ae4b442c83d57b8a1652f01a68966d3f8802",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,
         rollback="Restore / recover selected in the client puts each game back; removing the client keeps ~/.config/OptiscalerClient-BC250.",
-        validation_level="code-reviewed-field-tested-single-host",
+        validation_level="code-reviewed-upstream-tested-bc250",
     ),
     # HelixSR: DLSS Model E behind an FSR 3.1 DLL. The DLL is freeware that
     # may only be passed on unmodified from the official release, so the
@@ -332,7 +332,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="nct6687",
         upstream="https://github.com/Fred78290/nct6687d",
         license="GPL-2.0",
-        reviewed_revision="163ffdcc3928a2bb04acdf9607e45f98eeb46b8a",
+        reviewed_revision="3e4861052c5d7931e66b6cb6a6484e733ff8a419",
         privilege_class="kernel-module-live-hardware",
         hardware_writes=True,
         automated=True,
@@ -386,7 +386,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="apu_telemetry",
         upstream="https://github.com/onlinermm/BC250-Telemetry",
         license="MIT",
-        reviewed_revision="71ad42184012367ab43eac177942a8d8d9ef73c4",
+        reviewed_revision="36580709e4102c775e985d0b01e57b8efc1b40ed",  # v0.4.4-beta
         privilege_class="root-service",
         # The daemon writes one register: the standard PMBus PAGE selector that
         # picks the CPU or GPU rail before each read. It changes no regulator
@@ -404,7 +404,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="bc250_vrm_dkms",
         upstream="https://github.com/Hexxeh/bc250-vrm-dkms",
         license="GPL-2.0",
-        reviewed_revision="fb842fa765bf3f67f559c7e63129f2326a72c6f7",
+        reviewed_revision="67aea0d9416eec93ec058af3ff519e81af283950",
         privilege_class="kernel-module-reference",
         hardware_writes=False,
         automated=False,

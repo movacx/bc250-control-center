@@ -2,7 +2,7 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../common/common.sh"
 SOURCE_DIR="${BC250_NCT6687_SOURCE_DIR:-$BC250_TOOLS_DIR/nct6687d}"
-: "${BC250_NCT6687_REVIEWED_COMMIT:=163ffdcc3928a2bb04acdf9607e45f98eeb46b8a}"
+: "${BC250_NCT6687_REVIEWED_COMMIT:=3e4861052c5d7931e66b6cb6a6484e733ff8a419}"
 KERNEL_RELEASE="$(bc250_running_kernel_release)"
 STATE_DIR="/var/lib/bc250-control-center"
 MODULE_DIR="$STATE_DIR/kernel-modules/$KERNEL_RELEASE"
@@ -62,12 +62,18 @@ fi
 BUILD_DIR="$BC250_KERNEL_BUILD_DIR"
 
 bc250_stage_reviewed_git_tree https://github.com/Fred78290/nct6687d "$SOURCE_DIR" "$BC250_NCT6687_REVIEWED_COMMIT" NCT_SOURCE_STAGE
-[[ -f "$NCT_SOURCE_STAGE/Makefile" ]] || { error "Reviewed nct6687 source is incomplete"; exit 22; }
-(
-  cd "$NCT_SOURCE_STAGE"
-  run make kver="$KERNEL_RELEASE" build
-)
-MODULE_PATH="$(find "$NCT_SOURCE_STAGE/$KERNEL_RELEASE" -maxdepth 1 -type f -name nct6687.ko -print -quit)"
+[[ -f "$NCT_SOURCE_STAGE/nct6687.c" ]] || { error "Reviewed nct6687 source is incomplete"; exit 22; }
+# A one-line Makefile beside a copy of the source, built against the verified
+# tree: upstream's own Makefile changed its targets and variables in 3e48610.
+BUILD_WORK="$NCT_SOURCE_STAGE/bc250-build-$KERNEL_RELEASE"
+rm -rf -- "$BUILD_WORK"
+mkdir -p "$BUILD_WORK"
+cp "$NCT_SOURCE_STAGE/nct6687.c" "$BUILD_WORK/"
+printf 'obj-m += nct6687.o\n' > "$BUILD_WORK/Makefile"
+build_flags=()
+grep -qs 'CONFIG_CC_IS_CLANG=y' "$BUILD_DIR/.config" && build_flags=(LLVM=1)
+run make -C "$BUILD_DIR" M="$BUILD_WORK" "${build_flags[@]}" modules
+MODULE_PATH="$(find "$BUILD_WORK" -maxdepth 1 -type f -name nct6687.ko -print -quit)"
 [[ -n "$MODULE_PATH" ]] || { error "nct6687.ko was not produced for $KERNEL_RELEASE"; exit 22; }
 bc250_verify_module_vermagic "$MODULE_PATH" "$KERNEL_RELEASE"
 

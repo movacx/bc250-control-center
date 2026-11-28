@@ -3,7 +3,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../common/common.sh"
 source "$SCRIPT_DIR/../common/steamos-root.sh"
 : "${BC250_NCT6687_SOURCE_DIR:=$BC250_TOOLS_DIR/nct6687d}"
-: "${BC250_NCT6687_REVIEWED_COMMIT:=163ffdcc3928a2bb04acdf9607e45f98eeb46b8a}"
+: "${BC250_NCT6687_REVIEWED_COMMIT:=3e4861052c5d7931e66b6cb6a6484e733ff8a419}"
 
 load_error=""
 NCT_SOURCE_STAGE=""
@@ -129,8 +129,8 @@ if make -C "$BUILD_DIR" M="$BUILD_WORK" "${build_flags[@]}" modules; then
 else
   warn "Direct verified-tree build failed; trying the upstream Makefile for the same exact kernel release only"
   (cd "$NCT_SOURCE_STAGE" && make clean) || true
-  if (cd "$NCT_SOURCE_STAGE" && make kver="$KERNEL_RELEASE" build); then
-    MODULE_PATH="$NCT_SOURCE_STAGE/$KERNEL_RELEASE/nct6687.ko"
+  if (cd "$NCT_SOURCE_STAGE" && make KVER="$KERNEL_RELEASE" KDIR="$BUILD_DIR" "${build_flags[@]}" modules); then
+    MODULE_PATH="$NCT_SOURCE_STAGE/nct6687.ko"
   else
     error "nct6687 build failed. Compiler and exact-header diagnostics are shown above."
     exit 22

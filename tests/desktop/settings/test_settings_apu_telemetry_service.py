@@ -150,3 +150,12 @@ def test_kernel_driver_states_in_words():
     assert describe("vrm_sensor", {"state": "active", "reading": 47.2})[1:] == ("remove", True)
     assert describe("vram_sensor", {"state": "unsupported", "device": True, "bios_supported": False})[0] == "Needs BIOS P3.00"
     assert describe("vrm_sensor", {"state": "unsupported", "device": True})[0] == "Arch-based systems only"
+
+
+def test_sensor_guide_can_install_before_the_legacy_service_row_exists(qtbot, tmp_path, monkeypatch):
+    page, controller = _page(qtbot, tmp_path, monkeypatch, {'state': 'not-installed', 'supported': True})
+    _accept(monkeypatch)
+    page._ensure_section("telemetry_guide")
+    del page.apu_telemetry_button
+    page.sensor_guide.install_service_requested.emit()
+    qtbot.waitUntil(lambda: controller.calls == ['install'], timeout=3000)

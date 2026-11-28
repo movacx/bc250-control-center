@@ -52,7 +52,7 @@ def test_keyboard_journey_reaches_remote_and_every_resource_on_a_real_pty(tmp_pa
             os.write(fd, bytes([shortcut]))
             time.sleep(.03)
         os.write(fd, b'.')
-        output += read_until(fd, b'Information protected')
+        output += read_until(fd, b'Access key')
         os.write(fd, b'6')
         time.sleep(.1)
         # F3 task picker selects the final tab even when it does not fit the strip.
@@ -106,16 +106,15 @@ def test_mouse_sgr_opens_remote_and_pinned_settings_on_an_actual_terminal(tmp_pa
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))
     try:
         read_until(fd, b'Dashboard')
-        # At 30 rows, the full grouped sidebar places Remote access at y=14.
-        os.write(fd, b'\x1b[<0;4;15M\x1b[<0;4;15m')
-        read_until(fd, b'Information protected')
-        # Settings is anchored at height-2 regardless of scroll/selection.
+        # At 30 rows, the grouped sidebar places Remote access on row 18 and Settings on row 25.
+        os.write(fd, b'\x1b[<0;4;18M\x1b[<0;4;18m')
+        read_until(fd, b'Access key')
         # Let the preceding click release finish before the next physical click;
         # ncurses coalesces simultaneous mouse reports in its input queue.
         time.sleep(.15)
-        os.write(fd, b'\x1b[<0;4;29M')
+        os.write(fd, b'\x1b[<0;4;25M')
         time.sleep(.05)
-        os.write(fd, b'\x1b[<0;4;29m')
+        os.write(fd, b'\x1b[<0;4;25m')
         read_until(fd, b'General')
         os.write(fd, b'q')
         deadline = time.monotonic() + 10

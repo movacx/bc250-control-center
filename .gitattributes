@@ -1,1 +1,4 @@
 BUILD_REVISION export-subst
+
+# Unified patch context in the embedded kernel backport starts with space + tab.
+scripts/system/bc250-gfx1013-source.sh whitespace=-space-before-tab

@@ -8,11 +8,13 @@ import tempfile
 import time
 from pathlib import Path
 
+from bc250cc.infrastructure.bazzite_deployment import probe_bazzite_reboot_pending
 from bc250cc.infrastructure.cu_dashboard import clean_dashboard, parse_dashboard
 from bc250cc.infrastructure.cu_kernel_unlock import kernel_cu_unlock_active
 from bc250cc.infrastructure.cu_operations import (
     plan_cu_mask_operations,
 )
+from bc250cc.infrastructure.hardware_tools import hardware_tools
 from bc250cc.infrastructure.polkit_session import pkexec_argv
 from bc250cc.platform.init.services import (
     detect_init_manager,
@@ -21,6 +23,10 @@ from bc250cc.platform.init.services import (
 from bc250cc.shared import contract
 from bc250cc.shared.errors import ActionNeeded
 from bc250cc.shared.failure_text import describe_failure
+from bc250cc.shared.operation_contract import (
+    POLKIT_DISMISSED_PATTERN,
+    OperationCancelled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +73,7 @@ class CURepository:
         return script
 
     def obtener_mapa_cu(self):
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         script = tools.get('cu_map_script') or ''
         if not script:
             raise RuntimeError('cu_map.sh was not found. This legacy fallback is not required by the live 40CU manager.')
@@ -88,7 +94,7 @@ class CURepository:
 
 
     def obtener_dashboard_cu(self):
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         self._cu_manager_script_or_raise(tools)
         if not tools.get('cu_privileged_backend_ready'):
             raise RuntimeError(str(tools.get('cu_privileged_backend_reason') or self._cu_backend_untrusted_message()))
@@ -97,16 +103,7 @@ class CURepository:
 
     @staticmethod
     def _autorizacion_cancelada(texto):
-        normalizado = str(texto or '').strip().lower()
-        return any(fragmento in normalizado for fragmento in (
-            'request dismissed',
-            'authentication cancelled',
-            'authentication canceled',
-            'cancelled by user',
-            'canceled by user',
-            'not authorized',
-            'org.freedesktop.policykit1.error.cancelled',
-        ))
+        return bool(re.search(POLKIT_DISMISSED_PATTERN, str(texto or ''), re.IGNORECASE))
 
 
     def _dashboard_cu_cache_path(self):
@@ -381,7 +378,7 @@ class CURepository:
             fecha = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(ruta.stat().st_mtime))
             return (
                 f'Last saved authorized reading: {fecha}\n'
-                'To update it, use "Refresh dashboard" and authorize the Polkit window if it appears.\n\n'
+                'To update it, use "Refresh dashboard" and authorize it when you are asked.\n\n'
                 f'{texto}'
             )
         except Exception:
@@ -456,7 +453,7 @@ class CURepository:
 
 
     def ejecutar_cu_manager(self, accion):
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         self._cu_manager_script_or_raise(tools)
         if accion == 'status':
             return self.obtener_dashboard_cu()
@@ -479,7 +476,7 @@ class CURepository:
                 self._cu_helper_action_name(operation)
         else:
             self._cu_helper_action_name(args)
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         remove_service = tuple(str(item) for item in args) == ('--yes', 'uninstall-service')
         if not tools.get('cu_privileged_backend_ready') and not remove_service:
             raise RuntimeError(str(tools.get('cu_privileged_backend_reason') or self._cu_backend_untrusted_message()))
@@ -505,10 +502,9 @@ class CURepository:
         command = pkexec_argv(pkexec, str(DESKTOP_CU_HELPER), *args)
         rc, out, err = self._ejecutar(command, timeout=240)
         if rc != 0:
-            detail = describe_failure(rc, out, err)
-            if self._autorizacion_cancelada(detail):
-                raise RuntimeError('CU_AUTHORIZATION_CANCELLED')
-            raise RuntimeError(detail)
+            if self._autorizacion_cancelada(err) or (Path(command[0]).name == 'pkexec' and rc == 126):
+                raise OperationCancelled()
+            raise RuntimeError(describe_failure(rc, out, err))
         text = (out or '').strip()
         if text:
             if self._dashboard_cu_tiene_tabla(text):
@@ -519,7 +515,7 @@ class CURepository:
         """Install/remove only the native OpenRC wrapper around a staged backend."""
         if action not in {'install', 'remove'}:
             raise ValueError('Invalid OpenRC CU service action.')
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         if action == 'install' and not tools.get('cu_privileged_backend_ready'):
             raise RuntimeError(str(tools.get('cu_privileged_backend_reason') or self._cu_backend_untrusted_message()))
         helper = Path('/usr/libexec/bc250-control-center/bc250-openrc-service-helper')
@@ -736,12 +732,12 @@ class CURepository:
             estado = local_state
         else:
             state = self._estado_cu_base()
-            tools = self.estado_herramientas_bc250()
+            tools = hardware_tools(self)
             state['privileged_backend_ready'] = bool(tools.get('cu_privileged_backend_ready'))
             state['privileged_backend_reason'] = str(tools.get('cu_privileged_backend_reason') or '')
             return self._reconcile_cached_service_state(state)
 
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         estado['privileged_backend_ready'] = bool(tools.get('cu_privileged_backend_ready'))
         estado['privileged_backend_reason'] = str(tools.get('cu_privileged_backend_reason') or '')
         return self._reconcile_cached_service_state(estado)
@@ -756,6 +752,8 @@ class CURepository:
         estado['source_kind'] = 'live'
         if not estado.get('available'):
             if 'umr was not found' in str(texto or '').lower():
+                if 'umr' in probe_bazzite_reboot_pending()['packages']:
+                    raise ActionNeeded('Restart to use the staged Compute Units tools.')
                 raise ActionNeeded(
                     'The CU backend cannot find the UMR executable. Prepare the UMR component '
                     'from the Dashboard; on Bazzite, reboot if its installation is queued '
@@ -769,7 +767,7 @@ class CURepository:
             # said only "four rows could not be parsed", not what came instead.
             raw = '\n'.join(str(texto or '').strip().splitlines()[-40:])
             raise RuntimeError(f'{reason}\n--- live-manager output ---\n{raw or "(empty)"}')
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         estado['privileged_backend_ready'] = bool(tools.get('cu_privileged_backend_ready'))
         estado['privileged_backend_reason'] = str(tools.get('cu_privileged_backend_reason') or '')
         return self._reconcile_cached_service_state(estado)
@@ -906,7 +904,7 @@ class CURepository:
         # trust result for the staged backend in action responses as well;
         # otherwise Install service/Save replace a writable page state with a
         # state that appears untrusted and every other button becomes disabled.
-        tools = self.estado_herramientas_bc250()
+        tools = hardware_tools(self)
         estado['privileged_backend_ready'] = bool(tools.get('cu_privileged_backend_ready'))
         estado['privileged_backend_reason'] = str(tools.get('cu_privileged_backend_reason') or '')
         return estado

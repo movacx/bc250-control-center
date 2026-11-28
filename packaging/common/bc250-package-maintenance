@@ -62,6 +62,12 @@ case "${1:-}" in
     if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
       systemctl daemon-reload >/dev/null 2>&1 || true
     fi
+    # The account installing this may use the hardware helpers without its
+    # password, unless it turned that off. Never a reason to fail an install.
+    if [[ -n "${SUDO_UID:-}${PKEXEC_UID:-}" ]]; then
+      /usr/libexec/bc250-control-center/bc250-system-setup-helper quick-auth-default 2>/dev/null \
+        | grep "without the password" || true
+    fi
     if command -v update-desktop-database >/dev/null 2>&1; then
       update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
     fi
@@ -77,6 +83,10 @@ case "${1:-}" in
     if [[ -x "$helper" ]]; then
       "$helper" uninstall-check
     fi
+    # The rules that let one account run these helpers without its password.
+    rm -f -- /etc/sudoers.d/zz-bc250-control-center /etc/polkit-1/rules.d/49-bc250-control-center.rules \
+      /etc/atomic-update.conf.d/bc250-control-center-quick-auth.conf \
+      /var/lib/bc250-control-center/system-setup/quick-auth.json
     # The system fan control service (GitHub #15) runs the fan helper this
     # package is about to remove. Stop it and give the fan back to firmware
     # first, or the unit would fail on every boot afterwards.

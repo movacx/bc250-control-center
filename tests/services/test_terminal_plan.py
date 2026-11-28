@@ -10,6 +10,7 @@ from bc250cc.infrastructure.terminal_repository import (
     TerminalLaunchResult,
     TerminalRepository,
 )
+from bc250cc.shared.operation_contract import OperationExit
 
 
 def test_wrapper_preserves_command_exit_status_and_logs_quoted_text(tmp_path):
@@ -66,6 +67,55 @@ def test_a_command_not_found_keeps_the_shells_own_meaning(tmp_path):
 def _run_wrapper(tmp_path, command):
     wrapped = workflow_wrapper(command, tmp_path / "status", tmp_path / "log")
     return subprocess.run(["/usr/bin/bash", "-c", wrapped], input="\n", check=False, capture_output=True, text=True)
+
+
+@pytest.mark.parametrize(("command", "status"), [
+    ("echo ':: Proceed with installation? [Y/n] n'; exit 1", OperationExit.CANCELLED),
+    ("printf '\\033[1m:: Proceed with installation? [Y/n] N\\033[0m\\n'; "
+     "echo '[ERROR] Operation failed at line 12 with exit code 1'; exit 1", OperationExit.CANCELLED),
+    ("echo ':: Proceed with installation? [Y/n] y'; echo 'error: failed to commit transaction'; exit 1", 1),
+    ("echo ':: Proceed with installation? [Y/n]'; exit 1", 1),
+    ("echo ':: Proceed with installation? [Y/n] n'; echo 'error: failed to roll back'; exit 1", 1),
+    ("echo ':: Proceed with installation? [Y/n] n'; exit 0", 0),
+    ("echo 'Error executing command as another user: Request dismissed'; exit 126", OperationExit.CANCELLED),
+    ("echo 'Permission denied'; exit 126", 126),
+    ("echo 'Do you want to continue? [Y/n] n'; echo Abort.; exit 1", OperationExit.CANCELLED),
+    ("echo 'Is this ok [y/N]: n'; echo 'Operation aborted by the user.'; exit 1", OperationExit.CANCELLED),
+])
+def test_wrapper_only_classifies_explicit_terminal_cancellation(tmp_path, command, status):
+    result = _run_wrapper(tmp_path, command)
+    assert result.returncode == status
+    assert int((tmp_path / "status").read_text()) == status
+    if status == OperationExit.CANCELLED:
+        assert "Cancelled:" in result.stdout
+        assert "Diagnostic code" not in result.stdout
+        assert "You can share" not in result.stdout
+    elif status:
+        assert "Diagnostic code" in result.stdout
+
+
+def test_workflow_scopes_locale_to_package_tools_and_keeps_prompt_input(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    package = bin_dir / "pacman"
+    package.write_text(
+        '#!/bin/sh\nIFS= read -r answer\nprintf "package=%s/%s answer=%s\\n" "$LC_ALL" "$LANGUAGE" "$answer"\n'
+    )
+    sudo = bin_dir / "sudo"
+    sudo.write_text('#!/bin/sh\nexec env "$@"\n')
+    package.chmod(0o755)
+    sudo.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    command = (
+        'export LANGUAGE=es; printf "workflow=%s\\n" "$LANGUAGE"; '
+        'printf "y\\n" | pacman; printf "n\\n" | sudo pacman; '
+        'printf "workflow=%s\\n" "$LANGUAGE"'
+    )
+    wrapped = workflow_wrapper(command, tmp_path / "status", tmp_path / "log", hold=False, inherit_tty=True)
+    result = subprocess.run(["bash", "-c", wrapped], check=True, capture_output=True, text=True)
+    assert "package=C.UTF-8/C answer=y" in result.stdout
+    assert "package=C.UTF-8/C answer=n" in result.stdout
+    assert result.stdout.count("workflow=es") == 2
 
 
 def test_wrapper_explains_the_error_that_stopped_the_workflow(tmp_path):
@@ -210,3 +260,34 @@ def test_dpkg_names_the_pending_package_that_stopped_apt(tmp_path):
     result = _run_wrapper(tmp_path, "echo 'dpkg: error processing package kuninstaller (--configure):'; exit 100")
     assert result.returncode == 100
     assert "What happened: dpkg: error processing package kuninstaller" in result.stdout
+
+
+def test_the_exact_cause_is_found_behind_a_parallel_build(tmp_path):
+    """R-6d239d09: 75 lines after the cause; R-12c6bac6: the compiler, not UMR."""
+    glibc = "ImportError: /usr/lib/libm.so.6: version `GLIBC_2.44' not found (required by x.so)"
+    tail = "for i in $(seq 1 80); do echo \"  CC  file$i.o\"; done; echo 'make: *** [Makefile:248: all] Error 2'; exit 2"
+    output = _run_wrapper(tmp_path, f'echo "{glibc.replace("`", chr(92) + "`")}"; {tail}').stdout
+    assert "BC250-RUNTIME-001" in output and "GLIBC_2.44" in output.split("Last lines")[1]
+    output = _run_wrapper(
+        tmp_path, f"echo 'ld.lld: error: unable to find library -lgcc_s'; {tail.replace('exit 2', '')} "
+        "echo '[ERROR] UMR still does not start after rebuilding it:'; exit 1").stdout
+    assert "BC250-BUILD-004" in output
+
+
+def test_a_leftover_lock_is_not_contradicted_by_the_general_advice(tmp_path, monkeypatch):
+    lock = tmp_path / "db.lck"
+    lock.touch()
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "pgrep").write_text("#!/bin/sh\nexit 1\n")
+    (fake / "pgrep").chmod(0o755)
+    monkeypatch.setenv("BC250_PACMAN_LOCK", str(lock))
+    monkeypatch.setenv("PATH", f"{fake}:{__import__('os').environ['PATH']}")
+    output = _run_wrapper(tmp_path, "echo 'error: could not lock database: File exists'; exit 1").stdout
+    assert "sudo rm /var/lib/pacman/db.lck" in output and "BC250-PKG-001" in output
+    assert "by hand" not in output and output.count("sudo rm /var/lib/pacman/db.lck") == 1
+
+
+def test_parus_words_for_a_repeated_repository(tmp_path):
+    output = _run_wrapper(tmp_path, "echo ' -> Database should be null: failed to register sync database'; exit 1").stdout
+    assert "BC250-PKG-007" in output

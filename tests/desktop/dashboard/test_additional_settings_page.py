@@ -158,3 +158,48 @@ def test_the_dashboard_timer_keeps_reading_for_a_page_it_feeds():
     page._feeding = False
     DashboardPage.refresh(page)
     assert requests == [1], "nothing shown, nothing read"
+
+
+def test_slow_package_checks_do_not_block_navigation_and_pause_rendering_when_hidden(qtbot, monkeypatch):
+    from threading import Event, get_ident
+
+    from PyQt6.QtCore import QTimer
+
+    from frontends.desktop.pages import additional_settings as module
+
+    started, release = Event(), Event()
+    threads, rendered, heartbeat = [], [], []
+    ui_thread = get_ident()
+
+    def slow_read():
+        threads.append(get_ident())
+        started.set()
+        if not release.wait(5):
+            raise TimeoutError("Test did not release the package probe")
+        return {"state": "clear"}, {"state": "not-applicable"}
+
+    monkeypatch.setattr(module, "_read_package_state", slow_read)
+    page = module.AdditionalSettingsPage()
+    qtbot.addWidget(page)
+    monkeypatch.setattr(page.panel, "refresh_pacman_lock", lambda state: rendered.append(state))
+    monkeypatch.setattr(page.panel, "refresh_kernel_headers", lambda state: rendered.append(state))
+    monkeypatch.setattr(page, "_notify_pacman_lock", lambda: None)
+    try:
+        page.show()
+        qtbot.waitUntil(started.is_set)
+        page.panel.select_tab(2)
+        QTimer.singleShot(0, lambda: heartbeat.append(True))
+        qtbot.waitUntil(lambda: bool(heartbeat))
+        assert page.panel.stack.currentIndex() == 2
+        assert threads == [threads[0]] and threads[0] != ui_thread
+        assert rendered == []
+        page.hide()
+        release.set()
+        qtbot.waitUntil(lambda: not page._package_refresher.running)
+        assert rendered == []
+        page.show()
+        qtbot.waitUntil(lambda: len(rendered) == 2)
+        assert len(threads) == 1  # Reopening uses the fresh cached answer.
+    finally:
+        release.set()
+        qtbot.waitUntil(lambda: not page._package_refresher.running)

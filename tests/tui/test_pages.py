@@ -35,7 +35,7 @@ def test_every_sidebar_page_builds_on_every_tab_without_a_service_error():
 def test_sidebar_covers_the_desktop_sections():
     assert set(build_pages()) == {
         "dashboard", "cpu", "gpu", "extras", "cu", "performance", "fans", "processes", "black_box",
-        "firmware", "remote", "settings",
+        "firmware", "remote", "settings", "report", "support", "about",
     }
 
 
@@ -64,7 +64,8 @@ def test_gpu_profile_is_staged_then_applied_after_confirmation():
     service = FakeService()
     ctx, ui = make_context(service), FakeUI()
     layout = render(build_pages()["gpu"], ctx, ui)
-    choice(layout, "Balanced").handler(ui)
+    ui.choose = lambda title, options: next(key for key, text in options if text.startswith("Balanced"))
+    choice(layout, "Operating profile").handler(ui)
     assert not service.calls
     choice(render(build_pages()["gpu"], ctx, ui), "Review and apply range").handler(ui)
     assert ("aplicar_perfil_gpu", (500, 1500), {}) in service.calls
@@ -88,7 +89,7 @@ def test_cancelling_a_prompt_changes_nothing():
             return None
 
     ui = Cancelling()
-    next(c for c in render(build_pages()["cpu"], ctx, ui).choices if c.label.strip().startswith("Edit:")).handler(ui)  # the profile pencil: name, then a cancelled number
+    next(c for c in render(build_pages()["cpu"], ctx, ui).choices if c.label == "Operating profile").edit(ui)  # the profile pencil: name, then a cancelled number
     assert service.calls == []
 
 
@@ -194,7 +195,7 @@ def test_fans_board_lists_every_header_in_bios_order_with_its_state():
 
 
 def channel_table(layout):
-    return next(c.pad for c in layout.choices if c.pad is not None and "BIOS" in c.pad.headers)
+    return next(c.pad for c in layout.choices if c.pad is not None and c.pad.whole)
 
 
 def test_fans_table_moves_with_the_arrows_and_the_editor_follows():
@@ -204,7 +205,8 @@ def test_fans_table_moves_with_the_arrows_and_the_editor_follows():
     assert table.move(1, 0) and ctx.state("fans")["pwm"] == 3
     assert not table.move(0, 1)  # sideways leaves the table
     shown = text_of(render(page, ctx, FakeUI(), "channels"))
-    assert "PWM 3 · J4003 Fan 2" in shown
+    assert "J4003 Fan 2 ─" in shown or "J4003 Fan 2 -" in shown
+    assert "PWM 3" in shown
 
 
 def test_fans_fixed_speed_on_a_channel_writes_verifies_and_saves_only_that_channel():
@@ -275,10 +277,18 @@ def test_fans_curve_points_are_a_grid_edited_with_enter():
     ui = FakeUI(ints=[55])
     page = build_pages()["fans"]
     grid = next(c.pad for c in render(page, ctx, ui, "channels").choices if c.pad is not None and "°C" not in c.pad.headers)
-    assert grid.move(0, 1)  # to the PWM % column of point #1
+    assert grid.move(1, 0)  # to the PWM row of point #1
     grid = next(c.pad for c in render(page, ctx, ui, "channels").choices if c.pad is not None and "°C" not in c.pad.headers)
     grid.toggle(ui)  # Enter: type 55 %
     assert ctx.state("fans")["draft"]["points"][0] == [40, 55]
+    grid = next(c.pad for c in render(page, ctx, ui, "channels").choices if c.pad is not None and "°C" not in c.pad.headers)
+    grid.nudge(1)  # + and - step it
+    assert ctx.state("fans")["draft"]["points"][0] == [40, 56]
+    ctx.state("fans")["point_cursor"] = (0, 1)
+    ctx.state("fans")["draft"]["points"] = [[40, 30], [41, 50], [80, 100]]
+    grid = next(c.pad for c in render(page, ctx, ui, "channels").choices if c.pad is not None and "°C" not in c.pad.headers)
+    grid.nudge(-1)  # a point never jumps over its neighbour
+    assert ctx.state("fans")["draft"]["points"][1] == [41, 50]
 
 
 def test_the_dashboard_cooling_card_shows_the_followed_fan():
@@ -292,7 +302,7 @@ def test_the_dashboard_cooling_card_shows_the_followed_fan():
 def test_fans_built_in_profile_goes_to_the_turning_headers():
     ctx, _service = fan_context()
     ui = FakeUI(choices=["Quiet"])
-    choice(render(build_pages()["fans"], ctx, ui, "channels"), "Profile: Balanced").handler(ui)
+    choice(render(build_pages()["fans"], ctx, ui, "channels"), "Profile").handler(ui)
     assert set(ctx.settings.config["fan_channels"]) == {"2", "3"}
     assert ctx.settings.config["fan_active_mode"] == "Quiet"
 
@@ -309,7 +319,7 @@ def test_fans_rename_never_changes_the_driven_channel():
 def test_fans_boot_service_turns_on_with_the_policy_after_confirmation():
     ctx, service = fan_context({"fan_channels": {"2": {"mode": "curve", "points": [[40, 50], [60, 75], [74, 100]]}}})
     ui = FakeUI()
-    choice(render(build_pages()["fans"], ctx, ui, "boot"), "Turn on").handler(ui)
+    choice(render(build_pages()["fans"], ctx, ui, "boot"), "Control from boot").handler(ui)
     call = next(c for c in service.calls if c[0] == "activar_control_fan_sistema")
     assert call[1][0]["channels"]["2"]["mode"] == "curve" and list(call[1][0]["channels"]) == ["2"]
 
@@ -317,27 +327,37 @@ def test_fans_boot_service_turns_on_with_the_policy_after_confirmation():
 def test_protected_processes_cannot_be_acted_on():
     ctx, ui = make_context(), FakeUI()
     layout = render(build_pages()["processes"], ctx, ui)
-    protected = choice(layout, "systemd")
-    assert not protected.enabled
-    assert choice(layout, "game").enabled
+    rows = {name: c for c in layout.choices if c.dense for name in ("systemd", "game") if name in c.label}
+    assert not rows["systemd"].enabled and rows["systemd"].info.blocked
+    assert rows["game"].enabled
 
 
 def test_closing_a_process_needs_a_choice_and_a_confirmation():
     service = FakeService()
-    ctx, ui = make_context(service), FakeUI(choices=["close"])
-    choice(render(build_pages()["processes"], ctx, ui), "game").handler(ui)
+    ctx, ui = make_context(service), FakeUI()
+    page = build_pages()["processes"]
+    next(c for c in render(page, ctx, ui).choices if c.dense and "game" in c.label).handler(ui)
+    assert not service.calls  # selecting does nothing yet
+    ui.confirm_answer = False
+    choice(render(page, ctx, ui), "End selected tasks").handler(ui)
+    assert not service.calls
+    ui.confirm_answer = True
+    choice(render(page, ctx, ui), "End selected tasks").handler(ui)
     assert any(call[0] == "cerrar_procesos" for call in service.calls)
     assert ui.confirmations[-1][1] is True
 
 
 def test_extras_only_offers_what_applies_to_the_detected_family():
     service = FakeService()
-    service.estado_herramientas_bc250 = lambda: {"bazzite_smt": {"available": True, "configured": False}}
+    service.estado_herramientas_bc250 = lambda: {"bazzite_smt": {"available": True, "configured": False},
+                                                 "steamos_readonly": {"available": True, "state": "enabled"}}
     ctx, ui = make_context(service), FakeUI()
     page = AdditionalSettingsPage()
     ctx.state("system")["os"] = ("steamos", "SteamOS")
     text = text_of(render(page, ctx, ui, "compatibility"))
-    assert "SteamOS read-only mode" in text and "Disable SMT" in text  # the SMT card follows the snapshot
+    assert "multithreading" in text_of(render(page, ctx, ui, "boot"))
+    assert "SteamOS read-only mode" in text  # the SMT card follows the snapshot
+    service.estado_herramientas_bc250 = lambda: {}
     ctx.state("system")["os"] = ("bazzite", "Bazzite")
     assert "SteamOS read-only mode" not in text_of(render(page, ctx, ui, "compatibility"))
 
@@ -347,9 +367,9 @@ def test_extras_reboot_card_runs_its_service_method_after_a_dangerous_confirmati
     service.estado_herramientas_bc250 = lambda: {"bazzite_smt": {"available": True, "configured": False,
                                                                  "reboot_required": True}}
     ctx, ui = make_context(service), FakeUI()
-    layout = render(AdditionalSettingsPage(), ctx, ui, "compatibility")
+    layout = render(AdditionalSettingsPage(), ctx, ui, "boot")
     assert "Reboot required" in text_of(layout)
-    choice(layout, "Disable SMT").handler(ui)
+    next(c for c in layout.choices if "multithreading" in c.label).handler(ui)
     assert ("gestionar_smt_bazzite", ("disable",), {}) in service.calls
     assert ui.confirmations[-1][1] is True  # disabling SMT is a dangerous action
 
@@ -364,9 +384,7 @@ def test_extras_drivers_tab_lists_network_printing_and_external_drivers():
 def test_every_extras_entry_targets_a_method_the_real_service_has():
     from bc250cc.infrastructure.system_service import SistemaService
 
-    methods = [m for m, _a, _f in extras.GFX1013] + [card[3] for card in extras.REBOOT_CARDS] \
-        + [entry[1] for entry in extras.DISTRIBUTION]
-    for method in methods:
+    for method in [card[3] for card in extras.REBOOT_CARDS]:
         assert hasattr(SistemaService, method), method
 
 
@@ -391,17 +409,19 @@ def test_settings_language_change_is_saved_and_applied():
     ctx.settings.save_local_config = saved.append
     page = build_pages()["settings"]
     layout = render(page, ctx, ui, "general")
-    choice(layout, "Language").handler(ui)
-    assert saved and saved[-1]["idioma"] == "es"
-    from frontends.tui.i18n import set_language
-    set_language("en")
+    from frontends.tui.i18n import current_language, set_language
+    try:
+        choice(layout, "Language").handler(ui)
+        assert saved == [{"tui_language": "es"}] and current_language() == "es"  # its own, not the desktop's
+    finally:
+        set_language("en")
 
 
 def test_settings_theme_is_saved_and_applied_to_the_screen():
     ctx, ui = make_context(), FakeUI(choices=["mono"])
     saved = []
     ctx.settings.save_local_config = saved.append
-    choice(render(build_pages()["settings"], ctx, ui, "general"), "Theme").handler(ui)
+    choice(render(build_pages()["settings"], ctx, ui, "appearance"), "Theme").handler(ui)
     assert ui.theme == "mono"
     assert saved[-1]["tui_theme"] == "mono"
 
@@ -425,3 +445,11 @@ def test_pages_with_hardware_data_show_a_wait_note_before_the_first_load(key):
     page = build_pages()[key]
     blocks = page.build(ctx, None, "recorder" if key == "black_box" else "", ui)
     assert blocks  # never an empty screen
+
+
+def test_the_fan_curve_reaches_the_temperature_it_is_at():
+    from frontends.tui.pages.fans import plot
+
+    rows = plot([[40, 30], [82, 100]], 97.0, duty_now=60)
+    text = "\n".join("".join(part for part, _tone in row) for row in rows)
+    assert "┊" in text and "◆" in text and "97.0 °C" in text

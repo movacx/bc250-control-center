@@ -17,6 +17,7 @@ if [[ "$DESTDIR" == / || -z "$DESTDIR" ]]; then
 fi
 
 bash "$ROOT_DIR/scripts/qa/validate-install-source.sh" "$ROOT_DIR"
+python3 "$ROOT_DIR/scripts/lib/fetch_web.py"
 install -d -m755 "$DESTDIR"
 install -d -m755 \
   "$DESTDIR/usr/share/bc250-control-center" \
@@ -51,7 +52,7 @@ cp -a -- "$ROOT_DIR/integrations/decky/bc250-quick-access" \
 chmod -R a+rX "$DESTDIR/usr/share/bc250-control-center"
 find "$DESTDIR/usr/share/bc250-control-center" -type d -exec chmod 0755 {} +
 find "$DESTDIR/usr/share/bc250-control-center" -type f -exec chmod go-w {} +
-rm -rf -- "$DESTDIR/usr/share/bc250-control-center/frontends/web/app/node_modules"
+rm -rf -- "$DESTDIR/usr/share/bc250-control-center/frontends/web/app"
 rm -rf -- "$DESTDIR/usr/share/bc250-control-center/integrations/decky/bc250-quick-access/node_modules"
 find "$DESTDIR/usr/share/bc250-control-center/integrations/decky/bc250-quick-access" \
   -type d -name __pycache__ -prune -exec rm -rf -- {} +
@@ -132,7 +133,7 @@ install -Dm644 \
   "$ROOT_DIR/packaging/common/91-bc250-control-center-overlay-preflight.conf" \
   "$DESTDIR/usr/lib/systemd/system/cyan-skillfish-governor-smu.service.d/91-bc250-control-center-overlay-preflight.conf"
 
-for setup_module in system_setup_web_firewall.py system_setup_mdns.py system_setup_common.py system_setup_memory.py system_setup_acpi.py system_setup_telemetry.py system_setup_kernel_args.py system_setup_ttm.py system_setup_vram.py acpi_payload.py bc250_contract.py bc250_fan_engine.py; do
+for setup_module in system_setup_web_firewall.py system_setup_quick_auth.py system_setup_mdns.py system_setup_common.py system_setup_memory.py system_setup_acpi.py system_setup_telemetry.py system_setup_kernel_args.py system_setup_ttm.py system_setup_vram.py acpi_payload.py bc250_contract.py bc250_fan_engine.py; do
   install -m644 "$ROOT_DIR/privileged/lib/$setup_module" "$DESTDIR/usr/libexec/bc250-control-center/lib/$setup_module"
 done
 install -m644 \

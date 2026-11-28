@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtWidgets import QPushButton as IconButton
 
+from bc250cc.application.system import accessory_rows
 from bc250cc.infrastructure.bazzite_async_compute import BAZZITE_ASYNC_COMPUTE_ICD
 from bc250cc.infrastructure.radv_async_compute import RADV_ASYNC_LAUNCH_OPTION
 from bc250cc.infrastructure.system_setup import CU_UNLOCK_THERMAL_NOTE
@@ -51,6 +52,9 @@ from .real_toolkit import (
     action_label,
 )
 from .system_setup_controls import (
+    BAZZITE_MEMORY_OPTIONS,
+    MEMORY_OPTIONS,
+    STEAMOS_MEMORY_OPTIONS,
     VRAM_SIZE_CHOICES,
     is_bazzite_host,
     is_steamos_host,
@@ -215,12 +219,10 @@ class PreparationPagesMixin:
 
         self.memory_policy_combo = GuardedComboBox()
         self.memory_policy_combo.setProperty("dashboardMemoryCombo", True)
-        for label, value in (
-            ("Keep Bazzite default (ZRAM)", "current"),
-            ("Recommended · ZRAM + 16 GiB emergency swap", "zram-swap-16"),
-            ("Advanced · ZSWAP + 16 GiB swapfile", "zswap-16"),
-            ("Advanced heavy loads · ZSWAP + 32 GiB swapfile", "zswap-32"),
-        ):
+        tools = getattr(self, "_tools", {})
+        options = (BAZZITE_MEMORY_OPTIONS if is_bazzite_host(tools)
+                   else STEAMOS_MEMORY_OPTIONS if is_steamos_host(tools) else MEMORY_OPTIONS)
+        for label, value in options:
             self.memory_policy_combo.addItem(tr(label), value)
         # The combo stays the real, tested source of truth for the selected
         # policy; _MemoryOptionRow is only its on-screen presentation.
@@ -252,7 +254,7 @@ class PreparationPagesMixin:
         self.ttm_limit_combo.setProperty("dashboardMemoryCombo", True)
         self.ttm_limit_combo.addItem(tr("Keep current TTM limit"), 0)
         self.ttm_limit_combo.addItem(tr("Kernel default (remove BC250 TTM limit)"), -1)
-        for target in (8, 10, 12):
+        for target in (8, 10, 12, 14):
             self.ttm_limit_combo.addItem(
                 tr_format("Limit GPU allocations to {size} GiB", size=target), target
             )
@@ -278,7 +280,7 @@ class PreparationPagesMixin:
         self.memory_vram_card = vram_card
         self.memory_vram_readout = _label("—", "metricTileValue", wrap=False)
         vram_layout.addWidget(self.memory_vram_readout)
-        self._tools_snapshot: Mapping[str, object] = {}
+        self._tools_snapshot: Mapping[str, object] = dict(getattr(self, "_tools", {}))
         self.vram_size_combo = GuardedComboBox()
         self.vram_size_combo.setProperty("dashboardMemoryCombo", True)
         self.vram_size_combo.addItem(tr("Keep current VRAM size"), 0)
@@ -952,6 +954,8 @@ class PreparationPagesMixin:
         self._build_vaapi_card()
         layout.addWidget(self.vaapi_card)
         self._build_vram_sensor_card()
+        self._build_real_sleep_card()
+        layout.addWidget(self.real_sleep_card)
         layout.addWidget(self.apu_telemetry_card)
         layout.addWidget(self.vrm_sensor_card)
         layout.addWidget(self.vram_sensor_card)
@@ -972,9 +976,9 @@ class PreparationPagesMixin:
         # installs on, the two kernel drivers only on Arch-based systems.
         self.apu_telemetry_card = PreparationInfoCard(
             "Power delivery readings (I2C mod)",
-            "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators over the "
-            "I2C wires soldered to the board: input voltage, rails and VRM temperatures. Needs the "
-            "physical modification.",
+            "Author: onlinermm, BC250-Telemetry. A service that reads the voltage regulators: input voltage, rails and VRM "
+            "temperatures. With the bc250_vrm driver loaded it reads that driver and needs no modification; without it, it "
+            "needs the I2C wires soldered to the board. It also writes the readings to /run/bc250 for CoolerControl and MangoHud.",
             scope_text="Board sensor",
             status_text="Checking",
         )
@@ -994,6 +998,16 @@ class PreparationPagesMixin:
             scope_text="Board sensor",
             status_text="Checking",
         )
+
+    def _build_real_sleep_card(self) -> None:
+        """superkeka's bc250-sleep: the system's own Suspend starts to work."""
+        self.real_sleep_card = PreparationInfoCard(
+            "Sleep · bc250-sleep",
+            accessory_rows.REAL_SLEEP_DETAIL,
+            scope_text=accessory_rows.REAL_SLEEP_TAG,
+            status_text="Checking",
+        )
+        self.real_sleep_card.hide()
 
     def _build_directmesh_card(self) -> None:
         """DirectMesh (lonewolf0622): Mesh shaders through upstream's installer.
@@ -1616,6 +1630,7 @@ class PreparationPagesMixin:
             "vram_sensor": self.vram_sensor_card,
             "vrm_sensor": self.vrm_sensor_card,
             "apu_telemetry": self.apu_telemetry_card,
+            "real_sleep": self.real_sleep_card,
         }
         for key, card, configure_text in (
             ("thermalright", self.thermalright_card, "Open configuration"),
@@ -1625,6 +1640,7 @@ class PreparationPagesMixin:
             ("vram_sensor", self.vram_sensor_card, "Open configuration"),
             ("vrm_sensor", self.vrm_sensor_card, "Open configuration"),
             ("apu_telemetry", self.apu_telemetry_card, "Open configuration"),
+            ("real_sleep", self.real_sleep_card, "Use hibernation"),
         ):
             buttons = {
                 "install": card.add_action("Install", {"accessory": key, "op": "install"}),
@@ -1632,6 +1648,10 @@ class PreparationPagesMixin:
                 "remove": card.add_action("Remove", {"accessory": key, "op": "remove"}, danger=True),
                 "upstream": card.add_action("Open upstream project", {"accessory": key, "op": "upstream"}),
             }
+            if key == "real_sleep":
+                buttons["poweroff"] = card.add_action(
+                    "Normal power off", {"accessory": key, "op": "poweroff-default"},
+                )
             self.accessory_buttons[key] = buttons
             note = _label("", "dashboardComponentDetail")
             note.setProperty("accessoryNote", True)
@@ -1639,7 +1659,9 @@ class PreparationPagesMixin:
             card.layout().insertWidget(2, note)
             self._accessory_notes[key] = note
             card.action_requested.connect(self._forward_accessory_action)
-            if card not in (self.vram_sensor_card, self.vrm_sensor_card, self.apu_telemetry_card):  # on Compatibility
+            if card not in (
+                self.vram_sensor_card, self.vrm_sensor_card, self.apu_telemetry_card, self.real_sleep_card,
+            ):  # on Compatibility
                 layout.addWidget(card)
 
 

@@ -24,6 +24,10 @@ import shlex
 from pathlib import Path
 
 from bc250cc.shared import error_catalog
+from bc250cc.shared.operation_contract import (
+    POLKIT_DISMISSED_PATTERN,
+    OperationExit,
+)
 
 from .terminal_transcript import LOG_SYNC_OSC, log_sync_path
 
@@ -48,8 +52,32 @@ _LOG_SYNC_WAIT_TICKS = 50  # of 0.1 s: only a console that is not reading waits 
 # specific rule id would be a lie.
 _WORKFLOW_REPORTED_CODE = "BC250-WORKFLOW-001"
 
+CANCELLED_EXIT = int(OperationExit.CANCELLED)
+
 #: Printed instead of a diagnosis when the user declined at a prompt.
 CANCELLED_MESSAGE = "Cancelled: you answered no. Steps before this question may already have changed the system."
+
+#: The last thing a package tool leaves on screen after a "no": the answered
+#: prompt itself, or what apt and dnf print after it.
+_REFUSED = r"\[(Y/n|y/N)\]:?[[:space:]]+no?[[:space:]]*$|^Operation aborted( by the user)?[.]?$|^Abort[.]$"
+
+# Scope the locale to package tools, including calls that go through sudo.
+PACKAGE_LOCALE_SHELL = r"""
+bc250_package_tools='apt apt-get apt-cache dpkg pacman pacman-conf dnf dnf4 dnf5 rpm rpm-ostree zypper apk emerge'
+for bc250_tool in $bc250_package_tools; do
+    type -P "$bc250_tool" >/dev/null || continue
+    eval "$bc250_tool() { LC_ALL=C.UTF-8 LANGUAGE=C command $bc250_tool \"\$@\"; }"
+    export -f "$bc250_tool"
+done
+sudo() {
+    case " $bc250_package_tools " in
+        *" ${1:-} "*) LC_ALL=C.UTF-8 LANGUAGE=C command sudo "$@" ;;
+        *) command sudo "$@" ;;
+    esac
+}
+export bc250_package_tools
+if type -P sudo >/dev/null; then export -f sudo; else unset -f sudo; fi
+"""
 
 # Exit statuses defined by bash and coreutils themselves, so they mean the
 # same thing whatever ran. Every other number belongs to the program that
@@ -150,6 +178,10 @@ def exit_explanation_shell(translate=None) -> str:
         'target=$evidence; '
         'if [ -n "$first_error" ]; then '
         'target=$(printf "%s\\n%s" "$first_error" "$error_hints"); fi; '
+        'target=$(printf "%s\\n%s" "$target" "${root_cause:-}"); '
+        'if [[ "$evidence" == *"SteamOS Real Toolkit combined-install failed."* '
+        '&& "$root_cause" == *"GLIBC_2.44"?" not found (required by "*deps/usr/lib/python3.14/* ]]; then '
+        'target+=$\'\\nREAL_TOOLKIT_PYTHON_GLIBC\'; fi; '
         + "".join(text_rules)
         + 'if [ "$matched" -eq 0 ]; then '
         'case "$status" in '
@@ -164,6 +196,8 @@ def exit_explanation_shell(translate=None) -> str:
         # The workflow's own words win. Our scripts print the exact kernel,
         # package or path involved; a rule matched from an exit status cannot,
         # and printing both invites the two to contradict each other.
+        'if [[ "$diagnostic" == BC250-NET-001 && "$target" == *"Failed to connect to copr.fedorainfracloud.org "* ]]; then '
+        f'summary={shlex.quote(translate(error_catalog.COPR_UNREACHABLE))}; fi; '
         'if [ -n "$first_error" ]; then summary=$first_error; '
         # A rule matched from the exit status would misattribute a failure the
         # workflow already explained: scripts reuse numbers that mean
@@ -174,6 +208,11 @@ def exit_explanation_shell(translate=None) -> str:
         f'diagnostic={_WORKFLOW_REPORTED_CODE}; cause=""; action={workflow_action}; fi; fi; '
         'if [ -n "$error_hints" ]; then '
         'if [ "$matched" -eq 0 ]; then cause=""; fi; action=$error_hints; fi; '
+        # A leftover pacman lock: the catalog's advice (wait, never delete it)
+        # contradicts the one thing that helps, so it gives way to it.
+        'if [ "${bc250_stale:-0}" = 1 ]; then '
+        f'cause={shlex.quote(translate(STALE_PACMAN_LOCK_MESSAGE))}; error_hints=""; '
+        f'action={shlex.quote(translate(STALE_PACMAN_LOCK_FIX) + chr(10) + "  sudo rm /var/lib/pacman/db.lck")}; fi; '
         # Framed block: in a long scrolling log the diagnosis has to be
         # findable at a glance, not another indistinguishable line of output.
         f'echo; echo "{_RULE}"; '
@@ -187,6 +226,14 @@ def exit_explanation_shell(translate=None) -> str:
         'fi'
     )
 
+
+#: Lines that name the cause exactly, however many lines other jobs of a
+#: parallel build print after them (R-6d239d09: 75 lines; R-12c6bac6: 450).
+ROOT_CAUSE_LINES = (
+    "version .(GLIBC|GLIBCXX|CXXABI)_[0-9.]+. not found .required by"
+    "|unable to find library -lgcc_s|cannot find -lgcc_s"
+)
+ROOT_CAUSE_SCAN_LINES = 4000
 
 #: How far back the workflow's own [ERROR] lines are looked for.
 ERROR_SCAN_LINES = 120
@@ -206,7 +253,9 @@ def _evidence_capture_shell(log_path: object) -> str:
     # driver failure was reported as a Cyan D-Bus fault.
     return (
         f"evidence=$(tail -n 12 {log} 2>/dev/null); "
-        f"error_scan=$(tail -n {ERROR_SCAN_LINES} {log} 2>/dev/null)"
+        f"error_scan=$(tail -n {ERROR_SCAN_LINES} {log} 2>/dev/null); "
+        f"root_cause=$(tail -n {ROOT_CAUSE_SCAN_LINES} {log} 2>/dev/null "
+        f"| grep -aE {shlex.quote(ROOT_CAUSE_LINES)} | head -n 2 || true)"
     )
 
 
@@ -250,8 +299,9 @@ def _evidence_render_shell(translate=None) -> str:
     translate = translate if callable(translate) else _TRANSLATOR
     heading = translate("Last lines from the workflow output:")
     return (
-        'if [ "$status" -ne 0 ] && [ -n "$evidence" ]; then '
+        f'if [ "$status" -ne 0 ] && [ "$status" -ne {CANCELLED_EXIT} ] && [ -n "$evidence" ]; then '
         f'printf "\\n%s\\n" "{heading}"; '
+        'if [ -n "${root_cause:-}" ]; then printf "%s\\n" "$root_cause" | sed "s/^/  /"; echo "  ..."; fi; '
         'printf "%s\\n" "$evidence" | sed "s/^/  /"; '
         'fi'
     )
@@ -267,8 +317,8 @@ STALE_PACMAN_LOCK_MESSAGE = (
 STALE_PACMAN_LOCK_FIX = "Remove it, then run the action again:"
 
 
-def _stale_pacman_lock_shell(translate=None) -> str:
-    """On a pacman lock failure, say whether the lock is a leftover.
+def _stale_pacman_lock_check_shell() -> str:
+    """On a pacman lock failure, set ``bc250_stale`` when the lock is a leftover.
 
     The same rule as ``pacman_lock.lock_state``: pacman itself must not be
     running, and either no front-end runs either or the lock is older than
@@ -277,16 +327,13 @@ def _stale_pacman_lock_shell(translate=None) -> str:
     reboot and blocked them twice (R-40f0868d, R-1c81b064). Nothing is removed
     here; it is a root file.
     """
-    translate = translate if callable(translate) else _TRANSLATOR
-    message = shlex.quote(translate(STALE_PACMAN_LOCK_MESSAGE))
-    fix = shlex.quote(translate(STALE_PACMAN_LOCK_FIX))
     from bc250cc.infrastructure.pacman_lock import PACKAGE_MANAGERS
 
     # The libalpm front-ends: running, they may hold the lock without a pacman
     # process, so only a lock older than this boot is called a leftover then.
     front_ends = "|".join(name for name in PACKAGE_MANAGERS if name != "pacman")
     return (
-        'bc250_lock="${BC250_PACMAN_LOCK:-/var/lib/pacman/db.lck}"; '
+        'bc250_stale=0; bc250_lock="${BC250_PACMAN_LOCK:-/var/lib/pacman/db.lck}"; '
         'if [ "$status" -ne 0 ] && [ "$status" -ne 130 ] && [ -e "$bc250_lock" ] '
         '&& command -v pgrep >/dev/null 2>&1 '
         '&& printf "%s\\n" "$evidence" | grep -qiE "unable to lock database|could not lock database" '
@@ -295,9 +342,21 @@ def _stale_pacman_lock_shell(translate=None) -> str:
         'bc250_mtime="$(stat -c %Y "$bc250_lock" 2>/dev/null)"; '
         f'if ! pgrep -x "{front_ends}" >/dev/null 2>&1 '
         '|| { [ -n "$bc250_btime" ] && [ -n "$bc250_mtime" ] && [ "$bc250_mtime" -lt "$bc250_btime" ]; }; then '
-        f'printf "\\n%s\\n%s\\n  sudo rm /var/lib/pacman/db.lck\\n" {message} {fix}; '
+        'bc250_stale=1; '
         'fi; '
         'fi'
+    )
+
+
+def _stale_pacman_lock_shell(translate=None) -> str:
+    """The check, then the sentence and the command on their own."""
+    translate = translate if callable(translate) else _TRANSLATOR
+    message = shlex.quote(translate(STALE_PACMAN_LOCK_MESSAGE))
+    fix = shlex.quote(translate(STALE_PACMAN_LOCK_FIX))
+    return (
+        _stale_pacman_lock_check_shell()
+        + '; if [ "$bc250_stale" = 1 ]; then '
+        + f'printf "\\n%s\\n%s\\n  sudo rm /var/lib/pacman/db.lck\\n" {message} {fix}; fi'
     )
 
 
@@ -374,31 +433,36 @@ def workflow_wrapper(
         summary_sink = f"2>&1 | tee -a {log}"
     return (
         # Diagnosis reads the tools' own words, and a sudo or pacman speaking
-        # Polish or French matched no rule (R-e1eaa882, R-8db5f5cd). This changes
-        # the language of messages only, not the character set.
-        "export LANGUAGE=en; bc250_start=$SECONDS; "
+        # Polish or French matched no rule (R-e1eaa882, R-8db5f5cd).
+        f"{PACKAGE_LOCALE_SHELL}\nexport LANGUAGE=en; bc250_start=$SECONDS; "
         f"{run}"
         'bc250_raw_status=$status; bc250_elapsed=$((SECONDS - bc250_start)); '
         f"{wait_for_log}"
         f"{_evidence_capture_shell(log_path)}; "
-        # R-097a4530: answering "n" to the package manager is a choice, not a
-        # failure: status 130, a calm line, no diagnosis and no report.
-        'bc250_last=$(printf "%s\\n" "$evidence" | awk \'NF{l=$0} END{print l}\'); '
-        'case "$bc250_last" in *"[Y/n] n"|*"[y/N] n"|*"[Y/n] N"|*"[y/N] N") status=130;; esac; '
+        # Match the final evidence for the refusal, even after a generic ERR trap.
+        'bc250_last=$(printf "%s\\n" "$error_scan" | tr "\\r" "\\n" '
+        '| LC_ALL=C sed -E $\'s/\\033\\\\[[0-?]*[ -/]*[@-~]//g\' '
+        '| awk \'NF && $0 !~ /^\\[ERROR\\] Operation failed at line [0-9]+ with exit code [0-9]+[.]?$/ {l=$0} END{print l}\'); '
+        'if [ "$status" -eq 1 ] && printf "%s\\n" "$bc250_last" '
+        f'| grep -qiE {shlex.quote(_REFUSED)}; then '
+        f'status={CANCELLED_EXIT}; '
+        'elif [ "$status" -eq 126 ] && printf "%s\\n" "$bc250_last" '
+        f'| grep -qiE {shlex.quote(POLKIT_DISMISSED_PATTERN)}; then '
+        f'status={CANCELLED_EXIT}; fi; '
         f"printf '%s\\n' \"$status\" > {status}; "
         "{ echo; "
         # A successful run reports success, not a number. Only a failure needs
         # a diagnosis, and the raw status stays in the technical detail below.
         f"if [ \"$status\" -eq 0 ]; then echo \"{finished_ok}\"; "
-        f"elif [ \"$status\" -eq 130 ]; then printf '%s\\n' {shlex.quote(translate(CANCELLED_MESSAGE))}; "
+        f"elif [ \"$status\" -eq {CANCELLED_EXIT} ]; then printf '%s\\n' {shlex.quote(translate(CANCELLED_MESSAGE))}; "
         f"else echo \"{finished_failed}\"; fi; "
         f"{_first_error_shell(translate)}; "
+        f"{_stale_pacman_lock_check_shell()}; "
         f"{exit_explanation_shell(translate)}; "
-        f"{_stale_pacman_lock_shell(translate)}; "
         f"{_evidence_render_shell(translate)}; "
         'printf "BC250_WORKFLOW exit_status=%d duration_seconds=%d\\n" "$bc250_raw_status" "$bc250_elapsed"; '
         f"echo \"{saved_log}: {log_path!s}\"; "
-        f"echo \"{share_hint}\"; }} "
+        f'if [ "$status" -ne {CANCELLED_EXIT} ]; then echo "{share_hint}"; fi; }} '
         f"{summary_sink}; "
         f"{closing}exit \"$status\""
     )

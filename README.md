@@ -5,7 +5,7 @@ Set up, tune and monitor the AMD BC-250 on Linux from the desktop, a terminal or
 It covers the GPU governor, CPU tuning, Compute Units, fans, memory, BIOS update media, upscaling and system preparation for the supported distributions. The interfaces share application services, hardware limits and privileged helpers. An optional Decky plugin brings the everyday controls to Steam's Game Mode.
 
 <p align="center">
-  <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="assets/screenshots/demo.gif" alt="BC250 Control Center dashboard" width="100%"></a>
+  <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="assets/screenshots/demo.gif" alt="BC250 Control Center: desktop, mobile, TUI and Decky" width="100%"></a>
 </p>
 
 <p align="center">
@@ -31,18 +31,20 @@ More screenshots are in the [gallery](https://movacx.github.io/bc250-control-cen
 
 | Interface | Best suited for | Launch |
 | --- | --- | --- |
-| **Desktop · PyQt6** | Full setup, tuning, diagnostics and local administration | `bc250-control-center` |
-| **Terminal · curses** | A local TTY, terminal emulator or SSH session | `bc250-control-center-tui` |
-| **Web · React** | Monitoring and hardware controls from a phone, tablet or another computer on the home network | Start **Remote access** in the desktop app, then open its address or scan the QR |
+| **Desktop · PyQt6** | Setup, tuning, diagnostics and local administration | `bc250-control-center` |
+| **TUI · curses** | A terminal, Linux TTY or SSH session, with no graphical desktop required | `bc250-control-center-tui` |
+| **Web · Kotlin Multiplatform** | A browser on your phone, tablet or computer on the same local network | `bc250-control-center web setup`, then open the displayed address or pairing QR |
+| **Android** | The phone interface in an app that remembers your board and session | Open the APK and pair it with the board's web service |
 
-The normal installation includes the terminal interface and the compiled web
-assets. A [terminal-only installer](#terminal-mode) is available for machines
-without a desktop. The browser interface needs the board's web server running;
-it does not need SSH or Node.js for normal use.
+The desktop package includes TUI and web access, but neither needs the desktop
+window to stay open. You can also install [only the TUI](#terminal-mode) or
+[only web access](#web-interface), without PyQt6 or a graphical session. Android
+and mobile browsers connect to that separate web service; the board does the
+hardware work.
 
 ## Features
 
-- Dashboard with CPU, GPU, cooling, per-core load, GDDR6 temperature per chip, installed BIOS and power rails (the rails need the I2C hardware modification; the app includes a photo guide)
+- Dashboard with CPU, GPU, cooling, per-core load, GDDR6 temperature per chip, installed BIOS and power rails (the rails are read through bc250_vrm or the optional I2C modification)
 - Performance charts for CPU, GPU, VRAM, RAM, disk and network, with a sensor view and CSV export
 - GPU governor management (Cyan, with Oberon as an alternative), safe frequency ranges and a voltage laboratory
 - CPU tuning through the SMU, stability test and optional core unlock
@@ -157,6 +159,8 @@ The kernel workflow resolves dependencies and checks that every requested packag
 
 ## Terminal mode
 
+![Redesigned terminal dashboard](assets/screenshots/tui-dashboard.png)
+
 The TUI runs in a terminal emulator, a Linux TTY or an SSH session. It shares
 the desktop application's hardware controls and monitoring services. Python
 3.11 or newer, `curses` and `psutil` are required; PyQt6 is not.
@@ -233,6 +237,17 @@ Replace `user` and `board-ip` with the board's Linux account and address.
 
 ## Web interface
 
+For a board used only through a browser, install from the checkout with:
+
+```bash
+bash scripts/install-web.sh
+```
+
+This prepares web access without the graphical desktop application and shows
+its local address, key and pairing QR. The server runs separately from the
+desktop window. Use `bc250-control-center web setup` to start it and
+`bc250-control-center web status` to see the connection details again.
+
 Open **Remote access** in the desktop application or TUI, start web access and enable
 **Reachable from the local network** to connect from another device. Choose the
 address shown there or scan its visible QR. Keep both the local name and numeric
@@ -258,6 +273,18 @@ only the board itself can connect through loopback. The application does not
 open router ports or configure a public tunnel.
 
 Users do not need Node.js: packages ship the built web assets.
+
+## Android app
+
+The Android app uses the same phone layout as mobile web: Dashboard, CPU,
+compute units, GPU, compatibility, memory and swap, drivers and performance.
+Start web access on the BC-250, connect the phone to the same network and pair
+with the displayed QR or address. The app remembers the session and checks the
+board's certificate. The desktop window can remain closed.
+
+![Mobile dashboard and hardware controls](assets/screenshots/mobile-interface.png)
+
+![Mobile compatibility, memory, drivers and performance](assets/screenshots/mobile-settings.png)
 
 ## Decky plugin
 
@@ -302,6 +329,7 @@ This project builds on the work of the BC-250 community. The projects below belo
 - [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc): CPU detection and tuning through the SMU
 - [bc250-core-unlock](https://github.com/rw-r-r-0644/bc250-core-unlock) and [bc250-efi-core-unlock](https://github.com/Hexxeh/bc250-efi-core-unlock): core unlock
 - [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix): CPU performance states through ACPI
+- [bc250-unofficial-community-guide](https://github.com/katzzero/bc250-unofficial-community-guide): community guide to cooling, firmware and diagnostics
 - [bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager), [bc250-cu-live-manager-SteamOS](https://github.com/F5GO/bc250-cu-live-manager-SteamOS) and [bc250-40cu-unlock](https://github.com/duggasco/bc250-40cu-unlock): Compute Units
 
 **Sensors, memory and fans**

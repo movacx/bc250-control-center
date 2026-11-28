@@ -7,6 +7,17 @@ name: Release packages
 #
 # Notes: write them in a draft release for the tag before pushing it and they
 # are kept; without a draft the release gets GitHub's generated notes.
+#
+# The web interface is built here from the tag and goes into the packages. If
+# the build that frontends/web/web-build.json pins (what a git clone downloads)
+# is not on the "web-builds" release yet and this build is byte-identical to
+# it, it is uploaded too; otherwise the release stops before anything is
+# published: run scripts/release/publish-web.sh <tag> and re-run it.
+#
+# The Android app is attached when the repository has these secrets:
+#   ANDROID_KEYSTORE_BASE64   the keystore, base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Without them the release is made without the APK and the job says so.
 
 on:
   push:
@@ -25,7 +36,81 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+      HAS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+      HAS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+    steps:
+      # Before anything is published: all four signing secrets or none.
+      - name: Check the Android signing secrets
+        run: |
+          missing=()
+          [ "$HAS_KEYSTORE" = true ] || missing+=(ANDROID_KEYSTORE_BASE64)
+          [ "$HAS_STORE_PASSWORD" = true ] || missing+=(ANDROID_KEYSTORE_PASSWORD)
+          [ "$HAS_KEY_ALIAS" = true ] || missing+=(ANDROID_KEY_ALIAS)
+          [ "$HAS_KEY_PASSWORD" = true ] || missing+=(ANDROID_KEY_PASSWORD)
+          if [ "${#missing[@]}" -ne 0 ] && [ "${#missing[@]}" -ne 4 ]; then
+            echo "::error::Android signing is partly configured; missing: ${missing[*]}"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build the web interface
+        run: bash scripts/development/build-web.sh -q
+
+      - name: Pack it
+        run: |
+          pinned="$(git show HEAD:frontends/web/web-build.json)"
+          python3 scripts/development/empaquetar_web.py
+          built="$(cat frontends/web/web-build.json)"
+          pinned_name="$(jq -r '.url | split("/") | last' <<<"$pinned")"
+          pinned_sha="$(jq -r .sha256 <<<"$pinned")"
+          built_sha="$(jq -r .sha256 <<<"$built")"
+          echo "PINNED_NAME=$pinned_name" >> "$GITHUB_ENV"
+          echo "PINNED_SHA=$pinned_sha" >> "$GITHUB_ENV"
+          echo "SAME=$([ "$pinned_sha" = "$built_sha" ] && echo yes || echo no)" >> "$GITHUB_ENV"
+          tar -C frontends/web -czf web-dist.tar.gz dist
+
+      - name: Publish the pinned build for git clones
+        run: |
+          if gh release view web-builds --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "$PINNED_NAME"; then
+            mkdir -p "$RUNNER_TEMP/pinned-web"
+            gh release download web-builds --pattern "$PINNED_NAME" --dir "$RUNNER_TEMP/pinned-web"
+            echo "$PINNED_SHA  $RUNNER_TEMP/pinned-web/$PINNED_NAME" | sha256sum --check --status
+            echo "The pinned web build is already published."
+          elif [ "$SAME" = yes ]; then
+            gh release view web-builds >/dev/null 2>&1 || gh release create web-builds --prerelease \
+              --title "Web builds" --notes "Built web interface for each version; frontends/web/web-build.json names the right one."
+            gh release upload web-builds "dist/$PINNED_NAME"
+          else
+            # A git clone of this tag downloads exactly the pinned file: without
+            # it the release would ship with the clone install broken.
+            echo "::error::$PINNED_NAME (pinned by $TAG) is not on web-builds and this build differs from it. Upload it with scripts/release/publish-web.sh $TAG, then re-run this workflow."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web-dist.tar.gz
+          retention-days: 3
+
   packages:
+    needs: web
     runs-on: ubuntu-latest
     # Arch has every builder in its repositories: rpmbuild (rpm-tools),
     # dpkg-deb (dpkg) and zstd. The same recipe builds all four locally.
@@ -55,6 +140,13 @@ jobs:
           esac
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+
+      - name: Use the web interface built from this tag
+        run: tar -C frontends/web -xzf web-dist.tar.gz && rm web-dist.tar.gz
+
       - name: Build the release packages
         run: bash packaging/scripts/build-release.sh "dist/$VERSION"
 
@@ -74,3 +166,54 @@ jobs:
             gh release create "$TAG" "${files[@]}" --verify-tag \
               --title "BC250 Control Center $VERSION" --generate-notes
           fi
+
+  android:
+    needs: packages
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      BC250_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      BC250_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      BC250_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - name: Check for the signing key
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the release goes out without the Android app."
+            echo "SIGN=no" >> "$GITHUB_ENV"
+          else
+            echo "SIGN=yes" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@v4
+        if: env.SIGN == 'yes'
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-java@v4
+        if: env.SIGN == 'yes'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build and sign the APK
+        if: env.SIGN == 'yes'
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          grep -q "versionName = \"$version\"" frontends/web/app/androidApp/build.gradle.kts || {
+            echo "::error::androidApp versionName is not $version."; exit 1; }
+          export BC250_ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
+          base64 -d <<<"$KEYSTORE_BASE64" > "$BC250_ANDROID_KEYSTORE"
+          (cd frontends/web/app && ./gradlew --no-configuration-cache -q :androidApp:assembleRelease)
+          rm -f "$BC250_ANDROID_KEYSTORE"
+          apk="BC250-Control-Center-$version.apk"
+          cp frontends/web/app/androidApp/build/outputs/apk/release/androidApp-release.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          echo "APK=$apk" >> "$GITHUB_ENV"
+
+      - name: Attach it to the release
+        if: env.SIGN == 'yes'
+        run: gh release upload "$TAG" "$APK" "$APK.sha256" --clobber

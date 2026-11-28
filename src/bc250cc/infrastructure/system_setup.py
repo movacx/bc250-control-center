@@ -7,6 +7,8 @@ import shlex
 import subprocess
 from pathlib import Path
 
+from . import memory_autoload
+
 HELPER = Path("/usr/libexec/bc250-control-center/bc250-system-setup-helper")
 POLICIES = {"preserve", "restore", "swap-16", "swap-32", "zram", "zswap-16", "zswap-32"}
 #: The BC-250 kernel unlocks all 40 compute units itself when amdgpu is given
@@ -56,6 +58,9 @@ def inventory() -> dict:
         data = json.loads(result.stdout)
         if data.get("protocol") != 2:
             raise ValueError("Unsupported system setup protocol")
+        options = data.get("kernel_options")
+        if isinstance(options, dict):
+            data["kernel_options"] = memory_autoload.corrected(options, MEMORY_SENSOR_OPTION)
         return {**data, "helper_available": True}
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return {"helper_available": False, "memory": {}, "acpi": {}, "telemetry": {}, "kernel_options": {}, "vram": {}, "reason": str(exc)}
@@ -67,13 +72,13 @@ def command(action: str, policy: str = "preserve", ttm_gib: int = 0, uma_size_mb
     if action not in {
         "memory-apply", "acpi-install", "acpi-update", "acpi-uninstall", "acpi-check",
         "telemetry-fix", "telemetry-restore", "vram-read", "vram-apply",
-        "kernel-options-set", "ttm-apply", "smt-live",
+        "kernel-options-set", "ttm-apply", "smt-live", "quick-auth-enable", "quick-auth-disable",
     }:
         raise ValueError("Unsupported system setup action")
     kernel_options = tuple(kernel_options or ())
     if any(option not in KERNEL_OPTIONS for option in kernel_options):
         raise ValueError("Invalid kernel option request")
-    if policy not in POLICIES or type(ttm_gib) is not int or ttm_gib not in {-1, 0, 8, 10, 12}:
+    if policy not in POLICIES or type(ttm_gib) is not int or ttm_gib not in {-1, 0, 8, 10, 12, 14}:
         raise ValueError("Invalid memory setup request")
     if action == "vram-apply" and (
         type(uma_size_mb) is not int or not (256 <= uma_size_mb <= 12288) or uma_size_mb & ~15 == 2048

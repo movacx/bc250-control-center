@@ -1,7 +1,7 @@
 """Provider components are ordinary Compatibility rows, never executed by browsing."""
 import pytest
 
-from bc250cc.infrastructure.steamos_real_toolkit import ACTIONS
+from bc250cc.infrastructure.steamos_real_toolkit import ACTIONS, DIRECT_ACTIONS
 from frontends.desktop.components.real_toolkit import (
     ALTERNATIVE_SCOPE,
     LABELS,
@@ -54,9 +54,23 @@ def test_features_the_application_already_offers_are_not_exposed():
     assert 'acpi-install' in keys and 'keyring' in keys and 'aic8800' in keys
 
 
+#: The upstream menus the direct actions replaced, and the install refused on purpose.
+_ROW_ACTIONS = (({action.key for action in (*ACTIONS, *DIRECT_ACTIONS)} | {'put-back'})
+                - {'aic8800', 'be200', 'dualsense', 'xbox-adapter', 'recovery', 'cec', 'recovery-install'})
+
+
+def test_put_back_shows_only_after_an_update_lost_something():
+    rows = RealToolkitRows()
+    assert rows.buttons['put-back'].isHidden()
+    rows.set_provider_state({'lost_after_update': [{'component': 'acpi', 'action': 'acpi-install'}]})
+    assert not rows.buttons['put-back'].isHidden()
+    rows.set_provider_state({})
+    assert rows.buttons['put-back'].isHidden()
+
+
 def test_all_provider_actions_have_native_controls():
     rows = RealToolkitRows()
-    expected = {action.key for action in ACTIONS}
+    expected = _ROW_ACTIONS
     assert set(LABELS) == set(rows.buttons) == expected
     events = []
     rows.action_requested.connect(events.append)
@@ -69,7 +83,7 @@ def test_component_groups_preserve_every_action_exactly_once():
     from frontends.desktop.components.real_toolkit import ALTERNATIVE_TOOLS, TOOLS
 
     keys = [key for _category, _names, _description, actions in TOOLS for key in actions]
-    assert len(keys) == len(set(keys)) == len(ACTIONS)
+    assert len(keys) == len(set(keys)) == len(_ROW_ACTIONS)
     alternative = [key for _category, _names, _description, actions in ALTERNATIVE_TOOLS for key in actions]
     assert set(alternative) == set(ALTERNATIVE_ACTIONS)
     assert len(alternative) == len(set(alternative))
@@ -157,7 +171,7 @@ def test_native_ownership_is_visible_before_selecting_a_toolkit_operation():
     rows.set_provider_state({'native_ownership': {'acpi': ['/etc/native-acpi']}})
     assert not rows.buttons['acpi-install'].isEnabled()
     assert not rows.buttons['acpi-revert'].isEnabled()
-    assert rows.buttons['recovery'].isEnabled()
+    assert rows.buttons['recovery-status'].isEnabled()
     assert rows.cards['acpi-install'].status.text() == 'BC250 Control Center'
     rows.retranslate_dynamic_copy()
     assert not rows.buttons['acpi-install'].isEnabled()
@@ -517,7 +531,7 @@ def test_toolkit_rows_say_what_is_installed_instead_of_always_offering_install(p
 def test_rows_without_evidence_on_disk_claim_nothing():
     rows = RealToolkitRows()
     rows.set_provider_state({'components': {}})
-    for key in ('ac3-install', 'cec-setup', 'aic8800', 'keyring'):
+    for key in ('ac3-install', 'cec-setup', 'openlinkhub-install', 'keyring'):
         assert rows.cards[key].status.isHidden(), key
 
 
@@ -562,3 +576,69 @@ def test_fsr4_proton_is_off_and_says_why_until_the_toolkits_own_mesa_is_set_up()
     rows.set_provider_state({'proton': {'state': 'not-installed', 'radv_ready': True}})
     assert rows.buttons['proton-install'].isEnabled()
     assert rows.cards['proton-install'].detail.text() != tr(TOOLKIT_RADV_NOTE)
+
+
+def test_while_an_action_runs_every_toolkit_button_is_off_and_names_it(monkeypatch):
+    from bc250cc.infrastructure import steamos_root_guard
+
+    rows = RealToolkitRows()
+    rows.set_provider_state({'graphics': {'kernel_override_installed': False}})
+    assert rows.buttons['dual-install'].isEnabled() and not rows.buttons['ac3-install'].isEnabled()
+    assert 'combined' in rows.cards['ac3-install'].detail.text()
+    rows.set_root_state('enabled', running=True, action='ac3-install')
+    assert not any(button.isEnabled() for button in rows.buttons.values())
+    assert 'AC-3' in rows.buttons['dual-install'].toolTip()
+    # A refresh of the rest of the state does not turn them on again.
+    rows.set_provider_state({'graphics': {'kernel_override_installed': True}})
+    assert not rows.buttons['dual-install'].isEnabled()
+    monkeypatch.setattr(steamos_root_guard, 'read_session', lambda _root: None)
+    rows._look_again()
+    assert rows.buttons['dual-install'].isEnabled() and rows.buttons['ac3-install'].isEnabled()
+    assert not rows._watch.isActive()
+
+
+def test_mesa_alone_does_not_count_as_the_combined_fix():
+    rows = RealToolkitRows()
+    rows.set_provider_state({'graphics': {'state': 'configured', 'kernel_override_installed': False}})
+    assert rows.cards['combined-install'].status.text() == 'Incomplete'
+
+
+def test_the_combined_fix_warns_where_its_build_tools_are_too_new():
+    rows = RealToolkitRows()
+    rows.set_provider_state({'old_glibc': True, 'graphics': {}})
+    assert 'build' in rows.cards['combined-install'].detail.text()
+    assert rows.buttons['combined-install'].isEnabled()
+    assert 'keyboardspecialist' not in rows.cards['combined-install'].detail.text()
+    # The other provider is named only on a kernel its pinned backend builds for.
+    rows.set_provider_state({'old_glibc': True, 'alternative_kernel': True, 'graphics': {}})
+    assert 'keyboardspecialist' in rows.cards['combined-install'].detail.text()
+    rows.retranslate_dynamic_copy()
+    assert 'keyboardspecialist' in rows.cards['combined-install'].detail.text()
+
+
+def test_the_other_route_is_offered_by_kernel_base_only():
+    from bc250cc.infrastructure.steamos_real_toolkit_state import _alternative_kernel
+
+    assert _alternative_kernel('7.2.7-valve2-1-neptune-72')
+    assert not _alternative_kernel('7.20.1-valve1')
+    assert not _alternative_kernel('7.3.5-2-cachyos')
+
+
+def test_steam_os_management_surfaces_ownership_and_update_losses(qtbot, tmp_path):
+    sidebar = _steamos_with(qtbot, tmp_path, gfx1013_compute={
+        'steamos_real_toolkit': {
+            'components': {'acpi': True},
+            'unsafe_recovery': ['/home/deck/.bc250-toolkit/bc250-recovery-ctl.sh'],
+            'lost_after_update': [{'component': 'amdgpu', 'action': 'combined-install'}],
+            'combined_build_blocked': True,
+        },
+        'steamos_alternative_graphics': {'radv': {'state': 'ready'}},
+    })
+    cards = sidebar.real_toolkit_rows.cards
+    assert 'Files from Real Toolkit were found for ACPI power management.' in cards['verify'].detail.text()
+    assert 'Files from keyboardspecialist were found for Mesa / RADV.' in cards['verify'].detail.text()
+    assert 'restart' in cards['verify'].detail.text()
+    assert 'Missing since the SteamOS update (AMDGPU).' in cards['verify'].detail.text()
+    assert cards['recovery-remove'].status.text() == 'Unsafe recovery entry'
+    assert 'regenerate GRUB' in cards['recovery-remove'].detail.text()
+    assert 'glibc 2.44' in cards['combined-install'].detail.text()

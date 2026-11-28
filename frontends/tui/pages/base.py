@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from typing import Any, Protocol
 
@@ -17,7 +18,7 @@ from ..content import (
     percent,
 )
 from ..i18n import tr
-from ..runtime import Context, describe_error, describe_result
+from ..runtime import Context, describe_error, describe_result, operation_tone
 
 
 class UI(Protocol):
@@ -35,6 +36,9 @@ class UI(Protocol):
     def show_text(self, title: str, text: str) -> None: ...
     def refresh(self) -> None: ...
     def apply_theme(self, theme: str) -> None: ...
+    def apply_preferences(self, config: dict) -> None: ...
+    def help_text(self) -> str: ...
+    def show_activity(self) -> None: ...
     def goto(self, page_key: str) -> None: ...
     def show_tab(self, key: str) -> None: ...
 
@@ -65,7 +69,7 @@ def guarded(ui: UI, label: str, work: Callable[[], Any], *, success: str = "") -
     """Run a mutating service call in the console pane and report its outcome."""
     ok, result = ui.run(label, work)
     if isinstance(result, BaseException):
-        ui.notify(describe_error(result), "bad")
+        ui.notify(describe_error(result), operation_tone(result))
     elif ok:
         ui.notify(describe_result(result) or success or tr("Done"), "ok")
     ui.refresh()
@@ -126,6 +130,16 @@ def load_meter(label: str, value: object) -> Meter:
 def check(label: str, on: bool, toggle: Callable[[UI], None], *, enabled: bool = True) -> Choice:
     """A checkbox row."""
     return Choice(f"[{'x' if on else ' '}] {label}", toggle, enabled=enabled)
+
+
+def has_display() -> bool:
+    """A window can open here: not on a plain TTY, not over SSH."""
+    return bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
+
+
+def switch(label: str, on: bool, toggle: Callable[[UI], None], *, enabled: bool = True, info=None, id: str = "") -> Choice:
+    """A setting that is on or off: a box in the value column, Enter or Space flips it."""
+    return Choice(label, toggle, "[x]" if on else "[ ]", enabled=enabled, info=info, id=id)
 
 
 def stepper(label: str, store: dict, key: str, low: int, high: int, step: int, unit: str, *,

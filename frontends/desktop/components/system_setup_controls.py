@@ -99,6 +99,18 @@ def vram_size_label(size_mb: int) -> str:
     return tr_format("{size} GiB", size=size_mb // 1024)
 
 
+def initial_distribution_tools() -> dict:
+    """Read only os-release, without waiting for hardware or package probes."""
+    from bc250cc.platform.packages.strategies.detector import (
+        detect_os_info,
+        read_os_release,
+    )
+
+    info = detect_os_info(read_os_release())
+    return {"os_id": info.distro_id, "os_family": info.family, "os_label": info.label,
+            "os_variant": info.variant_id, "os_immutable": info.immutable}
+
+
 def is_bazzite_host(tools) -> bool:
     """Recognize Bazzite even when a partial inventory lacks its family key."""
     return any(

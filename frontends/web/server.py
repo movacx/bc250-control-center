@@ -8,6 +8,7 @@ session's CSRF token, and only names from ``actions.ACTIONS`` ever run.
 
 from __future__ import annotations
 
+import gzip
 import hmac
 import http.cookies
 import io
@@ -28,6 +29,7 @@ import urllib.parse
 from email.message import Message
 from functools import lru_cache
 from http import HTTPStatus
+from itertools import product
 from pathlib import Path
 
 from cheroot.ssl.builtin import BuiltinSSLAdapter
@@ -42,6 +44,7 @@ from bc250cc.application.system.workflow_console import (
     TERMINAL_AUTH_ENV,
     set_translator,
 )
+from bc250cc.infrastructure import quick_auth
 from bc250cc.shared.errors import BoundaryError
 from frontends.desktop.i18n import (
     LANGUAGE_OPTIONS,
@@ -50,17 +53,19 @@ from frontends.desktop.i18n import (
     set_language,
     tr,
 )
-from frontends.desktop.theme import ACCENTS, THEMES, theme_palette
+from frontends.desktop.theme import ACCENTS, STYLES, THEMES, _blend, theme_palette
 from frontends.tui.runtime import Context, describe_error
-from frontends.web.actions import ACTIONS, Invalid
+from frontends.web.actions import SETTINGS, Invalid, all_actions
 from frontends.web.arguments import argument_parser
 from frontends.web.blackbox import BlackBox
+from frontends.web.console_session import ConsoleSession
 from frontends.web.data import PAGES, Live, performance
+from frontends.web.modulos import AJUSTES, CONSULTAS, LECTURAS
 from frontends.web.network import LanMonitor
-from frontends.web.ssh import SSHSession
 
 web_access.require_supported_version()
 
+mimetypes.add_type("application/wasm", ".wasm")
 logger = logging.getLogger(__name__)
 DIST = Path(__file__).resolve().parent / "dist"
 VERSION_FILE = Path(__file__).resolve().parents[2] / "VERSION"
@@ -70,8 +75,17 @@ SESSION_COOKIE_SECONDS = web_devices.MAX_SESSION_SECONDS
 #: Browsers cap a cookie's life at about 400 days; a paired device is renewed on every visit.
 PERMANENT_COOKIE_SECONDS = 400 * 24 * 3600
 MAX_FAILS, LOCK_SECONDS = 5, 300
-MAX_BODY = 64 * 1024
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+MAX_BODY = 160 * 1024
+SMALL_ANSWER = 900  # bytes; less than one packet gains nothing from compression
+HARDWARE_PAGES = frozenset({"cpu", "cu", "gpu", "fans"})
+#: Presentation only: these operations use the narrowly authorized CPU/CU/GPU/fan helpers.
+QUIET_ACTIONS = frozenset({
+    "cpu.apply", "cpu.review", "cpu.persist", "cpu.persist_off", "cpu.export_decky",
+    "gpu.profile", "gpu.compat", "gpu.service", "gpu.high_points", "gpu.voltage", "gpu.voltage_custom",
+    "gpu.save_boot", "gpu.status", "cu.sync", "cu.apply", "cu.save", "cu.action", "cu.raw",
+    "fan.channel", "fan.label", "fan.profile", "fan.service", "fans.apply",
+})
+CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-+bHRyQ0Z1/Lb6dgSILtTESBRCIFl8jkBb/dPQA4Pdnw='; img-src 'self' data: blob:; connect-src 'self'; "
        "manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
 
@@ -105,7 +119,7 @@ def host_allowed(header: str) -> bool:
 class Web:
     """Server state: the services, sessions and the failed-login ledger."""
 
-    def __init__(self, container=None, *, terminal_factory=SSHSession) -> None:
+    def __init__(self, container=None, *, terminal_factory=ConsoleSession) -> None:
         container = container or ApplicationContainer.production()
         self.ctx = Context(service=container.system_service, settings=container.settings_service,
                            activity=container.activity_service, platform=container.platform,
@@ -113,18 +127,49 @@ class Web:
         self.live = Live(self.ctx)
         self.blackbox = BlackBox(container.system_service)
         self.terminal_factory = terminal_factory
-        self.local_sessions: dict[str, SSHSession] = {}
+        self.local_sessions: dict[str, ConsoleSession] = {}
         self.language = normalize_language(self.ctx.config.get("idioma", "auto"))
         self.sessions: dict[str, tuple[str, float]] = {}
-        self.ssh_sessions: dict[str, SSHSession] = {}
         self.job_owner = ""
         self.job_backend = None
         self.live.monitor_job = lambda: self.job_backend.view() if self.job_backend is not None and hasattr(self.job_backend, "view") else {}
+        self.job_logs = {}
         self.completed_job = None
         self.job_lock = threading.Lock()
+        self.warming = threading.Lock()
         self.key = web_access.access_key()
         self.fails: dict[str, list[float]] = {}
         self.lock = threading.Lock()
+
+    def speak(self, wanted: str | None) -> None:
+        """Answer in the language of the page in use: what a reader translates is kept until it changes."""
+        wanted = normalize_language(wanted or self.language)
+        if wanted in SUPPORTED_LANGUAGES and wanted != self.language:
+            self.language = wanted
+            set_language(wanted)
+            self.live.forget()
+
+    def texts(self, wanted: str | None) -> dict:
+        language = normalize_language(wanted or self.language)
+        language = language if language in SUPPORTED_LANGUAGES else "en"
+        return {"language": language, "languages": [{"key": key, "title": title} for key, title in LANGUAGE_OPTIONS if key != "auto"],
+                "strings": {s: tr(s, language) for s in self._strings()}}
+
+    def warm(self, handler) -> None:
+        """Keep a console ready for a device that may act: an action then starts at once."""
+        token = handler.token()
+        if not (handler.can_type_password() and handler.may_control()):
+            return
+        with self.warming:
+            terminal = self.local_sessions.get(token)
+            if terminal is not None and not terminal.closed:
+                return
+            terminal = self.terminal_factory()
+            self.local_sessions[token] = terminal
+        # The device may have been disconnected while its console was starting.
+        if not web_devices.session(token) or not handler.may_control():
+            if self.local_sessions.pop(token, None) is terminal:
+                terminal.close()
 
     @staticmethod
     def _strings() -> list[str]:
@@ -177,10 +222,9 @@ class Web:
         if not same_key(self.key, current):
             self.sessions.clear()
             web_devices.revoke_all()
-            for collection in (self.ssh_sessions, self.local_sessions):
-                for terminal in collection.values():
-                    terminal.close()
-                collection.clear()
+            for terminal in self.local_sessions.values():
+                terminal.close()
+            self.local_sessions.clear()
             self.key = current
 
     def session(self, token: str) -> str | None:
@@ -205,10 +249,12 @@ class Web:
 
     def _drop_session(self, token):
         self.sessions.pop(token, None)
-        for collection in (self.ssh_sessions, self.local_sessions):
-            terminal = collection.pop(token, None)
-            if terminal:
-                terminal.close()
+        terminal = self.local_sessions.pop(token, None)
+        if terminal:
+            terminal.close()
+
+    def busy(self) -> bool:
+        return self.job_backend is not None and not self.job_backend.request("job").get("done", True)
 
     def job(self) -> dict:
         result = self.job_backend.request("job") if self.job_backend is not None else {"id": 0}
@@ -280,7 +326,13 @@ class Handler:
             return tr(value, language) if isinstance(value, str) and key in display_fields else value
 
         payload = localize(payload)
-        self.reply(json.dumps(payload, ensure_ascii=False, default=str).encode(), "application/json", status, extra)
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str).encode()
+        extra = dict(extra or {})
+        # Session answers carry the CSRF token beside nothing a page can choose, so compressing them leaks nothing.
+        if len(body) > SMALL_ANSWER and "gzip" in self.headers.get("Accept-Encoding", ""):
+            body = gzip.compress(body, 3)
+            extra.update({"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+        self.reply(body, "application/json", status, extra)
 
     def fail(self, message: str, status: int = 400, **more) -> None:
         self.json({"ok": False, "error": redact_machine(message), **more}, status)
@@ -308,6 +360,9 @@ class Handler:
         return origin is None or (urllib.parse.urlsplit(origin).netloc == self.headers.get("Host")
                                   and urllib.parse.urlsplit(origin).scheme == ("https" if self.server.secure else "http"))
 
+    def may_control(self) -> bool:
+        return bool(web_devices.session(self.token()).get("control"))
+
     def can_type_password(self) -> bool:
         return bool(getattr(self.server, "secure", False)) or is_loopback(self.client_address[0])
 
@@ -324,19 +379,16 @@ class Handler:
             return self.fail("Bad host", 400)
         url = urllib.parse.urlsplit(self.path)
         path, query = url.path, {k: v[-1] for k, v in urllib.parse.parse_qs(url.query).items()}
-        if not path.startswith("/api/") and path != "/theme.css":
+        if not path.startswith("/api/"):
             return self.static(path) if method == "GET" else self.fail("Method not allowed", 405)
-        if path == "/theme.css":
-            return self.reply(theme_css().encode(), "text/css; charset=utf-8", extra={"Cache-Control": "no-cache"})
         if method == "POST" and not self.origin_ok():
             return self.fail("Origin not allowed", 403)
         if (method, path) == ("POST", "/api/login"):
             return self.login()
         if path == "/api/i18n":
-            lang = normalize_language(query.get("lang") or self.web.language)
-            lang = lang if lang in SUPPORTED_LANGUAGES else "en"
-            return self.json({"language": lang, "languages": [{"key": key, "title": title} for key, title in LANGUAGE_OPTIONS if key != "auto"],
-                              "strings": {s: tr(s, lang) for s in self.web._strings()}})
+            return self.json(self.web.texts(query.get("lang")))
+        if method == "GET" and path == "/api/theme":
+            return self.json(theme_data(self.web.ctx.settings.read_local_config()))
         if method == "GET" and path == "/api/version":
             # index.html is the document actually served on navigation. A stale
             # sidecar during an upgrade must not trigger an endless update offer.
@@ -348,21 +400,43 @@ class Handler:
                 version = ""
             return self.json({"version": version})
         csrf = self.web.session(self.token())
+        if path == "/api/start":
+            return self.json(self.start(csrf))
         if path == "/api/session":
-            local_name = web_network.local_hostname() if csrf and web_access.options()["lan"] else ""
-            scheme = "https" if getattr(self.server, "secure", False) else "http"
-            return self.json({"authenticated": csrf is not None, "csrf": csrf,
-                              "password": self.can_type_password(), "encrypted": bool(getattr(self.server, "secure", False)),
-                              "control": bool(csrf and web_devices.session(self.token()).get("control")),
-                              "device_code": web_devices.identity(self.token())[:8] if csrf else None,
-                              "named_url": f"{scheme}://{local_name}:{self.server.server_address[1]}" if local_name else None})
+            return self.json(self.session_data(csrf))
         if csrf is None:
             return self.fail("Authentication required", 401, authenticated=False)
+        self.guarded(method, path, query, csrf)
+
+    def session_data(self, csrf: str | None) -> dict:
+        local_name = web_network.local_hostname() if csrf and web_access.options()["lan"] else ""
+        scheme = "https" if getattr(self.server, "secure", False) else "http"
+        return {"authenticated": csrf is not None, "csrf": csrf,
+                          "password": self.can_type_password(), "encrypted": bool(getattr(self.server, "secure", False)),
+                          "control": bool(csrf and web_devices.session(self.token()).get("control")),
+                          "device_code": web_devices.identity(self.token())[:8] if csrf else None,
+                          "named_url": f"{scheme}://{local_name}:{self.server.server_address[1]}" if local_name else None}
+
+    def start(self, csrf: str | None) -> dict:
+        """Everything the interface needs to draw its first page, in one round trip."""
+        answer = {"session": self.session_data(csrf), "theme": theme_data(self.web.ctx.settings.read_local_config())}
+        wanted = ""
+        if csrf is not None:
+            answer["preferences"] = self.web.live.reading("preferences")
+            wanted = answer["preferences"]["valores"].get("language") or ""
+            self.web.live.touch()
+            self.web.warm(self)
+        answer["texts"] = self.web.texts("" if wanted == "auto" else wanted)
+        return answer
+
+    def guarded(self, method: str, path: str, query: dict, csrf: str) -> None:
         if method == "POST" and not hmac.compare_digest(self.headers.get("X-CSRF-Token", ""), csrf):
             return self.fail("Invalid CSRF token", 403)
-        if method == "POST" and path not in {"/api/logout", "/api/performance/reset", "/api/job/interrupt", "/api/ssh/close"}:
+        if method == "POST" and path not in {"/api/logout", "/api/performance/reset", "/api/job/interrupt"}:
             if not web_devices.session(self.token()).get("control"):
                 return self.fail("This device has monitoring access. Enable hardware control in Remote access on the desktop.", 403)
+        if method == "GET" and path in {"/api/page", "/api/query", "/api/performance"}:
+            self.web.speak(self.headers.get("X-BC250-Language"))
         handler = {"GET": self.GET, "POST": self.POST}[method].get(path)
         if handler is None:
             return self.fail("Not found", 404)
@@ -376,14 +450,13 @@ class Handler:
 
     @property
     def GET(self) -> dict:
-        return {"/api/live": self.live, "/api/page": self.page, "/api/performance": self.performance,
-                "/api/job": self.job, "/api/ssh": self.ssh_status, "/api/blackbox": self.blackbox_read}
+        return {"/api/live": self.live, "/api/page": self.page, "/api/query": self.query, "/api/performance": self.performance,
+                "/api/job": self.job, "/api/blackbox": self.blackbox_read}
 
     @property
     def POST(self) -> dict:
-        return {"/api/blackbox/control": self.blackbox_control, "/api/logout": self.logout, "/api/performance/reset": self.reset_statistics, "/api/action": self.action, "/api/job/input": self.job_input,
-                "/api/job/interrupt": self.job_interrupt, "/api/ssh/start": self.ssh_start,
-                "/api/ssh/input": self.ssh_input, "/api/ssh/close": self.ssh_close}
+        return {"/api/blackbox/control": self.blackbox_control, "/api/logout": self.logout, "/api/performance/reset": self.reset_statistics, "/api/action": self.action, "/api/setting": self.setting, "/api/job/input": self.job_input,
+                "/api/job/interrupt": self.job_interrupt}
 
     # -- endpoints ------------------------------------------------------------------------------
 
@@ -407,10 +480,9 @@ class Handler:
         with self.web.lock:
             self.web.sessions.pop(self.token(), None)
             web_devices.revoke(web_devices.identity(self.token()))
-            for collection in (self.web.ssh_sessions, self.web.local_sessions):
-                terminal = collection.pop(self.token(), None)
-                if terminal:
-                    terminal.close()
+            terminal = self.web.local_sessions.pop(self.token(), None)
+            if terminal:
+                terminal.close()
         self.json({"ok": True}, extra={"Set-Cookie": f"{COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"})
 
     def live(self, _query: dict) -> None:
@@ -420,10 +492,31 @@ class Handler:
 
     def page(self, query: dict) -> None:
         name = query.get("name", "")
-        if name not in PAGES:
+        if name not in PAGES and name not in LECTURAS:
             return self.fail("Not found", 404)
         self.web.live.touch()
+        if name in HARDWARE_PAGES and not self.web.busy():
+            self.web.warm(self)
+        if name == "remote" and not self.may_control():
+            # It carries the access key: a device that may only watch must not read it.
+            return self.fail("This device has monitoring access. Enable hardware control in Remote access on the desktop.", 403)
+        if name in LECTURAS:
+            return self.json({"ok": True, "data": self.web.live.reading(name)})
         self.json({"ok": True, "data": self.web.live.page(name)})
+
+    def query(self, query: dict) -> None:
+        ask = CONSULTAS.get(query.get("name", ""))
+        if ask is None:
+            return self.fail("Not found", 404)
+        if query.get("name") == "remote.qr" and not self.may_control():
+            return self.fail("This device has monitoring access. Enable hardware control in Remote access on the desktop.", 403)
+        self.web.live.touch()
+        data = ask(self.web, query)
+        if query.get("name") in {"supervision.download", "remote.certificate"}:
+            # Nombre cerrado elegido por el módulo, sin rutas ni nombres del cliente.
+            return self.reply(data["text"].encode("utf-8"), "text/plain; charset=utf-8",
+                              extra={"Content-Disposition": f'attachment; filename="{data["filename"]}"'})
+        self.json({"ok": True, "data": data})
 
     def performance(self, query: dict) -> None:
         self.web.live.touch()
@@ -452,7 +545,7 @@ class Handler:
     def action(self, body: dict) -> None:
         if not self.can_type_password():
             return self.fail("HTTPS required", 403)
-        build = ACTIONS.get(str(body.get("action")))
+        build = all_actions().get(str(body.get("action")))
         if build is None:
             return self.fail("Unknown action", 400)
         if not isinstance(body.get("params", {}), dict):
@@ -478,26 +571,46 @@ class Handler:
                     current = self.web.job()
             if current.get("id") and not current.get("done", True):
                 return self.fail("Another hardware action is still running.", 409)
-            terminal = self.web.ssh_sessions.get(self.token())
-            if terminal is None:
+            with self.web.warming:
                 terminal = self.web.local_sessions.get(self.token())
                 if terminal is None or terminal.closed:
-                    terminal = self.web.terminal_factory(local=True)
+                    terminal = self.web.terminal_factory()
                     self.web.local_sessions[self.token()] = terminal
-                    deadline = time.monotonic() + 5
-                    while not terminal.ready and not terminal.closed and time.monotonic() < deadline:
-                        time.sleep(.02)
+            deadline = time.monotonic() + 5
+            while not terminal.ready and not terminal.closed and time.monotonic() < deadline:
+                time.sleep(.02)
             if not terminal.ready:
-                return self.fail("The control terminal is unavailable. Reconnect SSH or retry the action.", 409)
+                return self.fail("The control terminal is unavailable. Retry the action.", 409)
+            # Freeze the old terminal before a reusable backend starts its next job.
+            pages = tuple(self.web.job_backend.log_page(page, current["log_epoch"])
+                          for page in range(current.get("log_pages", 0))) if current.get("id") else ()
             result = terminal.request("action", action=body["action"], params=body.get("params") or {},
                                       title=str(body.get("title") or body["action"])[:80], confirmed=bool(body.get("confirm")),
                                       language=normalize_language(self.headers.get("X-BC250-Language") or self.web.language))
             if not result.get("ok"):
                 return self.fail(result.get("error", "Terminal disconnected"), 409)
+            if current.get("id"):
+                logs = self.web.job_logs
+                logs[self.web.job_owner, current["id"]] = (dict(current), pages)
+                if len(logs) > 5:
+                    del logs[next(iter(logs))]
             self.web.job_owner, self.web.job_backend = self.token(), terminal
             job = result["job"]
         self.web.live.forget()
-        self.json({"ok": True, "job": job})
+        self.json({"ok": True, "job": job,
+                   "show_console": not (body["action"] in QUIET_ACTIONS and quick_auth.enabled())})
+
+    def setting(self, body: dict) -> None:
+        """Save a preference: it touches no hardware, so it needs no console."""
+        save = {**SETTINGS, **AJUSTES}.get(str(body.get("action")))
+        if save is None or not isinstance(body.get("params", {}), dict):
+            return self.fail("Unknown action", 400)
+        try:
+            answer = save(self.web.ctx, body.get("params") or {})
+        except Invalid as error:
+            return self.fail(f"Invalid parameter: {error}", 400)
+        self.web.live.forget()
+        self.json({"ok": True, **({"data": answer} if isinstance(answer, dict) else {})})
 
     def job_input(self, body: dict) -> None:
         if not self.can_type_password():
@@ -511,8 +624,33 @@ class Handler:
             return self.json(self.web.job_backend.request("input", text=text))
         self.json({"ok": False})
 
-    def job(self, _query: dict) -> None:
-        self.json(self.web.job() if self.web.job_owner == self.token() else {"id": 0})
+    def job(self, query: dict) -> None:
+        owner = self.token()
+        with self.web.job_lock:
+            if "id" not in query:
+                return self.json(self.web.job() if self.web.job_owner == owner else {"id": 0})
+            try:
+                job_id = int(query["id"])
+                page = int(query.get("page", -1))
+                epoch = int(query.get("epoch", 0))
+            except ValueError:
+                return self.fail("Invalid parameter", 400)
+            record = self.web.job_logs.get((owner, job_id))
+            if record is not None:
+                job, pages = record
+                part = pages[page] if 0 <= page < len(pages) and epoch == job.get("log_epoch") else None
+            elif self.web.job_owner == owner:
+                job = self.web.job()
+                if job.get("id") != job_id:
+                    return self.fail("Not found", 404)
+                part = self.web.job_backend.log_page(page, epoch) if 0 <= page < job.get("log_pages", 0) else None
+            else:
+                return self.fail("Not found", 404)
+        if page == -1:
+            return self.json(job)
+        if part is None:
+            return self.fail("Not found", 404)
+        self.json({"text": part})
 
     def job_interrupt(self, _body: dict) -> None:
         if self.web.job_owner != self.token():
@@ -521,39 +659,6 @@ class Handler:
             return self.json(self.web.job_backend.request("interrupt"))
         self.json({"ok": False})
 
-    def ssh_status(self, _query: dict) -> None:
-        ssh = self.web.ssh_sessions.get(self.token())
-        self.json(ssh.status() if ssh else {"ready": False, "closed": True, "text": ""})
-
-    def ssh_start(self, _body: dict) -> None:
-        if not self.can_type_password():
-            return self.fail("Use HTTPS before entering your Linux password.", 403)
-        with self.web.lock:
-            ssh = self.web.ssh_sessions.get(self.token())
-            if ssh is not None and not ssh.closed:
-                return self.json(ssh.status())
-            ledger = "ssh:" + self.token()
-            if self.web.locked(ledger):
-                return self.fail("Too many attempts. Try again in a few minutes.", 429)
-            self.web.fails[ledger].append(time.monotonic())
-            self.web.ssh_sessions[self.token()] = ssh = self.web.terminal_factory()
-        self.json(ssh.status())
-
-    def ssh_input(self, body: dict) -> None:
-        if not self.can_type_password():
-            return self.fail("Use HTTPS before entering your Linux password.", 403)
-        ssh = self.web.ssh_sessions.get(self.token())
-        text = str(body.get("text", ""))
-        if len(text) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in text):
-            return self.fail("Invalid parameter: password", 400)
-        self.json({"ok": bool(ssh and ssh.login_input(text))})
-
-    def ssh_close(self, _body: dict) -> None:
-        ssh = self.web.ssh_sessions.pop(self.token(), None)
-        if ssh:
-            ssh.close()
-        self.json({"ok": True})
-
     def static(self, path: str) -> None:
         target = (DIST / path.lstrip("/")).resolve()
         if path in ("", "/") or not target.is_file() or DIST.resolve() not in target.parents:
@@ -561,38 +666,61 @@ class Handler:
                 return self.fail("Not found", 404)
             target = DIST / "index.html"
         kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
-        self.reply(target.read_bytes(), kind + ("; charset=utf-8" if kind.startswith("text") or "javascript" in kind
-                                                else ""), extra={"Cache-Control": "no-store" if target.name in {"index.html", "sw.js"} else "no-cache"})
+        stamp = target.stat()
+        tag = f'"{stamp.st_mtime_ns:x}-{stamp.st_size:x}"'
+        headers = {**self.file_headers(target), "ETag": tag}
+        if self.headers.get("If-None-Match") == tag:
+            return self.reply(b"", kind, 304, headers)
+        self.reply(self.packed(target), kind + ("; charset=utf-8" if kind.startswith("text") or "javascript" in kind
+                                                else ""), extra=headers)
+
+    def packs(self, target: Path) -> bool:
+        return target.suffix in {".wasm", ".js", ".mjs", ".json", ".css", ".ttf", ".otf", ".xml", ".svg"} and "gzip" in self.headers.get("Accept-Encoding", "")
+
+    def packed(self, target: Path) -> bytes:
+        return gzipped(target, target.stat().st_mtime_ns) if self.packs(target) else target.read_bytes()
+
+    def file_headers(self, target: Path) -> dict:
+        headers = {"Cache-Control": "no-store" if target.name in {"index.html", "sw.js"} else "no-cache"}
+        if target.suffix == ".wasm":  # its name carries its own hash
+            headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        if self.packs(target):
+            headers["Content-Encoding"] = "gzip"
+        return headers
+
+
+@lru_cache(maxsize=96)
+def gzipped(target: Path, _stamp: int) -> bytes:
+    return gzip.compress(target.read_bytes(), 6)
+
+
+def pack_assets() -> None:
+    """Compress the program before the first phone asks for it: 15 MB take the board about a second."""
+    for target in sorted(DIST.rglob("*")):
+        if target.suffix in {".wasm", ".js", ".ttf"}:
+            gzipped(target.resolve(), target.stat().st_mtime_ns)
 
 
 @lru_cache(maxsize=1)
-def theme_css() -> str:
-    """All desktop Formal palettes, chosen locally by theme and accent."""
-    palettes = {(theme, accent): theme_palette(theme, accent, "formal")
-                for theme in THEMES for accent in ACCENTS}
+def _palettes() -> dict:
+    """Every desktop palette in the formal style, by "theme/accent"."""
+    palettes = {}
+    for style, theme, accent in product(STYLES, THEMES, ACCENTS):
+        palette = {name: value for name, value in theme_palette(theme, accent, style).items() if isinstance(value, str)}
+        fill, line = palette["panel_raised"], palette["border"]
+        # The core-unlock panel: a muted brick, as the desktop draws it.
+        palette["risk_fill"] = _blend(fill, palette["red"], 0.10)
+        palette["risk_line"] = _blend(line, palette["red"], 0.11)
+        palettes[f"{style}/{theme}/{accent}"] = palette
+    return palettes
 
-    def block(theme: str, accent: str) -> str:
-        palette = palettes[theme, accent]
-        ink = "#FFFFFF" if theme == "light" else palette["window"]
-        variables = {f"--c-{name.replace('_', '-')}": value for name, value in palette.items()
-                     if isinstance(value, str)}
-        variables["--c-on-accent"] = ink
-        variables.update({f"--c-accent-{key}": palettes[theme, key]["blue"] for key in ACCENTS})
-        variables.update({f"--c-preview-{key}-{surface}": palettes[key, accent][surface]
-                          for key in THEMES for surface in ("window", "panel")})
-        return "".join(f"{key}:{value};" for key, value in variables.items())
 
-    rules = []
-    # Keep violet for browsers without a saved choice, preserving their look.
-    for accent in ("violet", *(key for key in ACCENTS if key != "violet")):
-        selector = ":root" if accent == "violet" else f":root[data-accent={accent}]"
-        rules.append(f"{selector}{{color-scheme:light;{block('light', accent)}}}")
-        rules.append(f"@media (prefers-color-scheme:dark){{{selector}:not([data-theme])"
-                     f"{{color-scheme:dark;{block('dark', accent)}}}}}")
-        for theme in THEMES:
-            scheme = "light" if theme == "light" else "dark"
-            rules.append(f"{selector}[data-theme={theme}]{{color-scheme:{scheme};{block(theme, accent)}}}")
-    return "".join(rules)
+def theme_data(config: dict) -> dict:
+    """The palettes and the pair chosen for the web, or the desktop's default."""
+    theme = config.get("web_theme") if config.get("web_theme") in (*THEMES, "system") else "dark"
+    style = config.get("web_style") if config.get("web_style") in STYLES else "formal"
+    accent = config.get("web_accent") if config.get("web_accent") in ACCENTS else "green"
+    return {"style": style, "theme": theme, "accent": accent, "themes": list(THEMES), "accents": list(ACCENTS), "palettes": _palettes()}
 
 
 class Server(WsgiServer):
@@ -622,6 +750,11 @@ class Server(WsgiServer):
         cert, key = certificate
         adapter = BuiltinSSLAdapter(str(cert), str(key))
         adapter.context.minimum_version = ssl.TLSVersion.TLSv1_2
+        # The leaf is renewed often; sending the authority with it lets the phone
+        # app remember the authority, whose fingerprint Remote access shows.
+        authority = Path(cert).with_name("authority.crt")
+        if authority.is_file():
+            adapter.context.load_verify_locations(str(authority))
         # Swap a fully initialized adapter. Existing TLS connections keep their
         # own context; new connections receive the renewed certificate.
         self.ssl_adapter = adapter
@@ -649,9 +782,8 @@ class Server(WsgiServer):
         self.stop()
 
     def server_close(self):
-        for collection in (self.web.ssh_sessions, self.web.local_sessions):
-            for terminal in collection.values():
-                terminal.close()
+        for terminal in self.web.local_sessions.values():
+            terminal.close()
         self.stop()
 
 
@@ -745,6 +877,7 @@ def main(argv: list[str] | None = None) -> int:
                 signal.signal(name, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
             watch = UpdateWatch(server)
             watch.start()
+            threading.Thread(target=pack_assets, name="bc250-web-pack", daemon=True).start()
             server.serve_forever()
             watch.finished.set()
     finally:

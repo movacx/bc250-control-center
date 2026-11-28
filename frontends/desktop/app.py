@@ -19,6 +19,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from bc250cc.application.system import accessory_rows
+
 from .components.async_tools import BackgroundExecutor, pending_background_tasks
 from .components.density import MANAGED_PROPERTY, apply_layout_density
 from .components.modal_scrim import ModalScrim
@@ -136,6 +138,7 @@ class ControlCenterWindow(QMainWindow):
         # °C or °F, for display only; the pages redraw when it changes.
         load_temperature_unit(self.settings)
         temperature_unit_notifier().changed.connect(self._apply_temperature_unit)
+        self._building_interface = True
         self._apply_appearance(
             str(self.settings.value("settings/appearance", "system")),
             str(self.settings.value("settings/accent", "blue")),
@@ -243,6 +246,7 @@ class ControlCenterWindow(QMainWindow):
         self.performance_page = PerformancePage(controller)
         self.blackbox_page = BlackBoxPage(controller)
         self.remote_page = RemoteAccessPage()
+        self.remote_page.hardware = controller
         self.firmware_page = FirmwarePage(controller)
         self.settings_dialog: SettingsDialog | None = None
         self.current_page_key = "dashboard"
@@ -340,6 +344,8 @@ class ControlCenterWindow(QMainWindow):
         # Everything built after the first appearance pass (the sidebar, the
         # pages, the console) joins the chosen density here.
         apply_layout_density(self)
+        self._building_interface = False
+        self.setStyleSheet(application_stylesheet())
 
     def _build_console(self, shell_layout) -> None:
         """Attach the in-application terminal and offer it to the repositories.
@@ -1079,7 +1085,8 @@ class ControlCenterWindow(QMainWindow):
         self._applied_appearance = signature
         configure_theme(resolved_mode, accent, density, scale, style)
         apply_tooltip_palette()
-        self.setStyleSheet(application_stylesheet())
+        if not getattr(self, "_building_interface", False):
+            self.setStyleSheet(application_stylesheet())
         if hasattr(self, "root_layout"):
             margin = 12 if density == "compact" else 16
             self.root_layout.setContentsMargins(margin, margin, margin, margin)
@@ -1170,9 +1177,11 @@ class ControlCenterWindow(QMainWindow):
         # (for example fan duty presets and curve summaries); let those pages
         # rebuild their display-only copy after the language has changed.
         for page in getattr(self, "pages", {}).values():
-            # Pages live inside the central stack and are not top-level Qt
-            # widgets, so explicitly walk them on every live language change.
-            localize_widget_tree(page)
+            # The top-level walk already includes every page in the stack.
+            # Only detached pages need another tree pass.
+            window = getattr(page, "window", None)
+            if not callable(window) or window() is not self:
+                localize_widget_tree(page)
             retranslate_dynamic_copy = getattr(page, "retranslate_dynamic_copy", None)
             if callable(retranslate_dynamic_copy):
                 retranslate_dynamic_copy()
@@ -1626,7 +1635,11 @@ class ControlCenterWindow(QMainWindow):
         "vram_sensor": ("https://github.com/Hexxeh/bc250-memory-dkms", "bc250-memory"),
         "vrm_sensor": ("https://github.com/Hexxeh/bc250-vrm-dkms", "bc250-vrm"),
         "apu_telemetry": ("https://github.com/onlinermm/BC250-Telemetry", "BC250-Telemetry"),
+        "real_sleep": ("https://github.com/superkeka/bc250-sleep", "bc250-sleep"),
     }
+    REAL_SLEEP_INSTALL = accessory_rows.REAL_SLEEP_INSTALL
+    REAL_SLEEP_POWER_OFF = accessory_rows.REAL_SLEEP_POWER_OFF
+    REAL_SLEEP_REMOVE = accessory_rows.REAL_SLEEP_REMOVE
 
     def _dashboard_accessory(self, accessory: str, operation: str) -> None:
         """A case accessory card: install, remove, configure or read about it."""
@@ -1659,22 +1672,24 @@ class ControlCenterWindow(QMainWindow):
                 argv = self.controller.accessory_configure_argv(accessory)
                 if not QProcess.startDetached(argv[0], argv[1:]):
                     raise RuntimeError(tr_format("{program} could not be started.", program=program))
+            elif accessory == "real_sleep" and operation in {
+                "mode-s3", "mode-hibernate", "poweroff-default", "poweroff-wake",
+            }:
+                self.controller.manage_accessory(accessory, operation)
+            elif accessory == "real_sleep" and operation == "install":
+                dialog = ConfirmDialog(
+                    tr_format("Install {program}?", program=program), "\n\n".join((tr(self.REAL_SLEEP_INSTALL), tr(self.REAL_SLEEP_POWER_OFF))),
+                    confirm_text="Install", tone="red", parent=self,
+                )
+                if dialog.exec() == dialog.DialogCode.Accepted:
+                    self.controller.manage_accessory(accessory, "install")
             elif operation == "install":
                 self.controller.manage_accessory(accessory, "install")
             elif operation == "remove":
                 # Removing takes the program away; the owner's own themes and
                 # profiles stay, which the dialog says. Audio and TV settings
                 # have no profiles: what Control Center added goes, nothing else.
-                body = (
-                    "The driver and its DKMS build are removed. Its readings stop showing until you "
-                    "install it again; dkms and the kernel headers stay."
-                    if accessory in {"vram_sensor", "vrm_sensor"}
-                    else "The settings Control Center added are removed and the previous behaviour returns. "
-                    "Packages installed for it stay."
-                    if accessory in {"hdmi_ac3", "hdmi_cec"}
-                    else "The program and the service Control Center set up for it are removed. "
-                    "Your own themes and profiles are kept."
-                )
+                body = accessory_rows.removal_text(accessory)
                 dialog = ConfirmDialog(
                     tr_format("Remove {program}?", program=program),
                     body,

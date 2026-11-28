@@ -92,8 +92,8 @@ def test_bazzite_async_compute_route_uses_only_the_pinned_release(monkeypatch):
     assert repository.gestionar_gfx1013_bazzite("install") == "terminal"
 
     command, title = calls[0]
-    assert "bc250-async-compute-0.2.4.tar.zst" in command
-    assert "fabece2f0735fd4f096bb253894f53d342e1eb4ec18c761eaca1ac9d20330711" in command
+    assert "bc250-async-compute-0.3.1.tar.zst" in command
+    assert "95fd30ebd51842bb3f0676b9acbedae0aaa4b83764fa1973df952ba72594a5fc" in command
     assert "7.2.0-ogc4.1 or newer" in command
     assert "GFX1013 async compute for Bazzite" == title
 

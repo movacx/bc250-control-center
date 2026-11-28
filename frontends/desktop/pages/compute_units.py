@@ -28,8 +28,15 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from bc250cc.application.compute_units.operations import ComputeUnitsPreparationNeeded
 from bc250cc.application.gpu.telemetry import TelemetryText, present_gpu_telemetry
+from bc250cc.shared.errors import ActionNeeded
 from bc250cc.shared.failure_text import describe_failure
+from bc250cc.shared.operation_contract import (
+    CANCELLED_MESSAGE,
+    OperationCancelled,
+    OperationExit,
+)
 
 from ..components.async_tools import AsyncRefresh, BackgroundExecutor
 from ..components.dialogs import enable_adaptive_dialog
@@ -53,6 +60,7 @@ from ..components.widgets import (
 from ..console import console_for
 from ..core.compute_units_presenter import (
     CuStatePresentation,
+    cus_found_at_driver_start,
     plan_cu_action_availability,
     present_compute_units_state,
 )
@@ -84,6 +92,13 @@ KERNEL_MANAGED_NOTICE = (
     "the kernel CU unlock off in Additional settings and reboot."
 )
 
+#: The driver counts them once, when it starts: more than 24 were routed before
+#: it, by onlinermm's BIOS menu for example. Nothing readable says by whom.
+EARLY_CUS_NOTICE = (
+    "The driver already found {count} compute units when it started, more than the usual 24. "
+    "The BIOS or another boot program may have turned them on: change them there, or both will keep setting them."
+)
+
 
 def _gpu_integer(value: object) -> int:
     try:
@@ -108,6 +123,7 @@ def _render_telemetry_text(value: TelemetryText) -> str:
 class CuTask(QThread):
     succeeded = pyqtSignal(object)
     failed = pyqtSignal(str)
+    stopped = pyqtSignal(object)
 
     def __init__(self, operation: Callable[[], object], parent: QWidget | None = None):
         super().__init__(parent)
@@ -116,6 +132,8 @@ class CuTask(QThread):
     def run(self) -> None:
         try:
             self.succeeded.emit(self.operation())
+        except (ActionNeeded, OperationCancelled) as error:
+            self.stopped.emit(error)
         except Exception as error:  # pragma: no cover - exercised on hardware
             remember(error)
             self.failed.emit(str(error))
@@ -852,6 +870,11 @@ class ComputeUnitsPage(QWidget):
         self.kernel_managed_notice.setWordWrap(True)
         self.kernel_managed_notice.hide()
         card.body.addWidget(self.kernel_managed_notice)
+        self.early_cus_notice = QLabel("")
+        self.early_cus_notice.setProperty("fieldHint", True)
+        self.early_cus_notice.setWordWrap(True)
+        self.early_cus_notice.hide()
+        card.body.addWidget(self.early_cus_notice)
         card.body.addWidget(selection_panel)
         card.body.addWidget(self._build_persistence_panel())
 
@@ -1630,6 +1653,9 @@ class ComputeUnitsPage(QWidget):
         )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
+        self._start_tool_preparation()
+
+    def _start_tool_preparation(self) -> None:
         self._run_task(
             "Preparing Compute Units tools",
             lambda: self.controller.instalar_dependencias_bc250(
@@ -1680,14 +1706,6 @@ class ComputeUnitsPage(QWidget):
             self._register_event(event_action, success_message, success_detail)
 
         def failed(message: str) -> None:
-            if str(message or "").strip() == "CU_AUTHORIZATION_CANCELLED":
-                self._set_busy(False, "")
-                self._record_action(
-                    "Live refresh canceled",
-                    "Administrator authorization was canceled. The last verified CU state remains unchanged.",
-                    "blue",
-                )
-                return
             # Keep the last authorized masks visible, but do not continue to
             # label them as a fresh live read after a failed write/verification.
             self.current_state["fresh"] = False
@@ -1695,8 +1713,25 @@ class ComputeUnitsPage(QWidget):
             self._record_action("Operation failed", message, "red")
             self._show_error("Compute Units operation failed", message)
 
+        def stopped(error: Exception) -> None:
+            self._set_busy(False, "")
+            if isinstance(error, ComputeUnitsPreparationNeeded):
+                if error.restart:
+                    self._show_info("Restart", str(error))
+                else:
+                    self._show_not_prepared(str(error))
+            elif isinstance(error, OperationCancelled):
+                self._record_action(
+                    "Live refresh canceled",
+                    "Administrator authorization was canceled. The last verified CU state remains unchanged.",
+                    "blue",
+                )
+            else:
+                self._show_info("Compute Units", str(error))
+
         worker.succeeded.connect(complete)
         worker.failed.connect(failed)
+        worker.stopped.connect(stopped)
         worker.finished.connect(self._worker_finished)
         worker.finished.connect(worker.deleteLater)
         worker.start()
@@ -1764,6 +1799,8 @@ class ComputeUnitsPage(QWidget):
                         "red",
                     )
                     self.refresh()
+            elif code == str(OperationExit.CANCELLED):
+                self._record_action(CANCELLED_MESSAGE, "", "blue")
             else:
                 self._record_action(
                     "Compute Units preparation failed",
@@ -1818,6 +1855,10 @@ class ComputeUnitsPage(QWidget):
         self.apply_live_button.setEnabled(availability.apply_live)
         kernel_managed = self._kernel_managed()
         self.kernel_managed_notice.setVisible(kernel_managed)
+        early = 0 if kernel_managed else cus_found_at_driver_start(self.current_state)
+        if early:
+            self.early_cus_notice.setText(tr_format(EARLY_CUS_NOTICE, count=early))
+        self.early_cus_notice.setVisible(bool(early))
         if kernel_managed:
             # Read-only: the table shows the kernel's routing, nothing edits it.
             # Unlock / Sync stays: it runs the backend's read-only "status",
@@ -1917,15 +1958,18 @@ class ComputeUnitsPage(QWidget):
         show_toast(self, title, message, tone="blue")
 
     def _show_not_prepared(self, reason: str) -> None:
-        InfoDialog(
+        dialog = ConfirmDialog(
             "Prepare Compute Units tools",
             "Prepare the CU tools, then press Unlock / Sync to read the live WGP table.",
-            icon_name="warning_orange",
             parent=self,
+            summary=(("Status", reason),),
+            notice="The existing distribution-specific dependency workflow will prepare UMR and bc250-cu-live-manager. Package installation may open a visible terminal and request administrator authentication.",
+            confirm_text="Prepare CU tools",
             eyebrow="COMPUTE UNITS",
-            notice=reason,
-            tone="orange",
-        ).exec()
+            tone="blue",
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._start_tool_preparation()
 
     def _show_error(self, title: str, message: str) -> None:
         normalized = str(message or "").lower()

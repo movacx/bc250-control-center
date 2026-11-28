@@ -35,11 +35,11 @@ from ._shared import (
 )
 
 REPOSITORY = "https://github.com/jurkovic-nikola/OpenLinkHub"
-VERSION = "0.9.2"
+VERSION = "0.9.5"
 #: The tag's commit, for the external tools manifest.
-REVIEWED_REVISION = "e3909fd3aba71fe2b9192af6f76c6fb9614c89f5"
-ARCHIVE = "OpenLinkHub_0.9.2_amd64.tar.gz"
-ARCHIVE_SHA256 = "e1a2211f01ab6229709a4cd7994b74e5f067af7bb11ef4cd2beaf69bc2244c0c"
+REVIEWED_REVISION = "7fce4873ea3c773aafbc30d3d760d64c0d5cea3f"
+ARCHIVE = f"OpenLinkHub_{VERSION}_amd64.tar.gz"
+ARCHIVE_SHA256 = "d91aafafe99b5bc69a82daf0df37774be51c43e40cb3e3a639c6d5ed4bead4e4"
 PANEL_URL = "http://127.0.0.1:27003"
 CORSAIR_VENDOR = "1b1c"
 GROUP = "openlinkhub"

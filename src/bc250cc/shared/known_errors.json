@@ -634,6 +634,10 @@
       ],
       "match": [
         "cannot be verified and repo",
+        "signature from \"[^\"]+\" is invalid",
+        "DIGESTS SIGNATURE:\\s*BAD",
+        "FIRMA:\\s*INCORRECTO",
+        "invalid or corrupted package \\(PGP signature\\)",
         "GPG check FAILED",
         "GPG error: [^\\n]*(?:signatures couldn.t be verified|NO_PUBKEY|EXPKEYSIG)"
       ],
@@ -5023,8 +5027,7 @@
       "match": [
         "failed to synchronize all databases",
         "returned error: 404[\\s\\S]*failed to commit transaction \\(failed to retrieve some files\\)",
-        "failed\\ to\\ retrieve\\ some\\ files",
-        "signature from \"[^\"]+\" is invalid"
+        "failed\\ to\\ retrieve\\ some\\ files"
       ],
       "keywords": {
         "und": [
@@ -6472,7 +6475,7 @@
         "BC250-GENERAL-001"
       ],
       "match": [
-        "Proceed with installation\\? \\[Y/n\\]"
+        "(?m)^\\s*(?:::\\s*)?Proceed with installation\\? \\[Y/n\\][ \\t]+n[ \\t]*\\r?$"
       ],
       "keywords": {
         "und": [
@@ -15041,8 +15044,8 @@
         "en": "Unlocking cores stops without writing anything and the output says “non-0x77 presence mask detected” or “unexpected core mask 0x…, expected 0x77”."
       },
       "cause": {
-        "es": "De fábrica, la BC-250 tiene 6 de sus 8 núcleos activos, con la máscara 0x77: tres núcleos en cada grupo (CCX). La herramienta oficial solo desbloquea placas con esa máscara. Si la tuya lee otra, como 0xB7 o 0x7E, la fábrica apagó otros dos núcleos, y pudo hacerlo porque estaban defectuosos. Por eso la herramienta se niega a seguir.",
-        "en": "From the factory the BC-250 runs 6 of its 8 cores, with the mask 0x77: three cores in each group (CCX). The official tool only unlocks boards with that mask. If yours reads another one, such as 0xB7 or 0x7E, the factory switched off two other cores, possibly because they were defective. That is why the tool refuses to go on."
+        "es": "De fábrica, la BC-250 tiene 6 de sus 8 núcleos activos, con la máscara 0x77: tres núcleos en cada grupo (CCX). La herramienta oficial solo desbloquea placas con esa máscara. Si la tuya lee otra, como 0xB7 o 0xE7, la fábrica apagó otros dos núcleos, y pudo hacerlo porque estaban defectuosos. Por eso la herramienta se niega a seguir.",
+        "en": "From the factory the BC-250 runs 6 of its 8 cores, with the mask 0x77: three cores in each group (CCX). The official tool only unlocks boards with that mask. If yours reads another one, such as 0xB7 or 0xE7, the factory switched off two other cores, possibly because they were defective. That is why the tool refuses to go on."
       },
       "distros": {
         "reported": [
@@ -15079,8 +15082,8 @@
             },
             {
               "text": {
-                "es": "Si la máscara es 0xB7 o 0x7E, ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
-                "en": "If the mask is 0xB7 or 0x7E, go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
+                "es": "Ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
+                "en": "Go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
               },
               "commands": []
             },
@@ -15095,8 +15098,8 @@
             },
             {
               "text": {
-                "es": "Si tu máscara no es 0xB7 ni 0x7E, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
-                "en": "If your mask is neither 0xB7 nor 0x7E, keep the board on its factory cores: the app does not offer to force other masks."
+                "es": "Si tu máscara no está en esa lista, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
+                "en": "If your mask is not in that list, keep the board on its factory cores: the app does not offer to force other masks."
               },
               "commands": []
             }
@@ -15121,8 +15124,8 @@
             },
             {
               "text": {
-                "es": "Si la máscara es 0xB7 o 0x7E, ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
-                "en": "If the mask is 0xB7 or 0x7E, go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
+                "es": "Ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
+                "en": "Go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
               },
               "commands": []
             },
@@ -15137,8 +15140,8 @@
             },
             {
               "text": {
-                "es": "Si tu máscara no es 0xB7 ni 0x7E, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
-                "en": "If your mask is neither 0xB7 nor 0x7E, keep the board on its factory cores: the app does not offer to force other masks."
+                "es": "Si tu máscara no está en esa lista, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
+                "en": "If your mask is not in that list, keep the board on its factory cores: the app does not offer to force other masks."
               },
               "commands": []
             }
@@ -15163,8 +15166,8 @@
             },
             {
               "text": {
-                "es": "Si la máscara es 0xB7 o 0x7E, ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
-                "en": "If the mask is 0xB7 or 0x7E, go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
+                "es": "Ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
+                "en": "Go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
               },
               "commands": []
             },
@@ -15179,8 +15182,8 @@
             },
             {
               "text": {
-                "es": "Si tu máscara no es 0xB7 ni 0x7E, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
-                "en": "If your mask is neither 0xB7 nor 0x7E, keep the board on its factory cores: the app does not offer to force other masks."
+                "es": "Si tu máscara no está en esa lista, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
+                "en": "If your mask is not in that list, keep the board on its factory cores: the app does not offer to force other masks."
               },
               "commands": []
             }
@@ -15205,8 +15208,8 @@
             },
             {
               "text": {
-                "es": "Si la máscara es 0xB7 o 0x7E, ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
-                "en": "If the mask is 0xB7 or 0x7E, go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
+                "es": "Ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
+                "en": "Go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
               },
               "commands": []
             },
@@ -15221,8 +15224,8 @@
             },
             {
               "text": {
-                "es": "Si tu máscara no es 0xB7 ni 0x7E, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
-                "en": "If your mask is neither 0xB7 nor 0x7E, keep the board on its factory cores: the app does not offer to force other masks."
+                "es": "Si tu máscara no está en esa lista, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
+                "en": "If your mask is not in that list, keep the board on its factory cores: the app does not offer to force other masks."
               },
               "commands": []
             }
@@ -15247,8 +15250,8 @@
             },
             {
               "text": {
-                "es": "Si la máscara es 0xB7 o 0x7E, ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
-                "en": "If the mask is 0xB7 or 0x7E, go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
+                "es": "Ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
+                "en": "Go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
               },
               "commands": []
             },
@@ -15263,8 +15266,8 @@
             },
             {
               "text": {
-                "es": "Si tu máscara no es 0xB7 ni 0x7E, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
-                "en": "If your mask is neither 0xB7 nor 0x7E, keep the board on its factory cores: the app does not offer to force other masks."
+                "es": "Si tu máscara no está en esa lista, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
+                "en": "If your mask is not in that list, keep the board on its factory cores: the app does not offer to force other masks."
               },
               "commands": []
             }
@@ -15289,8 +15292,8 @@
             },
             {
               "text": {
-                "es": "Si la máscara es 0xB7 o 0x7E, ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
-                "en": "If the mask is 0xB7 or 0x7E, go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
+                "es": "Ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
+                "en": "Go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
               },
               "commands": []
             },
@@ -15305,8 +15308,8 @@
             },
             {
               "text": {
-                "es": "Si tu máscara no es 0xB7 ni 0x7E, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
-                "en": "If your mask is neither 0xB7 nor 0x7E, keep the board on its factory cores: the app does not offer to force other masks."
+                "es": "Si tu máscara no está en esa lista, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
+                "en": "If your mask is not in that list, keep the board on its factory cores: the app does not offer to force other masks."
               },
               "commands": []
             }
@@ -15336,8 +15339,8 @@
             },
             {
               "text": {
-                "es": "Si la máscara es 0xB7 o 0x7E, ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
-                "en": "If the mask is 0xB7 or 0x7E, go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
+                "es": "Ve a CPU › Zona de riesgo, elige esa misma máscara en «Máscara de núcleos de esta placa» y vuelve a desbloquear. La app solo continúa si la placa lee exactamente la máscara elegida; con cualquier otra se vuelve a negar.",
+                "en": "Go to CPU › Danger zone, pick that same mask in “Core mask on this board” and unlock again. The app only goes on when the board reads exactly the chosen mask; with any other it refuses again."
               },
               "commands": []
             },
@@ -15350,8 +15353,8 @@
             },
             {
               "text": {
-                "es": "Si tu máscara no es 0xB7 ni 0x7E, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
-                "en": "If your mask is neither 0xB7 nor 0x7E, keep the board on its factory cores: the app does not offer to force other masks."
+                "es": "Si tu máscara no está en esa lista, deja la placa con sus núcleos de fábrica: la app no ofrece forzar otras máscaras.",
+                "en": "If your mask is not in that list, keep the board on its factory cores: the app does not offer to force other masks."
               },
               "commands": []
             }
@@ -15360,8 +15363,8 @@
       },
       "owner": "expected",
       "developer": {
-        "es": "en desarrollo: la zona de peligro de CPU tiene un selector de máscara (0x77, 0xB7, 0x7E). Con una máscara distinta de 0x77, el desbloqueo temporal primero lee la máscara y solo sigue si la placa tiene exactamente esa; el servicio de arranque (bc250-core-unlock 0.3.0, --accept-mask) hace lo mismo en cada arranque. 0xB7 lo reportó un solo usuario con la placa estable; no está verificado en más placas. La herramienta cpu-unlock de bc250-cu-live-manager (otro proyecto) no tiene esta opción. Sigue pendiente: que una acción ajena (HelixSR, memoria) no muestre este error de otra herramienta como causa propia; mensaje en el idioma del usuario.",
-        "en": "In development: the CPU danger zone has a mask selector (0x77, 0xB7, 0x7E). With a mask other than 0x77 the temporary unlock first reads the mask and only goes on when the board reads exactly that one; the boot service (bc250-core-unlock 0.3.0, --accept-mask) does the same on every boot. 0xB7 was reported by a single owner whose board stayed stable; it is not verified on more boards. bc250-cu-live-manager's cpu-unlock (another project) has no such option. Still pending: Treat this as protection and prevent an old unlock failure from appearing as the cause of HelixSR or memory actions."
+        "es": "en desarrollo: la zona de peligro de CPU tiene un selector de máscara (0x77 y las máscaras vistas en placas). Con una máscara distinta de 0x77, el desbloqueo temporal primero lee la máscara y solo sigue si la placa tiene exactamente esa; el servicio de arranque (bc250-core-unlock 0.3.0, --accept-mask) hace lo mismo en cada arranque. 0xB7 lo reportó un solo usuario con la placa estable; no está verificado en más placas. La herramienta cpu-unlock de bc250-cu-live-manager (otro proyecto) no tiene esta opción. Sigue pendiente: que una acción ajena (HelixSR, memoria) no muestre este error de otra herramienta como causa propia; mensaje en el idioma del usuario.",
+        "en": "In development: the CPU danger zone has a mask selector (0x77 and the masks seen on boards). With a mask other than 0x77 the temporary unlock first reads the mask and only goes on when the board reads exactly that one; the boot service (bc250-core-unlock 0.3.0, --accept-mask) does the same on every boot. 0xB7 was reported by a single owner whose board stayed stable; it is not verified on more boards. bc250-cu-live-manager's cpu-unlock (another project) has no such option. Still pending: Treat this as protection and prevent an old unlock failure from appearing as the cause of HelixSR or memory actions."
       },
       "status": "fixed-dev",
       "status_flags": [

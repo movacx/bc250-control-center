@@ -62,7 +62,7 @@ as_root() {
     "$@"
   elif have sudo; then
     sudo "$@"
-  elif have pkexec; then
+  elif [[ "${BC250_TERMINAL_AUTH:-0}" != "1" ]] && have pkexec; then
     pkexec "$@"
   else
     die "Administrator authentication is required for: $*"
@@ -574,6 +574,19 @@ install_release() (
 have curl || die "curl is required to obtain the reviewed Cyan release"
 have sha256sum || die "sha256sum is required to verify the upstream release"
 have tar || die "tar is required to unpack the upstream release"
+if [[ "$SOURCE_DIR" == "--fetch-reviewed-source" ]]; then
+  have git || die "git is required to download the reviewed Cyan source"
+  (
+    checkout="$(mktemp -d)"
+    trap 'rm -rf -- "$checkout"' EXIT
+    git -C "$checkout" init -q
+    git -C "$checkout" fetch --depth=1 "$REPOSITORY" "$REVIEWED_COMMIT" ||
+      die "Unable to download the reviewed Cyan source from github.com."
+    git -C "$checkout" checkout -q --detach FETCH_HEAD
+    bash "${BASH_SOURCE[0]}" "$checkout"
+  )
+  exit
+fi
 require_source_checkout
 if have steamos-readonly; then
   bc250_steamos_unlock_root

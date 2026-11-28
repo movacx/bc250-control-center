@@ -376,7 +376,8 @@ _RULES = (
     ),
     _Rule(
         "BC250-SERVICE-003",
-        (r"systemctl.*(?:failed|exited)", r"rc-service.*(?:failed|exited)", r"service.*failed", r"failed to start", r"job for .*(?:failed|exited)", r"control process exited", r"invalid openrc .*action", r"requires an active systemd", r"boot persistence is not supported", r"no service action was run", r"invalid .*service action", r"journalctl.*(?:failed|error|cannot)", r"failed.*(?:unit|job)"),
+        (r"systemctl.*(?:failed|exited)", r"rc-service.*(?:failed|exited)", r"service.*failed", r"failed to start", r"job for .*(?:failed|exited)", r"control process exited", r"invalid openrc .*action", r"requires an active systemd", r"boot persistence is not supported", r"no service action was run", r"invalid .*service action", r"journalctl.*(?:failed|error|cannot)", r"failed.*(?:unit|job)",
+         r"cyan rejected the requested compatibility settings and the automatic rollback also failed"),
         "The service manager could not complete the requested change.",
         "The service configuration is invalid, its executable is missing, or the selected init system does not match the installed service files.",
         "Open the service status and read the first reported error. Repair the module from the Dashboard before enabling it again.",
@@ -408,7 +409,7 @@ _RULES = (
     ),
     _Rule(
         "BC250-PKG-002",
-        (r"invalid or corrupted package", r"signature.*(?:invalid|unknown|trust)", r"keyring", r"gpg.*(?:error|failed)", r"public key.*unknown", r"gpg check failed", r"signatures:\s+not ok", r"cannot be verified and repo.*GPG enabled", r"unknown trust", r"integrity validation", r"could not fingerprint", r"origin, revision"),
+        (r"invalid or corrupted package", r"signature.*(?:invalid|unknown|trust)", r"keyring", r"gpg.*(?:error|failed)", r"public key.*unknown", r"gpg check failed", r"signatures:\s+not ok", r"digests signature:\s*bad", r"firma:\s*incorrecto", r"cannot be verified and repo.*GPG enabled", r"unknown trust", r"integrity validation", r"could not fingerprint", r"origin, revision"),
         "The package signature or repository key could not be verified.",
         "The keyring may be outdated, the download may be incomplete, or an external repository has a trust configuration that differs from the selected workflow.",
         "Update the distribution keyring and retry. If this is an external repository, review its configured signature policy before changing pacman, DNF, or APT settings.",
@@ -489,6 +490,7 @@ _RULES = (
     _Rule(
         "BC250-NET-001",
         (r"github's (?:release information could not be read|answer was larger than a release)", r"could not resolve", r"temporary failure in name resolution", r"network is unreachable", r"connection.*(?:timed out|refused|reset)", r"ssl|certificate verify|tls", r"curl: \(\d+\)", r"git.*(?:could not resolve host|unable to access|failed to connect|connection timed out)", r"failed to fetch.*(?:mirror|repository)", r"mirror.*(?:unavailable|not found|failed)", r"could not resolve host",
+         r"could not connect to server for",
          r"requested url returned error: \d{3}", r"frame_size_error"),
         "A required download could not be reached or verified.",
         "The network, DNS, proxy, system clock, certificate store, or upstream server interrupted the download.",
@@ -743,6 +745,20 @@ _RULES = (
 # reason every pattern is here stays visible: the corpus test in
 # tests/desktop/test_error_diagnostics_coverage.py reads these messages.
 _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
+    "BC250-INTERNAL-001": (
+        r"(?:passive|daemon governor).*probe requires a valid argv",
+        r"command is not approved for (?:passive|daemon governor) telemetry",
+        r"(?:passive|daemon governor).*probe.*(?:budget|outside a refresh)",
+        r"passive telemetry subprocess.*(?:budget|outside a refresh)",
+        r"requires (?:an? )?(?:settings|activity) service",
+        r"source repository must use a canonical https url",
+        r"source destination cannot contain parent traversal", r"source branch contains unsupported characters",
+        r"real toolkit .*contract changed", r"adapted real toolkit entrypoint failed bash syntax validation",
+    ),
+    "BC250-PROTOCOL-001": (r"helper_version_mismatch",),
+    "BC250-AUTH-001": (r"real toolkit launcher requires sudo", r"launch real toolkit from the desktop user through sudo"),
+    "BC250-BUSY-001": (r"another web runtime preparation is still in progress", r"state source.*is still loading"),
+
     # Wording our own scripts print, found by the error-code audit: without
     # these the desktop fell back to GENERAL/PLATFORM/FAN for each of them.
     "BC250-KERNEL-001": (
@@ -751,7 +767,8 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
         r"was not installed for the active kernel", r"dkms installation did not produce a module",
         r"kernel-devel mismatch", r"matching kernel-devel is unavailable", r"rebuilt nct6687 has vermagic",
     ),
-    "BC250-STORAGE-001": (r"mb free and this needs", r"steamos keeps /var small", r"not enough free space on", r"insufficient disk space", r"no space left on device"),
+    "BC250-STORAGE-001": (
+        'real toolkit source preparation needs at least .*free',r"mb free and this needs", r"steamos keeps /var small", r"not enough free space on", r"insufficient disk space", r"no space left on device"),
     "BC250-IMMUTABLE-001": (
         r"steamos reports a writable root", r"steamos read-only state",
         r"failed to restore steamos read-only protection", r"systemd-sysext or another immutable layer",
@@ -766,6 +783,7 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
         r"\btachometer\b", r"reserved profile name", r"overheating: temperature at or above",
     ),
     "BC250-HELPER-001": (
+        'real toolkit (?:storage|workspace|guard runtime).*(?:absolute|symlink|protected|root-owned)', 'installed toolkit guard runtime is not protected', 'web server runtime path is a symbolic link',
         r"protected bc250 openrc service helper is missing",
         r"needs the installed, root-owned bc250 fan helper", r"protected gddr6 patch helper is not installed",
         r"reviewed root-owned steamos graphics backend is unavailable or changed",
@@ -797,6 +815,7 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
         r"helixsr bridge install is not recorded", r"bridge reports the network is not ready",
     ),
     "BC250-CONFIG-001": (
+        'invalid fan (?:profiles|labels)', 'gpu profile limits are invalid', 'active cyan service is using a different toml', 'cyan.s configuration does not turn on its d-bus controls', 'governor configuration could not be opened', 'profile backup directory cannot be a symbolic link',
         r"cyan configuration is not usable", r"invalid web network option", r"invalid browser session registry",
         r"choose a session duration between one minute and one year",
         # Both governors' own files, read, checked and rewritten by the helper.
@@ -810,10 +829,12 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
         r"passed requirement", r"invalid dll name", r"nested too deep", r"truncated value",
     ),
     "BC250-RANGE-001": (
+        'active voltage points', 'oberon.*(?:frequency|voltage) must be',
         r"no custom voltage values", r"duplicate voltage frequency", r"voltage outside (?:the )?editor range",
     ),
     "BC250-CMD-001": (r"(?:preview-voltage-level|apply-voltage-level|status) expects one",),
-    "BC250-SERVICE-003": (r"starting with the session needs systemd", r"the web server (?:did not start|could not restart)", r"systemctl is not available", r"service management is not supported", r"openrc is not the active", r"rc-service is not available"),
+    "BC250-SERVICE-003": (
+        'cyan is not running', 'openrc capability check is unavailable', 'cyan on openrc requires a ready privileged service environment',r"starting with the session needs systemd", r"the web server (?:did not start|could not restart)", r"systemctl is not available", r"service management is not supported", r"openrc is not the active", r"rc-service is not available"),
     "BC250-GPU-001": (r"no recorded metrics", r"current metrics sample could not be recorded", r"temp-read"),
     "BC250-AUTH-003": (r"pkexec is not available",),
     "BC250-TERMINAL-001": (r"requested terminal workflow is empty",),
@@ -832,6 +853,15 @@ _RULES = (
         "A snapshot file changed, has unsafe metadata, is outside the approved paths, or does not match the recovery manifest.",
         "Discard that snapshot and create a new one. Do not restore a file that could not be verified.",
     ),
+    # Before PERM-001, which read the English words only and blamed permissions;
+    # the number is the same in every language (R-fd89122f, R-71dbcb21).
+    _Rule(
+        "BC250-DISK-001",
+        (r"\[errno 30\]",),
+        "The disk is read-only.",
+        "Linux mounted the folder Control Center writes to as read-only. It does that when the file system has errors, after a power cut for example.",
+        "Save your work and restart. If it repeats, check the file system with your distribution's repair tool before anything else.",
+    ),
     _Rule(
         "BC250-UPDATE-001",
         (r"github (?:returned|answered|could not be reached|release information)", r"release has no version tag",
@@ -843,6 +873,30 @@ _RULES = (
         "Check the network and the system date, then try the update again. If it keeps failing, install the package from the release page.",
     ),
 ) + _RULES
+
+# The desktop's copies of catalog codes whose markers already identify them.
+_RULES = (
+    *(
+        _Rule(code, patterns, error_catalog.BY_CODE[code].summary, error_catalog.BY_CODE[code].cause,
+              error_catalog.BY_CODE[code].action)
+        for code, patterns in (
+            ("BC250-KERNEL-002", (r"does not apply to linux-.*this kernel is not supported yet",)),
+            ("BC250-TOOLKIT-001", (r"^the combined fix's downloaded python needs glibc 2\.44",)),
+            ("BC250-FAN-003", (r"chip id 0xffff is outside the nuvoton",)),
+            ("BC250-GPU-009", (r"cyan skillfish gpu not found at expected pci bus",)),
+        )
+    ),
+    *_RULES,
+    *(
+        _Rule(code, patterns, error_catalog.BY_CODE[code].summary, error_catalog.BY_CODE[code].cause,
+              error_catalog.BY_CODE[code].action)
+        for code, patterns in (
+            ("BC250-UPSCALE-003", (r"helixsr-setup\] error:", r"the network was not built\. helixsr is installed")),
+            ("BC250-PKG-009", (r"failed to commit transaction \(transaction aborted",)),
+            ("BC250-PKG-008", (r"some index files failed to download",)),
+        )
+    ),
+)
 
 
 _CONTEXT_FALLBACKS = (
@@ -873,6 +927,7 @@ DIAGNOSTIC_SOURCES = tuple(dict.fromkeys((
     "Diagnostic code",
     "No additional technical detail was returned.",
     *error_catalog.translatable_strings(),
+    error_catalog.COPR_UNREACHABLE,
     *TERMINAL_SOURCES,
     *(value for rule in _RULES for value in (rule.summary, rule.cause, rule.action)),
     *TELEMETRY_GUIDE_SOURCES,
@@ -942,6 +997,11 @@ def diagnose_error(message: object, *, context: object = "") -> ErrorDiagnosis:
     """
     detail = _clean_detail(message)
     message_only = detail.casefold()
+    operation = f"{context} {detail}".casefold()
+    if ("real toolkit" in operation and "combined-install" in operation
+            and re.search(r"glibc_2\.44['’] not found \(required by .*deps/usr/lib/python3\.14/", message_only)):
+        entry = error_catalog.BY_CODE["BC250-TOOLKIT-001"]
+        return ErrorDiagnosis(entry.code, entry.summary, entry.cause, entry.action)
     # A helper's own ``PREFIX:`` (QUICK_ACCESS_VRAM, SMU_IN_USE, ...) names the
     # fault exactly; the shared catalog maps it the same way the terminal does,
     # so a broad desktop word ("gpu", "range") cannot outrank it.
@@ -952,15 +1012,20 @@ def diagnose_error(message: object, *, context: object = "") -> ErrorDiagnosis:
         return ErrorDiagnosis(marked.code, marked.summary, marked.cause, marked.action)
     for rule in _RULES:
         if rule.matches(message_only):
+            if rule.code == "BC250-NET-001" and "failed to connect to copr.fedorainfracloud.org " in message_only:
+                return ErrorDiagnosis(rule.code, error_catalog.COPR_UNREACHABLE, rule.cause, rule.action)
             return ErrorDiagnosis(rule.code, rule.summary, rule.cause, rule.action)
 
     combined = f"{detail}\n{context}".casefold()
     for rule in _RULES:
         if rule.matches(combined):
             return ErrorDiagnosis(rule.code, rule.summary, rule.cause, rule.action)
-    for code, markers, summary, cause, action in _CONTEXT_FALLBACKS:
-        if any(marker in combined for marker in markers):
-            return ErrorDiagnosis(code, summary, cause, action)
+    # With no rule for the message, the operation names the area: a refused CPU
+    # unlock that says "the GPU governors are back" is not a GPU fault (R-ef9d2a5c).
+    for text in (str(context).casefold(), combined):
+        for code, markers, summary, cause, action in _CONTEXT_FALLBACKS:
+            if any(marker in text for marker in markers):
+                return ErrorDiagnosis(code, summary, cause, action)
     return ErrorDiagnosis(
         "BC250-GENERAL-001",
         "The operation could not be completed.",
@@ -1057,6 +1122,8 @@ def with_section(
 
 
 GENERIC_CODES = frozenset({"BC250-GENERAL-001"})
+#: One or two sentences on one line, not a path, a command or a dump.
+_PLAIN_SENTENCE = re.compile(r"[A-Z0-9][^\n]{15,300}[.!?]")
 
 
 def error_sections(
@@ -1091,6 +1158,10 @@ def error_sections(
             summary_text, cause_text = UMR_MISSING_SUMMARY, UMR_MISSING_CAUSE
             action = translate_text(UMR_MISSING_ACTION)
         action = f"{action}\n{_umr_repair_steps(os_family or _os_family(), translate)}"
+    if diagnosis.code.endswith("-900") and _PLAIN_SENTENCE.fullmatch(detail) and "Traceback" not in detail:
+        # No rule, but the failure said it itself: its sentence is what happened,
+        # not the area's general one (six of six GPU-900 reports carried it).
+        summary_text = detail
     sections = (
         (translate("What happened"), translate_text(summary_text)),
         (translate("Likely cause"), translate_text(cause_text)),

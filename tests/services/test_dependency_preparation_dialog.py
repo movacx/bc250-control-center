@@ -125,7 +125,7 @@ def test_dependency_dialog_places_memory_policy_in_components_and_ttm_in_gpu(qtb
         "preserve", "swap-16", "swap-32", "zram",
     ]
     assert dialog.ttm_limit_combo.currentData() == 12
-    assert [dialog.ttm_limit_combo.itemData(index) for index in range(5)] == [0, -1, 8, 10, 12]
+    assert [dialog.ttm_limit_combo.itemData(index) for index in range(6)] == [0, -1, 8, 10, 12, 14]
     assert dialog.action == ""
 
 
@@ -339,12 +339,12 @@ def test_gfx1013_card_routes_only_explicit_steamos_actions(qtbot):
     qtbot.addWidget(dialog)
 
     assert not dialog.gfx1013_card.isHidden()
-    _button(dialog, "1 · Install kernel").click()
+    _button(dialog, "Install / update").click()
 
-    assert dialog.action == "steamos_compat"
+    assert dialog.action == "real_toolkit:combined-install"
 
 
-def test_gfx1013_card_enables_radv_only_when_kernel_is_ready(qtbot):
+def test_gfx1013_card_keeps_toolkit_verification_available(qtbot):
     tools = _tools()
     tools["gfx1013_compute"] = {
         "reason_key": "steamos-dedicated-backend",
@@ -353,8 +353,9 @@ def test_gfx1013_card_enables_radv_only_when_kernel_is_ready(qtbot):
     dialog = DependencyPreparationDialog(tools, "cyan-skillfish-governor-smu")
     qtbot.addWidget(dialog)
 
-    assert _button(dialog, "1 · Repair kernel").isEnabled()
-    assert _button(dialog, "2 · Install / repair Mesa RADV").isEnabled()
+    assert _button(dialog, "Check").isEnabled()
+    _button(dialog, "Check").click()
+    assert dialog.action == "real_toolkit:verify"
 
 
 def test_gfx1013_card_exposes_combined_official_upstream_install_on_fedora(qtbot):
