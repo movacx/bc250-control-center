@@ -74,10 +74,10 @@ Después abre **BC250 Control Center** desde el menú, o escribe `bc250-control-
 | 🎮 | **Decky** (opcional) | Quieres los controles de cada día dentro del Modo Juego de Steam | El menú rápido de Steam |
 
 <p align="center">
-  <img src="../../assets/screenshots/desktop-and-terminal.png" alt="La aplicación de escritorio y la de terminal" width="100%">
+  <img src="../../assets/screenshots/tui-dashboard.png" alt="El panel de la interfaz de terminal rediseñada" width="100%">
 </p>
 
-La instalación de escritorio ya trae la terminal y la web. Si solo quieres una de ellas, cada una tiene su instalador y no instala lo que no necesita.
+La instalación de escritorio ya trae la terminal y la web. Cada una tiene su propio inicio y puede funcionar con la ventana de escritorio cerrada. Si solo quieres terminal o web, puedes instalarla sin el escritorio gráfico. Android se conecta al servicio web de la placa; instalar el APK por sí solo no lo enciende.
 
 ## Requisitos
 
@@ -195,7 +195,11 @@ No hace falta Node.js ni otro servidor. Con `--no-start`, la instala sin encende
 La aplicación recuerda la sesión y comprueba que siempre habla con tu placa. Funciona solo dentro de tu red; no usa ningún servidor de internet.
 
 <p align="center">
-  <img src="../../assets/screenshots/mobile-interface.png" alt="La interfaz en un teléfono: panel, CPU, unidades de cómputo, GPU y voltaje" width="100%">
+  <img src="../../assets/screenshots/mobile-interface.png" alt="La interfaz móvil: panel, CPU, unidades de cómputo y GPU" width="100%">
+</p>
+
+<p align="center">
+  <img src="../../assets/screenshots/mobile-settings.png" alt="La interfaz móvil: compatibilidad, memoria y swap, controladores y rendimiento" width="100%">
 </p>
 
 En un iPhone, abre la dirección en el navegador: es la misma interfaz y se puede añadir a la pantalla de inicio.
