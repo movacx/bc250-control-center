@@ -88,9 +88,11 @@ fun PaginaGpuMovil(aplicacion: Aplicacion) {
             eleccion.maximo = datos.entero("current_max", 1500)
         }
     }
-    LeerVoltajes(aplicacion, datos, voltaje)
     val libre = gpuLibre(aplicacion, datos)
     val enFrecuencias = movil.pestana("gpu") == FRECUENCIAS
+    if (!enFrecuencias && !esOberon(datos)) {
+        LeerVoltajes(aplicacion, datos, voltaje)
+    }
     val dentroDelTecho = esOberon(datos) || eleccion.maximo <= datos.entero("ceiling", 2000)
     PaginaMovil(
         clave = "gpu",

@@ -52,7 +52,6 @@ import org.bc250.controlcenter.componentes.Seccion
 import org.bc250.controlcenter.componentes.SeccionAjustes
 import org.bc250.controlcenter.componentes.SeccionFirmware
 import org.bc250.controlcenter.componentes.Texto
-import org.bc250.controlcenter.componentes.TextoConsola
 import org.bc250.controlcenter.componentes.marco
 import org.bc250.controlcenter.componentes.nombreCorto
 import org.bc250.controlcenter.componentes.pulsable
@@ -406,42 +405,66 @@ fun CajaDeHoja(modifier: Modifier = Modifier, contenido: ContenidoHoja) {
 
 // -- consola -----------------------------------------------------------------------------------------------
 
-/** La lista de operaciones de esta visita, con lo que escribió cada una. */
 fun EstadoMovil.abrirConsola(aplicacion: Aplicacion) {
     abrirHoja {
-        TituloHoja(t("Console"))
-        if (aplicacion.trabajos.isEmpty()) {
-            TextoHoja(t("There are no operations. The console opens by itself when one needs it."))
+        var historial by remember { mutableStateOf(false) }
+        var anterior by remember { mutableStateOf<Trabajo?>(null) }
+        val actual = aplicacion.trabajo
+        val elegido = anterior
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Texto(t("Console"), tamano = 18, peso = 600, modifier = Modifier.weight(1f))
+            AccionRegistro(t("Close")) { cerrarHoja() }
         }
-        for (trabajo in aplicacion.trabajos.reversed()) {
-            TrabajoEnConsola(aplicacion, trabajo)
+        when {
+            elegido != null -> {
+                LaunchedEffect(elegido.id) { anterior = aplicacion.consultarRegistro(elegido) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextosFila(elegido.titulo, detalleRegistro(elegido))
+                    AccionRegistro(t("Back")) { anterior = null }
+                }
+                RegistroMovil(elegido, aplicacion)
+            }
+            historial -> {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Texto(t("Previous logs"), tamano = 15, peso = 500, modifier = Modifier.weight(1f))
+                    AccionRegistro(t("Back")) { historial = false }
+                }
+                for (registro in aplicacion.trabajos.asReversed()) {
+                    if (registro.id == actual.id) continue
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextosFila(registro.titulo, detalleRegistro(registro))
+                        AccionRegistro(t("View log")) { anterior = registro }
+                    }
+                }
+            }
+            else -> {
+                if (actual.id == 0) {
+                    TextoHoja(t("There are no operations. The console opens by itself when one needs it."))
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextosFila(actual.titulo, detalleRegistro(actual))
+                        AccionRegistro(t("Previous logs"), activo = aplicacion.trabajos.any { it.id != actual.id }) {
+                            historial = true
+                        }
+                    }
+                    RegistroMovil(actual, aplicacion)
+                    if (actual.esperaClave || actual.esperaRespuesta) RespuestaMovil(aplicacion, actual)
+                    if (actual.esperaClave) NotaMovil(t("The password goes straight to the board and is not saved."))
+                    if (!actual.terminado) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            AccionRegistro(t("Stop")) { aplicacion.interrumpirTrabajo() }
+                        }
+                    } else if (actual.fallo) {
+                        AccionRegistro(t("Report this problem")) { aplicacion.abrirAjustes("support_report") }
+                    }
+                }
+            }
         }
-        CerrarHoja()
     }
 }
 
-@Composable
-private fun TrabajoEnConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
-    val paleta = ColoresActuales.current
-    GrupoMovil {
-        FilaLibre(altoMinimo = 40.dp) {
-            TextosFila(trabajo.titulo)
-            Pildora(estadoDe(trabajo), viva = trabajo.correcto)
-        }
-        TextoConsola(trabajo.texto.ifEmpty { "…" }, Modifier.fillMaxWidth().heightIn(max = 320.dp))
-        if (trabajo.esperaClave || trabajo.esperaRespuesta) {
-            RespuestaMovil(aplicacion, trabajo)
-        }
-        if (!trabajo.terminado) {
-            TiraAcciones(AccionTira(t("Stop")) { aplicacion.interrumpirTrabajo() })
-        } else if (trabajo.fallo) {
-            TiraAcciones(AccionTira(t("Report this problem")) { aplicacion.abrirAjustes("support_report") })
-        }
-    }
-    if (trabajo.esperaClave) {
-        NotaMovil(t("The password goes straight to the board and is not saved."), paleta.sutil)
-    }
-}
+private fun detalleRegistro(trabajo: Trabajo): String =
+    listOf(estadoDe(trabajo), trabajo.hora).filter { it.isNotEmpty() }.joinToString(" · ")
 
 private fun estadoDe(trabajo: Trabajo): String {
     return when {
@@ -458,7 +481,7 @@ private fun RespuestaMovil(aplicacion: Aplicacion, trabajo: Trabajo) {
     val ayuda = t(if (trabajo.esperaClave) "Linux password" else "Input")
     FilaLibre(altoMinimo = 62.dp) {
         CampoMovil(respuesta, Modifier.weight(1f), ayuda, secreto = trabajo.esperaClave) { nuevo -> respuesta = nuevo }
-        BotonMovil(t("Send"), clase = ClaseBoton.PRINCIPAL) {
+        AccionRegistro(t("Send")) {
             aplicacion.responderTrabajo(respuesta)
             respuesta = ""
         }

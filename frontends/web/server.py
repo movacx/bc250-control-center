@@ -125,6 +125,7 @@ class Web:
         self.job_owner = ""
         self.job_backend = None
         self.live.monitor_job = lambda: self.job_backend.view() if self.job_backend is not None and hasattr(self.job_backend, "view") else {}
+        self.job_logs = {}
         self.completed_job = None
         self.job_lock = threading.Lock()
         self.warming = threading.Lock()
@@ -572,11 +573,19 @@ class Handler:
                 time.sleep(.02)
             if not terminal.ready:
                 return self.fail("The control terminal is unavailable. Retry the action.", 409)
+            # Freeze the old terminal before a reusable backend starts its next job.
+            pages = tuple(self.web.job_backend.log_page(page, current["log_epoch"])
+                          for page in range(current.get("log_pages", 0))) if current.get("id") else ()
             result = terminal.request("action", action=body["action"], params=body.get("params") or {},
                                       title=str(body.get("title") or body["action"])[:80], confirmed=bool(body.get("confirm")),
                                       language=normalize_language(self.headers.get("X-BC250-Language") or self.web.language))
             if not result.get("ok"):
                 return self.fail(result.get("error", "Terminal disconnected"), 409)
+            if current.get("id"):
+                logs = self.web.job_logs
+                logs[self.web.job_owner, current["id"]] = (dict(current), pages)
+                if len(logs) > 5:
+                    del logs[next(iter(logs))]
             self.web.job_owner, self.web.job_backend = self.token(), terminal
             job = result["job"]
         self.web.live.forget()
@@ -606,8 +615,33 @@ class Handler:
             return self.json(self.web.job_backend.request("input", text=text))
         self.json({"ok": False})
 
-    def job(self, _query: dict) -> None:
-        self.json(self.web.job() if self.web.job_owner == self.token() else {"id": 0})
+    def job(self, query: dict) -> None:
+        owner = self.token()
+        with self.web.job_lock:
+            if "id" not in query:
+                return self.json(self.web.job() if self.web.job_owner == owner else {"id": 0})
+            try:
+                job_id = int(query["id"])
+                page = int(query.get("page", -1))
+                epoch = int(query.get("epoch", 0))
+            except ValueError:
+                return self.fail("Invalid parameter", 400)
+            record = self.web.job_logs.get((owner, job_id))
+            if record is not None:
+                job, pages = record
+                part = pages[page] if 0 <= page < len(pages) and epoch == job.get("log_epoch") else None
+            elif self.web.job_owner == owner:
+                job = self.web.job()
+                if job.get("id") != job_id:
+                    return self.fail("Not found", 404)
+                part = self.web.job_backend.log_page(page, epoch) if 0 <= page < job.get("log_pages", 0) else None
+            else:
+                return self.fail("Not found", 404)
+        if page == -1:
+            return self.json(job)
+        if part is None:
+            return self.fail("Not found", 404)
+        self.json({"text": part})
 
     def job_interrupt(self, _body: dict) -> None:
         if self.web.job_owner != self.token():

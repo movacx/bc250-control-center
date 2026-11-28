@@ -77,7 +77,7 @@ fun PaginaCpuMovil(aplicacion: Aplicacion) {
     val eleccion = remember { EleccionCpu() }
     val datos = aplicacion.lectura("cpu")
     val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
-    val perfiles = datos.objetos("profiles").map(::leerPerfil)
+    val perfiles = remember(datos["profiles"]) { datos.objetos("profiles").map(::leerPerfil) }
     val perfil = perfiles.firstOrNull { opcion -> opcion.clave == eleccion.perfil }
     val enDesbloqueo = movil.detalle.isNotEmpty()
     val enFrecuencias = movil.pestana("cpu") == FRECUENCIAS

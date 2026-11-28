@@ -1,7 +1,5 @@
 package org.bc250.controlcenter.movil
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -55,8 +53,6 @@ private const val CU_POR_FILA = 10
 private const val CU_POR_MOTOR = 20
 private const val UNIDADES = 0
 
-private val CambioDeCelda = tween<Color>(140)
-
 @Composable
 fun PaginaUnidadesMovil(aplicacion: Aplicacion) {
     val eleccion = recordarEleccionUnidades(aplicacion)
@@ -93,6 +89,7 @@ private fun TablaMovil(aplicacion: Aplicacion, eleccion: EleccionUnidades) {
 
 @Composable
 private fun MotorSombreado(eleccion: EleccionUnidades, motor: Int) {
+    val tabla = eleccion.seleccion.objetos("rows")
     val filas = listOf(motor * 2, motor * 2 + 1)
     val activas = filas.sumOf { fila -> eleccion.mascaras[fila].countOneBits() * 2 }
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -104,8 +101,9 @@ private fun MotorSombreado(eleccion: EleccionUnidades, motor: Int) {
                     val activasFila = eleccion.mascaras[fila].countOneBits() * 2
                     TituloConCuenta("SH${fila % 2}", 14, "$activasFila / $CU_POR_FILA CU")
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(7.dp)) {
+                        val celdas = tabla.getOrNull(fila)?.objetos("cells").orEmpty()
                         for (wgp in 0 until WGP_POR_FILA) {
-                            CasillaWgp(eleccion, fila, wgp, Modifier.weight(1f))
+                            CasillaWgp(eleccion, fila, wgp, celdas.getOrNull(wgp)?.texto("token") ?: "--", Modifier.weight(1f))
                         }
                     }
                 }
@@ -137,29 +135,24 @@ private fun coloresWgp(token: String, porAplicar: Boolean): ColoresWgp {
 }
 
 @Composable
-private fun CasillaWgp(eleccion: EleccionUnidades, fila: Int, wgp: Int, modifier: Modifier) {
-    val celda = eleccion.seleccion.objetos("rows").getOrNull(fila)?.objetos("cells")?.getOrNull(wgp) ?: ObjetoVacio
-    val token = celda.texto("token", "--")
+private fun CasillaWgp(eleccion: EleccionUnidades, fila: Int, wgp: Int, token: String, modifier: Modifier) {
     val porAplicar = (eleccion.mascaras[fila] xor eleccion.vivas[fila]) and (1 shl wgp) != 0
     val destino = coloresWgp(token, porAplicar)
-    val fondo by animateColorAsState(destino.fondo, CambioDeCelda)
-    val borde by animateColorAsState(destino.borde, CambioDeCelda)
-    val letra by animateColorAsState(destino.texto, CambioDeCelda)
     Column(
         modifier = modifier
             .height(78.dp)
             .drawBehind {
                 val radio = CornerRadius(9.dp.toPx())
-                drawRoundRect(fondo, cornerRadius = radio)
-                drawRoundRect(borde, cornerRadius = radio, style = Stroke(1.dp.toPx()))
+                drawRoundRect(destino.fondo, cornerRadius = radio)
+                drawRoundRect(destino.borde, cornerRadius = radio, style = Stroke(1.dp.toPx()))
             }
             .pulsable(eleccion.editable) { eleccion.alternar(fila, wgp) },
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Texto("WGP $wgp", tamano = 11, peso = 500, color = ColoresActuales.current.apagado, lineas = 1)
-        TextoTitulo(token, 22, color = letra)
-        Texto("${wgp * 2}–${wgp * 2 + 1}", tamano = 11, color = letra)
+        TextoTitulo(token, 22, color = destino.texto)
+        Texto("${wgp * 2}–${wgp * 2 + 1}", tamano = 11, color = destino.texto)
     }
 }
 

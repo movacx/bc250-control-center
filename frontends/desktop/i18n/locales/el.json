@@ -6722,5 +6722,8 @@
   "The Python extension bundled by the toolkit requires glibc 2.44.": "Η επέκταση Python του εργαλείου απαιτεί glibc 2.44.",
   "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Στείλτε την έκδοση του SteamOS και το αρχείο καταγραφής μεταγλώττισης στο rpf16rj/bc250-steamos-real-toolkit στο GitHub.",
   "DXE drivers by RescueMei (BC250-DXEv3-BIOSMOD)": "Οδηγοί DXE από τον RescueMei (BC250-DXEv3-BIOSMOD)",
-  "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "Ο κωδικός QR χρειάζεται {width}x{height} χαρακτήρες και αυτό το τερματικό έχει {columns}x{lines}. Μεγαλώστε το ή χρησιμοποιήστε τη διεύθυνση και το κλειδί παραπάνω."
+  "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "Ο κωδικός QR χρειάζεται {width}x{height} χαρακτήρες και αυτό το τερματικό έχει {columns}x{lines}. Μεγαλώστε το ή χρησιμοποιήστε τη διεύθυνση και το κλειδί παραπάνω.",
+  "Previous logs": "Προηγούμενα αρχεία καταγραφής",
+  "View log": "Προβολή καταγραφής",
+  "Earlier output is unavailable.": "Η προηγούμενη έξοδος δεν είναι διαθέσιμη."
 }

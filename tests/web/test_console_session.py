@@ -119,3 +119,42 @@ def test_an_action_runs_in_a_child_of_its_own_and_its_result_comes_back(capfd):
         action_worker.run = original
     assert "gpu.status" in capfd.readouterr().out
     assert "BC250_TEST_LEAK" not in os.environ
+
+
+def _log_session():
+    from frontends.tui.console import Console
+    session = ConsoleSession.__new__(ConsoleSession)
+    session.job_console = Console('Build', 24, 100)
+    session._job_id, session._active, session._started = 19, False, '14:32'
+    session._log_head, session._log_epoch = None, 0
+    return session
+
+
+def test_paged_log_reassembles_every_retained_line_without_overlap():
+    from frontends.web.console_session import VIEW_ROWS
+    session = _log_session()
+    lines = [f'output {i:04d}' for i in range(1200)]
+    session.job_console._feed(('\r\n'.join(lines)).encode())
+    session.job_console.finish(True, "")
+    job = session.view()
+    assert job['time'] == '14:32' and job['done'] and job['ok']
+    assert len(job['text'].splitlines()) <= VIEW_ROWS
+    parts = [session.log_page(i, job['log_epoch']) for i in range(job['log_pages'])]
+    assert all(part is not None and len(part.splitlines()) <= VIEW_ROWS for part in parts)
+    restored = '\n'.join(parts).splitlines() + job['text'].splitlines()[job['log_overlap']:]
+    assert restored == lines
+    assert session.log_page(-1, job['log_epoch']) is None
+    assert session.log_page(job['log_pages'], job['log_epoch']) is None
+
+
+def test_rotated_log_never_mixes_pages_from_different_epochs():
+    session = _log_session()
+    session.job_console.term.scrollback_limit = 450
+    session.job_console._feed(b'first\r\n' * 400)
+    old = session.view()
+    assert session.log_page(0, old['log_epoch']) is not None
+    session.job_console._feed(b'last\r\n' * 300)
+    assert session.log_page(0, old['log_epoch']) is None
+    new = session.view()
+    assert new['log_epoch'] != old['log_epoch']
+    assert session.log_page(0, new['log_epoch']) is not None

@@ -1,8 +1,8 @@
 package org.bc250.controlcenter.datos
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +40,11 @@ data class Trabajo(
     val cancelado: Boolean = false,
     val esperaClave: Boolean = false,
     val esperaRespuesta: Boolean = false,
+    val hora: String = "",
+    val epoca: Int = 0,
+    val paginas: Int = 0,
+    val solapadas: Int = 0,
+    val prefijo: List<String> = emptyList(),
 ) {
     /** Terminó mal sin que la persona lo detuviera. */
     val fallo: Boolean get() = id > 0 && terminado && !correcto && !cancelado
@@ -119,7 +124,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
     var sistemaOscuro = true
 
     /** Lo último que se leyó de cada página. */
-    private val lecturas = mutableStateMapOf<String, JsonObject>()
+    private val lecturas = mutableMapOf<String, MutableState<JsonObject>>()
     private var temas = ObjetoVacio
     private var idiomaPedido = ""
     private var temaUsado: List<Any> = emptyList()
@@ -168,7 +173,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
         usarTextos(datos.objeto("texts"))
         temas = datos.objeto("theme").objeto("palettes")
         if (datos.objeto("session").logico("authenticated")) {
-            lecturas["preferences"] = datos.objeto("preferences")
+            lecturaDe("preferences").value = datos.objeto("preferences")
             idiomaPedido = datos.objeto("preferences").objeto("valores").texto("language")
             aplicarPreferencias()
             abrirDentro()
@@ -208,7 +213,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
         claveDePareja = ficha.substringBefore("&")
         if (direccion != conexion.direccion) {
             CertificadoDelEquipo.olvidar()
-            lecturas.clear()
+            lecturas.values.forEach { it.value = ObjetoVacio }
             pedidos.clear()
             publicados.clear()
         }
@@ -280,8 +285,9 @@ class Aplicacion(private val tareas: CoroutineScope) {
     /** Las páginas que más se abren quedan leídas de antemano, una a una y sin estorbar a la que se ve. */
     private suspend fun adelantarPaginas() {
         delay(ANTES_DE_ADELANTAR)
-        for (nombre in listOf("cu", "cpu", "gpu", "fans")) {
-            if (nombre != pagina && lecturas[nombre] == null) {
+        for (nombre in listOf("cu", "cpu", "gpu", "dashboard", "fans")) {
+            PrimerPlano.esperar()
+            if (nombre != pagina && lectura(nombre).isEmpty()) {
                 leerPagina(nombre)
             }
         }
@@ -476,8 +482,10 @@ class Aplicacion(private val tareas: CoroutineScope) {
 
     // -- lecturas ----------------------------------------------------------------------------
 
+    private fun lecturaDe(nombre: String) = lecturas.getOrPut(nombre) { mutableStateOf(ObjetoVacio) }
+
     fun lectura(nombre: String): JsonObject {
-        return lecturas[nombre] ?: ObjetoVacio
+        return lecturaDe(nombre).value
     }
 
     private suspend fun leerSinParar() {
@@ -496,6 +504,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
     }
 
     suspend fun leerPagina(nombre: String) {
+        PrimerPlano.esperar()
         val turno = (pedidos[nombre] ?: 0) + 1
         pedidos[nombre] = turno
         val respuesta = conexion.pedir("/api/page", mapOf("name" to nombre))
@@ -503,10 +512,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
             return
         }
         publicados[nombre] = turno
-        val nueva = respuesta.datos.objeto("data")
-        if (lecturas[nombre] != nueva) {
-            lecturas[nombre] = nueva
-        }
+        lecturaDe(nombre).value = respuesta.datos.objeto("data")
     }
 
     /** Espera para volver a leer; con la aplicación escondida espera hasta que se vea otra vez. */
@@ -591,6 +597,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
             do {
                 delay(if (vueltas < VUELTAS_RAPIDAS) PULSO_RAPIDO else PULSO_LENTO)
                 vueltas += 1
+                PrimerPlano.esperar()
                 leerTrabajo()
             } while (!trabajo.terminado)
             if (trabajo.correcto && preferencias.logico("console_auto_hide")) {
@@ -609,14 +616,41 @@ class Aplicacion(private val tareas: CoroutineScope) {
         val datos = respuesta.datos
         if (datos.entero("id") != trabajo.id && trabajo.id > 0 && !trabajo.terminado) {
             // El equipo ya no la conoce: se reinició o empezó otra. Que no quede corriendo para siempre.
-            trabajo = trabajo.copy(terminado = true, cancelado = true, esperaClave = false, esperaRespuesta = false)
+            val anterior = conexion.pedir("/api/job", mapOf("id" to trabajo.id.toString()))
+            trabajo = if (anterior.correcta && anterior.datos.entero("id") == trabajo.id && anterior.datos.logico("done")) {
+                interpretarTrabajo(anterior.datos, trabajo)
+            } else {
+                trabajo.copy(terminado = true, cancelado = true, esperaClave = false, esperaRespuesta = false)
+            }
             anotarTrabajo(trabajo)
             if (datos.entero("id") == 0) {
                 return
             }
         }
-        val nuevo = Trabajo(
+        val nuevo = interpretarTrabajo(datos, trabajo)
+        if (nuevo.terminado && !trabajo.terminado) {
+            // El final y lo que cambió se ven a la vez: nunca el final con los datos de antes.
+            withTimeoutOrNull(ESPERA_FINAL) { leerPagina(pagina) }
+        }
+        trabajo = nuevo
+        anotarTrabajo(nuevo)
+        if (enTelefono && nuevo.terminado && nuevo.paginas > nuevo.prefijo.size) {
+            val completo = completarRegistro(nuevo)
+            if (trabajo === nuevo) {
+                trabajo = completo
+                anotarTrabajo(completo)
+            }
+        }
+    }
+
+    private fun interpretarTrabajo(datos: JsonObject, anterior: Trabajo): Trabajo {
+        return Trabajo(
             id = datos.entero("id"),
+            hora = datos.texto("time"),
+            epoca = datos.entero("log_epoch"),
+            paginas = datos.entero("log_pages"),
+            solapadas = datos.entero("log_overlap"),
+            prefijo = anterior.prefijo.takeIf { anterior.id == datos.entero("id") && anterior.epoca == datos.entero("log_epoch") }.orEmpty(),
             titulo = datos.texto("label"),
             texto = datos.texto("text"),
             terminado = datos.logico("done", defecto = true),
@@ -625,12 +659,29 @@ class Aplicacion(private val tareas: CoroutineScope) {
             esperaClave = datos.logico("waiting"),
             esperaRespuesta = datos.logico("interactive"),
         )
-        if (nuevo.terminado && !trabajo.terminado) {
-            // El final y lo que cambió se ven a la vez: nunca el final con los datos de antes.
-            withTimeoutOrNull(ESPERA_FINAL) { leerPagina(pagina) }
+    }
+
+    /** Las páginas anteriores a la cola son inmutables mientras se conserve el mismo historial. */
+    suspend fun consultarRegistro(registro: Trabajo): Trabajo {
+        PrimerPlano.esperar()
+        val respuesta = conexion.pedir("/api/job", mapOf("id" to registro.id.toString()))
+        return if (respuesta.correcta && respuesta.datos.entero("id") == registro.id) {
+            interpretarTrabajo(respuesta.datos, registro)
+        } else registro
+    }
+
+    suspend fun completarRegistro(registro: Trabajo): Trabajo {
+        if (registro.prefijo.size == registro.paginas) return registro
+        val partes = registro.prefijo.toMutableList()
+        for (pagina in partes.size until registro.paginas) {
+            PrimerPlano.esperar()
+            val respuesta = conexion.pedir("/api/job", mapOf(
+                "id" to registro.id.toString(), "epoch" to registro.epoca.toString(), "page" to pagina.toString(),
+            ))
+            if (!respuesta.correcta || "text" !in respuesta.datos) break
+            partes.add(respuesta.datos.texto("text"))
         }
-        trabajo = nuevo
-        anotarTrabajo(nuevo)
+        return registro.copy(prefijo = partes)
     }
 
     /** Anota cómo va la operación en su pestaña; las más viejas que salieron bien dejan sitio. */

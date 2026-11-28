@@ -6722,5 +6722,8 @@
   "The Python extension bundled by the toolkit requires glibc 2.44.": "De Python-extensie van de toolkit vereist glibc 2.44.",
   "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "Stuur de SteamOS-versie en het buildlog naar rpf16rj/bc250-steamos-real-toolkit op GitHub.",
   "DXE drivers by RescueMei (BC250-DXEv3-BIOSMOD)": "DXE-stuurprogramma's van RescueMei (BC250-DXEv3-BIOSMOD)",
-  "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "De QR-code heeft {width}x{height} tekens nodig en deze terminal heeft er {columns}x{lines}. Vergroot hem of gebruik het adres en de sleutel hierboven."
+  "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "De QR-code heeft {width}x{height} tekens nodig en deze terminal heeft er {columns}x{lines}. Vergroot hem of gebruik het adres en de sleutel hierboven.",
+  "Previous logs": "Vorige logboeken",
+  "View log": "Logboek bekijken",
+  "Earlier output is unavailable.": "Eerdere uitvoer is niet beschikbaar."
 }

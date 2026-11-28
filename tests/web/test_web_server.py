@@ -447,6 +447,7 @@ def test_job_panel_masks_native_sudo_password_and_rejects_control_input():
     session = ConsoleSession.__new__(ConsoleSession)
     session.job_console = Console("authorization")
     session._job_id, session._active = 1, True
+    session._started, session._log_head, session._log_epoch = "", None, 0
     session._state_lock = threading.Lock()
     session.console = SimpleNamespace(send=lambda _: True)
     session.job_console.write("Continue? ")
@@ -784,3 +785,29 @@ def test_a_real_server_process_restarts_on_the_new_code(tmp_path):
     result = subprocess.run([sys.executable, str(program)], capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stderr
     assert marks.read_text().split() == ["run", "run"]
+
+
+def test_previous_log_is_frozen_before_backend_reuse_and_private_to_its_owner(client):
+    client.login()
+    assert client.post('/api/action', {'action': 'gpu.status'})[0].status == 200
+    backend = client.httpd.web.job_backend
+    backend.job.update(label='First job', text='tail', log_pages=1, log_epoch=3, log_overlap=0, time='12:34')
+    backend.log_page = lambda page, epoch: f'earlier job {backend.job["id"]}' if page == 0 and epoch == 3 else None
+    first = backend.job['id']
+    assert client.call('GET', f'/api/job?id={first}&page=0&epoch=3')[1] == {'text': f'earlier job {first}'}
+    assert client.post('/api/action', {'action': 'gpu.status'})[0].status == 200
+    assert backend.job['id'] != first
+    response, job = client.call('GET', f'/api/job?id={first}')
+    assert response.status == 200 and job['label'] == 'First job' and job['time'] == '12:34'
+    path = f'/api/job?id={first}&page=0&epoch=3'
+    assert client.call('GET', path)[1] == {'text': f'earlier job {first}'}
+    other = Client(client.httpd)
+    assert other.call('GET', path)[0].status == 401
+    other.login()
+    assert other.call('GET', path)[0].status == 404
+    for suffix in ('&page=0&epoch=2', '&page=1&epoch=3', '&page=-2', '&page=invalid', '&epoch=bad'):
+        assert client.call('GET', f'/api/job?id={first}' + suffix)[0].status in (400, 404)
+    for _ in range(7):
+        assert client.post('/api/action', {'action': 'gpu.status'})[0].status == 200
+    assert len(client.httpd.web.job_logs) == 5
+    assert client.call('GET', path)[0].status == 404

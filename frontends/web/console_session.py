@@ -24,6 +24,10 @@ from frontends.tui.console import Console
 from frontends.web.actions import all_actions
 from frontends.web.console_worker import PREFIX
 
+VIEW_ROWS = 240
+# Leave room for the 24 mutable screen rows after the last complete scrollback page.
+LOG_ROWS = VIEW_ROWS - 24
+
 IDLE_SECONDS = 15 * 60
 
 
@@ -177,6 +181,9 @@ class ConsoleSession:
             if not self.ready or self.closed or self._active:
                 return {"ok": False, "error": "Terminal unavailable or busy"}
             self._job_id = next(_NUMBERS)
+            self._started = time.strftime("%H:%M")
+            self._log_head = None
+            self._log_epoch = 0
             self._kind = values["action"]
             self._sample, self._sample_at, self._sample_buffer = {}, 0.0, b""
             self._monitor_stopped = False
@@ -185,18 +192,45 @@ class ConsoleSession:
             threading.Thread(target=self._execute, args=(values,), name="bc250-web-action", daemon=True).start()
             return {"ok": True, "job": self._job_id}
 
+    @staticmethod
+    def _text(rows) -> str:
+        return "\n".join("".join(cell.text for cell in row if not cell.placeholder).rstrip() for row in rows)
+
+    def log_page(self, page: int, epoch: int) -> str | None:
+        console = self.job_console
+        with console.lock:
+            history = console.term.scrollback
+            start = page * LOG_ROWS
+            if (self._log_epoch != epoch or not history or history[0] is not self._log_head
+                    or start < 0 or start + LOG_ROWS > len(history)):
+                return None
+            text = self._text(history[start:start + LOG_ROWS])
+        return redact_machine(text)
+
     def view(self) -> dict:
         console = self.job_console
         if console is None:
             return {"id": 0}
-        lines = console.view(240)[0]
-        text = "\n".join("".join(run[0] for run in line).rstrip() for line in lines)
+        with console.lock:
+            grid = console.term.all_lines()
+            end = len(grid)
+            while end and not any(cell.text.strip() for cell in grid[end - 1]):
+                end -= 1
+            start = max(0, end - VIEW_ROWS)
+            pages = (start + LOG_ROWS - 1) // LOG_ROWS
+            head = grid[0] if console.term.scrollback else None
+            if head is not self._log_head:
+                self._log_head = head
+                self._log_epoch += 1
+            epoch = self._log_epoch
+            text = self._text(grid[start:end])
         action_needed = console.done.is_set() and console.exit_status == OperationExit.ACTION_NEEDED
         waiting = self._active and bool(re.search(r"BC250 Linux password:\s*$", text))
         interactive = self._active and (waiting or bool(re.search(r"[:?：？]\s*$|\[[yYnN/]+\]\s*$", text)))
         return {"id": self._job_id, "kind": getattr(self, "_kind", ""),
                 "sample": getattr(self, "_sample", {}), "sample_age": time.monotonic() - getattr(self, "_sample_at", 0.0),
-                "label": console.label, "done": console.done.is_set(),
+                "log_pages": pages, "log_epoch": epoch, "log_overlap": pages * LOG_ROWS - start,
+                "time": self._started, "label": console.label, "done": console.done.is_set(),
                 "ok": console.succeeded if console.done.is_set() else None,
                 "message": redact_machine(text.strip()) if action_needed else "",
                 "cancelled": console.done.is_set() and not console.succeeded and console.exit_status == OperationExit.CANCELLED,

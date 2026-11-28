@@ -6722,5 +6722,8 @@
   "The Python extension bundled by the toolkit requires glibc 2.44.": "ツールキット同梱の Python 拡張には glibc 2.44 が必要です。",
   "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "SteamOS のバージョンとビルドログを GitHub の rpf16rj/bc250-steamos-real-toolkit に送ってください。",
   "DXE drivers by RescueMei (BC250-DXEv3-BIOSMOD)": "DXE ドライバー: RescueMei (BC250-DXEv3-BIOSMOD)",
-  "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR には {width}x{height} 文字が必要ですが、この端末は {columns}x{lines} です。端末を広げるか、上のアドレスとキーを使ってください。"
+  "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR には {width}x{height} 文字が必要ですが、この端末は {columns}x{lines} です。端末を広げるか、上のアドレスとキーを使ってください。",
+  "Previous logs": "以前のログ",
+  "View log": "ログを表示",
+  "Earlier output is unavailable.": "以前の出力は利用できません。"
 }

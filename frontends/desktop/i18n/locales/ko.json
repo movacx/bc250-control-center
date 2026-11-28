@@ -6722,5 +6722,8 @@
   "The Python extension bundled by the toolkit requires glibc 2.44.": "툴킷에 포함된 Python 확장에는 glibc 2.44가 필요합니다.",
   "Report the SteamOS version and build log to rpf16rj/bc250-steamos-real-toolkit on GitHub.": "SteamOS 버전과 빌드 로그를 GitHub의 rpf16rj/bc250-steamos-real-toolkit에 보내 주세요.",
   "DXE drivers by RescueMei (BC250-DXEv3-BIOSMOD)": "DXE 드라이버: RescueMei (BC250-DXEv3-BIOSMOD)",
-  "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR에는 {width}x{height} 문자가 필요한데 이 터미널은 {columns}x{lines}입니다. 터미널을 키우거나 위의 주소와 키를 사용하세요."
+  "The QR needs {width}x{height} characters and this terminal has {columns}x{lines}. Enlarge it, or use the address and key above.": "QR에는 {width}x{height} 문자가 필요한데 이 터미널은 {columns}x{lines}입니다. 터미널을 키우거나 위의 주소와 키를 사용하세요.",
+  "Previous logs": "이전 로그",
+  "View log": "로그 보기",
+  "Earlier output is unavailable.": "이전 출력을 사용할 수 없습니다."
 }
