@@ -5,7 +5,7 @@
 它涵盖了受支持发行版的 GPU 调控器、CPU 调整、计算单元、风扇、内存、BIOS 更新介质、升级和系统准备。这些接口共享应用程序服务、硬件限制和特权助手。可选的 Decky 插件将日常控制带入 Steam 的游戏模式。
 
 <p align="center">
-  <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="../../assets/screenshots/demo.gif" alt="BC250 Control Center dashboard" width="100%"></a>
+  <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="../../assets/screenshots/demo.gif" alt="BC250 Control Center: 桌面、手机、TUI 和 Decky" width="100%"></a>
 </p>
 
 <p align="center">
@@ -29,17 +29,18 @@
 
 ## 选择您的界面
 
-| 接口 | 最适合 | 启动 |
+| 界面 | 适用场景 | 启动方式 |
 | --- | --- | --- |
-| **桌面·PyQt6** | 完整的设置、调整、诊断和本地管理 | `bc250-control-center` |
-| **终端·curses** | 本地 TTY、终端模拟器或 SSH 会话 | `bc250-control-center-tui` |
-| **Web·React** | 通过家庭网络上的手机、平板电脑或另一台计算机进行监控和硬件控制 | 在桌面应用中启动**远程访问**，然后打开其地址或扫描二维码 |
+| **桌面 · PyQt6** | 设置、调校、诊断和本地管理 | `bc250-control-center` |
+| **TUI · curses** | 终端、Linux TTY 或 SSH，无需图形桌面 | `bc250-control-center-tui` |
+| **网页 · Kotlin Multiplatform** | 同一局域网内的手机、平板或电脑浏览器 | 运行 `bc250-control-center web setup`，然后打开显示的地址或配对二维码 |
+| **Android** | 可记住主板和会话的手机应用 | 打开 APK 安装的应用，与主板的网页服务配对 |
 
-正常安装包括终端界面和编译的Web资源。 [仅限终端的安装程序](#terminal-mode)适用于没有桌面的计算机。浏览器界面需要运行开发板的Web服务器；它不需要 SSH 或 Node.js 即可正常使用。
+桌面软件包包含 TUI 和网页访问功能，但使用它们不需要保持桌面窗口打开。也可以[仅安装 TUI](#terminal-mode) 或[仅安装网页访问功能](#web-interface)，无需 PyQt6 或图形会话。Android 和手机浏览器连接到独立的网页服务；硬件操作由主板执行。
 
 ## 功能
 
-- 仪表盘：显示 CPU、GPU、散热、每核负载、每颗芯片的 GDDR6 温度、已安装的 BIOS 以及供电轨（供电轨需要 I2C 硬件改装；应用内附带带照片的指南）
+- 仪表板显示 CPU、GPU、散热、各核心负载、各芯片 GDDR6 温度、已安装的 BIOS 和供电轨（通过 bc250_vrm 或可选的 I2C 硬件改装读取）
 - CPU、GPU、VRAM、RAM、磁盘和网络的性能图表，附带传感器视图和 CSV 导出
 - GPU 调速器管理（Cyan，备选 Oberon）、安全的频率范围和电压实验室
 - 通过 SMU 调校 CPU、稳定性测试以及可选的核心解锁
@@ -121,7 +122,6 @@ sudo steamos-readonly enable
 
 `pacman-key` 和 `pacman -Syy` 两行会刷新密钥环和软件包数据库，这些内容会在 SteamOS 更新时被重置。如果你还没有为 `deck` 用户设置密码，请先运行 `passwd`。SteamOS 更新后，桌面模式菜单中的 **Reinstall BC250 Control Center** 会替你完成这些步骤。
 
-
 ## 更新
 
 应用会检查新版本、显示更新日志、验证软件包校验和，并通过系统的包管理器安装更新。
@@ -146,9 +146,17 @@ bash scripts/uninstall-local.sh
 3. 在仪表盘中运行 **Prepare BC250 system**。它会显示你的发行版将安装哪些内容，并在内置终端中执行。
 4. 应用更改前请阅读模块的状态行，它会说明哪些已就绪、哪些缺失。
 
+### Arch 和 CachyOS 上的 MastaG 内核依赖
+
+在**附加设置 › 兼容性**中，BC-250 图形栈条目会检查内核头文件是否需要 CachyOS 修改过的 `pahole`。如果缺失，**准备依赖项**会提供编译并安装已审查的 CachyOS 软件包的选项。确认窗口会说明系统软件包更新和源码编译的内容。完成后，请重试**更新 / 修复内核**或所选的内核安装操作。
+
+内核流程会在安装前解析依赖项，并确认包含所有请求的软件包。必须先解决缺失的依赖，才能继续安装内核及其头文件。
+
 <a id="terminal-mode"></a>
 
 ## 终端模式
+
+![重新设计的终端仪表板](../../assets/screenshots/tui-dashboard.png)
 
 TUI 在终端仿真器、Linux TTY 或 SSH 会话中运行。它共享桌面应用程序的硬件控制和监控服务。 Python 3.11 或更高版本，需要 `curses` 和 `psutil`； PyQt6 不是。
 
@@ -184,20 +192,6 @@ bash scripts/install-tui.sh
 bash scripts/install-tui.sh --uninstall
 ```
 
-### 导航
-
-| 输入 | 行动 |
-| --- | --- |
-| `↑` / `↓` 或 `j` / `k` | 选择一个项目 |
-| `Enter` | 打开一个部分或运行一个操作 |
-| `Esc` 或 `Tab` | 返回侧边栏 |
-| `[` / `]` | 切换部分选项卡 |
-| `/` | 搜索 |
-| `PgUp` / `PgDn` | 滚动页面或操作输出 |
-| 鼠标 | 选择部分和控件；用滚轮滚动 |
-| `?` | 显示帮助 |
-| `q` | 退出 |
-
 操作在集成控制台中显示其输出。根据要求输入管理员密码； `Ctrl+C` 中断正在运行的命令。控制台在完成后保留结果和日志位置。
 
 要打开特定页面或使用单色输出：
@@ -214,19 +208,49 @@ ssh -t user@board-ip bc250-control-center-tui
 
 将 `user` 和 `board-ip` 替换为董事会的 Linux 帐户和地址。
 
+<a id="web-interface"></a>
+
 ## 网页界面
+
+![电脑浏览器中的网页仪表板](../../assets/screenshots/web-dashboard.png)
+
+### 安装与启动
+
+如果只通过浏览器使用主板，请在仓库目录中运行以下命令安装：
+
+```bash
+bash scripts/install-web.sh
+```
+
+此操作无需图形桌面应用，即可准备网页访问，并显示本地地址、密钥和配对二维码。服务器独立于桌面窗口运行。使用 `bc250-control-center web setup` 启动服务，使用 `bc250-control-center web status` 再次查看连接信息。
+
+### 从其他设备连接
 
 在桌面应用程序或 TUI 中打开**远程访问**，启动网络访问并启用**可从本地网络访问**以从其他设备进行连接。选择那里显示的地址或扫描其可见的二维码。保持本地名称和数字 IP 可用：名称解析取决于客户端和网络。
 
-使用板上显示的访问密钥登录。新的浏览器会话只能监听。在**连接的设备**中，在授予硬件控制权之前验证浏览器的设备代码。该权限与特权操作所需的 Linux 管理员密码是分开的。所有者可以撤销访问权限并为每个会话选择到期时间。
+### 配对与权限
+
+扫描主板显示的二维码来配对手机，或在电脑浏览器中输入状态旁显示的**远程访问密钥**。两种方式都会授予设备硬件控制权并保持登录。二维码只能使用一次，并会自动更新；密钥一直有效，直到你将其替换。请妥善保密：局域网内知道密钥的人可以控制硬件。此权限与受保护操作所需的 Linux 管理员密码相互独立。**断开连接**会注销某个设备，但只有**新访问密钥**才能阻止使用旧密钥重新登录，并注销所有设备。
 
 网络提供仪表板、CPU、计算单元、GPU、电压实验室、风扇、性能、黑匣子和设置。性能包括CPU、GPU、内存、磁盘、网络和单个传感器历史记录。主题和语言按浏览器保存。
+
+### 局域网中的 HTTPS
 
 LAN 访问使用 HTTPS。每次安装都会创建一个本地证书颁发机构；浏览器可能会发出警告，直到其公共证书在该设备上受到信任。在信任之前先比较显示的指纹。禁用 LAN 访问后，只有板本身可以通过环回进行连接。该应用程序不会打开路由器端口或配置公共隧道。
 
 用户不需要 Node.js：包传送构建的 Web 资产。
 
+## Android 应用
+
+Android 应用与手机网页采用相同的布局：仪表板、CPU、计算单元、GPU、兼容性、内存与交换空间、驱动程序和性能。在 BC-250 上启动网页访问，将手机连接到同一网络，然后使用显示的二维码或地址配对。应用会记住会话并检查主板的证书。桌面窗口可以保持关闭。
+
+从发布版本的附件中下载 APK，并在 Android 提示时允许安装。APK 只安装手机端；请按照上面的步骤，在 BC-250 上单独准备网页访问。两台设备应处于同一局域网。如果 Android 提示与开发版 APK 存在签名冲突，请先卸载该开发版，再安装正式发布的 APK。
+
+![手机仪表板与硬件控制](../../assets/screenshots/mobile-interface.png)
+
 ## Decky 插件
+
+![Decky Quick Access：GPU、电压、CPU 和计算单元](../../assets/screenshots/decky-quick-access.png)
 
 BC250 Quick Access 是 Steam 游戏模式快速访问菜单中的可选面板。它提供 GPU、计算单元、CPU、风扇和 VRAM 控制，按游戏设置的 GPU 和风扇配置文件，以及实时的 async compute 读数。高级配置仍保留在桌面应用中。
 
@@ -241,6 +265,8 @@ BC250 Quick Access 是 Steam 游戏模式快速访问菜单中的可选面板。
 报告还会附带一份硬件诊断，无需 root 即可在所有发行版上收集：内核和头文件、已加载的传感器模块及其内核消息（NCT6687、amdgpu）、hwmon 和 `sensors` 读数、内核日志中的 GPU 和崩溃行、上一次启动的结束方式（正常关机或突然重置）、服务、软件包，以及上一个工作流日志的结尾。当你的用户无法读取内核日志时，桌面会通过 polkit 询问一次密码。过大而无法放入表单的报告会自动裁剪，先删除最次要的部分；**在浏览器中打开** 仍会复制完整文本。
 
 要在发送前阅读报告附加的所有内容，请打开**设置 › 诊断 › 查看完整诊断**：每个部分（内核、上次启动、黑匣子、传感器、GPU、服务、配置、软件包、日志）均可展开、分类到选项卡中、可搜索，并且可以复制或另存为文件。终端使用 `bc250-control-center-cli diagnose --full` 打印相同的内容。
+
+**设置 › 关于 › 支持 › 已知错误**会打开离线手册，提供可搜索的指南和模块选择器。每篇文章都会根据检测到的发行版显示内容。解决方案包含文字说明和可复制的命令，开发者说明位于单独的标签页。相应的错误窗口会链接到相关文章。手册绝不会自动执行命令。
 
 也欢迎在 GitHub 上提交 issue。请附上你的发行版、内核版本和终端输出。
 
@@ -267,6 +293,7 @@ BC250 Quick Access 是 Steam 游戏模式快速访问菜单中的可选面板。
 - [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc)：通过 SMU 进行 CPU 检测与调校
 - [bc250-core-unlock](https://github.com/rw-r-r-0644/bc250-core-unlock) 和 [bc250-efi-core-unlock](https://github.com/Hexxeh/bc250-efi-core-unlock)：核心解锁
 - [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix)：通过 ACPI 实现 CPU 性能状态
+- [bc250-unofficial-community-guide](https://github.com/katzzero/bc250-unofficial-community-guide): 社区提供的散热、固件和诊断指南
 - [bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager)、[bc250-cu-live-manager-SteamOS](https://github.com/F5GO/bc250-cu-live-manager-SteamOS) 和 [bc250-40cu-unlock](https://github.com/duggasco/bc250-40cu-unlock)：计算单元
 
 **传感器、内存与风扇**
@@ -307,9 +334,9 @@ bc250-control-center/
 │   │   └── i18n/             30 种语言的翻译
 │   ├── tui/                  终端界面：curses屏幕、页面和操作控制台
 │   ├── web/                  HTTPS 后端、经过验证的操作人员和浏览器界面
-│   │   ├── app/              React 源代码和构建工具（仅用于开发的 Node.js）
+│   │   ├── app/              适用于浏览器和 Android 的 Kotlin Multiplatform 客户端
 │   │   └── dist/             由 Python 提供服务并以包形式提供的编译资源
-│   └── cli.py                Command-line mode
+│   └── cli.py                命令行模式
 ├── integrations/
 │   ├── decky/                用于游戏模式的 Decky Quick Access 插件
 │   └── report-endpoint/      用于用户提交报告的 Cloudflare 端点

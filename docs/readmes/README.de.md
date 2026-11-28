@@ -5,7 +5,7 @@ Richten Sie den AMD BC-250 unter Linux über den Desktop, ein Terminal oder eine
 Es behandelt den GPU-Governor, die CPU-Optimierung, Recheneinheiten, Lüfter, Speicher, BIOS-Aktualisierungsmedien, Hochskalierung und Systemvorbereitung für die unterstützten Distributionen. Die Schnittstellen teilen sich Anwendungsdienste, Hardwarebeschränkungen und privilegierte Helfer. Ein optionales Decky-Plugin bringt die alltäglichen Steuerelemente in den Spielemodus von Steam.
 
 <p align="center">
-  <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="../../assets/screenshots/demo.gif" alt="BC250 Control Center dashboard" width="100%"></a>
+  <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="../../assets/screenshots/demo.gif" alt="BC250 Control Center: Desktop, Mobilgerät, TUI und Decky" width="100%"></a>
 </p>
 
 <p align="center">
@@ -29,17 +29,18 @@ Weitere Screenshots finden Sie in der [Galerie](https://movacx.github.io/bc250-c
 
 ## Wählen Sie Ihre Schnittstelle
 
-| Schnittstelle | Bestens geeignet für | Start |
+| Schnittstelle | Geeignet für | Start |
 | --- | --- | --- |
-| **Desktop · PyQt6** | Vollständige Einrichtung, Abstimmung, Diagnose und lokale Verwaltung | `bc250-control-center` |
-| **Terminal · curses** | Eine lokale TTY-, Terminalemulator- oder SSH-Sitzung | `bc250-control-center-tui` |
-| **Web · React** | Überwachung und Hardwaresteuerung von einem Telefon, Tablet oder einem anderen Computer im Heimnetzwerk aus | Starten Sie **Remote Access** in der Desktop-App und öffnen Sie dann die Adresse oder scannen Sie den QR |
+| **Desktop · PyQt6** | Einrichtung, Abstimmung, Diagnose und lokale Verwaltung | `bc250-control-center` |
+| **TUI · curses** | Terminal, Linux-TTY oder SSH ohne grafischen Desktop | `bc250-control-center-tui` |
+| **Web · Kotlin Multiplatform** | Browser auf Handy, Tablet oder Computer im selben lokalen Netzwerk | `bc250-control-center web setup`, danach angezeigte Adresse oder Kopplungs-QR öffnen |
+| **Android** | Mobile Oberfläche als App, die Board und Sitzung speichert | APK öffnen und mit dem Webdienst des Boards koppeln |
 
-Die normale Installation umfasst die Terminalschnittstelle und die kompilierten Web-Assets. Für Maschinen ohne Desktop ist ein [Nur-Terminal-Installationsprogramm](#terminal-mode) verfügbar. Für die Browseroberfläche muss der Webserver des Boards ausgeführt werden. Für den normalen Gebrauch ist weder SSH noch Node.js erforderlich.
+Das Desktop-Paket enthält TUI und Webzugriff; beide funktionieren bei geschlossenem Desktop-Fenster. Du kannst auch [nur die TUI](#terminal-mode) oder [nur den Webzugriff](#web-interface) ohne PyQt6 und grafische Sitzung installieren. Android und mobile Browser verbinden sich mit diesem eigenständigen Webdienst; die Hardwarearbeit übernimmt das Board.
 
 ## Funktionen
 
-- Dashboard mit CPU, GPU, Kühlung, Last pro Kern, GDDR6-Temperatur pro Chip, installiertem BIOS und Spannungsschienen (die Schienen benötigen die I2C-Hardwaremodifikation; die Anwendung enthält eine Anleitung mit Fotos)
+- Dashboard mit CPU, GPU, Kühlung, Last je Kern, GDDR6-Temperatur je Chip, installiertem BIOS und Versorgungsschienen (ausgelesen über bc250_vrm oder die optionale I2C-Modifikation)
 - Leistungsdiagramme für CPU, GPU, VRAM, RAM, Datenträger und Netzwerk, mit Sensoransicht und CSV-Export
 - Verwaltung des GPU-Governors (Cyan, mit Oberon als Alternative), sichere Frequenzbereiche und ein Spannungslabor
 - CPU-Abstimmung über die SMU, Stabilitätstest und optionales Freischalten von Kernen
@@ -121,7 +122,6 @@ sudo steamos-readonly enable
 
 Die Zeilen mit `pacman-key` und `pacman -Syy` aktualisieren den Schlüsselbund und die Paketdatenbanken, die ein SteamOS-Update zurücksetzt. Falls du noch kein Passwort für den Benutzer `deck` gesetzt hast, führe zuerst `passwd` aus. Nach einem SteamOS-Update erledigt **Reinstall BC250 Control Center** im Menü des Desktop-Modus diese Schritte für dich.
 
-
 ## Aktualisierungen
 
 Die Anwendung sucht nach neuen Versionen, zeigt das Änderungsprotokoll, prüft die Prüfsumme des Pakets und installiert das Update mit dem Paketmanager des Systems.
@@ -146,9 +146,17 @@ bash scripts/uninstall-local.sh
 3. Führe im Dashboard **Prepare BC250 system** aus. Es zeigt, was für deine Distribution installiert wird, und führt es im integrierten Terminal aus.
 4. Lies vor dem Anwenden von Änderungen die Statuszeile eines Moduls; sie zeigt, was bereit ist und was fehlt.
 
+### Abhängigkeiten des MastaG-Kernels unter Arch und CachyOS
+
+Unter **Zusätzliche Einstellungen › Kompatibilität** prüft der Eintrag des BC-250-Grafikstacks, ob die Kernel-Header CachyOS' angepasstes `pahole` benötigen. Fehlt es, bietet **Abhängigkeiten vorbereiten** an, das geprüfte CachyOS-Paket zu kompilieren und zu installieren. Die Bestätigung erläutert die Aktualisierung der Systempakete und den Quellcode-Build. Versuche anschließend **Kernel aktualisieren / reparieren** oder die gewünschte Kernelinstallation erneut.
+
+Der Kernelablauf löst vor der Installation die Abhängigkeiten auf und prüft, ob alle angeforderten Pakete enthalten sind. Fehlende Abhängigkeiten müssen behoben werden, bevor Kernel und Header installiert werden können.
+
 <a id="terminal-mode"></a>
 
 ## Terminalmodus
+
+![Neu gestaltetes Terminal-Dashboard](../../assets/screenshots/tui-dashboard.png)
 
 Die TUI läuft in einem Terminalemulator, einem Linux TTY oder einer SSH-Sitzung. Es teilt die Hardwaresteuerung und Überwachungsdienste der Desktop-Anwendung. Python 3.11 oder neuer, `curses` und `psutil` sind erforderlich; PyQt6 ist nicht.
 
@@ -184,20 +192,6 @@ Wenn `~/.local/bin` bereits in deinem `PATH` steht, verwende `bc250-control-cent
 bash scripts/install-tui.sh --uninstall
 ```
 
-### Navigation
-
-| Eingabe | Aktion |
-| --- | --- |
-| `↑` / `↓` oder `j` / `k` | Wählen Sie ein Element aus |
-| `Enter` | Öffnen Sie einen Abschnitt oder führen Sie eine Aktion aus |
-| `Esc` oder `Tab` | Kehren Sie zur Seitenleiste zurück |
-| `[` / `]` | Abschnittsregisterkarten wechseln |
-| `/` | Suchen |
-| `PgUp` / `PgDn` | Scrollen Sie durch die Seite oder die Operationsausgabe |
-| Maus | Abschnitte und Steuerelemente auswählen; Scrollen Sie mit dem Rad |
-| `?` | Hilfe anzeigen |
-| `q` | Beenden |
-
 Operationen zeigen ihre Ausgabe in der integrierten Konsole an. Auf Anfrage werden dort Administrator-Passwörter eingegeben; `Ctrl+C` unterbricht den laufenden Befehl. Die Konsole behält das Ergebnis und den Protokollspeicherort nach Abschluss bei.
 
 So öffnen Sie eine bestimmte Seite oder verwenden die monochrome Ausgabe:
@@ -214,19 +208,49 @@ ssh -t user@board-ip bc250-control-center-tui
 
 Ersetzen Sie `user` und `board-ip` durch das Linux-Konto und die Adresse des Boards.
 
+<a id="web-interface"></a>
+
 ## Webschnittstelle
+
+![Web-Dashboard im Desktop-Browser](../../assets/screenshots/web-dashboard.png)
+
+### Installieren und starten
+
+Wenn du das Board ausschließlich über einen Browser nutzt, installiere aus dem Repository-Verzeichnis mit:
+
+```bash
+bash scripts/install-web.sh
+```
+
+Dies richtet den Webzugriff ohne grafische Desktop-Anwendung ein und zeigt lokale Adresse, Schlüssel und Kopplungs-QR. Der Server läuft unabhängig vom Desktop-Fenster. Starte ihn mit `bc250-control-center web setup`; `bc250-control-center web status` zeigt die Verbindungsdaten erneut.
+
+### Von einem anderen Gerät verbinden
 
 Öffnen Sie **Fernzugriff** in der Desktop-Anwendung oder TUI, starten Sie den Webzugriff und aktivieren Sie **Erreichbar über das lokale Netzwerk**, um eine Verbindung von einem anderen Gerät herzustellen. Wählen Sie die dort angezeigte Adresse oder scannen Sie deren sichtbaren QR. Halten Sie sowohl den lokalen Namen als auch die numerische IP verfügbar: Die Namensauflösung hängt vom Client und Netzwerk ab.
 
-Melden Sie sich mit dem auf der Tafel angezeigten Zugangsschlüssel an. Neue Browsersitzungen können nur überwacht werden. Überprüfen Sie unter **Verbundene Geräte** den Gerätecode des Browsers, bevor Sie die Hardwaresteuerung gewähren. Diese Berechtigung ist unabhängig vom Linux-Administratorkennwort, das für privilegierte Vorgänge erforderlich ist. Der Eigentümer kann den Zugriff widerrufen und für jede Sitzung einen Ablauf festlegen.
+### Kopplung und Berechtigungen
+
+Scanne zum Koppeln eines Handys den QR auf dem Board oder gib am Computer im Browser den **Fernzugriffsschlüssel** neben dem Status ein. Das Gerät erhält Hardwaresteuerung und bleibt angemeldet. Der QR gilt einmal und erneuert sich automatisch; der Schlüssel gilt, bis du ihn ersetzt. Halte ihn geheim: Wer ihn kennt, kann in deinem Netzwerk die Hardware steuern. Diese Berechtigung ist unabhängig vom Linux-Administratorpasswort für geschützte Vorgänge. **Trennen** meldet ein Gerät ab; erst **Neuer Zugriffsschlüssel** verhindert eine erneute Anmeldung mit dem alten Schlüssel und meldet alle Geräte ab.
 
 Das Web bietet Dashboard, CPU, Recheneinheiten, GPU, Spannungslabor, Lüfter, Leistung, Blackbox und Einstellungen. Die Leistung umfasst CPU, GPU, Speicher, Festplatte, Netzwerk und einzelne Sensorverläufe. Themen und Sprache werden pro Browser gespeichert.
+
+### HTTPS im lokalen Netzwerk
 
 Der LAN-Zugriff erfolgt über HTTPS. Bei jeder Installation wird eine lokale Zertifizierungsstelle erstellt. Browser warnen möglicherweise, bis das öffentliche Zertifikat auf dem Gerät vertrauenswürdig ist. Vergleichen Sie den angezeigten Fingerabdruck, bevor Sie ihm vertrauen. Wenn der LAN-Zugriff deaktiviert ist, kann nur die Karte selbst eine Verbindung über Loopback herstellen. Die Anwendung öffnet keine Router-Ports und konfiguriert keinen öffentlichen Tunnel.
 
 Benutzer benötigen kein Node.js: Pakete liefern die erstellten Web-Assets.
 
+## Android-App
+
+Die Android-App verwendet das gleiche mobile Layout wie die Weboberfläche: Dashboard, CPU, Recheneinheiten, GPU, Kompatibilität, Speicher und Swap, Treiber und Leistung. Starte den Webzugriff auf der BC-250, verbinde das Handy mit demselben Netzwerk und kopple es über den angezeigten QR oder die Adresse. Die App speichert die Sitzung und prüft das Zertifikat des Boards. Das Desktop-Fenster darf geschlossen bleiben.
+
+Lade die APK aus den Release-Anhängen herunter und erlaube die Installation, wenn Android danach fragt. Die APK installiert nur den Handy-Client; richte den Webzugriff auf der BC-250 gesondert wie oben beschrieben ein. Beide Geräte müssen im selben lokalen Netzwerk sein. Meldet Android einen Signaturkonflikt mit einer Entwicklungs-APK, deinstalliere diese Entwicklungsversion vor der Installation der Release-APK.
+
+![Mobiles Dashboard und Hardwaresteuerung](../../assets/screenshots/mobile-interface.png)
+
 ## Decky-Plugin
+
+![Decky Quick Access: GPU, Spannung, CPU und Recheneinheiten](../../assets/screenshots/decky-quick-access.png)
 
 BC250 Quick Access ist ein optionales Panel für das Schnellzugriffsmenü des Spielmodus von Steam. Es bietet Steuerungen für GPU, Compute Units, CPU, Lüfter und VRAM, GPU- und Lüfterprofile pro Spiel sowie Live-Anzeigen für Async Compute. Die erweiterte Konfiguration bleibt in der Desktop-Anwendung.
 
@@ -241,6 +265,8 @@ Verwende **Dieses Problem melden** im Fehlerfenster oder **Einstellungen › Dia
 Der Bericht enthält außerdem eine Hardware-Diagnose, die auf jeder Distribution ohne root gesammelt wird: Kernel und Header, geladene Sensormodule und ihre Kernelmeldungen (NCT6687, amdgpu), hwmon- und `sensors`-Werte, GPU- und Absturzzeilen aus dem Kernel-Log, wie der vorherige Start endete (sauberes Herunterfahren oder abrupter Reset), Dienste, Pakete und das Ende des letzten Workflow-Logs. Ist das Kernel-Log für deinen Benutzer gesperrt, fragt der Desktop einmal über polkit nach dem Passwort. Zu große Berichte werden automatisch gekürzt, wobei zuerst die weniger wichtigen Teile entfernt werden; **Im Browser öffnen** kopiert weiterhin den vollständigen Text.
 
 Um alle Anhänge eines Berichts vor dem Senden zu lesen, öffnen Sie **Einstellungen › Diagnose › Vollständige Diagnose anzeigen**: Jeder Abschnitt (Kernel, vorheriger Start, Blackbox, Sensoren, GPU, Dienste, Konfiguration, Pakete, Protokolle) ist erweiterbar, in Registerkarten sortiert, durchsuchbar und kann als Datei kopiert oder gespeichert werden. Das Terminal druckt dasselbe mit `bc250-control-center-cli diagnose --full`.
+
+**Einstellungen › Über › Support › Bekannte Fehler** öffnet ein Offline-Handbuch mit durchsuchbaren Anleitungen und Modulauswahl. Jeder Artikel berücksichtigt die erkannte Distribution. Lösungen erscheinen als Text und kopierbare Befehle, Entwicklerhinweise auf einer eigenen Registerkarte. Passende Fehlerfenster verlinken den jeweiligen Artikel. Das Handbuch führt niemals selbst Befehle aus.
 
 Probleme auf GitHub sind ebenfalls willkommen. Bitte gib deine Distribution, die Kernelversion und die Terminalausgabe an.
 
@@ -267,6 +293,7 @@ Dieses Projekt baut auf der Arbeit der BC-250-Community auf. Die folgenden Proje
 - [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc): CPU-Erkennung und -Abstimmung über die SMU
 - [bc250-core-unlock](https://github.com/rw-r-r-0644/bc250-core-unlock) und [bc250-efi-core-unlock](https://github.com/Hexxeh/bc250-efi-core-unlock): Freischalten von Kernen
 - [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix): CPU-Leistungszustände über ACPI
+- [bc250-unofficial-community-guide](https://github.com/katzzero/bc250-unofficial-community-guide): Community-Anleitung zu Kühlung, Firmware und Diagnose
 - [bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager), [bc250-cu-live-manager-SteamOS](https://github.com/F5GO/bc250-cu-live-manager-SteamOS) und [bc250-40cu-unlock](https://github.com/duggasco/bc250-40cu-unlock): Compute Units
 
 **Sensoren, Speicher und Lüfter**
@@ -307,9 +334,9 @@ bc250-control-center/
 │   │   └── i18n/             Übersetzungen in 30 Sprachen
 │   ├── tui/                  Terminalschnittstelle: curses-Bildschirm, Seiten und Bedienkonsole
 │   ├── web/                  HTTPS-Backend, validierte Action Worker und Browser-Schnittstelle
-│   │   ├── app/              React Quell- und Build-Tools (Node.js nur für die Entwicklung)
+│   │   ├── app/              Kotlin-Multiplatform-Client für Browser und Android
 │   │   └── dist/             Kompilierte Assets, die von Python bereitgestellt und in Paketen versendet werden
-│   └── cli.py                Command-line mode
+│   └── cli.py                Befehlszeilenmodus
 ├── integrations/
 │   ├── decky/                Decky-Quick-Access-Plugin für den Spielmodus
 │   └── report-endpoint/      Cloudflare-Endpunkt für vom Benutzer übermittelte Berichte

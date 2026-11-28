@@ -28,9 +28,8 @@ dependencyResolutionManagement {
     }
 }
 
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
+// Build with the JDK installed by the developer or actions/setup-java.
+// No downloaded Java toolchain is requested by any target.
 
 include(":shared")
 include(":androidApp")
