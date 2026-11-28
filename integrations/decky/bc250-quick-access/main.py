@@ -86,7 +86,7 @@ VRAM_SIZE_PRESETS_MB = (256, 512, 1024, 2048, 3072, 4096, 5120, 6144, 7168, 8192
 VRAM_SIZE_BLOCKED_MB = (2048,)
 # GPU memory limit (TTM) choices: the helper validates them again, and the
 # desktop's system-setup helper a third time before anything is written.
-TTM_CHOICES = ("8", "10", "12", "default")
+TTM_CHOICES = ("8", "10", "12", "14", "default")
 MAX_RECENT_ACTIONS = 10
 #: Passive read of the optional onlinermm/BC250-Telemetry daemon's snapshot —
 #: mirrors bc250cc.infrastructure.vrm_telemetry_reader.leer_telemetria_vrm()
@@ -1669,7 +1669,7 @@ class Plugin:
         return await asyncio.to_thread(self._run, "ttm-status", timeout=70)
 
     async def apply_ttm_limit(self, value: int | str) -> dict:
-        """Set the GPU memory limit for the next boot (8/10/12 GiB) or remove it."""
+        """Set the GPU memory limit for the next boot (8/10/12/14 GiB) or remove it."""
         if isinstance(value, bool) or type(value) not in {int, str}:
             return _failure("QUICK_ACCESS_INVALID_REQUEST", "Unsupported GPU memory limit.")
         normalized = str(value).strip().lower()

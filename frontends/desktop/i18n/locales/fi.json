@@ -6728,5 +6728,6 @@
   "Earlier output is unavailable.": "Aiempi tuloste ei ole saatavilla.",
   "What happened": "Mitä tapahtui",
   "Restoring missing C library headers before building OpenLinkHub.": "Palautetaan C-kirjaston otsikkotiedostot ennen OpenLinkHubin kääntämistä.",
-  "Remove the external telemetry service before installing the driver.": "Poista ulkoinen telemetriapalvelu ennen ajurin asentamista."
+  "Remove the external telemetry service before installing the driver.": "Poista ulkoinen telemetriapalvelu ennen ajurin asentamista.",
+  "Choose a supported GPU memory limit.": "Valitse tuettu GPU-muistin raja."
 }

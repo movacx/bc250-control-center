@@ -6728,5 +6728,6 @@
   "Earlier output is unavailable.": "先前的輸出無法使用。",
   "What happened": "發生了什麼",
   "Restoring missing C library headers before building OpenLinkHub.": "正在還原缺少的 C 函式庫標頭檔，然後編譯 OpenLinkHub。",
-  "Remove the external telemetry service before installing the driver.": "安裝驅動程式前，請移除外部遙測服務。"
+  "Remove the external telemetry service before installing the driver.": "安裝驅動程式前，請移除外部遙測服務。",
+  "Choose a supported GPU memory limit.": "請選擇支援的 GPU 記憶體上限。"
 }

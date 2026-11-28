@@ -42,6 +42,7 @@ IMAGES = [
     pytest.param(family, image, id=f"{family.key}/{image.key}")
     for family in FIRMWARE_FAMILIES
     for image in family.images
+    if family.logo_replaceable
 ]
 
 

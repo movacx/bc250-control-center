@@ -109,3 +109,28 @@ def test_service_opens_the_finite_steamos_workflow_in_the_app_terminal(tmp_path,
     assert "keyboardspecialist" not in command
     assert title == "SteamOS Real Toolkit · proton-install"
     assert repository.estado_herramientas_cache is None
+
+
+@pytest.mark.parametrize('ready,stage_status', [(True, 0), (False, 0), (False, 27)])
+def test_alternative_prepares_only_a_missing_protected_manager(tmp_path, monkeypatch, ready, stage_status):
+    import shlex
+
+    import bc250cc.infrastructure.dependencias_steamos as module
+    marker = tmp_path / 'manager'
+    if ready:
+        marker.touch()
+    guard = f'test -e {shlex.quote(str(marker))}'
+    monkeypatch.setattr(module, 'protected_backend_guard', lambda **kw: guard)
+    monkeypatch.setattr(module, 'alternative_guard_command', lambda: ':')
+    monkeypatch.setattr(module, 'build_steamos_proton_command', lambda *a, **kw: 'echo PROTON')
+    stage = f'echo STAGE; exit {stage_status}' if stage_status else f'echo STAGE; touch {shlex.quote(str(marker))}'
+    repo = type('Repo', (SteamosDependenciesMixin, SimpleNamespace), {})(
+        _os_repository=lambda: SimpleNamespace(info=SimpleNamespace(family='steamos')),
+        _tool_dir=lambda: tmp_path, _steamos_alternative_stage_command=lambda destination: stage,
+        _join_shell_commands=lambda parts: '\n'.join(parts), _abrir_terminal=lambda command, title: command)
+    command = repo.gestionar_proton_steamos_alternativo('install')
+    result = subprocess.run(['bash', '-c', command], capture_output=True, text=True)
+    assert result.returncode == (0 if ready else stage_status)
+    assert ('STAGE' in result.stdout) == (not ready)
+    assert ('PROTON' in result.stdout) == (ready or not stage_status)
+    assert 'patch-driver.sh install' not in command and ' setup' not in command

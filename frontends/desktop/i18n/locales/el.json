@@ -6728,5 +6728,6 @@
   "Earlier output is unavailable.": "Η προηγούμενη έξοδος δεν είναι διαθέσιμη.",
   "What happened": "Τι συνέβη",
   "Restoring missing C library headers before building OpenLinkHub.": "Επαναφορά των κεφαλίδων της βιβλιοθήκης C πριν από τη μεταγλώττιση του OpenLinkHub.",
-  "Remove the external telemetry service before installing the driver.": "Αφαιρέστε την εξωτερική υπηρεσία τηλεμετρίας πριν εγκαταστήσετε το πρόγραμμα οδήγησης."
+  "Remove the external telemetry service before installing the driver.": "Αφαιρέστε την εξωτερική υπηρεσία τηλεμετρίας πριν εγκαταστήσετε το πρόγραμμα οδήγησης.",
+  "Choose a supported GPU memory limit.": "Επιλέξτε ένα υποστηριζόμενο όριο μνήμης GPU."
 }

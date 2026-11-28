@@ -2205,7 +2205,7 @@ def _fetch_check() -> str:
   command -v "$bc250_command" >/dev/null 2>&1 || { echo "ERROR: $bc250_command is required."; exit 69; }
 done
 if command -v curl >/dev/null 2>&1; then
-  bc250_fetch() { curl -fL --retry 3 --connect-timeout 20 --progress-bar -o "$1" "$2"; }
+  bc250_fetch() { curl -fL --retry 3 --retry-all-errors --retry-max-time 90 --connect-timeout 20 --speed-limit 1024 --speed-time 60 --progress-bar -o "$1" "$2"; }
 elif command -v wget >/dev/null 2>&1; then
   # BusyBox wget (Alpine) has no --show-progress and refuses the download.
   if wget --help 2>&1 | grep -q -- --show-progress; then

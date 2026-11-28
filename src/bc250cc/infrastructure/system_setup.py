@@ -78,7 +78,7 @@ def command(action: str, policy: str = "preserve", ttm_gib: int = 0, uma_size_mb
     kernel_options = tuple(kernel_options or ())
     if any(option not in KERNEL_OPTIONS for option in kernel_options):
         raise ValueError("Invalid kernel option request")
-    if policy not in POLICIES or type(ttm_gib) is not int or ttm_gib not in {-1, 0, 8, 10, 12}:
+    if policy not in POLICIES or type(ttm_gib) is not int or ttm_gib not in {-1, 0, 8, 10, 12, 14}:
         raise ValueError("Invalid memory setup request")
     if action == "vram-apply" and (
         type(uma_size_mb) is not int or not (256 <= uma_size_mb <= 12288) or uma_size_mb & ~15 == 2048

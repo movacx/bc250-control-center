@@ -17,7 +17,7 @@ def main():
                                            "smt-live", "mdns-repair", "web-firewall-status", "web-firewall-repair", "uninstall-check",
                                            "quick-auth-enable", "quick-auth-disable", "quick-auth-default"))
     parser.add_argument("--policy", choices=("preserve", "restore", "swap-16", "swap-32", "zram", "zswap-16", "zswap-32"), default="preserve")
-    parser.add_argument("--ttm", type=int, choices=(-1, 0, 8, 10, 12), default=0)
+    parser.add_argument("--ttm", type=int, choices=(-1, 0, 8, 10, 12, 14), default=0)
     parser.add_argument("--uma-size", type=int, default=0)
     parser.add_argument("--smt", choices=("on", "off"), default="on",
                         help="smt-live: switch simultaneous multithreading now; not saved across a reboot")

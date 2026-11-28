@@ -49,7 +49,7 @@ from contextlib import contextmanager
 # system_fan_* ownership fields per-game profiles restore from.
 # Protocol 20 adds "gpu-compat <smu|kernel> <busy-flag|process|kernel> <0|1> <0|1>"
 # (the desktop's Cyan kernel compatibility) and the gpu_compatibility status field.
-# Protocol 21 adds "ttm-status" and "ttm-apply <8|10|12|default>" (the GPU
+# Protocol 21 adds "ttm-status" and "ttm-apply <8|10|12|14|default>" (the GPU
 # memory limit, through the desktop's system-setup helper) and the vram
 # active_mb/reboot_pending fields.
 HELPER_PROTOCOL = 21
@@ -657,7 +657,7 @@ def vram_apply_action(raw_size_mb: str) -> int:
 SYSTEM_SETUP_HELPER = pathlib.Path(
     "/usr/libexec/bc250-control-center/bc250-system-setup-helper"
 )
-TTM_CHOICES = {"8": "8", "10": "10", "12": "12", "default": "-1"}
+TTM_CHOICES = {"8": "8", "10": "10", "12": "12", "14": "14", "default": "-1"}
 #: Read from the helper's answer, each with the only type it may have.
 TTM_FIELDS = {
     "supported": bool, "backend": str, "reason": str, "page_size": int,
@@ -681,10 +681,10 @@ def ttm_payload(data: Mapping[str, object]) -> dict[str, object]:
         elif kind is str:
             payload[name] = str(value or "")[:400]
         elif kind is list:
-            payload[name] = [item for item in value if type(item) is int and item in (8, 10, 12)] if isinstance(value, list) else []
+            payload[name] = [item for item in value if type(item) is int and item in (8, 10, 12, 14)] if isinstance(value, list) else []
         else:
             payload[name] = (
-                {str(key): str(item)[:64] for key, item in value.items() if str(key) in {"8", "10", "12"}}
+                {str(key): str(item)[:64] for key, item in value.items() if str(key) in {"8", "10", "12", "14"}}
                 if isinstance(value, dict) else {}
             )
     return payload
@@ -740,7 +740,7 @@ def ttm_status_action() -> int:
 def ttm_apply_action(raw: str) -> int:
     value = TTM_CHOICES.get(raw)
     if value is None:
-        return fail("QUICK_ACCESS_TTM: expected 8, 10, 12 or default.", 2)
+        return fail("QUICK_ACCESS_TTM: Choose a supported GPU memory limit.", 2)
     try:
         # rpm-ostree writes a new deployment, which takes a while.
         data = _system_setup_json(["ttm-apply", "--ttm", value], timeout=240)
@@ -4515,7 +4515,7 @@ def main(argv: Sequence[str]) -> int:
         or (len(argv) == 6 and argv[1] in {"cu-table", "cu-save"})
     )
     if not valid_arity:
-        return fail("Usage: status | cpu-telemetry | qam-sensors | gddr6-sensors | gddr6-patch | gpu-profile <name> | gpu-safe-point <toml-mhz> | gpu-high-points <0|1> | gpu-service <enable|disable> | gpu-voltage-level <0-3> | gpu-voltage-custom <mhz=mv>... | gpu-compat <smu|kernel> <busy-flag|process|kernel> <0|1> <0|1> [drm|sysfs] | cu-mode <name> | cu-table <m0> <m1> <m2> <m3> | cu-save <m0> <m1> <m2> <m3> | cu-service <install|remove> | fan-auto <channel> | fan-system <preset> | fan-resume | fan-channel <1-5> <automatic|20-100> | cpu-apply-saved | cpu-detect <frequency> <vid> [<temperature>] | cpu-scale <frequency> <scale> | cpu-service <install|remove> | vram-apply <mb> | ttm-status | ttm-apply <8|10|12|default>", 2)
+        return fail("Usage: status | cpu-telemetry | qam-sensors | gddr6-sensors | gddr6-patch | gpu-profile <name> | gpu-safe-point <toml-mhz> | gpu-high-points <0|1> | gpu-service <enable|disable> | gpu-voltage-level <0-3> | gpu-voltage-custom <mhz=mv>... | gpu-compat <smu|kernel> <busy-flag|process|kernel> <0|1> <0|1> [drm|sysfs] | cu-mode <name> | cu-table <m0> <m1> <m2> <m3> | cu-save <m0> <m1> <m2> <m3> | cu-service <install|remove> | fan-auto <channel> | fan-system <preset> | fan-resume | fan-channel <1-5> <automatic|20-100> | cpu-apply-saved | cpu-detect <frequency> <vid> [<temperature>] | cpu-scale <frequency> <scale> | cpu-service <install|remove> | vram-apply <mb> | ttm-status | ttm-apply <8|10|12|14|default>", 2)
     action = argv[1]
     if action == "status" and len(argv) == 2:
         return status()

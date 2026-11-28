@@ -373,7 +373,8 @@ class AdditionalSettingsPage(Page):
         runtime, setup = tools.get("memory_runtime") or {}, tools.get("system_setup") or {}
         memory, ttm_state = setup.get("memory") or {}, setup.get("ttm") or {}
         bazzite = family == "bazzite"
-        presets = tuple(runtime.get("supported_ttm_gib_presets") or (8, 10, 12))
+        presets = runtime.get("supported_ttm_gib_presets")
+        presets = tuple(presets) if isinstance(presets, (list, tuple)) else (8, 10, 12, 14)
         keep = "current" if bazzite else "preserve"
         
         def gib(value):
@@ -388,9 +389,7 @@ class AdditionalSettingsPage(Page):
                 or policy in (memory.get("policies") or ()) or policy in (memory.get("direct_switches") or ())
             return allowed, takeover, str((memory.get("policy_reasons") or {}).get(policy) or "")
 
-        note = tr("A reboot may be required.") if bazzite else \
-            tr("Optional system setup. Disk swap uses up to 32 GiB of storage; existing user swap is preserved. TTM is applied "
-               "live when supported. ZRAM and deferred restoration require a reboot. Hardware testing is still required.")
+        note = tr("A reboot may be required.")
 
         def set_swap(ui_):
             policy = ui_.choose(tr("Swap"), [(key, label) for key, label in policies if key != keep])

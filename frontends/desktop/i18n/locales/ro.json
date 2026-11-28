@@ -6728,5 +6728,6 @@
   "Earlier output is unavailable.": "Ieșirea anterioară nu este disponibilă.",
   "What happened": "Ce s-a întâmplat",
   "Restoring missing C library headers before building OpenLinkHub.": "Se restaurează antetele bibliotecii C înainte de compilarea OpenLinkHub.",
-  "Remove the external telemetry service before installing the driver.": "Elimină serviciul extern de telemetrie înainte de a instala driverul."
+  "Remove the external telemetry service before installing the driver.": "Elimină serviciul extern de telemetrie înainte de a instala driverul.",
+  "Choose a supported GPU memory limit.": "Alege o limită de memorie GPU acceptată."
 }

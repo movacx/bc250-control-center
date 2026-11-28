@@ -691,12 +691,12 @@ class DependencyPreparationDialog(QDialog):
         self.ttm_limit_combo.addItem(tr("Keep current TTM limit"), 0)
         self.ttm_limit_combo.addItem(tr("Kernel default (remove BC250 TTM limit)"), -1)
         current_gib = round(_integer(state.get("ttm_limit_bytes"), 0) / (1024**3))
-        for target in (8, 10, 12):
+        for target in (8, 10, 12, 14):
             self.ttm_limit_combo.addItem(
                 tr_format("Limit GPU allocations to {size} GiB", size=target), target
             )
-        if current_gib in {8, 10, 12}:
-            self.ttm_limit_combo.setCurrentIndex((8, 10, 12).index(current_gib) + 2)
+        if current_gib in {8, 10, 12, 14}:
+            self.ttm_limit_combo.setCurrentIndex((8, 10, 12, 14).index(current_gib) + 2)
         controls.addWidget(self.ttm_limit_combo, 1, 1)
         self.memory_ttm_apply_button = QPushButton(tr("Apply TTM"))
         self.memory_ttm_apply_button.setObjectName("PrimaryAction")

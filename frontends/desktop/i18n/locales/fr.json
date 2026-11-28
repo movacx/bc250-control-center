@@ -6728,5 +6728,6 @@
   "Earlier output is unavailable.": "La sortie précédente est indisponible.",
   "What happened": "Ce qui s’est passé",
   "Restoring missing C library headers before building OpenLinkHub.": "Restauration des en-têtes de la bibliothèque C avant de compiler OpenLinkHub.",
-  "Remove the external telemetry service before installing the driver.": "Supprimez le service de télémétrie externe avant d’installer le pilote."
+  "Remove the external telemetry service before installing the driver.": "Supprimez le service de télémétrie externe avant d’installer le pilote.",
+  "Choose a supported GPU memory limit.": "Choisissez une limite de mémoire GPU prise en charge."
 }

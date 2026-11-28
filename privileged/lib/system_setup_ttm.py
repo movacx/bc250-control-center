@@ -42,7 +42,7 @@ NAME = "ttm.pages_limit"
 PARAMETER = "/sys/module/ttm/parameters/pages_limit"
 #: The deprecated amdgpu option overrides the TTM limit for the GTT size.
 GTT_OVERRIDE = "amdgpu.gttsize"
-PRESETS_GIB = (8, 10, 12)
+PRESETS_GIB = (8, 10, 12, 14)
 DEFAULT = -1
 CMDLINE = "/proc/cmdline"
 MEMINFO = "/proc/meminfo"
@@ -64,7 +64,7 @@ def page_size() -> int:
 def pages_for(gib: int, size: int | None = None) -> int:
     size = size or page_size()
     if type(gib) is not int or gib not in PRESETS_GIB:
-        raise SetupError("The GPU memory limit must be 8, 10 or 12 GiB")
+        raise SetupError("Choose a supported GPU memory limit.")
     if GIB % size:
         raise SetupError("This kernel's page size cannot express a whole GiB")
     return gib * GIB // size
@@ -309,9 +309,9 @@ def status(host: Host, *, next_boot_ram: int | None = None, probe: bool = True,
 
 
 def apply(host: Host, gib: int, *, next_boot_ram: int | None = None) -> dict:
-    """Set the limit for the next boot (8, 10 or 12 GiB), or ``DEFAULT``."""
+    """Set the limit for the next boot (8, 10, 12 or 14 GiB), or ``DEFAULT``."""
     if type(gib) is not int or gib not in {DEFAULT, *PRESETS_GIB}:
-        raise SetupError("The GPU memory limit must be 8, 10 or 12 GiB, or the kernel default")
+        raise SetupError("Choose a supported GPU memory limit.")
     if not host.bc250():
         raise SetupError("HARDWARE_CONTEXT: AMD BC-250 hardware identity was not detected.")
     # One read of rpm-ostree serves the status and the change that follows.

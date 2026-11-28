@@ -253,7 +253,7 @@ class PreparationPagesMixin:
         self.ttm_limit_combo.setProperty("dashboardMemoryCombo", True)
         self.ttm_limit_combo.addItem(tr("Keep current TTM limit"), 0)
         self.ttm_limit_combo.addItem(tr("Kernel default (remove BC250 TTM limit)"), -1)
-        for target in (8, 10, 12):
+        for target in (8, 10, 12, 14):
             self.ttm_limit_combo.addItem(
                 tr_format("Limit GPU allocations to {size} GiB", size=target), target
             )

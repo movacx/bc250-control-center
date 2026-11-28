@@ -50,18 +50,42 @@ def _cached(image) -> bytes:
     return path.read_bytes()
 
 
+def _inspection_files(volume: bytes):
+    """Read standard checksummed FFS files without enabling logo editing."""
+    boot_logo._check_volume_header(volume, "DXE metadata")
+    offset = boot_logo._FIRST_FILE
+    while offset + 24 <= len(volume) and volume[offset:offset + 24] != b"\xff" * 24:
+        header = bytearray(volume[offset:offset + 24])
+        size = int.from_bytes(header[20:23], 'little')
+        assert size >= 24 and offset + size <= len(volume)
+        assert header[19] in (0, 0x40) and header[23] == boot_logo._FILE_STATE
+        checksum = header[17]
+        header[17] = header[23] = 0
+        assert sum(header) & 255 == 0
+        data = volume[offset:offset + size]
+        if header[19] & 0x40:
+            assert (sum(data[24:]) + checksum) & 255 == 0
+        else:
+            assert checksum == 0xAA
+        yield data
+        end = offset + size
+        offset = (end + 7) & ~7
+        assert all(value == 255 for value in volume[end:offset])
+    assert all(value == 255 for value in volume[offset:])
+
+
 def _modules(rom: bytes) -> dict[str, bytes]:
     """Every named DXE file of an image, by the name its UI section gives it."""
-    volume = boot_logo._dxe_volume(rom, lzma1.decompress)
+    volume = boot_logo._dxe_volume(rom, lambda stream: lzma1.decompress(stream, allow_end_marker=True))
     named: dict[str, bytes] = {}
-    for found in boot_logo._files(volume, "DXE volume"):
-        body, offset = found.data[boot_logo._FILE_HEADER:], 0
+    for data in _inspection_files(volume):
+        body, offset = data[boot_logo._FILE_HEADER:], 0
         while offset + 4 <= len(body):
             size, kind = int.from_bytes(body[offset:offset + 3], "little"), body[offset + 3]
             if size < 4:
                 break
             if kind == _USER_INTERFACE:
-                named[body[offset + 4:offset + size].decode("utf-16-le").rstrip("\0")] = found.data
+                named[body[offset + 4:offset + size].decode("utf-16-le").rstrip("\0")] = data
             offset = (offset + size + 3) & ~3
     return named
 
@@ -81,9 +105,9 @@ def _built(family) -> str:
 
 
 @pytest.mark.parametrize("family, image", IMAGES)
-def test_only_meimeidxe_carries_its_drivers(family, image):
+def test_only_meimeidxe_based_images_carry_its_drivers(family, image):
     names = set(_modules(_cached(image)))
-    if family.key == "meimeidxe-v3":
+    if family.key in {"meimeidxe-v3", "bc250-native"}:
         assert MEIMEI_DRIVERS <= names
     else:
         assert not {name for name in names if name.startswith("MeiMeiDXE")}

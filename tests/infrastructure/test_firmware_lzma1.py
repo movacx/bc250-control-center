@@ -2,8 +2,8 @@
 
 What matters is the format, not the compression ratio: the 13-byte header
 with the real size, no end marker, and a decoder that refuses anything else.
-Every catalog image is built that way, and EDK2's decompressor reads exactly
-that. A stream with an end marker is what Python's own ``lzma`` would have
+Every logo-editable catalog image is built that way, and EDK2's decompressor reads exactly
+that. Native firmware uses an end marker, accepted only for read-only inspection. A stream with an end marker is what Python's own ``lzma`` would have
 written, so it is used here as the thing that must be refused.
 """
 
@@ -138,3 +138,14 @@ def test_a_liblzma_without_the_raw_functions_disables_the_logo_instead_of_failin
     monkeypatch.setattr(lzma1, "_library_error", "")
     monkeypatch.setattr(lzma1.ctypes, "CDLL", lambda _name: _Partial())
     assert "could not be loaded" in lzma1.available()
+
+
+def test_read_only_inspection_accepts_an_end_marker_without_weakening_logo_edits():
+    data = _data(20_000)
+    stream = _with_end_marker(data)
+    assert lzma1.decompress(stream, allow_end_marker=True) == data
+    with pytest.raises(lzma1.Lzma1Error):
+        lzma1.decompress(stream)
+    for invalid in (stream + b'\x00', stream[:-4], stream[:5] + struct.pack('<Q', len(data) + 1) + stream[13:]):
+        with pytest.raises(lzma1.Lzma1Error):
+            lzma1.decompress(invalid, allow_end_marker=True)

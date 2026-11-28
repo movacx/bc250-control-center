@@ -326,6 +326,15 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-TOOLKIT-001",
+		markers: [
+			"REAL_TOOLKIT_PYTHON_GLIBC"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-SERVICE-003",
 		markers: [
 			"QUICK_ACCESS_GPU_SERVICE",
@@ -341,6 +350,15 @@ var codes = [
 		markers: [
 			"UMR still does not start",
 			"umr is installed but does not start"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-KERNEL-002",
+		markers: [
+			"does not apply to linux-"
 		],
 		exit_statuses: [
 		],
@@ -742,6 +760,8 @@ var codes = [
 			"nghttp2 shuts down connection",
 			"FRAME_SIZE_ERROR",
 			"returned error: 5",
+			"Could not connect to server for",
+			"Failed to connect to copr.fedorainfracloud.org",
 			"Connection timed out",
 			"Operation timed out",
 			"Recv failure: Connection reset",
@@ -777,7 +797,12 @@ var codes = [
 			"invalid or corrupted package",
 			"unknown public key",
 			"unknown trust",
-			"GPG check FAILED"
+			"GPG check FAILED",
+			"package keyring could not be refreshed",
+			"cannot be verified and repo",
+			"DIGESTS SIGNATURE: BAD",
+			"FIRMA: INCORRECTO",
+			"FIRMA:  INCORRECTO"
 		],
 		exit_statuses: [
 		],
@@ -954,6 +979,7 @@ var markers_longest_first = [
 	"System management is locked by the application",
 	"BC-250 repository is serving a damaged package",
 	"Failed to restore SteamOS read-only protection",
+	"Failed to connect to copr.fedorainfracloud.org",
 	"fork: retry: Resource temporarily unavailable",
 	"protected GDDR6 patch helper is not installed",
 	"installation permission repair is unavailable",
@@ -965,6 +991,7 @@ var markers_longest_first = [
 	"cannot execute: required file not found",
 	"Another git process seems to be running",
 	"fork: Resource temporarily unavailable",
+	"package keyring could not be refreshed",
 	"has no subordinate user and group IDs",
 	"chip ID 0xffff is outside the Nuvoton",
 	"The GPU driver (amdgpu) did not start",
@@ -994,6 +1021,7 @@ var markers_longest_first = [
 	"install the LAN firewall helper",
 	"SteamOS reports a writable root",
 	"computed checksum did NOT match",
+	"Could not connect to server for",
 	"could not satisfy dependencies",
 	"Could not depsolve transaction",
 	"QAM CPU detection uses a fixed",
@@ -1023,6 +1051,7 @@ var markers_longest_first = [
 	"nct6687.ko was not produced",
 	"database already registered",
 	"corrupted package .checksum",
+	"cannot be verified and repo",
 	"STEAMOS_AMDGPU_BUILD_FAILED",
 	"headers for another kernel",
 	"incorrect password attempt",
@@ -1037,6 +1066,7 @@ var markers_longest_first = [
 	"QUICK_ACCESS_FAN_EXTERNAL",
 	"expected PCI bus location",
 	"ld returned 1 exit status",
+	"REAL_TOOLKIT_PYTHON_GLIBC",
 	"QUICK_ACCESS_GPU_SERVICE",
 	"SteamOS keeps /var small",
 	"not enough free space on",
@@ -1050,6 +1080,7 @@ var markers_longest_first = [
 	"QUICK_ACCESS_GPU_VOLTAGE",
 	"UMR still does not start",
 	"QUICK_ACCESS_CPU_SERVICE",
+	"does not apply to linux-",
 	"unable to lock database",
 	"could not lock database",
 	"error: target not found",
@@ -1079,6 +1110,7 @@ var markers_longest_first = [
 	"QUICK_ACCESS_CU_VERIFY",
 	"Module/kernel mismatch",
 	"smu returned status 0x",
+	"DIGESTS SIGNATURE: BAD",
 	"Could not resolve host",
 	"helixsr-setup. error:",
 	"QUICK_ACCESS_GPU_DBUS",
@@ -1117,6 +1149,7 @@ var markers_longest_first = [
 	"Packages not found",
 	"13fe was not found",
 	"unknown public key",
+	"FIRMA:  INCORRECTO",
 	"Unable to download",
 	"QUICK_ACCESS_GDDR6",
 	"HELPER_UNTRUSTED:",
@@ -1125,6 +1158,7 @@ var markers_longest_first = [
 	"Cyan D-Bus policy",
 	"QUICK_ACCESS_AUTH",
 	"CU_HELPER_MISSING",
+	"FIRMA: INCORRECTO",
 	"returned error: 5",
 	"QUICK_ACCESS_TTM",
 	"nothing provides",

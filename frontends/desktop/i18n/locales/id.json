@@ -6728,5 +6728,6 @@
   "Earlier output is unavailable.": "Keluaran sebelumnya tidak tersedia.",
   "What happened": "Yang terjadi",
   "Restoring missing C library headers before building OpenLinkHub.": "Memulihkan header pustaka C sebelum membangun OpenLinkHub.",
-  "Remove the external telemetry service before installing the driver.": "Hapus layanan telemetri eksternal sebelum memasang pengandar."
+  "Remove the external telemetry service before installing the driver.": "Hapus layanan telemetri eksternal sebelum memasang pengandar.",
+  "Choose a supported GPU memory limit.": "Pilih batas memori GPU yang didukung."
 }

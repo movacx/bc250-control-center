@@ -139,15 +139,15 @@ def available() -> str:
     return ""
 
 
-def _filters(library: ctypes.CDLL, size: int) -> tuple[ctypes.Array, _Options]:
+def _filters(library: ctypes.CDLL, size: int, *, allow_end_marker: bool = False) -> tuple[ctypes.Array, _Options]:
     options = _Options()
     if library.lzma_lzma_preset(ctypes.byref(options), PRESET):
         raise Lzma1Error("liblzma rejected its own compression preset.")
     options.dict_size = 1 << 24
     options.lc, options.lp, options.pb = 3, 0, 2
-    # No LZMA_LZMA1EXT_ALLOW_EOPM: the encoder writes no end marker and the
-    # decoder refuses a stream that has one.
-    options.ext_flags = 0
+    # Editing keeps the original no-marker format. Read-only inspection may
+    # opt in to the Native firmware's end marker; size and trailing-data checks remain.
+    options.ext_flags = 1 if allow_end_marker else 0
     options.ext_size_low = size & 0xFFFFFFFF
     options.ext_size_high = size >> 32
     filters = (_Filter * 2)()
@@ -174,7 +174,7 @@ def compress(data: bytes) -> bytes:
     return PROPERTIES + struct.pack("<Q", len(data)) + output.raw[: written.value]
 
 
-def decompress(stream: bytes) -> bytes:
+def decompress(stream: bytes, *, allow_end_marker: bool = False) -> bytes:
     """The data behind a firmware LZMA stream, refusing anything but an exact one."""
     library = _load()
     stream = bytes(stream)
@@ -185,7 +185,7 @@ def decompress(stream: bytes) -> bytes:
     size = struct.unpack_from("<Q", stream, 5)[0]
     if size > MAX_OUTPUT_BYTES:
         raise Lzma1Error("The compressed data declares an impossible size.")
-    filters, _options = _filters(library, size)
+    filters, _options = _filters(library, size, allow_end_marker=allow_end_marker)
     body = stream[HEADER_BYTES:]
     output = ctypes.create_string_buffer(max(size, 1))
     consumed = ctypes.c_size_t(0)

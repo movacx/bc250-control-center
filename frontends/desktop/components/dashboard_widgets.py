@@ -3394,8 +3394,8 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
                 if isinstance(current_bytes, (int, float))
                 else 0
             )
-            if current_gib in {8, 10, 12} and self.ttm_limit_combo.currentData() == 0:
-                self.ttm_limit_combo.setCurrentIndex((8, 10, 12).index(current_gib) + 2)
+            if current_gib in {8, 10, 12, 14} and self.ttm_limit_combo.currentData() == 0:
+                self.ttm_limit_combo.setCurrentIndex((8, 10, 12, 14).index(current_gib) + 2)
             policy = str(self.memory_policy_combo.currentData() or "current")
             swap_selected = policy != "current" or bool(
                 runtime.get("backing_swap_active") or runtime.get("zswap_enabled") is True
