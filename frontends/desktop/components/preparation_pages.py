@@ -52,6 +52,9 @@ from .real_toolkit import (
     action_label,
 )
 from .system_setup_controls import (
+    BAZZITE_MEMORY_OPTIONS,
+    MEMORY_OPTIONS,
+    STEAMOS_MEMORY_OPTIONS,
     VRAM_SIZE_CHOICES,
     is_bazzite_host,
     is_steamos_host,
@@ -216,12 +219,10 @@ class PreparationPagesMixin:
 
         self.memory_policy_combo = GuardedComboBox()
         self.memory_policy_combo.setProperty("dashboardMemoryCombo", True)
-        for label, value in (
-            ("Keep Bazzite default (ZRAM)", "current"),
-            ("Recommended · ZRAM + 16 GiB emergency swap", "zram-swap-16"),
-            ("Advanced · ZSWAP + 16 GiB swapfile", "zswap-16"),
-            ("Advanced heavy loads · ZSWAP + 32 GiB swapfile", "zswap-32"),
-        ):
+        tools = getattr(self, "_tools", {})
+        options = (BAZZITE_MEMORY_OPTIONS if is_bazzite_host(tools)
+                   else STEAMOS_MEMORY_OPTIONS if is_steamos_host(tools) else MEMORY_OPTIONS)
+        for label, value in options:
             self.memory_policy_combo.addItem(tr(label), value)
         # The combo stays the real, tested source of truth for the selected
         # policy; _MemoryOptionRow is only its on-screen presentation.
@@ -279,7 +280,7 @@ class PreparationPagesMixin:
         self.memory_vram_card = vram_card
         self.memory_vram_readout = _label("—", "metricTileValue", wrap=False)
         vram_layout.addWidget(self.memory_vram_readout)
-        self._tools_snapshot: Mapping[str, object] = {}
+        self._tools_snapshot: Mapping[str, object] = dict(getattr(self, "_tools", {}))
         self.vram_size_combo = GuardedComboBox()
         self.vram_size_combo.setProperty("dashboardMemoryCombo", True)
         self.vram_size_combo.addItem(tr("Keep current VRAM size"), 0)

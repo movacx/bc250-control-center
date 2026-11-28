@@ -62,6 +62,7 @@ from .page_widgets import SectionCard
 from .style_state import repolish
 from .system_setup_controls import (
     bazzite_ui_preview_enabled,
+    initial_distribution_tools,
     is_bazzite_host,
     is_steamos_host,
     update_memory_controls,
@@ -2262,6 +2263,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         super().__init__(parent)
         self._settings = settings or application_settings()
         self._standalone = bool(standalone)
+        self._tools = initial_distribution_tools()
         self.setProperty("dashboardPreparation", True)
         self.setMinimumWidth(0)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -2356,7 +2358,6 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         footer_layout.addWidget(self.prepare_button)
 
         self.rows = list(self.component_cards.values())
-        self._tools: dict = {}
         self.memory_policy_combo.currentIndexChanged.connect(
             lambda: self._update_memory_controls(self._tools)
         )
@@ -2368,6 +2369,12 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         self._reflow(390)
         self.select_tab(min(set(range(len(self.tab_buttons))) - self._hidden_tabs))
         self._sync_components()
+        self._update_memory_controls(self._tools)
+        self.memory_workspace._refresh_cards()
+        self._apply_compatibility_filter()
+        self.system_label.setText(tr_format(
+            "Detected system: {distribution}", distribution=str(self._tools.get("os_label") or tr("Not detected")),
+        ))
 
     def retranslate_dynamic_copy(self) -> None:
         """Refresh combo-box rows that the generic widget translator cannot see."""

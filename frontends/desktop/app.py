@@ -138,6 +138,7 @@ class ControlCenterWindow(QMainWindow):
         # °C or °F, for display only; the pages redraw when it changes.
         load_temperature_unit(self.settings)
         temperature_unit_notifier().changed.connect(self._apply_temperature_unit)
+        self._building_interface = True
         self._apply_appearance(
             str(self.settings.value("settings/appearance", "system")),
             str(self.settings.value("settings/accent", "blue")),
@@ -343,6 +344,8 @@ class ControlCenterWindow(QMainWindow):
         # Everything built after the first appearance pass (the sidebar, the
         # pages, the console) joins the chosen density here.
         apply_layout_density(self)
+        self._building_interface = False
+        self.setStyleSheet(application_stylesheet())
 
     def _build_console(self, shell_layout) -> None:
         """Attach the in-application terminal and offer it to the repositories.
@@ -1082,7 +1085,8 @@ class ControlCenterWindow(QMainWindow):
         self._applied_appearance = signature
         configure_theme(resolved_mode, accent, density, scale, style)
         apply_tooltip_palette()
-        self.setStyleSheet(application_stylesheet())
+        if not getattr(self, "_building_interface", False):
+            self.setStyleSheet(application_stylesheet())
         if hasattr(self, "root_layout"):
             margin = 12 if density == "compact" else 16
             self.root_layout.setContentsMargins(margin, margin, margin, margin)
@@ -1173,9 +1177,11 @@ class ControlCenterWindow(QMainWindow):
         # (for example fan duty presets and curve summaries); let those pages
         # rebuild their display-only copy after the language has changed.
         for page in getattr(self, "pages", {}).values():
-            # Pages live inside the central stack and are not top-level Qt
-            # widgets, so explicitly walk them on every live language change.
-            localize_widget_tree(page)
+            # The top-level walk already includes every page in the stack.
+            # Only detached pages need another tree pass.
+            window = getattr(page, "window", None)
+            if not callable(window) or window() is not self:
+                localize_widget_tree(page)
             retranslate_dynamic_copy = getattr(page, "retranslate_dynamic_copy", None)
             if callable(retranslate_dynamic_copy):
                 retranslate_dynamic_copy()

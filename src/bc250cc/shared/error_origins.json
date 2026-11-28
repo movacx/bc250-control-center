@@ -4326,6 +4326,7 @@
    "ttm_state_text": "PREP-0001",
    "_apply_ttm_capability": "PREP-0002",
    "vram_size_label": "PREP-0003",
+   "initial_distribution_tools": "PREP-0155",
    "is_bazzite_host": "PREP-0004",
    "is_steamos_host": "PREP-0005",
    "bazzite_ui_preview_enabled": "PREP-0006",
@@ -5385,6 +5386,7 @@
    "governor_fix_label": "I18N-0001",
    "firmware_persistence_label": "I18N-0002",
    "normalize_language": "I18N-0003",
+   "_normalize_language_code": "I18N-0037",
    "system_language": "I18N-0004",
    "resolve_language": "I18N-0005",
    "set_language": "I18N-0006",
@@ -5614,9 +5616,12 @@
    "WelcomeOverlay.terminal_open": "ONB-0169"
   },
   "frontends/desktop/pages/additional_settings.py": {
+   "_read_package_state": "PREP-0156",
    "AdditionalSettingsPage.__init__": "PREP-0009",
    "AdditionalSettingsPage.apply_state": "PREP-0010",
    "AdditionalSettingsPage.showEvent": "PREP-0011",
+   "AdditionalSettingsPage.hideEvent": "PREP-0157",
+   "AdditionalSettingsPage._apply_package_state": "PREP-0158",
    "AdditionalSettingsPage._render_pending_state": "PREP-0012",
    "AdditionalSettingsPage._on_compatibility": "PREP-0125",
    "AdditionalSettingsPage._tab_selected": "PREP-0126",

@@ -178,3 +178,43 @@ def test_the_vram_total_is_read_from_the_first_card_that_reports_it(tmp_path):
     good.mkdir(parents=True)
     (good / "mem_info_vram_total").write_text(str(512 * 1024 ** 2))
     assert read_vram_total_mb(tmp_path) == 512
+
+
+@pytest.mark.parametrize("distro", [
+    "arch", "cachyos", "manjaro", "endeavouros", "fedora", "nobara",
+    "debian", "ubuntu", "bazzite", "steamos",
+])
+def test_distribution_options_are_correct_before_inventory_arrives(qtbot, monkeypatch, tmp_path, distro):
+    from types import SimpleNamespace
+
+    from bc250cc.platform.packages.strategies import detector
+    from frontends.desktop.components.system_setup_controls import (
+        BAZZITE_MEMORY_OPTIONS,
+        MEMORY_OPTIONS,
+        STEAMOS_MEMORY_OPTIONS,
+    )
+
+    monkeypatch.setattr(detector, "read_os_release", lambda: {
+        "ID": distro, "ID_LIKE": "arch" if distro == "endeavouros" else "",
+        "PRETTY_NAME": distro,
+    })
+    panel = PreparationSidebar(
+        settings=QSettings(str(tmp_path / "startup.ini"), QSettings.Format.IniFormat),
+        standalone=True,
+    )
+    qtbot.addWidget(panel)
+    expected = (BAZZITE_MEMORY_OPTIONS if distro == "bazzite"
+                else STEAMOS_MEMORY_OPTIONS if distro == "steamos" else MEMORY_OPTIONS)
+    combo = panel.memory_policy_combo
+    assert [combo.itemData(i) for i in range(combo.count())] == [value for _, value in expected]
+    assert distro in panel.system_label.text()
+    arch_family = distro in {"arch", "cachyos", "manjaro", "endeavouros"}
+    assert panel.cachyos_stack_card.isHidden() is not arch_family
+    if distro != "steamos":
+        assert panel.steamos_proton_card.isHidden()
+    assert all(card.isHidden() is (distro != "steamos")
+               for card in panel.real_toolkit_rows.cards.values())
+    # A failed inventory must not replace the known platform with a default.
+    panel.set_state(SimpleNamespace(preparation_tools={}))
+    assert [combo.itemData(i) for i in range(combo.count())] == [value for _, value in expected]
+    assert panel._tools["os_id"] == distro

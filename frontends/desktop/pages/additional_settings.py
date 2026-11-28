@@ -13,11 +13,19 @@ from collections.abc import Callable
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
+from ..components.async_tools import AsyncRefresh
 from ..components.dashboard_widgets import DashboardScrollArea, PreparationSidebar
 from ..components.responsive import configure_responsive_scroll_area
 from ..components.style_state import offscreen_in_shown_window
 from ..components.toast import show_toast
 from ..i18n import tr_format
+
+
+def _read_package_state() -> tuple[dict, dict]:
+    """Package databases can take seconds; keep them off the paint/navigation path."""
+    from ..components.preparation_pages import _kernel_headers_probe, _pacman_lock_probe
+
+    return dict(_pacman_lock_probe()), dict(_kernel_headers_probe())
 
 
 class AdditionalSettingsPage(QWidget):
@@ -37,6 +45,9 @@ class AdditionalSettingsPage(QWidget):
         self.panel.dependency_action_requested.connect(self.dependency_action_requested)
         self.panel.driver_support_requested.connect(self.driver_support_requested)
         self.panel.tab_selected.connect(self._tab_selected)
+        self._package_refresher = AsyncRefresh(
+            self, "additional-package-state", _read_package_state, self._apply_package_state,
+        )
 
         self.scroll = DashboardScrollArea()
         # The panel keeps its own height. Handed the whole viewport, it spread
@@ -66,6 +77,16 @@ class AdditionalSettingsPage(QWidget):
     def showEvent(self, event) -> None:  # noqa: N802 (Qt)
         super().showEvent(event)
         self._render_pending_state()
+        self._package_refresher.activate(fresh_for=2.0)
+
+    def hideEvent(self, event) -> None:  # noqa: N802
+        self._package_refresher.set_active(False)
+        super().hideEvent(event)
+
+    def _apply_package_state(self, state) -> None:
+        lock, headers = state
+        self.panel.refresh_pacman_lock(lock)
+        self.panel.refresh_kernel_headers(headers)
         if self._on_compatibility():
             self._notify_pacman_lock()
 
@@ -74,10 +95,8 @@ class AdditionalSettingsPage(QWidget):
         self._pending_state = None
         if state is not None:
             self.panel.set_state(state)
-        # Cheap (a stat; /proc only when the lock is there), and it is how the
-        # row follows a release that finished in the terminal.
-        self.panel.refresh_pacman_lock()
-        self.panel.refresh_kernel_headers()
+        if self.isVisible():
+            self._package_refresher.request()
 
     def _on_compatibility(self) -> bool:
         keys = self.panel.TAB_KEYS
@@ -86,9 +105,7 @@ class AdditionalSettingsPage(QWidget):
 
     def _tab_selected(self, key: str) -> None:
         if key == "compatibility" and self.isVisible():
-            self.panel.refresh_pacman_lock()
-            self.panel.refresh_kernel_headers()
-            self._notify_pacman_lock()
+            self._package_refresher.request()
 
     def _notify_pacman_lock(self) -> None:
         """Say so each time Compatibility opens while pacman is locked,

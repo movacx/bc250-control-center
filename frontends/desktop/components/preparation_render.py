@@ -1359,7 +1359,12 @@ class PreparationRenderMixin:
         # reapply an older disabled snapshot over freshly detected components.
         self._restore_compatibility_preview_actions()
         self._last_preparation_state = state
-        tools = _mapping(getattr(state, "preparation_tools", {}))
+        tools = dict(_mapping(getattr(state, "preparation_tools", {})))
+        # A failed or partial inventory cannot erase the already known platform.
+        if not any(tools.get(key) for key in ("os_family", "os_id", "os_label")):
+            for key in ("os_family", "os_id", "os_label", "os_variant", "os_immutable"):
+                if key in self._tools:
+                    tools[key] = self._tools[key]
         self._tools = tools
         setup = _mapping(tools.get("system_setup"))
         acpi = _mapping(setup.get("acpi"))
