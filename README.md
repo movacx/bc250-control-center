@@ -203,20 +203,6 @@ and rerun the installer. To remove it:
 bash scripts/install-tui.sh --uninstall
 ```
 
-### Navigation
-
-| Input | Action |
-| --- | --- |
-| `↑` / `↓` or `j` / `k` | Select an item |
-| `Enter` | Open a section or run an action |
-| `Esc` or `Tab` | Return to the sidebar |
-| `[` / `]` | Switch section tabs |
-| `/` | Search |
-| `PgUp` / `PgDn` | Scroll the page or operation output |
-| Mouse | Select sections and controls; scroll with the wheel |
-| `?` | Show help |
-| `q` | Quit |
-
 Operations display their output in the integrated console. Administrator
 passwords are entered there when requested; `Ctrl+C` interrupts the running
 command. The console retains the result and log location after completion.
@@ -237,6 +223,10 @@ Replace `user` and `board-ip` with the board's Linux account and address.
 
 ## Web interface
 
+![Web dashboard in a desktop browser](assets/screenshots/web-dashboard.png)
+
+### Install and start
+
 For a board used only through a browser, install from the checkout with:
 
 ```bash
@@ -248,10 +238,14 @@ its local address, key and pairing QR. The server runs separately from the
 desktop window. Use `bc250-control-center web setup` to start it and
 `bc250-control-center web status` to see the connection details again.
 
+### Connect from another device
+
 Open **Remote access** in the desktop application or TUI, start web access and enable
 **Reachable from the local network** to connect from another device. Choose the
 address shown there or scan its visible QR. Keep both the local name and numeric
 IP available: name resolution depends on the client and network.
+
+### Pairing and permissions
 
 Scan the QR shown on the board to pair a phone, or type the **Remote access key**
 shown next to the status in a browser on a computer. Either way the device gets
@@ -265,6 +259,8 @@ signing in again, and it signs out every device.
 The web provides Dashboard, CPU, Compute Units, GPU, Voltage laboratory, Fans,
 Performance, Black box and Settings. Performance includes CPU, GPU, memory, disk, network
 and individual sensor histories. Themes and language are saved per browser.
+
+### HTTPS on your local network
 
 LAN access uses HTTPS. Each installation creates a local certificate authority;
 browsers may warn until its public certificate is trusted on that device.
@@ -282,11 +278,17 @@ Start web access on the BC-250, connect the phone to the same network and pair
 with the displayed QR or address. The app remembers the session and checks the
 board's certificate. The desktop window can remain closed.
 
+Download the APK from the release attachments and allow your phone to install
+it when Android asks. Installing the APK only installs the phone client; prepare
+web access on the BC-250 separately using the steps above. Keep both devices on
+the same local network. If Android reports a signature conflict with a development
+APK, uninstall that development copy before installing the release APK.
+
 ![Mobile dashboard and hardware controls](assets/screenshots/mobile-interface.png)
 
-![Mobile compatibility, memory, drivers and performance](assets/screenshots/mobile-settings.png)
-
 ## Decky plugin
+
+![Decky Quick Access: GPU, voltage, CPU and compute unit controls](assets/screenshots/decky-quick-access.png)
 
 BC250 Quick Access is an optional panel for the Quick Access menu in Steam's Game Mode. It provides GPU, Compute Unit, CPU, fan and VRAM controls, per-game GPU and fan profiles, and live async compute readings. Advanced configuration stays in the desktop application.
 
@@ -370,7 +372,7 @@ bc250-control-center/
 │   │   └── i18n/             Translations into 30 languages
 │   ├── tui/                  Terminal interface: curses screen, pages and operation console
 │   ├── web/                  HTTPS backend, validated action workers and browser interface
-│   │   ├── app/              React source and build tools (Node.js for development only)
+│   │   ├── app/              Kotlin Multiplatform client for browsers and Android
 │   │   └── dist/             Compiled assets served by Python and shipped in packages
 │   └── cli.py                Command-line mode
 ├── integrations/
