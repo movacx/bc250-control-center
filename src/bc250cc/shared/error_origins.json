@@ -822,6 +822,7 @@
    "build_karg_command": "DIST-0136"
   },
   "bc250cc/infrastructure/bazzite_memory_tuning.py": {
+   "deferred_restore_unit": "DIST-0255",
    "build_bazzite_memory_tuning_command": "DIST-0007"
   },
   "bc250cc/infrastructure/bazzite_mitigations.py": {
@@ -2609,6 +2610,7 @@
    "kernel_series": "DIST-0223",
    "old_glibc": "DIST-0224",
    "known_combined_failure": "DIST-0225",
+   "adapt_build_python": "DIST-0256",
    "launch_command": "DIST-0151",
    "action_for": "DIST-0147",
    "guarded_component": "DIST-0171",
@@ -4585,6 +4587,7 @@
    "ConsolePanel._stop_workflow": "CON-0071",
    "ConsolePanel._on_failed_tab": "CON-0072",
    "ConsolePanel._on_finished": "CON-0073",
+   "ConsolePanel._retry_authentication": "CON-0266",
    "ConsolePanel._copy_everything": "CON-0074",
    "ConsolePanel._report_failure": "CON-0262",
    "ConsolePanel._open_external_terminal": "CON-0075",

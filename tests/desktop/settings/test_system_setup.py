@@ -10,6 +10,7 @@ import json
 import os
 import runpy
 import struct
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -2062,14 +2063,26 @@ def test_changing_the_limit_within_a_boot_does_not_call_the_old_value_somebody_e
     assert kernel_args.status(sandbox.host)["arguments"]["nosmt"]["external"] is False
 
 
-def test_a_limit_set_by_the_owner_is_reported_and_never_replaced(sandbox):
+def test_an_external_ttm_limit_is_overridden_and_restored_without_editing_its_source(sandbox):
     sandbox.grub()
-    sandbox.put(kernel_args.GRUB_CONFIG, 'GRUB_CMDLINE_LINUX_DEFAULT="quiet ttm.pages_limit=1048576"\n')
-    state = ttm_setup.status(sandbox.host)
-    assert state["external"] and state["external_pages"] == 1048576 and not state["managed"]
-    with pytest.raises(SetupError, match="outside Control Center"):
-        ttm_setup.apply(sandbox.host, 8)
+    original = 'GRUB_CMDLINE_LINUX_DEFAULT="quiet ttm.pages_limit=1310720"\n'
+    sandbox.put(kernel_args.GRUB_CONFIG, original)
+    sandbox.put('/proc/cmdline', 'root=UUID=aaa rw ttm.pages_limit=1310720')
+    assert ttm_setup.status(sandbox.host)['external']
+    applied = ttm_setup.apply(sandbox.host, 14)
+    assert applied['managed'] and not applied['external']
+    assert applied['configured_pages'] == 14 * memory.GIB // os.sysconf('SC_PAGE_SIZE')
+    assert sandbox.host.path(kernel_args.GRUB_CONFIG).read_text() == original
+    # Execute only the generated shell configuration in this temporary root.
+    command = ('set -eu; . ' + str(sandbox.host.path(kernel_args.GRUB_CONFIG))
+               + '; . ' + str(sandbox.host.path(kernel_args.GRUB_DROPIN))
+               + '; printf "%s" "$GRUB_CMDLINE_LINUX_DEFAULT"')
+    result = subprocess.run(['bash', '-c', command], capture_output=True, text=True, check=True)
+    assert result.stdout.split() == ['quiet', f"ttm.pages_limit={14 * memory.GIB // os.sysconf('SC_PAGE_SIZE')}"]
+    ttm_setup.apply(sandbox.host, ttm_setup.DEFAULT)
+    assert sandbox.host.path(kernel_args.GRUB_CONFIG).read_text() == original
     assert not sandbox.host.path(kernel_args.GRUB_DROPIN).exists()
+    assert ttm_setup.status(sandbox.host)['configured_pages'] == 1310720
 
 
 def test_arch_grub_gets_a_block_in_its_main_file_because_it_never_reads_the_dropin(sandbox):
@@ -2513,3 +2526,46 @@ def test_14_gib_is_refused_without_enough_visible_ram(sandbox):
         ttm_setup.apply(sandbox.host, 14)
     assert sandbox.calls == before
     assert not sandbox.host.path(kernel_args.GRUB_DROPIN).exists()
+
+
+@pytest.mark.parametrize('distro', ['fedora', 'nobara'])
+def test_external_ttm_on_grubby_returns_to_its_original_value(sandbox, distro):
+    sandbox.put('/etc/os-release', f'ID={distro}\n')
+    sandbox.put('/proc/cmdline', 'root=UUID=aaa rw ttm.pages_limit=1310720')
+    words = ['root=UUID=aaa', 'rw', 'ttm.pages_limit=1310720']
+    original_runner = sandbox.host.runner
+
+    def runner(*args, **kwargs):
+        if args[:2] == ('grubby', '--info=DEFAULT'):
+            return 'args="' + ' '.join(words) + '"'
+        if args[0] == 'grubby':
+            for arg in args:
+                if arg.startswith('--remove-args='):
+                    names = {v.split('=')[0] for v in arg.split('=', 1)[1].split()}
+                    words[:] = [w for w in words if w.split('=')[0] not in names]
+                elif arg.startswith('--args='):
+                    for word in arg.split('=', 1)[1].split():
+                        words[:] = [w for w in words if w.split('=')[0] != word.split('=')[0]]
+                        words.append(word)
+            return ''
+        return original_runner(*args, **kwargs)
+
+    sandbox.host.runner = runner
+    ttm_setup.apply(sandbox.host, 14)
+    assert words == ['root=UUID=aaa', 'rw', 'ttm.pages_limit=3670016']
+    ttm_setup.apply(sandbox.host, ttm_setup.DEFAULT)
+    assert words == ['root=UUID=aaa', 'rw', 'ttm.pages_limit=1310720']
+
+
+def test_limine_ttm_override_does_not_edit_the_external_configuration(sandbox):
+    original = 'KERNEL_CMDLINE[default]="quiet ttm.pages_limit=1310720"\n'
+    sandbox.put(kernel_args.LIMINE_CONFIG, original)
+    sandbox.put('/proc/cmdline', 'root=UUID=aaa rw ttm.pages_limit=1310720')
+    ttm_setup.apply(sandbox.host, 14)
+    config = sandbox.host.path(kernel_args.LIMINE_CONFIG)
+    command = ('set -eu; declare -A KERNEL_CMDLINE; . ' + str(config)
+               + '; printf "%s" "${KERNEL_CMDLINE[default]}"')
+    result = subprocess.run(['bash', '-c', command], capture_output=True, text=True, check=True)
+    assert result.stdout.split() == ['quiet', 'ttm.pages_limit=3670016']
+    ttm_setup.apply(sandbox.host, ttm_setup.DEFAULT)
+    assert config.read_text() == original

@@ -6729,5 +6729,6 @@
   "What happened": "Mi történt",
   "Restoring missing C library headers before building OpenLinkHub.": "A C könyvtár fejlécfájljainak helyreállítása az OpenLinkHub fordítása előtt.",
   "Remove the external telemetry service before installing the driver.": "Az illesztőprogram telepítése előtt távolítsd el a külső telemetriai szolgáltatást.",
-  "Choose a supported GPU memory limit.": "Válassz támogatott GPU-memóriakorlátot."
+  "Choose a supported GPU memory limit.": "Válassz támogatott GPU-memóriakorlátot.",
+  "Restoration will finish automatically after restarting the computer.": "A visszaállítás a számítógép újraindítása után automatikusan befejeződik."
 }

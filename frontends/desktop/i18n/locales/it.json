@@ -6729,5 +6729,6 @@
   "What happened": "Cosa è successo",
   "Restoring missing C library headers before building OpenLinkHub.": "Ripristino delle intestazioni della libreria C prima di compilare OpenLinkHub.",
   "Remove the external telemetry service before installing the driver.": "Rimuovi il servizio di telemetria esterno prima di installare il driver.",
-  "Choose a supported GPU memory limit.": "Scegli un limite di memoria GPU supportato."
+  "Choose a supported GPU memory limit.": "Scegli un limite di memoria GPU supportato.",
+  "Restoration will finish automatically after restarting the computer.": "Il ripristino terminerà automaticamente dopo il riavvio del computer."
 }

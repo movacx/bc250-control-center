@@ -503,3 +503,57 @@ def test_interrupted_run_keeps_one_context_in_the_log(qtbot, panel, tmp_path, ou
     assert (entries[0]["outcome"], entries[0]["page"]) == (outcome, "fans")
     assert entries[0]["exit_status"] != 0 and entries[0]["duration_seconds"] >= 0
     assert not panel.report_button.isVisibleTo(panel)
+
+
+def test_incorrect_password_offers_retry_inside_the_application(qtbot, panel, tmp_path):
+    log = tmp_path / 'authorization.log'
+    script = 'printf "sudo: 3 incorrect password attempts\\n"; exit 1'
+    with qtbot.waitSignal(panel.workflow_finished, timeout=10000):
+        assert panel.run(['/bin/sh', '-c', script], title='VRAM', log_file=str(log))
+    assert panel.retry_button.isVisible()
+    assert panel.active_tab._authentication_failed
+    assert not panel.report_button.isVisible()
+    with qtbot.waitSignal(panel.workflow_finished, timeout=10000):
+        panel.retry_button.click()
+    assert panel.active_tab.title == 'VRAM'
+    assert '3 incorrect password attempts' in log.read_text()
+
+
+def test_a_build_failure_does_not_offer_a_password_retry(qtbot, panel, tmp_path):
+    with qtbot.waitSignal(panel.workflow_finished, timeout=10000):
+        assert panel.run(['/bin/sh', '-c', 'echo "build failed"; exit 2'], log_file=str(tmp_path/'build.log'))
+    assert not panel.retry_button.isVisible()
+
+
+def test_password_prompt_has_a_field_even_without_a_controller(qtbot, panel):
+    from PyQt6.QtWidgets import QLineEdit
+
+    assert panel.run(['/bin/sleep', '300'])
+    assert not panel.input_row.isVisible()
+    qtbot.waitUntil(lambda: panel.maximumHeight() == panel.panel_height(), timeout=4000)
+    panel._on_input_mode_changed(panel.active_tab, True)
+    assert panel.input_row.isVisible()
+    assert panel.input_field.echoMode() == QLineEdit.EchoMode.Password
+    assert panel.input_field.hasFocus()
+
+
+def test_deferred_swap_restore_shows_restart_state_without_an_error(qtbot, panel, tmp_path):
+    panel.set_auto_hide(True)
+    with qtbot.waitSignal(panel.workflow_finished, timeout=10000) as result:
+        assert panel.run(['/bin/sh', '-c', 'echo BC250_MEMORY_RESTORE_PENDING=1'],
+                         log_file=str(tmp_path/'restore.log'))
+    assert result.args == [0]
+    assert panel.state_label.property('tone') == 'warning'
+    assert not panel._auto_hide_timer.isActive()
+    assert not panel.report_button.isVisible()
+
+
+def test_closing_an_authorization_failure_forgets_the_retry(qtbot, panel, tmp_path):
+    with qtbot.waitSignal(panel.workflow_finished, timeout=10000):
+        assert panel.run(['/bin/sh', '-c', 'echo "sudo: 3 incorrect password attempts"; exit 1'],
+                         log_file=str(tmp_path/'password.log'))
+    assert panel.retry_button.isVisible()
+    panel.close_tab(panel.active_tab)
+    assert not panel.retry_button.isVisible()
+    assert panel.active_tab._retry_spec is None
+    assert not panel.active_tab._authentication_failed

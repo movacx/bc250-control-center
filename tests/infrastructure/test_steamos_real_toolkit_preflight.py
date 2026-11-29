@@ -38,6 +38,7 @@ def test_combined_stops_at_upstreams_space_and_kernel_gates(tmp_path, monkeypatc
 def test_combined_source_fallback_requires_explicit_override(monkeypatch, tmp_path, capsys):
     _checks(monkeypatch)
     monkeypatch.setattr(provider, 'old_glibc', lambda: True)
+    monkeypatch.setattr(provider.subprocess, 'run', lambda *a, **kw: SimpleNamespace(returncode=1))
     assert provider.known_combined_failure('7.2.1-valve')
     assert not provider.known_combined_failure('7.3.1-valve')
     lines = runtime.preflight('combined-install', root=tmp_path, home=tmp_path, kernel='7.2.1-valve')

@@ -216,3 +216,26 @@ def test_the_kernel_gate_accepts_this_host_and_refuses_unpatched_bases(tmp_path,
     else:
         assert result.returncode == 38
         assert "No system changes were made." in result.stdout
+
+
+def test_stale_kbuild_dependencies_are_cleaned_even_after_the_adapter_is_gone(tmp_path):
+    audio = tmp_path / 'audio'
+    tools = audio / 'valve-kernel/tools/objtool'
+    tools.mkdir(parents=True)
+    stale = tools / '.fixdep.o.cmd'
+    stale.write_text('fixdep.o: ' + str(audio / 'deps-bc250cc-3.9/usr/include/stdc-predef.h'))
+    (tools / 'fixdep.o').write_bytes(b'old object')
+    (tools / 'fixdep.c').write_text('source code')
+    (tools / '.fixdep.c.cmd').write_text('/deps-bc250cc-3.9/include')
+    (tools / '.current.o.cmd').write_text('current.o: /usr/include/stdc-predef.h')
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    (outside / '.keep.o.cmd').write_text('/deps-bc250cc-3.9/include')
+    (tools / 'linked').symlink_to(outside, target_is_directory=True)
+    result = subprocess.run(['bash', '-Eeuo', 'pipefail', '-c', retire_build_adapter_command(audio)],
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert not stale.exists() and not (tools / 'fixdep.o').exists()
+    assert (tools / 'fixdep.c').read_text() == 'source code'
+    assert (tools / '.current.o.cmd').exists()
+    assert (outside / '.keep.o.cmd').exists()

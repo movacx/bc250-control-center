@@ -6729,5 +6729,6 @@
   "What happened": "Ne oldu",
   "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHub derlenmeden önce eksik C kitaplığı başlıkları geri yükleniyor.",
   "Remove the external telemetry service before installing the driver.": "Sürücüyü kurmadan önce harici telemetri hizmetini kaldırın.",
-  "Choose a supported GPU memory limit.": "Desteklenen bir GPU bellek sınırı seçin."
+  "Choose a supported GPU memory limit.": "Desteklenen bir GPU bellek sınırı seçin.",
+  "Restoration will finish automatically after restarting the computer.": "Bilgisayar yeniden başlatıldıktan sonra geri yükleme otomatik olarak tamamlanacak."
 }

@@ -7,6 +7,8 @@ disk-backed swapfile is active.
 """
 from __future__ import annotations
 
+import json
+
 from bc250cc.infrastructure.memory_runtime import TTM_GIB_PRESETS
 
 ZSWAP_POLICIES = {"zswap-16": 16, "zswap-32": 32}
@@ -19,6 +21,35 @@ TTM_DEFAULT = -1
 ZSWAP_KARG_PATTERN = r"^zswap\.(enabled|compressor|max_pool_percent)="
 ZSWAP_KARG_VALID = r"^zswap\.(enabled=(0|1|Y|N|y|n)|compressor=[a-z0-9-]+|max_pool_percent=[0-9]+)$"
 ZSWAP_TUNING_KARGS = ("zswap.compressor=lz4", "zswap.max_pool_percent=25")
+
+
+def deferred_restore_unit() -> str:
+    """Finish a low-memory restore at boot, never deleting an active swapfile."""
+    code = '''import pathlib, stat, subprocess, sys
+swap = pathlib.Path('/var/swap/bc250-zswap.swap')
+unit = pathlib.Path('/etc/systemd/system/var-swap-bc250\\\\x2dzswap.swap.swap')
+service = pathlib.Path('/etc/systemd/system/bc250-memory-restore.service')
+if swap.parent.is_symlink() or swap.is_symlink() or unit.is_symlink() or service.is_symlink():
+    sys.exit(1)
+if any(line.split()[0] == str(swap) for line in pathlib.Path('/proc/swaps').read_text().splitlines()[1:] if line.split()):
+    sys.exit(1)
+if not unit.is_file() or not service.is_file() or any(p.stat().st_uid != 0 or p.stat().st_mode & 0o022 or not p.read_text().startswith('# Managed by BC250 Control Center\\n') for p in (unit, service)):
+    sys.exit(1)
+if swap.exists():
+    info = swap.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o600:
+        sys.exit(1)
+    swap.unlink()
+unit.unlink()
+subprocess.run(['systemctl', 'disable', 'bc250-memory-restore.service'], check=True)
+service.unlink(missing_ok=True)
+subprocess.run(['systemctl', 'daemon-reload'], check=True)
+'''
+    return ('# Managed by BC250 Control Center\n[Unit]\n'
+            'Description=Finish BC250 swap restoration\nAfter=local-fs.target swap.target\n'
+            '[Service]\nType=oneshot\nExecStart=/usr/bin/python3 -I -c '
+            + json.dumps(code).replace('%', '%%')
+            + '\n[Install]\nWantedBy=multi-user.target\n')
 
 
 def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
@@ -228,6 +259,7 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
             ))
     elif policy == "current":
         lines.extend((
+            "bc250_defer_restore=0",
             "swap_path=/var/swap/bc250-zswap.swap",
             "swap_unit=$(systemd-escape --path --suffix=swap \"$swap_path\")",
             "swap_unit_path=\"/etc/systemd/system/$swap_unit\"",
@@ -238,12 +270,13 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
             "  if awk -v path=\"$swap_path\" 'NR>1 && $1==path {found=1} END {exit !found}' /proc/swaps; then",
             "    bc250_swap_used=$(awk -v path=\"$swap_path\" 'NR>1 && $1==path {print $4}' /proc/swaps)",
             "    bc250_mem_available=$(awk '$1==\"MemAvailable:\" {print $2}' /proc/meminfo)",
-            "    if [ \"${bc250_mem_available:-0}\" -le \"$((${bc250_swap_used:-0} + 1048576))\" ]; then echo 'Restore pending: insufficient available RAM. Swapfile preserved; reboot, then retry restore.'; exit 68; fi",
-            "    sudo swapoff \"$swap_path\" || { echo 'Restore pending: swapoff failed. Swapfile preserved; reboot, then retry restore.'; exit 68; }",
+            "    if [ \"${bc250_mem_available:-0}\" -le \"$((${bc250_swap_used:-0} + 1048576))\" ]; then bc250_defer_restore=1; elif ! sudo swapoff \"$swap_path\"; then bc250_defer_restore=1; fi",
             "  fi",
-            "  if awk -v path=\"$swap_path\" 'NR>1 && $1==path {found=1} END {exit !found}' /proc/swaps; then echo 'ERROR: active swapfile preserved'; exit 68; fi",
-            "  sudo rm -f \"$swap_unit_path\" \"$swap_path\"",
-            "  echo '[INFO] Removed the BC250-managed disk swapfile and restored Bazzite ZRAM.'",
+            "  if [ \"$bc250_defer_restore\" -eq 0 ]; then",
+            "    if awk -v path=\"$swap_path\" 'NR>1 && $1==path {found=1} END {exit !found}' /proc/swaps; then echo 'ERROR: active swapfile preserved'; exit 68; fi",
+            "    sudo rm -f \"$swap_unit_path\" \"$swap_path\"",
+            "    echo '[INFO] Removed the BC250-managed disk swapfile and restored Bazzite ZRAM.'",
+            "  fi",
             "else",
             "  echo '[INFO] No BC250-managed disk swapfile was found; existing swap configuration was preserved.'",
             "fi",
@@ -313,6 +346,32 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
         "if ((${#bc250_karg_args[@]})); then sudo rpm-ostree kargs \"${bc250_karg_args[@]}\"; fi",
         "if [ \"$bc250_remove_ttm_state\" -eq 1 ]; then sudo rm -f \"$bc250_ttm_state\"; fi",
         "if [ \"$bc250_remove_zswap_state\" -eq 1 ]; then sudo rm -f \"$bc250_zswap_state\"; fi",
+    ))
+    if policy == 'current':
+        lines.extend((
+            'if [ "$bc250_defer_restore" -eq 1 ]; then',
+            "  if sudo test -e /etc/systemd/system/bc250-memory-restore.service || sudo test -L /etc/systemd/system/bc250-memory-restore.service; then sudo test ! -L /etc/systemd/system/bc250-memory-restore.service && sudo grep -Fqx '# Managed by BC250 Control Center' /etc/systemd/system/bc250-memory-restore.service || exit 68; fi",
+            "  sudo tee /etc/systemd/system/bc250-memory-restore.service >/dev/null <<'BC250_RESTORE_UNIT'",
+            deferred_restore_unit().rstrip(),
+            'BC250_RESTORE_UNIT',
+            '  sudo systemctl daemon-reload',
+            '  sudo systemctl enable bc250-memory-restore.service',
+            "  echo 'BC250_MEMORY_RESTORE_PENDING=1'",
+            'fi',
+        ))
+    if policy in {'current', *ZSWAP_POLICIES, *ZRAM_SWAP_POLICIES}:
+        if policy == 'current':
+            lines.append('if [ "$bc250_defer_restore" -eq 0 ]; then')
+        lines.extend((
+            "if sudo test -f /etc/systemd/system/bc250-memory-restore.service && sudo test ! -L /etc/systemd/system/bc250-memory-restore.service && sudo grep -Fqx '# Managed by BC250 Control Center' /etc/systemd/system/bc250-memory-restore.service; then",
+            '  sudo systemctl disable bc250-memory-restore.service',
+            '  sudo rm -f /etc/systemd/system/bc250-memory-restore.service',
+            '  sudo systemctl daemon-reload',
+            'fi',
+        ))
+        if policy == 'current':
+            lines.append('fi')
+    lines.extend((
         "sudo restorecon -RF /etc/systemd/system /etc/bc250-control-center /var/swap 2>/dev/null || true",
         # restorecon leaves the swapfile var_t, which systemd-logind may not
         # read when it checks swap for hibernation: an AVC alert every boot.

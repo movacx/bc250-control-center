@@ -126,3 +126,19 @@ def test_limine_is_recognised_from_its_loader_info_without_root(host):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"\x06\x00\x00\x00" + "Limine 12.9.6\0".encode("utf-16-le"))
     assert kernel_args._limine_entry_booted(host) is True
+
+
+def test_external_ttm_is_replaced_once_and_its_value_returns_on_restore(host):
+    original = CONF.replace('rw rootfstype=ext4', 'rw ttm.pages_limit=1310720 rootfstype=ext4')
+    host.put('/boot/limine.conf', original)
+    host.put('/proc/cmdline', 'root=PARTUUID=1bd6 rw ttm.pages_limit=1310720')
+    result = ttm.apply(host, 14)
+    assert result['managed'] and not result['external']
+    for line in _cmdlines(host):
+        assert line.count('ttm.pages_limit=') == 1
+        assert 'ttm.pages_limit=3670016' in line
+    ttm.apply(host, ttm.DEFAULT)
+    for line in _cmdlines(host):
+        assert line.count('ttm.pages_limit=') == 1
+        assert 'ttm.pages_limit=1310720' in line
+        assert 'rootfstype=ext4' in line
