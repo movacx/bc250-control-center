@@ -260,3 +260,63 @@ def test_the_bazzite_swapfile_is_labeled_for_systemd_logind():
 
     relabel = command.index("restorecon -RF /etc/systemd/system")
     assert relabel < command.index("chcon -t swapfile_t /var/swap/bc250-zswap.swap")
+
+
+@pytest.mark.parametrize('case', ['ready', 'active', 'foreign', 'linked', 'writable'])
+def test_deferred_restore_preserves_active_swap_and_finishes_after_boot(tmp_path, monkeypatch, case):
+    import json
+    import os
+    from pathlib import Path
+
+    from bc250cc.infrastructure.bazzite_memory_tuning import deferred_restore_unit
+
+    unit = deferred_restore_unit()
+    argument = next(line for line in unit.splitlines() if line.startswith('ExecStart=')).split(' -c ', 1)[1]
+    code = json.loads(argument)
+    swap = tmp_path / 'var/swap/bc250-zswap.swap'
+    swap.parent.mkdir(parents=True)
+    swap.write_bytes(b'owned swapfile')
+    swap.chmod(0o600)
+    system = tmp_path / 'etc/systemd/system'
+    system.mkdir(parents=True)
+    swap_unit = system / 'var-swap-bc250\\x2dzswap.swap.swap'
+    swap_unit.write_text('# Managed by BC250 Control Center\n')
+    service = system / 'bc250-memory-restore.service'
+    service.write_text(unit)
+    if case == 'foreign':
+        service.write_text('# Another tool owns this file\n')
+    elif case == 'writable':
+        service.chmod(0o666)
+    elif case == 'linked':
+        outside = tmp_path / 'keep'
+        outside.write_text('not a swapfile')
+        swap.unlink()
+        swap.symlink_to(outside)
+    proc = tmp_path / 'proc/swaps'
+    proc.parent.mkdir()
+    proc.write_text('Filename Type Size Used Priority\n' + (f'{swap} file 100 10 -2\n' if case == 'active' else ''))
+    code = code.replace('/var/swap/', str(tmp_path / 'var/swap') + '/')
+    code = code.replace('/etc/systemd/system/', str(system) + '/')
+    code = code.replace('/proc/swaps', str(proc))
+    original_stat = Path.stat
+
+    def owned_stat(path, *args, **kwargs):
+        result = original_stat(path, *args, **kwargs)
+        values = list(result)
+        values[4] = 0
+        return os.stat_result(values)
+
+    monkeypatch.setattr(Path, 'stat', owned_stat)
+    monkeypatch.setattr(Path, 'lstat', lambda p: owned_stat(p, follow_symlinks=False))
+    calls = []
+    monkeypatch.setattr(subprocess, 'run', lambda argv, **kwargs: calls.append(argv))
+    if case != 'ready':
+        with pytest.raises(SystemExit):
+            exec(compile(code, '<isolated boot cleanup>', 'exec'), {})
+        assert swap.exists() and swap_unit.exists() and service.exists()
+        assert not calls
+    else:
+        exec(compile(code, '<isolated boot cleanup>', 'exec'), {})
+        assert not swap.exists() and not swap_unit.exists() and not service.exists()
+        assert calls == [['systemctl', 'disable', 'bc250-memory-restore.service'],
+                         ['systemctl', 'daemon-reload']]

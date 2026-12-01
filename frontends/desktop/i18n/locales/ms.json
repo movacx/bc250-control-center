@@ -6729,5 +6729,6 @@
   "What happened": "Apa yang berlaku",
   "Restoring missing C library headers before building OpenLinkHub.": "Memulihkan pengepala pustaka C sebelum membina OpenLinkHub.",
   "Remove the external telemetry service before installing the driver.": "Alih keluar perkhidmatan telemetri luaran sebelum memasang pemacu.",
-  "Choose a supported GPU memory limit.": "Pilih had memori GPU yang disokong."
+  "Choose a supported GPU memory limit.": "Pilih had memori GPU yang disokong.",
+  "Restoration will finish automatically after restarting the computer.": "Pemulihan akan selesai secara automatik selepas komputer dimulakan semula."
 }

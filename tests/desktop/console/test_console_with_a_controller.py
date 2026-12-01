@@ -27,6 +27,7 @@ def panel(qtbot):
     qtbot.addWidget(host)
     host.show()
     widget.set_auto_hide(False)
+    widget.set_gamepad_navigation_enabled(True)
     widget.set_gamepad_present(True)
     widget._test_window = host
     yield widget

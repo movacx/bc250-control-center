@@ -6729,5 +6729,6 @@
   "What happened": "Điều đã xảy ra",
   "Restoring missing C library headers before building OpenLinkHub.": "Đang khôi phục các tệp tiêu đề thư viện C bị thiếu trước khi biên dịch OpenLinkHub.",
   "Remove the external telemetry service before installing the driver.": "Gỡ dịch vụ đo từ xa bên ngoài trước khi cài trình điều khiển.",
-  "Choose a supported GPU memory limit.": "Chọn giới hạn bộ nhớ GPU được hỗ trợ."
+  "Choose a supported GPU memory limit.": "Chọn giới hạn bộ nhớ GPU được hỗ trợ.",
+  "Restoration will finish automatically after restarting the computer.": "Quá trình khôi phục sẽ tự động hoàn tất sau khi khởi động lại máy tính."
 }

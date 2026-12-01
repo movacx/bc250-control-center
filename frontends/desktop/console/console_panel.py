@@ -99,6 +99,9 @@ class ConsolePanel(QFrame):
         # into a form. Set from the navigation controller; see
         # ``set_gamepad_present``.
         self._gamepad_present = False
+        # Discovering a joystick alone must not turn the keyboard terminal
+        # into a form.  This follows the explicit navigation preference.
+        self._gamepad_navigation_enabled = False
         self._masked = False
         self._prompt_owns_state = False
 
@@ -140,6 +143,9 @@ class ConsolePanel(QFrame):
             tr("Stop"), actions_layout, icon_name="stop_red", icon_only=True
         )
         self.stop_button.clicked.connect(self._stop_workflow)
+        self.retry_button = self._header_button(tr("Try again"), actions_layout)
+        self.retry_button.clicked.connect(self._retry_authentication)
+        self.retry_button.hide()
         # Only after a failed run: the way from the output to the report form.
         self.report_button = ReportButton(tr("Report this problem"))
         self.report_button.setObjectName("consoleHeaderButton")
@@ -182,7 +188,8 @@ class ConsolePanel(QFrame):
         # would only put a form in front of a terminal. A D-pad produces
         # nothing the grid accepts, though, and this is a real text field, so
         # the on-screen keypad Game Mode brings up can reach it. It is
-        # therefore shown only while a controller is connected.
+        # therefore shown only while controller navigation is enabled and a
+        # controller is connected.
         self.input_row = QWidget(self)
         self.input_row.setObjectName("consoleInputRow")
         input_layout = QHBoxLayout(self.input_row)
@@ -313,6 +320,7 @@ class ConsolePanel(QFrame):
         self._masked = tab.input_is_masked() and not tab.interactive
         self._set_input_masked(self._masked)
         self._apply_input_surface()
+        self.retry_button.setVisible(bool(getattr(tab, '_authentication_failed', False)))
 
     def close_tab(self, tab: ConsoleTab) -> None:
         """Dismiss a finished workflow's tab. The last one is only emptied.
@@ -328,6 +336,9 @@ class ConsolePanel(QFrame):
         if len(self._tabs) <= 1:
             # Also ends a shell here: releasing the session is what stops it.
             tab.show_text("", title="")
+            self.retry_button.hide()
+            self.report_button.hide()
+            self._failed_tab = None
             if was_shell:
                 self.slide_out()
             return
@@ -423,6 +434,14 @@ class ConsolePanel(QFrame):
             return self.input_field
         return self.view
 
+    def _controller_input_visible(self) -> bool:
+        """Whether the controller-only answer row belongs in this terminal."""
+        return bool(
+            self._gamepad_navigation_enabled
+            and self._gamepad_present
+            and self.active_tab.running
+        )
+
     def set_gamepad_present(self, present: bool) -> None:
         """Follow the controller in and out, including mid-workflow.
 
@@ -441,9 +460,18 @@ class ConsolePanel(QFrame):
             return
         self._apply_input_surface()
 
+    def set_gamepad_navigation_enabled(self, enabled: bool) -> None:
+        """Allow the controller input row only for opted-in navigation."""
+        enabled = bool(enabled)
+        if enabled == self._gamepad_navigation_enabled:
+            return
+        self._gamepad_navigation_enabled = enabled
+        if self.busy:
+            self._apply_input_surface()
+
     def _apply_input_surface(self) -> None:
         """Put the answer row, the grid size and the focus in agreement."""
-        show_row = self._gamepad_present and self.active_tab.running
+        show_row = self._controller_input_visible()
         self.input_row.setVisible(show_row)
         # The grid is measured against the chrome above and below it. Changing
         # which chrome exists without re-measuring hides the last line behind
@@ -551,7 +579,7 @@ class ConsolePanel(QFrame):
         started = tab.run(
             [shell],
             title=tr("Terminal"),
-            grid_height=self._grid_height(with_input=self._gamepad_present),
+            grid_height=self._grid_height(with_input=self._controller_input_visible()),
             interactive=True,
             cwd=str(Path.home()),
             environment=shell_environment(),
@@ -696,10 +724,13 @@ class ConsolePanel(QFrame):
             title=title,
             log_file=log_file,
             launch_path=launch_path,
-            grid_height=self._grid_height(with_input=self._gamepad_present),
+            grid_height=self._grid_height(with_input=self._controller_input_visible()),
         )
         if not started:
             return False
+        tab._retry_spec = (list(argv), title, log_file, launch_path)
+        tab._authentication_failed = False
+        self.retry_button.hide()
         self._activate(tab)
         self.stop_button.setEnabled(True)
         self._failed_tab = None
@@ -764,6 +795,7 @@ class ConsolePanel(QFrame):
         if tab is not self._active:
             return
         self._set_input_masked(masked and not tab.interactive)
+        self._apply_input_surface()
 
     def _set_input_masked(self, masked: bool) -> None:
         """Follow the workflow: a prompt that hides its input gets a hidden field."""
@@ -841,9 +873,37 @@ class ConsolePanel(QFrame):
         # Stopped by the user, or declined at a prompt (exit 130): not a
         # failure, so nothing to report.
         cancelled = tab.closing_window or bool(getattr(tab, "stop_requested", False)) or code == 130
+        transcript = ''
+        if not cancelled and tab.log_file:
+            try:
+                with Path(tab.log_file).open('rb') as log:
+                    log.seek(max(0, log.seek(0, 2) - 65536))
+                    transcript = log.read().decode('utf-8', errors='replace')
+            except OSError:
+                pass
+        tab._authentication_failed = bool(code and not cancelled and getattr(tab, '_retry_spec', None) and (
+            'BC250-AUTH-002' in transcript or 'incorrect password attempts' in transcript
+        ))
+        if tab is self._active:
+            self.retry_button.setVisible(tab._authentication_failed)
+            if 'incorrect password attempts' in transcript:
+                from ..components.toast import show_toast
+
+                tab.set_state(tr('Linux password'), 'warning')
+                show_toast(self, 'Linux password', 'That password is not right. Try again.', tone='orange')
         self._failed_tab = tab if code != 0 and not cancelled else None
-        self.report_button.setVisible(code != 0 and not cancelled and tab is self._active)
-        if code == 0 and self._auto_hide and not self.busy:
+        self.report_button.setVisible(code != 0 and not cancelled and not tab._authentication_failed
+                                      and tab is self._active)
+        pending_restore = code == 0 and 'BC250_MEMORY_RESTORE_PENDING=1' in transcript
+        if pending_restore:
+            from ..components.toast import show_toast
+
+            tab.set_state(tr('Reboot required'), 'warning')
+            if tab is self._active:
+                show_toast(self, 'Reboot required',
+                           'Restoration will finish automatically after restarting the computer.',
+                           tone='orange')
+        if code == 0 and not pending_restore and self._auto_hide and not self.busy:
             # Only when the last one is done: withdrawing the panel over a
             # workflow that is still printing would hide the running one.
             self._auto_hide_timer.start(AUTO_HIDE_DELAY_MS)
@@ -857,6 +917,16 @@ class ConsolePanel(QFrame):
         self.workflow_log_finished.emit(str(tab.log_file or ""), int(code))
 
     # --------------------------------------------------------------- actions
+
+    def _retry_authentication(self) -> None:
+        """Retry only a completed authorization failure, never submit a saved password."""
+        tab = self.active_tab
+        if tab.running or not getattr(tab, '_authentication_failed', False):
+            return
+        spec = getattr(tab, '_retry_spec', None)
+        if spec:
+            argv, title, log_file, launch_path = spec
+            self.run(argv, title=title, log_file=log_file, launch_path=launch_path)
 
     def _copy_everything(self) -> None:
         if self.view.copy_everything():

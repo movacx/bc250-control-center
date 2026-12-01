@@ -1,6 +1,7 @@
 """Real Toolkit dispatch runs only explicit functions, retaining user choices."""
 import io
 import os
+import shlex
 import subprocess
 import tarfile
 
@@ -273,3 +274,20 @@ def test_status_predicate_reports_an_absent_component_as_a_successful_check():
                             capture_output=True, text=True, timeout=5)
     assert result.returncode == 0
     assert result.stdout == 'Not installed\n'
+
+
+def test_downloaded_python_failure_uses_isolated_host_python_without_replacing_it(tmp_path):
+    from bc250cc.infrastructure.steamos_real_toolkit import adapt_build_python
+
+    deps = tmp_path / 'deps'
+    (deps / 'usr/bin').mkdir(parents=True)
+    python = deps / 'usr/bin/python3'
+    python.write_text('#!/bin/sh\necho "GLIBC_2.44 not found" >&2\nexit 1\n')
+    python.chmod(0o755)
+    source = 'DEPS=' + shlex.quote(str(deps)) + '\nexport PATH="$DEPS/usr/bin:$PATH"\nexport LD_LIBRARY_PATH="$DEPS/usr/lib"\n'
+    script = adapt_build_python(source) + '\npython3 -I -c "import math, subprocess, sysconfig; print(math.sqrt(81))"\n'
+    result = subprocess.run(['bash', '-euc', script], text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == '9.0'
+    assert 'GLIBC_2.44' not in result.stderr
+    assert 'exit 1' in python.read_text()  # Neither the downloaded nor system binary is overwritten.

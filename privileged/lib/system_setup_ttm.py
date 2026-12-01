@@ -147,10 +147,12 @@ def _forget_legacy(host: Host) -> None:
     memory.settle_service(host, state)
 
 
-#: A read of the arguments is quick; only changing them writes a deployment.
-#: Together they stay well inside the 240 s the Quick Access helper allows.
+#: A read of the arguments is quick; changing them can wait for OSTree to
+#: serialize a deployment. Bazzite may finalize a background update for
+#: several minutes, so aborting at 170 seconds made a valid TTM request look
+#: like a failure.
 OSTREE_READ_SECONDS = 25
-OSTREE_WRITE_SECONDS = 170
+OSTREE_WRITE_SECONDS = 900
 
 
 def _ostree_tokens(host: Host) -> list[str]:

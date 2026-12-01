@@ -243,8 +243,9 @@ def test_the_mask_list_and_the_force_box_ride_on_the_button(qtbot):
     assert view._risk_panel.isAncestorOf(line) and view._risk_panel.isAncestorOf(box)
     assert not line.isEnabled() and not box.isEnabled()
     masks = [line.combo.itemData(i) for i in range(line.combo.count())]
-    # Read on real boards; 0x7E was only an example in a report.
-    assert masks == [0x77, 0xB7, 0xE7, 0x7D, 0xD7]
+    # Read on real boards.  0x7E was restored after its owner confirmed it
+    # works; it remains a non-standard mask and is never silently forced.
+    assert masks == [0x77, 0xB7, 0x7E, 0xE7, 0x7D, 0xD7]
 
     view._apply_unlock(CoreUnlockState(helper_ready=True, unlock_allowed=True))
     assert line.isEnabled() and line.mask() == 0x77 and not box.check.isChecked()

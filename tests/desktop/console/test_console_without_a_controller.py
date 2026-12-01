@@ -6,7 +6,7 @@ one of them to the pty. The answer row was never needed to type; it was added
 because a password prompt shows no characters and looked like a frozen panel.
 
 A controller does need it — a D-pad can produce nothing the grid accepts — so
-the row now appears only while one is connected. What this file pins is the
+the row now appears only while navigation is enabled and one is connected. What this file pins is the
 other half: with a keyboard nothing stands between the user and the terminal,
 and a hidden prompt still says it is waiting.
 """
@@ -33,6 +33,8 @@ def panel(qtbot):
     qtbot.addWidget(host)
     host.show()
     widget.set_auto_hide(False)
+    # A configured controller still needs to be physically present.
+    widget.set_gamepad_navigation_enabled(True)
     widget._test_window = host
     yield widget
     widget.shutdown()
@@ -141,6 +143,14 @@ def test_plugging_a_controller_in_mid_workflow_brings_the_row(qtbot, panel):
     assert panel.gamepad_focus_scope() is panel.input_field
 
 
+def test_a_detected_controller_does_not_show_the_row_when_navigation_is_off(qtbot, panel):
+    """Desktop joystick nodes must not change a keyboard-only terminal."""
+    panel.set_gamepad_navigation_enabled(False)
+    panel.set_gamepad_present(True)
+    assert panel.run(["/bin/sleep", "300"], title="Prueba")
+    assert panel.input_row.isVisible() is False
+
+
 def test_unplugging_it_gives_the_keyboard_back_to_the_grid(qtbot, panel):
     panel.set_gamepad_present(True)
     assert panel.run(["/bin/sleep", "300"], title="Prueba")
@@ -191,3 +201,4 @@ def test_the_window_connects_the_controller_to_the_console():
     assert "self.gamepad.connection_changed.connect(" in source
     # A controller already plugged in when the window opens emits nothing.
     assert "console.set_gamepad_present(self.gamepad.connected)" in source
+    assert "console.set_gamepad_navigation_enabled(self._gamepad_navigation_enabled)" in source

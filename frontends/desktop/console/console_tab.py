@@ -453,6 +453,8 @@ class ConsoleTab(QWidget):
         for the life of the window, one per workflow, each still holding its
         timers.
         """
+        self._retry_spec = None
+        self._authentication_failed = False
         previous, self._session = self._session, None
         if previous is None:
             return

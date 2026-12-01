@@ -1587,6 +1587,9 @@ class ControlCenterWindow(QMainWindow):
 
     def _set_gamepad_navigation_enabled(self, enabled: bool) -> None:
         self._gamepad_navigation_enabled = bool(enabled)
+        console = getattr(self, "console", None)
+        if console is not None:
+            console.set_gamepad_navigation_enabled(self._gamepad_navigation_enabled)
         if self._gamepad_navigation_enabled:
             self.gamepad.start()
         else:

@@ -41,7 +41,8 @@ never edited. The CU unlock stays off SteamOS.
 Besides those fixed switches the same block carries one argument with a value,
 ``ttm.pages_limit=<pages>`` (the GPU memory limit, see system_setup_ttm.py).
 It is set and removed on its own, never as part of the switches above, and a
-value somebody else put on the command line is reported, never replaced.
+value somebody else put on the command line is captured before an explicit TTM
+change and restored when that change is undone.
 
 Whether ``grub-mkconfig`` reads ``/etc/default/grub.d`` depends on the GRUB
 build, not on the distribution: Debian and Ubuntu have always patched it in,
@@ -460,6 +461,10 @@ def status(host: Host) -> dict:
         ours = {mine_token, *removing} - {""}
         foreign_configured = [t for t in configured_tokens if t.startswith(name + "=") and t not in ours]
         foreign_active = [t for t in command_line if t.startswith(name + "=") and t not in ours]
+        if name in values:
+            replaced = _values({'values': saved.get('replaced_values')}).get(name)
+            foreign_configured = [t for t in foreign_configured if t != f"{name}={replaced}"]
+            foreign_active = [t for t in foreign_active if t != f"{name}={replaced}"]
         configured_value = values.get(name) or _value_of(foreign_configured, name)
         value_items[name] = {
             "managed": values.get(name),
@@ -544,6 +549,23 @@ def _with_block(text: str, pattern, tokens: list[str], line: str) -> str:
     return base + _block(tokens, line)
 
 
+def _ttm_filter(variable: str, tokens: list[str]) -> str:
+    """Override only TTM in the generated command line, leaving its source intact.
+
+    Removing the managed block restores the original value automatically.
+    The variable names here are fixed by the supported bootloader backends.
+    """
+    if not any(token.startswith('ttm.pages_limit=') for token in tokens):
+        return ''
+    return (
+        f'{variable}="$(set -f; bc250_cmdline=""; '
+        f'for bc250_word in ${{{variable}-}}; do '
+        "case \"$bc250_word\" in ttm.pages_limit'='*) ;; "
+        '*) bc250_cmdline="$bc250_cmdline $bc250_word" ;; esac; '
+        "done; printf '%s' \"${bc250_cmdline# }\")\"; "
+    )
+
+
 def _write(host: Host, backend: str, tokens: list[str], previous: list[str]) -> None:
     """Put exactly ``tokens`` in the managed place, or put everything back."""
     if backend == "refind":
@@ -564,6 +586,8 @@ def _write(host: Host, backend: str, tokens: list[str], previous: list[str]) -> 
             # rEFInd discovers the initrd matching the selected kernel version.
             base = [word for word in base if not word.startswith("initrd=")]
         base = [word for word in base if word not in previous]
+        if any(word.startswith('ttm.pages_limit=') for word in tokens):
+            base = [word for word in base if not word.startswith('ttm.pages_limit=')]
         if not any(word.startswith("root=") for word in base) or any('"' in word for word in base):
             raise SetupError("Cannot safely derive rEFInd root options from this boot")
         options = " ".join(base + tokens)
@@ -571,7 +595,8 @@ def _write(host: Host, backend: str, tokens: list[str], previous: list[str]) -> 
     elif backend == "limine":
         original = _read_exact(host, LIMINE_CONFIG)
         updated = _with_block(
-            original, _LIMINE_BLOCK, tokens, f'KERNEL_CMDLINE[default]+=" {" ".join(tokens)}"'
+            original, _LIMINE_BLOCK, tokens,
+            _ttm_filter('KERNEL_CMDLINE[default]', tokens) + f'KERNEL_CMDLINE[default]+=" {" ".join(tokens)}"'
         )
         try:
             if updated != original:
@@ -583,7 +608,9 @@ def _write(host: Host, backend: str, tokens: list[str], previous: list[str]) -> 
     elif backend == "limine-conf":
         _write_limine_conf(host, tokens, previous)
     elif backend == "grub":
-        line = f'GRUB_CMDLINE_LINUX_DEFAULT="${{GRUB_CMDLINE_LINUX_DEFAULT}} {" ".join(tokens)}"'
+        line = (_ttm_filter('GRUB_CMDLINE_LINUX', tokens)
+                + _ttm_filter('GRUB_CMDLINE_LINUX_DEFAULT', tokens)
+                + f'GRUB_CMDLINE_LINUX_DEFAULT="${{GRUB_CMDLINE_LINUX_DEFAULT}} {" ".join(tokens)}"')
         dropin_before = _read_exact(host, GRUB_DROPIN) if host.path(GRUB_DROPIN).exists() else None
         main_before = _read_exact(host, GRUB_CONFIG)
         # Whichever place this GRUB does not read is emptied, so a block left
@@ -637,6 +664,8 @@ def limine_conf_with(text: str, tokens: list[str], previous: list[str]) -> str:
         elif previous:
             words = value.split(" ")
             value = " ".join(word for word in words if word not in set(previous))
+        if any(word.startswith('ttm.pages_limit=') for word in tokens):
+            value = " ".join(word for word in value.split(" ") if not word.startswith('ttm.pages_limit='))
         if tokens:
             value = value.rstrip() + " " + " ".join(tokens)
         return match["lead"] + value
@@ -729,7 +758,9 @@ def _write_steamos_grub(host: Host, tokens: list[str], previous: list[str]) -> N
         raise SetupError(f"SteamOS's boot menu ({STEAMOS_GRUB_OUTPUT}) was not found")
     if staged.is_symlink():
         raise SetupError(f"Refusing symbolic link: {STEAMOS_GRUB_STAGED}")
-    line = f'GRUB_CMDLINE_LINUX_DEFAULT="${{GRUB_CMDLINE_LINUX_DEFAULT}} {" ".join(tokens)}"'
+    line = (_ttm_filter('GRUB_CMDLINE_LINUX', tokens)
+            + _ttm_filter('GRUB_CMDLINE_LINUX_DEFAULT', tokens)
+            + f'GRUB_CMDLINE_LINUX_DEFAULT="${{GRUB_CMDLINE_LINUX_DEFAULT}} {" ".join(tokens)}"')
     dropin_before = _read_exact(host, GRUB_DROPIN) if host.path(GRUB_DROPIN).exists() else None
     keep_before = _read_exact(host, STEAMOS_KEEP) if host.path(STEAMOS_KEEP).exists() else None
     gone = [token for token in previous if token not in tokens]
@@ -787,6 +818,9 @@ def _prepare(host: Host) -> tuple[dict, str, dict]:
     if backend == "unsupported":
         raise SetupError("No supported Limine, GRUB or grubby boot configuration was detected")
     saved = host.state(_STATE_KEY)
+    originals = saved.get('replaced_values') or {}
+    if originals != _values({'values': originals}):
+        raise SetupError('Invalid value for ttm.pages_limit')
     if (saved.get("arguments") or _values(saved)) and saved.get("backend") != backend and not (
             saved.get("backend") == "grub" and backend == "refind"):
         raise SetupError("The boot loader changed since these options were set; restore them first")
@@ -798,7 +832,12 @@ def _commit(host: Host, backend: str, saved: dict, arguments: list[str], values:
     tokens = _managed_tokens(arguments, values)
     if tokens == previous and not _stale(host, backend, saved):
         return status(host)
-    _write(host, backend, tokens, previous)
+    originals = dict(saved.get('replaced_values') or {})
+    restored = [f'{name}={original}' for name, original in originals.items() if name not in values]
+    # These backends edit concrete entries rather than evaluating a managed
+    # shell block. Put the captured value back when their override is removed.
+    write_tokens = tokens + (restored if backend in {'grubby', 'limine-conf', 'refind'} else [])
+    _write(host, backend, write_tokens, previous)
     boot_id = host.read(BOOT_ID)
     # Removals add up within one boot: taking a second option off must not
     # make the first one, still on this boot's command line, look foreign.
@@ -812,6 +851,7 @@ def _commit(host: Host, backend: str, saved: dict, arguments: list[str], values:
         "values": {name: values[name] for name in VALUE_ARGUMENTS if name in values},
         "removed": sorted(removed),
         "boot_id": boot_id,
+        "replaced_values": {name: original for name, original in originals.items() if name in values},
     })
     return status(host)
 
@@ -863,10 +903,14 @@ def set_value(host: Host, name: str, value: str | None) -> dict:
         raise SetupError(f"Invalid value for {name}")
     current, backend, saved = _prepare(host)
     if value is not None and current["values"][name]["external"]:
-        raise SetupError(
-            f"{name}={current['values'][name]['external_value']} is already set outside "
-            "Control Center and is left as it is"
-        )
+        original = current['values'][name]['external_value']
+        configured = {t for t in _configured_tokens(host, backend) if t.startswith(name + '=')}
+        if not original or not VALUE_ARGUMENTS[name].fullmatch(original) or len(configured) > 1:
+            raise SetupError(f"Invalid value for {name}")
+        saved = dict(saved)
+        originals = dict(saved.get('replaced_values') or {})
+        originals.setdefault(name, original)
+        saved['replaced_values'] = originals
     values = _values(saved)
     if value is None:
         values.pop(name, None)

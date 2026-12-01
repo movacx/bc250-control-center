@@ -6729,5 +6729,6 @@
   "What happened": "何が起きたか",
   "Restoring missing C library headers before building OpenLinkHub.": "OpenLinkHubのビルド前に、不足しているCライブラリのヘッダーを復元しています。",
   "Remove the external telemetry service before installing the driver.": "ドライバーをインストールする前に、外部のテレメトリーサービスを削除してください。",
-  "Choose a supported GPU memory limit.": "対応するGPUメモリー上限を選択してください。"
+  "Choose a supported GPU memory limit.": "対応するGPUメモリー上限を選択してください。",
+  "Restoration will finish automatically after restarting the computer.": "コンピューターを再起動すると、復元が自動的に完了します。"
 }

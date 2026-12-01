@@ -204,6 +204,28 @@ def retire_build_adapter_command(audio_root: Path) -> str:
     candidates = " ".join(
         [f"{qaudio}/{name}" for name in LEGACY_BUILD_ADAPTER_FILES] + [f"{qaudio}/deps-bc250cc-*"]
     )
+    # A previous attempt may already have removed deps-bc250cc-* while Kbuild
+    # still includes its generated dependency files. Run this scan even when
+    # no adapter remains, and never follow links out of the source checkout.
+    cleanup = r'''import os, pathlib, sys
+tree = pathlib.Path(sys.argv[1]) / "valve-kernel"
+if tree.is_dir() and not tree.is_symlink():
+    for root, dirs, files in os.walk(tree, followlinks=False):
+        parent = pathlib.Path(root)
+        dirs[:] = [d for d in dirs if not (parent / d).is_symlink() and d != ".git"]
+        for name in files:
+            if not name.startswith(".") or not name.endswith((".cmd", ".d")):
+                continue
+            path = parent / name
+            if path.is_symlink() or path.stat().st_size > 2 * 1024 * 1024:
+                continue
+            if b"/deps-bc250cc-" not in path.read_bytes():
+                continue
+            target = parent / name[1:].rsplit(".", 1)[0]
+            if target.suffix in ("", ".o", ".a", ".ko") and target.is_file() and not target.is_symlink():
+                target.unlink()
+            path.unlink()
+'''
     return (
         "bc250_adapter_found=0; "
         f"for bc250_adapter in {candidates}; do "
@@ -211,7 +233,8 @@ def retire_build_adapter_command(audio_root: Path) -> str:
         'rm -rf -- "$bc250_adapter"; bc250_adapter_found=1; fi; done; '
         'if [ "$bc250_adapter_found" = 1 ]; then '
         'echo "[INFO] Removed the build adapter of an earlier Control Center release; '
-        'the toolkit now selects the installed SteamOS channel itself."; fi'
+        'the toolkit now selects the installed SteamOS channel itself."; fi; '
+        + shlex.join(("/usr/bin/python3", "-I", "-c", cleanup, str(audio_root)))
     )
 
 

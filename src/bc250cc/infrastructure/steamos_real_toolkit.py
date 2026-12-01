@@ -182,8 +182,36 @@ def old_glibc() -> bool:
 
 
 def known_combined_failure(kernel: str) -> bool:
-    # Valve's 7.2 build on SteamOS 3.9.5 hit this in the source fallback.
-    return kernel_series(kernel) == (7, 2) and old_glibc()
+    # The downloaded Python can be incompatible, but the snapshot adapter now
+    # substitutes the isolated system interpreter after checking its modules.
+    # Do not require a terminal override for a failure we can recover from.
+    if kernel_series(kernel) != (7, 2) or not old_glibc():
+        return False
+    try:
+        return subprocess.run(
+            ['/usr/bin/python3', '-I', '-c', 'import math, subprocess, sysconfig'],
+            env={'PATH': '/usr/bin:/bin'}, capture_output=True, timeout=5,
+        ).returncode != 0
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+
+
+def adapt_build_python(source: str) -> str:
+    """Keep downloaded build tools, replacing only an unusable Python runtime."""
+    boundary = 'export PATH="$DEPS/usr/bin:$PATH"'
+    if source.count(boundary) != 1:
+        raise ValueError('Real Toolkit build environment contract changed')
+    recovery = r'''
+if ! LD_LIBRARY_PATH="$DEPS/usr/lib" "$DEPS/usr/bin/python3" -I -c 'import math, subprocess, sysconfig' >/dev/null 2>&1; then
+    /usr/bin/env -u LD_LIBRARY_PATH -u PYTHONHOME -u PYTHONPATH /usr/bin/python3 -I -c 'import math, subprocess, sysconfig' || return 1
+    bc250_python_dir="$DEPS/.bc250cc-host-python"
+    mkdir -p "$bc250_python_dir" || return 1
+    printf '%s\n' '#!/bin/sh' 'exec /usr/bin/env -u LD_LIBRARY_PATH -u PYTHONHOME -u PYTHONPATH /usr/bin/python3 -I "$@"' > "$bc250_python_dir/python3" || return 1
+    chmod 0755 "$bc250_python_dir/python3" || return 1
+    export PATH="$bc250_python_dir:$PATH"
+fi
+'''
+    return source.replace(boundary, boundary + '\n' + recovery, 1)
 
 
 def launch_command(action: str) -> str:
@@ -383,6 +411,9 @@ def prepare_snapshot(archive: Path, destination: Path, revision: str) -> Path:
             raise ValueError("Real Toolkit archive layout changed: " + str(_STANDALONE_MARKER) + " is missing")
         original = entrypoint.read_bytes()
         entrypoint.write_bytes(prepare_entrypoint(original))
+        build_env = temporary / 'external/bc250-steamos/bc250-audio-fix/build-env.sh'
+        if build_env.is_file():
+            build_env.write_text(adapt_build_python(build_env.read_text(encoding='utf-8')), encoding='utf-8')
         syntax = subprocess.run(["/usr/bin/bash", "-n", str(entrypoint)], capture_output=True, timeout=15)
         if syntax.returncode:
             raise ValueError("Adapted Real Toolkit entrypoint failed Bash syntax validation")
