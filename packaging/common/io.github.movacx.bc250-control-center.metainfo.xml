@@ -32,6 +32,11 @@
   </categories>
   <url type="homepage">https://github.com/movacx/bc250-control-center</url>
   <releases>
+    <release version="1.23.1" date="2026-11-30">
+      <description>
+        <p>La entrada de la terminal integrada solo aparece con la navegación por mando activada y un mando conectado. DirectMesh muestra ahora las líneas de su compilación y un estado periódico mientras construye Mesa; su desinstalación espera una compilación activa y explica el bloqueo. En Bazzite, el límite TTM puede esperar hasta quince minutos a que rpm-ostree termine de preparar el deployment. La máscara 0x7E vuelve al selector de núcleos de CPU: se comprueba que sea exactamente la de la placa antes de desbloquear temporalmente o instalar la persistencia.</p>
+      </description>
+    </release>
     <release version="1.23.0" date="2026-11-26">
       <description>
         <p>Interfaz de terminal rediseñada que funciona en una TTY sin Qt ni polkit. Interfaz web nueva y aplicación Android para controlar la placa desde el teléfono, con emparejamiento por QR y acciones de CPU, unidades de cómputo, GPU y ventiladores sin contraseña de forma opcional. Suspensión real (bc250-sleep) en beta para SteamOS, lectura de la memoria GDDR6 más fiable y arreglos a partir de los reportes recibidos.</p>

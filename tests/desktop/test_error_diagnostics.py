@@ -90,6 +90,20 @@ def test_diagnostic_strips_terminal_color_and_bounds_untrusted_output():
     assert result.endswith("BC250-PERM-001")
 
 
+def test_long_steamos_aic8800_log_uses_the_compiler_failure_not_its_preflight():
+    """The actual error is at the end of Real Toolkit's long build log."""
+    detail = (
+        "Warning | Kernel headers | Not installed. Download availability is unknown.\n"
+        + ("build output that does not identify the failure\n" * 80)
+        + "aic8800_fdrv/rwnx_main.c:3893:16: error: too few arguments to function "
+        "'cfg80211_probe_status'; expected 8, have 7\n"
+        + "make: *** [Makefile:86: modules] Error 2\n"
+        + "Failed to build AIC8800 modules."
+    )
+
+    assert diagnose_error(detail, context="SteamOS Real Toolkit · aic8800-install").code == "BC250-BUILD-003"
+
+
 def test_red_info_dialog_uses_the_shared_human_diagnostic(qtbot):
     dialog = InfoDialog(
         "Could not update settings",

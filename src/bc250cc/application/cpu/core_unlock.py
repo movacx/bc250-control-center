@@ -15,9 +15,11 @@ __all__ = [
 
 CORE_MASK_STOCK = 0x77
 #: Masks read on real boards: 0xB7 (R-643035c1, rw-r-r-0644 issue 4), 0xE7
-#: (issue 37), 0x7D (R-1bad18d0, rw-r-r-0644 issue 2) and 0xD7 (same issue).
+#: (issue 37), 0x7D and 0xD7 (rw-r-r-0644 issue 2), and 0x7E (owner report,
+#: 2026-11-30).  They remain non-standard: choosing one sends it as one exact
+#: ``--accept-mask`` rather than treating it like 0x77.
 CORE_MASK_STANDARD_TEXT = "0x77 · standard (normal check)"
-CORE_MASK_SEEN = (0xB7, 0xE7, 0x7D, 0xD7)
+CORE_MASK_SEEN = (0xB7, 0x7E, 0xE7, 0x7D, 0xD7)
 #: What an owner said about a mask, in brackets after it (0xE7: issue 37).
 CORE_MASK_WARNINGS = {0xE7: "crashed one board: possibly defective cores"}
 CORE_MASK_SEEN_TEXT = "{mask} · not verified"

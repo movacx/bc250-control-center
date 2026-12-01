@@ -174,6 +174,8 @@ def test_check_and_uninstall_commands():
     remove = directmesh.build_directmesh_uninstall_command(family="bazzite", distro_id="bazzite")
     _bash_syntax(remove)
     assert "--uninstall" in remove and "distrobox rm --force bc250-directmesh" in remove
+    assert "Another DirectMesh change is running; waiting for it to finish" in remove
+    assert "DirectMesh operation is still running after 15 minutes" in remove
     _bash_syntax(directmesh.build_directmesh_releases_command())
 
 

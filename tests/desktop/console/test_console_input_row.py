@@ -3,7 +3,8 @@
 A D-pad produces nothing a terminal grid accepts, so Game Mode needs a real
 text field to answer from — and it needs to say what is being asked, because a
 password prompt shows no characters even while it is receiving them. That is
-what this row is for, and why it appears only while a controller is connected.
+what this row is for, and why it appears only with controller navigation
+enabled and a controller connected.
 The keyboard case is in ``test_console_without_a_controller``.
 
 The mode is not guessed from the output. A program that wants a secret clears
@@ -33,6 +34,7 @@ def panel(qtbot):
     widget.set_auto_hide(False)
     # This file is about the row, and the row is what a controller answers
     # from. Without one there is no row — see test_console_without_a_controller.
+    widget.set_gamepad_navigation_enabled(True)
     widget.set_gamepad_present(True)
     yield widget
     widget.shutdown()

@@ -623,7 +623,7 @@ _CODES: tuple[ErrorCode, ...] = (
         "Read the first compiler error in the log above. If it names a missing header, prepare dependencies from the Dashboard and retry; otherwise report the workflow with this code and the log.",
         markers=(
             'compilation terminated.', 'collect2: error', 'ninja: build stopped',
-            'ld returned 1 exit status', '] Error ',
+            'ld returned 1 exit status', '] Error ', 'Failed to build AIC8800 modules.',
         ),
     ),
     # A binary built on a newer system (Oberon from fedora:latest on an older

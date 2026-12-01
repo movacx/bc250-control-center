@@ -164,8 +164,22 @@ UMR_REPAIR_SOURCES = (
 _GFX_RELEASE_INSTALLED = error_catalog.BY_CODE["BC250-GFX-001"]
 _PKG_DAMAGED = error_catalog.BY_CODE["BC250-PKG-006"]
 _PKG_DUPLICATE_REPO = error_catalog.BY_CODE["BC250-PKG-007"]
+_BUILD_FAILURE = error_catalog.BY_CODE["BC250-BUILD-003"]
 
 _RULES = (
+    # SteamOS 7.3.1's matching headers compile far enough to prove they were
+    # installed, then reject the AIC8800 source's older cfg80211 API.  Put this
+    # before package and header preflight patterns: those lines can be present
+    # in the same long workflow log but are not what stopped the action.
+    _Rule(
+        "BC250-BUILD-003",
+        (r"cfg80211_probe_status[^\n]*expected 8[^\n]*have 7",
+         r"struct cfg80211_ops[^\n]*no member named[^\n]*probe_client",
+         r"failed to build aic8800 modules"),
+        _BUILD_FAILURE.summary,
+        _BUILD_FAILURE.cause,
+        _BUILD_FAILURE.action,
+    ),
     # First on purpose. Cyan's fix-metrics / fix-freq replace two GPU sensor
     # files with patched copies through a bind mount. When one is left behind
     # the daemon cannot start, and the log carries so many generic words
@@ -995,6 +1009,24 @@ def diagnose_error(message: object, *, context: object = "") -> ErrorDiagnosis:
     units". So the message is matched on its own first, and the context is only
     consulted when the message alone says nothing.
     """
+    # Real Toolkit's AIC8800 log is long: its preflight warning about headers
+    # is near the start, while the cfg80211 API compiler error is near the end.
+    # Check that exact, upstream-driver signature before bounding the detail
+    # for display or for the general classifier.
+    raw_message = str(message or "")
+    if re.search(
+        r"cfg80211_probe_status[^\n]*expected 8[^\n]*have 7|"
+        r"struct cfg80211_ops[^\n]*no member named[^\n]*probe_client|"
+        r"failed to build aic8800 modules",
+        raw_message,
+        re.IGNORECASE,
+    ):
+        return ErrorDiagnosis(
+            _BUILD_FAILURE.code,
+            _BUILD_FAILURE.summary,
+            _BUILD_FAILURE.cause,
+            _BUILD_FAILURE.action,
+        )
     detail = _clean_detail(message)
     message_only = detail.casefold()
     operation = f"{context} {detail}".casefold()

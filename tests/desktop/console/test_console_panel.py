@@ -525,16 +525,13 @@ def test_a_build_failure_does_not_offer_a_password_retry(qtbot, panel, tmp_path)
     assert not panel.retry_button.isVisible()
 
 
-def test_password_prompt_has_a_field_even_without_a_controller(qtbot, panel):
-    from PyQt6.QtWidgets import QLineEdit
-
+def test_password_prompt_keeps_the_controller_field_hidden_without_navigation(qtbot, panel):
     assert panel.run(['/bin/sleep', '300'])
     assert not panel.input_row.isVisible()
     qtbot.waitUntil(lambda: panel.maximumHeight() == panel.panel_height(), timeout=4000)
     panel._on_input_mode_changed(panel.active_tab, True)
-    assert panel.input_row.isVisible()
-    assert panel.input_field.echoMode() == QLineEdit.EchoMode.Password
-    assert panel.input_field.hasFocus()
+    assert not panel.input_row.isVisible()
+    assert panel.view.hasFocus()
 
 
 def test_deferred_swap_restore_shows_restart_state_without_an_error(qtbot, panel, tmp_path):

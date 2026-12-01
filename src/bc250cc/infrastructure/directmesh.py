@@ -402,7 +402,7 @@ if bc250_in_container test -e /run/ostree-booted; then
   echo "ERROR: the container looks like the immutable host to DirectMesh's installer; it would refuse to run."; exit 69
 fi
 {_CONTAINER_PACKAGES}
-bc250_in_container env {environment} bash "$bc250_installer"'''
+  bc250_run_with_build_progress bc250_in_container env {environment} bash "$bc250_installer"'''
 
 
 def _damaged_source_check(tag: str) -> str:
@@ -449,6 +449,61 @@ bc250_forget_damaged_source() {{
 }}'''
 
 
+def _build_progress_runner() -> str:
+    """Mirror DirectMesh's build log while upstream compiles Mesa.
+
+    Upstream uses a compact spinner for the long Meson/Ninja phase.  That is
+    fine in a full terminal, but leaves the embedded terminal looking stuck.
+    Its build log has the actual compiler progress, so expose new lines while
+    preserving the upstream installer and its exit status unchanged.
+    """
+    return r'''bc250_run_with_build_progress() {
+  local bc250_log="${XDG_CACHE_HOME:-$HOME/.cache}/directmesh-build/build.log"
+  local bc250_seen=0 bc250_started=$SECONDS bc250_last_notice=-15 bc250_lines bc250_stamp=""
+  # Do not replay a prior installation's log into this terminal. If the
+  # upstream installer truncates it for this build, the watcher below resets
+  # the cursor and follows the new file from its first line.
+  if [[ -r "$bc250_log" ]]; then
+    bc250_seen="$(wc -l < "$bc250_log")"
+    bc250_stamp="$(stat -c '%i:%s:%y' "$bc250_log")"
+  fi
+  echo "DirectMesh is compiling. New build-log lines will appear here; this usually takes 5–20 minutes."
+  bc250_follow_build_progress() {
+    while :; do
+      if [[ -r "$bc250_log" ]]; then
+        bc250_lines="$(wc -l < "$bc250_log")"
+        bc250_current_stamp="$(stat -c '%i:%s:%y' "$bc250_log")"
+        # A new/truncated log can have the old line count by the next poll.
+        # Its inode, size or nanosecond mtime still tells us to start at line 1.
+        if [[ "$bc250_current_stamp" != "$bc250_stamp" && "$bc250_lines" -le "$bc250_seen" ]]; then
+          bc250_seen=0
+        fi
+        if (( bc250_lines > bc250_seen )); then
+          sed -n "$((bc250_seen + 1)),$bc250_lines p" "$bc250_log"
+          bc250_seen=$bc250_lines
+        fi
+        bc250_stamp="$bc250_current_stamp"
+      fi
+      if (( SECONDS - bc250_last_notice >= 15 )); then
+        printf '[INFO] DirectMesh compilation is still running (%ss elapsed).\n' "$((SECONDS - bc250_started))"
+        bc250_last_notice=$SECONDS
+      fi
+      sleep 2
+    done
+  }
+  bc250_follow_build_progress &
+  local bc250_watcher=$! bc250_status=0
+  if "$@"; then bc250_status=0; else bc250_status=$?; fi
+  # Give the watcher one final interval to flush lines written just before
+  # the installer exited.  It owns its counter in a child shell, so reading
+  # the file again here would duplicate the entire build transcript.
+  sleep 2
+  kill "$bc250_watcher" 2>/dev/null || true
+  wait "$bc250_watcher" 2>/dev/null || true
+  return "$bc250_status"
+}'''
+
+
 def build_directmesh_install_command(*, family: str, distro_id: str, version_id: str = "") -> str:
     """Download and verify the picked release's installer, then run it."""
     platform, reason = directmesh_platform(
@@ -473,7 +528,7 @@ def build_directmesh_install_command(*, family: str, distro_id: str, version_id:
     if platform == "container":
         run = _container_lines(str(version_id).strip(), environment)
     else:
-        run = f'{_HOST_PACKAGES}\nenv {environment} bash "$bc250_installer"'
+        run = f'{_HOST_PACKAGES}\nbc250_run_with_build_progress env {environment} bash "$bc250_installer"'
     source = "reviewed by Control Center" if release.get("reviewed") else "published by GitHub"
     return f'''set -Eeuo pipefail
 echo "== DirectMesh {tag} =="
@@ -530,6 +585,7 @@ trap bc250_finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 {_damaged_source_check(tag)}
+{_build_progress_runner()}
 {run}
 bc250_icd={icd}
 test -f "$bc250_icd" || {{ printf 'ERROR: the installer finished but %s is missing.\n' "$bc250_icd"; exit 29; }}
@@ -587,7 +643,13 @@ fi'''
 echo "== DirectMesh · remove =="
 mkdir -p {root}
 exec 9>{root}/install.lock
-flock -n 9 || exit 1
+# An install/update and removal both change the same prefix.  A silent
+# non-blocking flock used to turn a click made while compilation was ending
+# into an unexplained exit 1.  Serialize it exactly as installation does.
+if ! flock -n 9; then
+  echo "Another DirectMesh change is running; waiting for it to finish..."
+  flock -w 900 9 || {{ echo "ERROR: DirectMesh operation is still running after 15 minutes. Close it, then try again."; exit 1; }}
+fi
 bc250_saved={root}/install.sh
 if test -f "$bc250_saved" && test "$(sha256sum "$bc250_saved" | awk '{{print $1}}')" = {shlex.quote(digest)}; then
   DIRECTMESH_PREFIX={prefix} bash "$bc250_saved" --uninstall
