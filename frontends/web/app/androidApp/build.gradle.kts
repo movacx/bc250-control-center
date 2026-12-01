@@ -21,7 +21,7 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 12300
-        versionName = "1.23.0"
+        versionName = "1.23.1"
     }
     packaging {
         resources {
