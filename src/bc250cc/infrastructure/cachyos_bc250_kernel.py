@@ -470,15 +470,24 @@ sudo install -m 0644 "$bc250_pacman_conf" /etc/pacman.conf
 fi
 echo "== Installing selected BC-250 packages in one system-upgrade transaction =="
 bc250_plan="$(mktemp)"
-if sudo pacman -Syu --print --noconfirm --print-format '%n' "${{bc250_scope_guard[@]}}" "${{bc250_packages[@]}}" | tee "$bc250_plan"; then
+if sudo pacman -Syu --print --noconfirm --print-format '%n' "${{bc250_scope_guard[@]}}" "${{bc250_packages[@]}}" 2>&1 | tee "$bc250_plan"; then
   for bc250_target in "${{bc250_packages[@]}}"; do
     grep -Fxq "${{bc250_target#*/}}" "$bc250_plan" || {{ echo "ERROR: A requested package was omitted from the installation plan. Resolve its dependencies before retrying."; exit 74; }}
   done
 else
   bc250_status=$?
   case "$bc250_status" in 130|143) exit "$bc250_status" ;; esac
-  echo "ERROR: The package transaction could not be prepared. No packages from this transaction were installed."
-  echo "ERROR: If the output names pahole, use Prepare dependencies in the BC-250 graphics stack row, then retry."
+  echo "[INFO] No packages from this transaction were installed."
+  bc250_dependency="$(grep -m 1 -E '^:: ((installing|removing) .* breaks dependency |unable to satisfy dependency )|^warning: cannot resolve .*a dependency of ' "$bc250_plan" || true)"
+  if [ -n "$bc250_dependency" ]; then
+    bc250_dependency="${{bc250_dependency#:: }}"
+    printf 'ERROR: %s\\n' "${{bc250_dependency#warning: }}"
+    if printf '%s\\n' "$bc250_dependency" | grep -Eq "(dependency |cannot resolve )['\\\"]pahole([<>=]|['\\\"])"; then
+      echo "ERROR: Use Prepare dependencies in the BC-250 graphics stack row, then retry."
+    else
+      echo "ERROR: Check your distribution's repositories for compatible versions of the packages named above, then retry the BC-250 workflow."
+    fi
+  fi
   exit "$bc250_status"
 fi
 # R-f193b192: a downloaded package failed its checksum, pacman asked whether to
