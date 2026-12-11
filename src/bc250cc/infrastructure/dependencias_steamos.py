@@ -273,11 +273,16 @@ class SteamosDependenciesMixin:
         # of fetch-sources.sh/build.sh did for the GLIBC_2.44 failure, so the
         # upstream scripts now run unchanged and the copies are removed.
         build_install_command = '; '.join((
+            'bc250_stock_amdgpu="/usr/lib/modules/$(uname -r)/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst"',
+            'if [ ! -f "$bc250_stock_amdgpu" ]; then '
+            'echo "[ERROR] STEAMOS_AMDGPU_ABI_UNVERIFIABLE: Stock kernel module $bc250_stock_amdgpu is missing; ABI safety cannot be verified before building an override."; '
+            'exit 2; fi',
             f'sudo /usr/bin/bash {q_protected_audio}/ensure-build-prereqs.sh',
             'echo; echo "== Build dependencies for the installed SteamOS channel =="',
             build_dependencies_command(user_audio_root),
             'echo; echo "== Downloading exact Valve kernel sources =="; '
             'echo "[INFO] This step can remain quiet for several minutes while Git is working. Do not close this window; the process is still running."',
+            f'python3 {shlex.quote(str(index_repair))} --preflight {shlex.quote(str(user_audio_root / "valve-kernel"))}',
             f'/usr/bin/bash {q_user_audio}/fetch-sources.sh',
             f'python3 {shlex.quote(str(index_repair))} {shlex.quote(str(user_audio_root / "valve-kernel"))}',
             'echo "[OK] Kernel sources and build dependencies are ready."; echo; '
@@ -295,7 +300,11 @@ class SteamosDependenciesMixin:
             f'/usr/bin/bash {q_user_audio}/fetch-sources.sh; '
             f'bc250_build_rc=0; /usr/bin/bash {q_user_audio}/build.sh || bc250_build_rc=$?; fi; '
             'if [ "$bc250_build_rc" != 0 ]; then '
+            'if [ ! -f "$bc250_stock_amdgpu" ] || ! command -v objdump >/dev/null 2>&1; then '
+            'echo "[ERROR] STEAMOS_AMDGPU_ABI_UNVERIFIABLE: Stock kernel module or objdump is unavailable for ABI verification; the module was not installed."; '
+            'else '
             'echo "[ERROR] STEAMOS_AMDGPU_BUILD_FAILED: AMDGPU compilation failed. Read the first compiler or runtime error above; the module was not installed."; '
+            'fi; '
             'exit "$bc250_build_rc"; fi',
             wrap_steamos_writable_command(install_artifacts_command, family='steamos'),
         ))

@@ -686,6 +686,16 @@ _CODES: tuple[ErrorCode, ...] = (
         markers=('a release is already installed',),
     ),
     ErrorCode(
+        "BC250-BUILD-005",
+        "The patched SteamOS AMDGPU module could not be ABI-verified against the stock kernel module.",
+        "The stock kernel driver (/usr/lib/modules/<kernel>/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst) or objdump is missing, so task_struct ABI safety could not be verified before replacing the module.",
+        "Verify that the stock SteamOS kernel modules for the running kernel are intact (switch or refresh the SteamOS update channel if another tool removed the stock driver), then run the compatibility install again.",
+        markers=(
+            "STEAMOS_AMDGPU_ABI_UNVERIFIABLE",
+            "skipping ABI check (stock module or objdump unavailable)",
+        ),
+    ),
+    ErrorCode(
         "BC250-BUILD-002",
         "The SteamOS AMDGPU module could not be built.",
         "The compiler or a build tool failed before module installation. This does not establish a helper version mismatch.",

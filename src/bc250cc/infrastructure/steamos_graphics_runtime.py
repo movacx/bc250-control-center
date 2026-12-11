@@ -375,6 +375,8 @@ def build_steamos_graphics_command(
             f'FSR4 and DirectMesh {CURRENT_DIRECTMESH_RELEASE.removeprefix("directmesh-")}. '
             'Upstream enables DirectMesh for every game on this driver; to turn it off for one game, '
             'add RADV_DIRECTMESH=0 %command% to its launch options."; '
+            + _require_active_amdgpu_for_graphics(script)
+            + "; "
             + _install_inside_writable_root(qscript)
         ),
         "install-fsr4": (
@@ -453,6 +455,28 @@ def _setup_with_keyring_repair(qscript: str) -> str:
         sudo rm -f -- "${{damaged[@]}}" || exit $?
         script -qefc "$bc250_setup" /dev/null
     )'''
+
+
+def _require_active_amdgpu_for_graphics(script: Path) -> str:
+    """Fail fast before bc250-mesh-shader.sh invokes the root-owned patch-driver.sh.
+
+    Upstream's setup invokes ``bc250-audio-fix/patch-driver.sh`` when the
+    patched AMDGPU module is not yet active; inside the root-owned backend
+    stage that creates ``.prepare-kernel.lock`` with Permission denied.
+    """
+    amdgpu_script = shlex.quote(str(script.parent / "bc250-audio-fix" / "patch-driver.sh"))
+    return (
+        f'bc250_amdgpu_json="$(/usr/bin/bash {amdgpu_script} status-json 2>/dev/null || true)"; '
+        'case "$bc250_amdgpu_json" in '
+        '*"\\"state\\":\\"ready\\""*) ;; '
+        '*"\\"state\\":\\"reboot-required\\""*) '
+        'echo "CHECKPOINT: Reboot to activate the patched AMDGPU kernel module, then run Mesa / RADV setup again."; '
+        'exit 1 ;; '
+        '*) '
+        'echo "ERROR: Install and activate BC250 SteamOS compatibility first (Prepare BC250 SteamOS compatibility), reboot, and then install Mesa / RADV."; '
+        'exit 1 ;; '
+        'esac'
+    )
 
 
 def _install_inside_writable_root(qscript: str) -> str:
