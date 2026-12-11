@@ -230,7 +230,19 @@ sudo() { echo PRIVILEGE_BOUNDARY; return 99; }
         assert not include.exists()
 
 
-def test_cachyos_reuses_an_exact_existing_upstream_repository(tmp_path):
+@pytest.mark.parametrize(("pacman_error", "hint"), [
+    (
+        ":: installing curl-impersonate (2.4.2-1.1) breaks dependency "
+        "'curl-impersonate=2.3.3' required by python-curl_cffi",
+        "Check your distribution's repositories for compatible versions",
+    ),
+    (
+        'warning: cannot resolve "pahole>=1:1.31-2", a dependency of "linux-cachyos-bc250-headers"',
+        "Use Prepare dependencies in the BC-250 graphics stack row",
+    ),
+    ("error: failed to synchronize all databases (unable to lock database)", None),
+])
+def test_cachyos_preflight_failure_reports_pacman_error(tmp_path, pacman_error, hint):
     import subprocess
 
     release = tmp_path / "os-release"
@@ -257,18 +269,33 @@ pacman-conf() {
   printf '%s\n' PackageOptional PackageTrustAll DatabaseOptional DatabaseTrustAll
 }
 getent() { return 0; }
-sudo() { printf 'SUDO %s\n' "$*"; return 91; }
+bc250_test_error=$1
+sudo() {
+  printf 'SUDO %s\n' "$*"
+  printf '%s\n' "$bc250_test_error" >&2
+  return 91
+}
 ''' + command
 
     result = subprocess.run(
-        ["bash", "-c", command], capture_output=True, text=True
+        ["bash", "-c", command, "test", pacman_error], capture_output=True, text=True
     )
 
     assert result.returncode == 91
     assert "Reusing the existing verified MastaG BC-250 repository" in result.stdout
     assert "SUDO pacman -Syu" in result.stdout
-    assert "SUDO install" not in result.stdout
+    assert result.stdout.count("SUDO ") == 1
     assert not include.exists()
+    assert pacman_error in result.stdout
+    assert "No packages from this transaction were installed." in result.stdout
+    if hint is None:
+        assert "ERROR:" not in result.stdout
+    else:
+        detail = pacman_error.removeprefix(":: ").removeprefix("warning: ")
+        assert f"ERROR: {detail}" in result.stdout
+        assert f"ERROR: {hint}" in result.stdout
+    if "pahole" not in pacman_error:
+        assert "Prepare dependencies" not in result.stdout
 
 
 def test_cachyos_workflow_rejects_unknown_actions():
