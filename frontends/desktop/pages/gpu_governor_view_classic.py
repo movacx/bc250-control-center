@@ -439,6 +439,7 @@ class GpuGovernorView(QWidget):
         apply_compat.clicked.connect(
             lambda: self.compatibility_apply_requested.emit(self.compatibility_options())
         )
+        self._compat_apply_button = apply_compat
         toggles.addWidget(apply_compat, 0)
         compat_box.addLayout(toggles)
         card.body.addWidget(compat_panel)
@@ -1029,6 +1030,8 @@ class GpuGovernorView(QWidget):
             if unlocked
             else tr("Uncomment +2000 MHz points")
         )
+        self.unlock_button.setEnabled(state.high_points_available)
+        self._compat_apply_button.setEnabled(state.config_available)
         ceiling_notice = (
             tr_format(
                 "{reason} Maximum selectable frequency: {ceiling} MHz.",

@@ -420,7 +420,13 @@ class GPURepository:
         It never silently rewrites one of the four switches to a different value.
         """
         service = str(GOVERNOR_SPECS[CYAN_GOVERNOR]["service"])
-        previous_settings = self._current_cyan_compatibility()
+        try:
+            previous_settings = self._current_cyan_compatibility()
+        except GovernorTomlError as error:
+            raise ActionNeeded(
+                "Cyan is not installed or its configuration file is unavailable. "
+                "Press Prepare dependencies on the Dashboard before changing Cyan compatibility settings."
+            ) from error
         was_active = self._service_is_active(service)
         if (
             was_active
@@ -1385,6 +1391,17 @@ class GPURepository:
             raise RuntimeError(
                 "Oberon Governor has no multipoint safe-point table. Set its "
                 "validated maximum directly with Apply range instead."
+            )
+        try:
+            high_points = GovernorTomlEditor(self._cyan_runtime_config_path()).high_frequency_state()
+        except GovernorTomlError as error:
+            raise ActionNeeded(
+                "Cyan is not installed or its configuration file is unavailable. "
+                "Press Prepare dependencies on the Dashboard before changing +2000 MHz safe-points."
+            ) from error
+        if not high_points.get("available"):
+            raise ActionNeeded(
+                "This governor configuration does not define any +2000 MHz safe-points to toggle."
             )
         action = "enable-high-points" if bool(enabled) else "disable-high-points"
         # Enabling is a pure file edit.  Do not require a working D-Bus

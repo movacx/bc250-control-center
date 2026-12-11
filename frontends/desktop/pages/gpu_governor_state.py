@@ -1887,10 +1887,11 @@ class GpuGovernorStateMixin:
 
     def _sync_cyan_compatibility(self, gpu: dict, *, is_oberon: bool) -> None:
         self.cyan_compatibility_panel.setVisible(not is_oberon)
-        self.apply_cyan_compatibility.setEnabled(not is_oberon)
+        state = _dict(gpu.get("cyan_telemetry"))
+        config_available = bool(state.get("method") or state.get("set_method"))
+        self.apply_cyan_compatibility.setEnabled(not is_oberon and config_available)
         if is_oberon or self._cyan_compatibility_dirty:
             return
-        state = _dict(gpu.get("cyan_telemetry"))
         set_method = str(state.get("set_method") or "smu")
         usage_method = str(state.get("method") or "busy-flag")
         set_index = self.cyan_set_method.findData(set_method)

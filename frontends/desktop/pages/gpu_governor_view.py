@@ -1179,6 +1179,8 @@ class GpuViewState:
     bc250_kernel: bool = False
     frequency_ceiling_mhz: int | None = None
     frequency_ceiling_reason: str = ""
+    high_points_available: bool = True
+    config_available: bool = True
 
     @classmethod
     def from_backend(cls, gpu: dict, telemetry: dict | None = None) -> "GpuViewState":
@@ -1244,6 +1246,8 @@ class GpuViewState:
             bc250_kernel=_running_bc250_kernel(),
             frequency_ceiling_mhz=integer(high_points.get("ceiling_mhz")) or None,
             frequency_ceiling_reason=str(high_points.get("ceiling_reason") or ""),
+            high_points_available=bool(high_points.get("available")),
+            config_available=bool(cyan.get("method") or cyan.get("set_method")),
         )
 
 
@@ -1664,6 +1668,7 @@ class GpuGovernorView(QWidget):
         apply_compat.clicked.connect(
             lambda: self.compatibility_apply_requested.emit(self.compatibility_options())
         )
+        self._compat_apply_button = apply_compat
         toggles.addWidget(apply_compat, 0)
         compat_layout.addWidget(toggles_row)
         compat_box.addWidget(compat_group)
@@ -2195,6 +2200,8 @@ class GpuGovernorView(QWidget):
             if unlocked
             else tr("Uncomment +2000 MHz points")
         )
+        self.unlock_button.setEnabled(state.high_points_available)
+        self._compat_apply_button.setEnabled(state.config_available)
         # The toggle labels change with the state; keep the column even.
         self._match_range_button_widths()
         ceiling_notice = (
