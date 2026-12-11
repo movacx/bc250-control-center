@@ -26,6 +26,7 @@ import subprocess
 import tarfile
 import tempfile
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -92,13 +93,21 @@ GUARDED_FUNCTIONS = {
     # Its revert removes only its own AUR package, so only the install is guarded.
     'install_openlinkhub': 'openlinkhub',
 }
+#: Functions added in newer Real Toolkit releases (v1.15.0+ sleep) that share
+#: ACPI / CMOS state with Control Center's native bc250-sleep management.
+OPTIONAL_GUARDED_FUNCTIONS = {
+    'install_bc250_sleep': 'acpi',
+    'revert_bc250_sleep': 'acpi',
+    'run_sleep_menu': 'acpi',
+}
 
 
-def _guard_shell() -> str:
+def _guard_shell(extra_guarded: Mapping[str, str] | None = None) -> str:
+    merged = {**GUARDED_FUNCTIONS, **(extra_guarded or {})}
     return '\n'.join(
         f'{function}() {{ {shlex.join(CONFLICT_CHECK_COMMAND)} {component} || return $?; '
         f'bc250cc_original_{function} "$@"; }}'
-        for function, component in GUARDED_FUNCTIONS.items()) + '\n'
+        for function, component in merged.items()) + '\n'
 
 
 @dataclass(frozen=True)
@@ -348,12 +357,20 @@ def prepare_entrypoint(source: bytes) -> bytes:
         text, count = re.subn(pattern, rf'bc250cc_original_{function}()\1', text, flags=re.MULTILINE)
         if count != 1:
             raise ValueError('Real Toolkit guarded function contract changed: ' + function)
+    extra_guarded: dict[str, str] = {}
+    for function, component in OPTIONAL_GUARDED_FUNCTIONS.items():
+        pattern = rf'^{function}\(\)(\s*\{{)'
+        text, count = re.subn(pattern, rf'bc250cc_original_{function}()\1', text, flags=re.MULTILINE)
+        if count > 1:
+            raise ValueError('Real Toolkit optional guarded function appeared more than once: ' + function)
+        if count == 1:
+            extra_guarded[function] = component
     # Recovery flags are handled before the main loop. Define the wrappers
     # before those top-level calls, too, or a renamed function is unavailable
     # to --revert-all and a recovery launch bypasses the ownership checks.
     # Its desktop shortcut would start this workspace without the lock, the
     # session note and the root restore; only Control Center starts this copy.
-    text = text.replace(_GUARD_BOUNDARY, _guard_shell() + _GUARD_REPLACEMENT, 1)
+    text = text.replace(_GUARD_BOUNDARY, _guard_shell(extra_guarded) + _GUARD_REPLACEMENT, 1)
     return text.replace(_MAIN_LOOP, dispatch_shell() + _MAIN_LOOP, 1).encode("utf-8")
 
 

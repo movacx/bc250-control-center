@@ -702,11 +702,16 @@ def preflight(action: str, *, root: Path = Path('/'), home: Path | None = None,
     lines.extend(_preflight_space(actions, root))
     if _KERNEL_BUILDS.intersection(actions):
         series = provider.kernel_series(kernel)
-        unsupported = series is not None and series < (7, 2)
-        lines.append(PreflightLine('Kernel', kernel,
-                                  'Update SteamOS to a kernel supported by the toolkit (7.2 or newer).'
-                                  if unsupported else 'Check upstream kernel support.' if series != (7, 2) else '',
-                                  unsupported))
+        too_old = series is not None and series < (7, 2)
+        preview_73 = series is not None and series >= (7, 3)
+        fix = (
+            'Update SteamOS to a kernel supported by the toolkit (7.2).'
+            if too_old else
+            "SteamOS 3.10 Preview (kernel 7.3+) is blocked by Real Toolkit due to upstream 7.3 game stalls. Switch SteamOS to Beta (3.9, kernel 7.2), or use keyboardspecialist's Kernel compatibility row."
+            if preview_73 else
+            'Check upstream kernel support.' if series != (7, 2) else ''
+        )
+        lines.append(PreflightLine('Kernel', kernel, fix, too_old or preview_73))
     if _KERNEL_BUILDS.intersection(actions):
         available = (root / 'usr/lib/modules' / kernel / 'build/Makefile').is_file()
         lines.append(PreflightLine('Kernel headers', 'Installed.' if available else
@@ -901,6 +906,7 @@ def run_action(action: str) -> int:
         try:
             revision = _resolve_or_cached()
             archive = STATE_ROOT / (revision + '.tar.gz')
+            print('BC250_UPSTREAM SteamOS-real-toolkit ' + revision, flush=True)
             print('Preparing SteamOS Real Toolkit (' + provider.BRANCH + ' ' + revision[:7] + ')', flush=True)
             download_archive(archive, revision)
             _prune_other_archives(STATE_ROOT, archive.name)

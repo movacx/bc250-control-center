@@ -33,9 +33,8 @@ POLICY_REBOOT_MARKER = "scheduler policy: configured; reboot needed (amdgpu.sche
 #: this line is complete for its step, not a policy to repair.
 POLICY_DEFERRED_MARKER = "scheduler policy: deferred until Mesa / RADV setup"
 #: Kernel bases the reviewed upstream backend has a patch variant for
-#: (bc250-audio-fix/build.sh). SteamOS 3.9.5 moved to 7.2; its reports were
-#: refused here although the pinned backend already builds for it.
-SUPPORTED_KERNEL_BASES = ("6.16", "6.18", "7.2")
+#: (bc250-audio-fix/build.sh). v0.41.0 covers 6.16, 6.18, 7.2 and 7.3.
+SUPPORTED_KERNEL_BASES = ("6.16", "6.18", "7.2", "7.3")
 OC_TELEMETRY_MARKER_NAME = ".bc250-control-center-telemetry-oc-2400"
 
 
@@ -465,6 +464,7 @@ def build_steamos_compatibility_command(
             'printf "Kernel: %s\\n" "$running_release"',
             f'case "$running_release" in {kernel_patterns}) ;; *) echo "ERROR: the reviewed SteamOS kernel backend supports kernel bases {kernel_bases}; running: $running_release"; '
             'echo "An updated, reviewed backend is required for this kernel. No system changes were made."; exit 38 ;; esac',
+            'case "$running_release" in 7.3.*) echo "[INFO] Kernel 7.3 (SteamOS 3.10 Preview) detected: building against exact Valve Kbuild headers. Note that SteamOS 3.9 Beta (7.2.x) remains the recommended stable gaming channel." ;; esac',
         ])
     commands.extend([
         checkout_command,

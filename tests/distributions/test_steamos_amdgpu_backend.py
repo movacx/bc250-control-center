@@ -318,6 +318,7 @@ def _guard_passes(tmp_path: Path, guard: str) -> bool:
     ("e1563f2051727702a000b6ff6f6c524e2792aa21", True),
     ("6aee5530a07f2c1a4fd2f23c00a87986030c5b35", True),
     ("0d567d3264faae02006b7324caf4b76fbc2b15c6", True),
+    ("b3d98d342349d6f47e5e85069fcf52a4413d4a80", True),
     ("b" * 40, False),
 ])
 def test_stock_module_rollback_accepts_the_previous_reviewed_stage_only(tmp_path, staged, accepted):
@@ -325,7 +326,7 @@ def test_stock_module_rollback_accepts_the_previous_reviewed_stage_only(tmp_path
     old_members = [name for name in backend.BACKEND_REQUIRED_EXECUTABLES
                    if name != "bc250-audio-fix/fetch-build-deps.sh"]
     _fake_staged_tree(root, staged, old_members)
-    current = "0d567d3264faae02006b7324caf4b76fbc2b15c6"
+    current = "b3d98d342349d6f47e5e85069fcf52a4413d4a80"
 
     assert _guard_passes(tmp_path, backend.rollback_backend_guard(current, root)) is accepted
     # Every other action keeps requiring the complete current stage.
@@ -334,7 +335,7 @@ def test_stock_module_rollback_accepts_the_previous_reviewed_stage_only(tmp_path
 
 def test_rollback_guard_refuses_a_stage_that_carries_the_tracking_hook(tmp_path):
     root = tmp_path / "backend"
-    current = "0d567d3264faae02006b7324caf4b76fbc2b15c6"
+    current = "b3d98d342349d6f47e5e85069fcf52a4413d4a80"
     _fake_staged_tree(root, current, backend.ROLLBACK_REQUIRED_EXECUTABLES)
     assert _guard_passes(tmp_path, backend.rollback_backend_guard(current, root)) is True
     (root / "scripts").mkdir()

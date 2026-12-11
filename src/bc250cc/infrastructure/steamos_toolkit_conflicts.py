@@ -64,6 +64,10 @@ def native_conflicts(component: str, root: Path = Path('/'), *, home: Path | Non
             dropin = root / 'etc/systemd/system/cyan-skillfish-governor-smu.service.d/91-bc250-control-center-overlay-preflight.conf'
             if config.exists() and dropin.exists():
                 found.append('/' + str(dropin.relative_to(root)))
+        if item == 'acpi':
+            sleep_backup = root / 'var/lib/bc250-control-center/real-sleep/bios-before'
+            if sleep_backup.is_file() and not sleep_backup.is_symlink():
+                found.append('/' + str(sleep_backup.relative_to(root)))
         for path in artifacts.get(item, ()):
             try:
                 content = path.read_text(encoding='utf-8')

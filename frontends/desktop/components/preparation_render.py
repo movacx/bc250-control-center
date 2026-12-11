@@ -14,11 +14,16 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtWidgets import QPushButton as IconButton
 
 from bc250cc.application.preparation import distribution_rows
-from bc250cc.application.preparation.steamos_providers import steamos_ownership
+from bc250cc.application.preparation.steamos_providers import (
+    real_toolkit_running,
+    steamos_ownership,
+)
 from bc250cc.application.preparation.toolkit_rows import (
     COMBINED_GLIBC_REASON,
     COMBINED_NATIVE_ROUTE,
     RECOVERY_REMOVE,
+    alternative_state_from_gfx,
+    toolkit_presentation,
 )
 from bc250cc.application.system.cachyos_kernel import DEPENDENCY_NOTE
 
@@ -1697,24 +1702,29 @@ class PreparationRenderMixin:
         self.real_toolkit_rows.set_provider_state(real_toolkit)
         # Someone who installed with an earlier version has keyboardspecialist's kernel
         # fix and Mesa/RADV: show that on its own rows so it stays manageable.
-        alternative = {
-            **_mapping(gfx_state.get("steamos_alternative_graphics")),
-            "kernel": {
-                "installed": bool(gfx_state.get("steamos_kernel_installed")),
-                "ready": bool(gfx_state.get("steamos_kernel_ready")),
-                "reboot_pending": bool(gfx_state.get("steamos_kernel_reboot_pending")),
-            },
-        }
-        self.steamos_alternative_rows.set_provider_state(alternative)
+        alternative = alternative_state_from_gfx(gfx_state)
+        self.steamos_alternative_rows.set_provider_state(alternative, real_toolkit)
         if real_toolkit:
             self._render_steamos_provider_details(real_toolkit, alternative)
         if reason_key == "steamos-dedicated-backend":
             proton = _mapping(real_toolkit.get("proton"))
+            tk_graphics = _mapping(real_toolkit.get("graphics"))
+            alt_kernel = _mapping(alternative.get("kernel"))
+            tk_presented = toolkit_presentation(real_toolkit)
+            tk_busy = real_toolkit_running()
             graphics_label, graphics_tone = gfx.status, gfx.tone
             self.gfx_card.set_scope(REAL_TOOLKIT_SCOPE, "blue")
             self.gfx_card.set_status(graphics_label, graphics_tone)
-            self.steamos_kernel_status.setText(tr("Unknown"))
-            self.steamos_kernel_status.set_tone("gray")
+            if alt_kernel.get("installed") or alt_kernel.get("ready"):
+                kernel_label, kernel_tone = "keyboardspecialist", "orange"
+            elif tk_graphics.get("kernel_override_installed"):
+                kernel_label, kernel_tone = "Installed", "blue"
+            elif tk_graphics:
+                kernel_label, kernel_tone = "Not installed", "gray"
+            else:
+                kernel_label, kernel_tone = "Unknown", "gray"
+            self.steamos_kernel_status.setText(tr(kernel_label))
+            self.steamos_kernel_status.set_tone(kernel_tone)
             self.steamos_radv_status.setText(tr(graphics_label))
             self.steamos_radv_status.set_tone(graphics_tone)
             proton_state = str(proton.get("state") or "unknown")
@@ -1728,8 +1738,13 @@ class PreparationRenderMixin:
                 (self.gfx_tertiary_button, "Proton", "proton-install"),
                 (self.gfx_quaternary_button, "Uninstall", "combined-revert"),
             ):
-                self.gfx_card.update_action(button, text=text,
-                    payload={"action": "real_toolkit:" + action, "governor": ""}, enabled=True, visible=True)
+                self.gfx_card.update_action(
+                    button,
+                    text=text,
+                    payload={"action": "real_toolkit:" + action, "governor": ""},
+                    enabled=not tk_busy and action not in tk_presented.blocked,
+                    visible=True,
+                )
         elif reason_key == "fedora-upstream-managed" and gfx.radv_route is None:
             # Fedora on a kernel older than 7.2: DryhoppedIPA's installer. On
             # 7.2 or newer the patched RADV alone takes over (below).

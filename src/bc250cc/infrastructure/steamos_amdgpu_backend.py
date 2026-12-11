@@ -85,6 +85,9 @@ BACKEND_EXCLUDED_PATHS = ("scripts",)
 #: contains. Every install, update or removal stages the current revision
 #: first, so an old copy is replaced on the first such action.
 LEGACY_STAGES: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
+    "0d567d3264faae02006b7324caf4b76fbc2b15c6": (
+        "v0.40.1", BACKEND_REQUIRED_EXECUTABLES, BACKEND_REQUIRED_REGULARS,
+    ),
     "6aee5530a07f2c1a4fd2f23c00a87986030c5b35": (
         "v0.40.0", BACKEND_REQUIRED_EXECUTABLES, BACKEND_REQUIRED_REGULARS,
     ),

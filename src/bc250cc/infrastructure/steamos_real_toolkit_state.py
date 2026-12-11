@@ -102,9 +102,18 @@ def probe_real_toolkit(*, root: Path = Path('/'), home: Path | None = None,
         foreign_graphics = list(graphics_conflicts('real-toolkit', root=root, home=home, kernel=kernel))
     except (OSError, ValueError):
         foreign_graphics = None
+    try:
+        alternative_foreign_graphics = list(
+            graphics_conflicts('keyboardspecialist', root=root, home=home, kernel=kernel)
+        )
+    except (OSError, ValueError):
+        alternative_foreign_graphics = None
+    kernel_73_preview = bool(re.match(r'^7\.[3-9](?:\.|-|$)', str(kernel or '')))
     return {
         'provider': REPOSITORY, 'reviewed_revision': revision, 'prepared': bool(prepared),
         'foreign_graphics': foreign_graphics,
+        'alternative_foreign_graphics': alternative_foreign_graphics,
+        'kernel_73_preview': kernel_73_preview,
         'old_glibc': old_glibc(),
         'combined_build_blocked': known_combined_failure(kernel),
         'alternative_kernel': _alternative_kernel(kernel),

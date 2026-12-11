@@ -30,6 +30,9 @@ from bc250cc.application.preparation.toolkit_rows import (
     NATIVE_SCOPE as NATIVE_SCOPE,
 )
 from bc250cc.application.preparation.toolkit_rows import (
+    ORPHANED_RUNTIME_NOTE as ORPHANED_RUNTIME_NOTE,
+)
+from bc250cc.application.preparation.toolkit_rows import (
     REAL_TOOLKIT_SCOPE as REAL_TOOLKIT_SCOPE,
 )
 from bc250cc.application.preparation.toolkit_rows import (
@@ -39,6 +42,8 @@ from bc250cc.application.preparation.toolkit_rows import (
     TOOLS as TOOLS,
 )
 from bc250cc.application.preparation.toolkit_rows import (
+    alternative_installed_status,
+    alternative_presentation,
     installed_status,
     is_removal,
     primary_label,
@@ -234,29 +239,20 @@ class SteamOSAlternativeRows(ToolRows):
     def __init__(self, parent=None):
         super().__init__(ALTERNATIVE_TOOLS, ALTERNATIVE_ACTIONS, 'steamos_alternative',
                          ALTERNATIVE_SCOPE, parent)
+        self._blocked = frozenset()
 
-    def set_provider_state(self, state):
-        labels = {'ready': 'Installed', 'invalid': 'Incomplete', 'not-installed': 'Not installed'}
-        radv = dict(state.get('radv') or {})
-        orphaned = bool(state.get('orphaned'))
-        self.cards['graphics-install'].set_status(labels.get(radv.get('state'), 'Unknown'),
-                                                 'blue' if radv.get('state') == 'ready'
-                                                 else 'orange' if orphaned else 'gray')
-        self._notes = {'graphics-install': ORPHANED_RUNTIME_NOTE} if orphaned else {}
+    def set_provider_state(self, state, toolkit=None):
+        presented = alternative_presentation(state, toolkit)
+        self._blocked, self._notes = presented.blocked, dict(presented.notes)
+        for key, button in self.buttons.items():
+            button.setEnabled(key not in self._blocked)
         for _category, _names, descriptions, keys in self._specifications:
-            self.cards[keys[0]].detail.setText(_detail(self._notes.get(keys[0]), descriptions))
-        kernel = dict(state.get('kernel') or {})
-        if kernel.get('reboot_pending'):
-            self.cards['kernel-install'].set_status('Reboot required', 'orange')
-        elif kernel.get('ready'):
-            self.cards['kernel-install'].set_status('Installed', 'blue')
-        elif kernel.get('installed'):
-            self.cards['kernel-install'].set_status('Incomplete', 'orange')
-        else:
-            self.cards['kernel-install'].set_status('Not installed', 'gray')
-
-
-ORPHANED_RUNTIME_NOTE = (
-    "Its files are still in the system partition, but its install record in /home is gone "
-    "(a SteamOS factory reset erases /home only). Remove Mesa / RADV checks those files and removes them."
-)
+            head = keys[0]
+            card = self.cards[head]
+            card.detail.setText(_detail(self._notes.get(head), descriptions))
+            if presented.foreign and head in {'kernel-install', 'graphics-install'}:
+                card.set_status('rpf16rj', 'orange')
+            elif (evidence := alternative_installed_status(head, state, toolkit)) is not None:
+                card.set_status(*evidence)
+            else:
+                card.status.hide()

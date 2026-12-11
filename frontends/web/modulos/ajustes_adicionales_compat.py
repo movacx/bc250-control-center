@@ -402,9 +402,24 @@ def real_toolkit(service, tools: dict, session: dict) -> list[Panel]:
 
 
 def alternative(service, tools: dict) -> Panel:
+    toolkit = tools.get("steamos_real_toolkit") or {}
+    alt_state = toolkit_rows.alternative_state_from_gfx(tools.get("gfx1013_compute") or {})
+    presented = toolkit_rows.alternative_presentation(alt_state, toolkit)
     rows = []
     for _category, names, descriptions, keys in toolkit_rows.ALTERNATIVE_TOOLS:
-        rows.append(component(tr(names[0]), "", "dim", tr(descriptions[0]), [
+        head = keys[0]
+        note = presented.notes.get(head)
+        detail = " ".join(tr(part) for part in ((note,) if isinstance(note, str) else note or (descriptions[0],)))
+        if presented.foreign and head in {"kernel-install", "graphics-install"}:
+            status = ("rpf16rj", "warn")
+        else:
+            evidence = toolkit_rows.alternative_installed_status(head, alt_state, toolkit)
+            status = ("", "dim") if evidence is None else (tr(evidence[0]), TONES.get(evidence[1], "dim"))
+        actions = [
             Action(tr(ALTERNATIVE_ACTIONS[key][0]), lambda k=key: service.gestionar_alternativa_steamos(k), "",
-                   toolkit_rows.is_removal(key), confirm=not toolkit_rows.reads_only(key)) for key in keys]))
+                   toolkit_rows.is_removal(key), confirm=not toolkit_rows.reads_only(key))
+            for key in keys if key not in presented.blocked
+        ]
+        rows.append(component(tr(names[0]), *status, detail, actions,
+                              blocked="rpf16rj" if presented.foreign and not actions else ""))
     return Panel(tr("Kernel and graphics"), rows, badge="keyboardspecialist")
