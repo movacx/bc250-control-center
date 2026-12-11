@@ -1435,12 +1435,18 @@ class Screen(PaletteSupport, PointerSupport):
                                     pid=console.process.pid if console.process else None,
                                     status_file=request.status_file, log_file=request.log_file)
 
-    def shell(self, command: str) -> str:
-        """Run a reviewed command line in the console pane of the running job."""
+    def shell(self, command: str | list[str] | tuple[str, ...]) -> str:
+        """Run a reviewed command line or argument vector in the console pane."""
         console = self.active_console
         if console is None:
             raise RuntimeError(tr("The workflow did not finish successfully."))
-        status = console.run(["bash", "-c", command])
+        if isinstance(command, (list, tuple)):
+            argv = [str(part) for part in command]
+            if not argv:
+                raise RuntimeError(tr("The workflow did not finish successfully."))
+        else:
+            argv = ["bash", "-c", command]
+        status = console.run(argv)
         if status:
             raise RuntimeError(describe_failure(status, "", "", translate=tr))
         return ""
