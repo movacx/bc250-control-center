@@ -155,6 +155,7 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
         "spare_cores_blocked": False,
         "conflicts": tuple(conflicts),
         "hibernate_ready": family not in ARCH_FAMILIES or resume_ready(root),
+        "hibernate_supported": family not in FEDORA_FAMILIES,
         "needs_swap": not any(row and "zram" not in row[0] for row in swaps),
     }
 

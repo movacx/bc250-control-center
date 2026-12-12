@@ -312,7 +312,9 @@ class PreparationRenderMixin:
             buttons["configure"], text="Use S3 (memory)" if hibernate else "Use hibernation",
             payload={"accessory": "real_sleep", "op": "mode-s3" if hibernate else "mode-hibernate"},
             visible=state == "installed" and (
-                bool(info.get("s3_supported")) if hibernate else info.get("hibernate_ready") is not False),
+                bool(info.get("s3_supported")) if hibernate
+                else info.get("hibernate_ready") is not False and info.get("hibernate_supported", True)
+            ),
         )
         card.update_action(
             buttons["remove"], text="Remove", payload={"accessory": "real_sleep", "op": "remove"},

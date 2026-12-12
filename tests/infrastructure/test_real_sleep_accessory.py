@@ -51,6 +51,8 @@ def test_installed_and_broken_detection(board):
     installed(board, mode="s3")
     assert real_sleep.inventory("fedora", root=board)["state"] == "installed"
     assert real_sleep.inventory("fedora", root=board)["mode"] == "s3"
+    assert real_sleep.inventory("fedora", root=board)["hibernate_supported"] is False
+    assert real_sleep.inventory("steamos", root=board)["hibernate_supported"] is True
 
     (board / real_sleep.DROPIN.lstrip("/")).unlink()
     info = real_sleep.inventory("fedora", root=board)

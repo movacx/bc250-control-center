@@ -178,7 +178,8 @@ def real_sleep(service, info: dict) -> Choice | None:
         actions.append(Action(tr("Install"), manage("install"), "\n\n".join(
             (tr(accessory_rows.REAL_SLEEP_INSTALL), tr(accessory_rows.REAL_SLEEP_POWER_OFF))), True))
     if state == "installed":
-        if info.get("s3_supported") if hibernate else info.get("hibernate_ready") is not False:
+        if (info.get("s3_supported") if hibernate
+                else info.get("hibernate_ready") is not False and info.get("hibernate_supported", True)):
             actions.append(Action(tr("Use S3 (memory)" if hibernate else "Use hibernation"),
                                   manage("mode-s3" if hibernate else "mode-hibernate")))
         wake = info.get("power_off") == "wake"
