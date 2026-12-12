@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import bc250_opticlient
-from bc250cc.infrastructure.steam_launch_options import (
+from bc250cc.infrastructure.steam.steam_launch_options import (
     SteamConfigError,
     add_dll_override,
     has_dll_override,
@@ -164,7 +164,7 @@ def test_each_game_says_what_is_still_missing(tmp_path, monkeypatch):
 
 
 def test_a_damaged_profile_is_named_and_left_as_it_was(tmp_path):
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     home = _steam_home(tmp_path)
     config = home / ".local/share/Steam/userdata/1094057967/config/localconfig.vdf"
@@ -293,7 +293,7 @@ def test_optiscaler_is_found_by_its_ini_when_the_game_has_no_executable(tmp_path
 
 
 def test_every_launch_option_is_read_in_one_pass():
-    from bc250cc.infrastructure.steam_launch_options import (
+    from bc250cc.infrastructure.steam.steam_launch_options import (
         read_all_launch_options,
         read_launch_options,
     )

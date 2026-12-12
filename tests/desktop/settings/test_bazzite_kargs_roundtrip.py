@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import bazzite_kargs
-from bc250cc.infrastructure.bazzite_boot_messages import SPEC as BOOT_MESSAGES
-from bc250cc.infrastructure.bazzite_smt import SPEC as SMT
+from bc250cc.infrastructure.distros.bazzite.bazzite_boot_messages import SPEC as BOOT_MESSAGES
+from bc250cc.infrastructure.distros.bazzite.bazzite_smt import SPEC as SMT
 
 RPM_OSTREE = r'''#!/bin/bash
 store="$KARGS_FILE"

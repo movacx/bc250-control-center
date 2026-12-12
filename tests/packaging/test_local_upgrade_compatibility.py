@@ -45,17 +45,17 @@ def test_upgrade_from_118_removes_mvc_but_preserves_user_state(tmp_path: Path):
     config.mkdir(parents=True)
     (config / "config.json").write_text('{"version": 1, "idioma": "es"}\n', encoding="utf-8")
 
-    installed = _run(ROOT / "scripts/install-local.sh", env=env)
+    installed = _run(ROOT / "tools/install-local.sh", env=env)
     assert installed.returncode == 0, installed.stdout + installed.stderr
     assert not (app / "mvc").exists()
-    assert (app / "src/bc250cc/__init__.py").is_file()
+    assert (app / "sdk/bc250cc/__init__.py").is_file()
     assert (app / "Data/history/metrics.csv").read_text(encoding="utf-8") == "preserve"
     assert (app / "ResourceTools/tool").is_dir()
     assert (config / "config.json").is_file()
     backups = list((state / "migration-backups").glob("1.18-to-1.19-*/config.json"))
     assert len(backups) == 1
 
-    removed = _run(app / "scripts/uninstall-local.sh", "--yes", "--keep-privileged", env=env)
+    removed = _run(app / "tools/uninstall-local.sh", "--yes", "--keep-privileged", env=env)
     assert removed.returncode == 0, removed.stdout + removed.stderr
     assert not (home / ".local/bin/bc250-control-center").exists()
     assert not (app / "src").exists()
@@ -80,7 +80,7 @@ def test_explicit_purge_uses_xdg_paths_and_removes_verified_managed_data(tmp_pat
     (fsr4 / ".bc250-upstream-revision").write_text("reviewed", encoding="utf-8")
 
     removed = _run(
-        ROOT / "scripts/uninstall-local.sh",
+        ROOT / "tools/uninstall-local.sh",
         "--yes",
         "--keep-privileged",
         "--purge-user-data",

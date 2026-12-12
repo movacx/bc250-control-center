@@ -10,7 +10,7 @@ import pytest
 
 from bc250cc.infrastructure import container_network, vaapi_video
 from bc250cc.infrastructure.accessories import hdmi_cec
-from bc250cc.infrastructure.apu_telemetry_service import _container_build
+from bc250cc.infrastructure.telemetry.apu_telemetry_service import _container_build
 
 
 def _network(tmp_path, *, podman="podman", mount_fails=False, userns_works=True, with_unshare=True):
@@ -87,14 +87,14 @@ def test_the_telemetry_build_stays_isolated_unless_the_overlay_leaves_no_other_w
 
 def test_the_cyan_installer_no_longer_builds_in_a_container():
     """Bazzite gets upstream's release binary since 1.21.2: no podman build."""
-    script = Path("packaging/common/os-scripts/common/install-cyan-upstream-release.sh").read_text()
+    script = Path("platform/distros/common/install-cyan-upstream-release.sh").read_text()
     assert "podman" not in script
 
 
 def test_the_oberon_build_on_bazzite_uses_it_and_is_valid_shell(tmp_path):
     from types import SimpleNamespace
 
-    from bc250cc.infrastructure.governor_install_shell import oberon_install_command
+    from bc250cc.infrastructure.gpu.governors.governor_install_shell import oberon_install_command
 
     command = oberon_install_command(
         SimpleNamespace(info=SimpleNamespace(family="bazzite", label="Bazzite")),
@@ -191,9 +191,9 @@ def test_every_container_build_checks_before_it_downloads_an_image():
 
 
 def test_the_report_log_and_the_early_stop_name_the_container_code(tmp_path):
-    from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+    from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
     from bc250cc.shared import error_catalog
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     early = ("ERROR: Rootless Podman has no subordinate user and group IDs for ana, so it cannot unpack "
              "container images (insufficient UIDs or GIDs available in user namespace).")

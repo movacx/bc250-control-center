@@ -30,11 +30,11 @@ class StartupWindowFlashTest(unittest.TestCase):
                         return False
                 watch = Watch()
                 app.installEventFilter(watch)
-                from frontends.desktop.components.dashboard_widgets import (
+                from apps.desktop.components.dashboard_widgets import (
                     DashboardMemorySummary, PreparationSidebar,
                 )
-                from frontends.desktop.components.page_widgets import MetricTile
-                from frontends.desktop.pages.firmware import FirmwareCard, FIRMWARE_FAMILIES
+                from apps.desktop.components.page_widgets import MetricTile
+                from apps.desktop.pages.firmware import FirmwareCard, FIRMWARE_FAMILIES
                 widgets = [DashboardMemorySummary(live_action=True),
                            PreparationSidebar(), PreparationSidebar(standalone=True),
                            MetricTile('Test', detail='Visible detail')]

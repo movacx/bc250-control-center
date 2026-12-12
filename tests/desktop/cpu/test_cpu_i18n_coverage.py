@@ -1,9 +1,9 @@
 import ast
 from pathlib import Path
 
-from frontends.desktop.i18n import translation_coverage
+from apps.desktop.i18n import translation_coverage
 
-CPU_PAGE = Path("frontends/desktop/pages/cpu_smu.py")
+CPU_PAGE = Path("apps/desktop/pages/cpu_smu.py")
 
 # These are hardware identifiers, units, numeric-only render formats or words
 # that are legitimately identical in some supported languages.  Everything

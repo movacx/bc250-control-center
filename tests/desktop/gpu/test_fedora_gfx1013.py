@@ -6,11 +6,11 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import fedora_gfx1013
-from bc250cc.infrastructure.fedora_gfx1013 import (
+from bc250cc.infrastructure.gpu.stack.fedora_gfx1013 import (
     build_fedora_gfx1013_command,
     build_progress_functions,
 )
-from bc250cc.infrastructure.gfx1013_compute_policy import (
+from bc250cc.infrastructure.gpu.stack.gfx1013_compute_policy import (
     GFX1013_REVIEWED_COMMIT,
     GFX1013_UPSTREAM,
 )

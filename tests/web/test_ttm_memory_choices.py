@@ -3,9 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.tui.content import Choice
-from frontends.tui.pages import extras as tui
-from frontends.web.modulos import ajustes_adicionales_presentacion as web
+from apps.tui.content import Choice
+from apps.tui.pages import extras as tui
+from apps.web.modulos import ajustes_adicionales_presentacion as web
 
 
 @pytest.mark.parametrize('frontend', [web, tui])

@@ -10,7 +10,7 @@ from __future__ import annotations
 from PyQt6.QtWidgets import QDialog, QPushButton
 
 # dashboard_widgets first: it is what imports preparation_render in the app.
-from frontends.desktop.components import (  # noqa: F401
+from apps.desktop.components import (  # noqa: F401
     dashboard_widgets,
     page_widgets,
     preparation_render,

@@ -3,9 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
-import bc250cc.infrastructure.cpu_repository as cpu_repository_module
+import bc250cc.infrastructure.cpu.cpu_repository as cpu_repository_module
 from bc250cc.domain.cpu.active_tuning import resolve_active_cpu_tuning
-from bc250cc.infrastructure.cpu_repository import CPURepository
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
 
 def _config_text(frequency=3850, scale=-36, temperature=90):
@@ -360,7 +360,7 @@ def test_rejected_live_registration_does_not_write_candidate_artifact(tmp_path):
 def test_cpu_page_source_uses_full_scale_domain_and_single_apply_action():
     source = (
         Path(__file__).resolve().parents[3]
-        / "frontends" / "desktop" / "pages" / "cpu_smu.py"
+        / "apps" / "desktop" / "pages" / "cpu_smu.py"
     ).read_text(encoding="utf-8")
 
     assert '"Use manual scale"' in source
@@ -370,7 +370,7 @@ def test_cpu_page_source_uses_full_scale_domain_and_single_apply_action():
     assert "allowed_min" not in source[source.index("def _on_scale_override_toggled"):source.index("def _profile_name_for_values")]
     persistence_plan = (
         Path(__file__).resolve().parents[3]
-        / "frontends" / "desktop" / "core" / "cpu_persistence_plan.py"
+        / "apps" / "desktop" / "core" / "cpu_persistence_plan.py"
     ).read_text(encoding="utf-8")
     assert "Apply this scale temporarily first" in persistence_plan
     assert "plan_cpu_persistence" in source

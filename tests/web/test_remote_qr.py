@@ -1,6 +1,6 @@
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.pages.remote_access import RemoteAccessPage
+from apps.desktop.pages.remote_access import RemoteAccessPage
 
 
 def test_remote_access_displays_qr_inline_without_opening_a_dialog(qtbot, monkeypatch):

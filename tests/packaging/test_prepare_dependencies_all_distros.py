@@ -3,14 +3,14 @@ from pathlib import Path
 
 import pytest
 
-import bc250cc.infrastructure.dependencias_repository as dependencies_module
-from bc250cc.infrastructure.dependencias_repository import (
+import bc250cc.infrastructure.distros.common.dependencies_repository as dependencies_module
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
     STANDARD_CU_REVIEWED_COMMIT,
     STEAMOS_SMU_OC_REVIEWED_COMMIT,
     DependenciasRepository,
 )
-from bc250cc.infrastructure.governor_conflicts import CYAN_GOVERNOR, OBERON_GOVERNOR
-from bc250cc.infrastructure.preparation_workflow import secure_cpu_checkout_command
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import CYAN_GOVERNOR, OBERON_GOVERNOR
+from bc250cc.infrastructure.distros.common.preparation_workflow import secure_cpu_checkout_command
 from bc250cc.platform.packages.strategies.factory import create_os_repository
 
 DISTROS = (
@@ -270,7 +270,7 @@ def test_alpine_default_preparation_skips_only_the_unavailable_cpu_component(tmp
         components=None,
     )
 
-    assert "scripts/alpine/prepare-dependencies.sh" in command
+    assert "tools/alpine/prepare-dependencies.sh" in command
     assert "--component stress" not in command
     assert _bash_syntax(command).returncode == 0
 
@@ -285,7 +285,7 @@ def test_gentoo_runtime_preparation_constructs_a_valid_portage_command(tmp_path,
         components={"runtime"},
     )
 
-    assert "scripts/gentoo/prepare-dependencies.sh" in command
+    assert "tools/gentoo/prepare-dependencies.sh" in command
     assert "--component runtime" in command
     assert _bash_syntax(command).returncode == 0
 
@@ -530,7 +530,7 @@ def test_steamos_install_umr_repairs_and_probes_protected_f5go_backend(tmp_path)
 
 
 def test_all_distribution_shell_scripts_are_valid_bash():
-    scripts = sorted(Path("packaging/common/os-scripts").rglob("*.sh"))
+    scripts = sorted(Path("platform/distros").rglob("*.sh"))
     assert scripts
     failures = []
     for script in scripts:

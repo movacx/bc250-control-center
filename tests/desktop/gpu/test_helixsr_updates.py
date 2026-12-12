@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import bc250_opticlient, helixsr, upscaler_releases
-from frontends.desktop.components.dashboard_widgets import game_matrix_rows
+from apps.desktop.components.dashboard_widgets import game_matrix_rows
 from tests.desktop.gpu.test_helixsr import _release_2, _steam_game, home  # noqa: F401 - fixture
 
 #: A bridge that keeps one version per game, the one before it, and the

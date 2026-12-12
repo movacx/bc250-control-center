@@ -12,12 +12,12 @@ from pathlib import Path
 
 import pytest
 
-from frontends.desktop.core.error_diagnostics import diagnose_error
+from apps.desktop.core.error_diagnostics import diagnose_error
 
 SOURCES = (
-    Path("src/bc250cc/domain/firmware/boot_logo.py"),
-    Path("src/bc250cc/infrastructure/firmware/lzma1.py"),
-    Path("frontends/desktop/core/boot_logo_image.py"),
+    Path("sdk/bc250cc/domain/firmware/boot_logo.py"),
+    Path("sdk/bc250cc/infrastructure/firmware/lzma1.py"),
+    Path("apps/desktop/core/boot_logo_image.py"),
 )
 ERRORS = {"BootLogoError", "Lzma1Error", "LogoImageError"}
 

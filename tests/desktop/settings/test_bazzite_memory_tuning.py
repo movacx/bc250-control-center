@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from bc250cc.infrastructure.bazzite_memory_tuning import (
+from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import (
     build_bazzite_memory_tuning_command,
 )
 
@@ -96,7 +96,7 @@ def test_memory_transaction_rejects_unreviewed_choices(policy, ttm):
 
 def test_restore_captures_and_returns_the_whole_zswap_argument_family():
     """A restore must put back tuning arguments the image had, not only enabled=."""
-    from bc250cc.infrastructure.bazzite_memory_tuning import ZSWAP_KARG_VALID
+    from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import ZSWAP_KARG_VALID
 
     command = build_bazzite_memory_tuning_command("current", 0)
     assert "zswap\\.(enabled|compressor|max_pool_percent)=" in command
@@ -116,10 +116,10 @@ def test_kernel_default_ttm_is_selectable_on_bazzite_after_a_generic_refresh(qtb
     a TTM change of its own to undo. The Bazzite refresh after it reused the
     same item list and never enabled the entry again.
     """
-    from frontends.desktop.components.system_setup_controls import (
+    from apps.desktop.components.system_setup_controls import (
         update_memory_controls,
     )
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     page = DashboardPage(object())
     qtbot.addWidget(page)
@@ -144,7 +144,7 @@ def test_kernel_default_ttm_is_selectable_on_bazzite_after_a_generic_refresh(qtb
 
 
 def _owner(qtbot):
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     page = DashboardPage(object())
     qtbot.addWidget(page)
@@ -163,7 +163,7 @@ TTM = {
 
 
 def test_the_card_shows_what_the_next_boot_uses_from_the_state_game_mode_shares(qtbot):
-    from frontends.desktop.components.system_setup_controls import (
+    from apps.desktop.components.system_setup_controls import (
         update_memory_controls,
     )
 
@@ -184,7 +184,7 @@ def test_the_card_shows_what_the_next_boot_uses_from_the_state_game_mode_shares(
 
 
 def test_a_system_that_cannot_keep_the_limit_says_why(qtbot):
-    from frontends.desktop.components.system_setup_controls import (
+    from apps.desktop.components.system_setup_controls import (
         update_memory_controls,
     )
 
@@ -247,7 +247,7 @@ def test_steamos_memory_and_ttm_changes_use_the_short_writable_root_window(monke
 
 
 def test_the_desktop_never_asks_the_helper_for_a_limit_of_zero():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
 
     with pytest.raises(ValueError):
         command("ttm-apply", ttm_gib=0)
@@ -268,7 +268,7 @@ def test_deferred_restore_preserves_active_swap_and_finishes_after_boot(tmp_path
     import os
     from pathlib import Path
 
-    from bc250cc.infrastructure.bazzite_memory_tuning import deferred_restore_unit
+    from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import deferred_restore_unit
 
     unit = deferred_restore_unit()
     argument = next(line for line in unit.splitlines() if line.startswith('ExecStart=')).split(' -c ', 1)[1]

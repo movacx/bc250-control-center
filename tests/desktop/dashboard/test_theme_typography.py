@@ -1,4 +1,4 @@
-from frontends.desktop.theme import scale_stylesheet
+from apps.desktop.theme import scale_stylesheet
 
 
 def test_readability_pass_increases_small_fonts_without_changing_spacing():

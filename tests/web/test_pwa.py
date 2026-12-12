@@ -2,7 +2,7 @@
 import json
 import struct
 
-from frontends.web.server import CSP, DIST
+from apps.web.server import CSP, DIST
 
 
 def test_manifest_has_a_standalone_same_origin_entry_and_real_icons():

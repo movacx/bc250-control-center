@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from bc250cc.infrastructure.bazzite_mitigations import (
+from bc250cc.infrastructure.distros.bazzite.bazzite_mitigations import (
     build_bazzite_mitigations_command,
     probe_bazzite_mitigations,
 )

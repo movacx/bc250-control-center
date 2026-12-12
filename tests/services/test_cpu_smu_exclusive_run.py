@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged/helpers"
+HELPERS = ROOT / "platform/provisioners/legacy"
 SAMPLERS = ["bc250-gddr6-temp-reader", "bc250-gddr6-temp-helper"]
 
 HOLDER = (

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from bc250cc.infrastructure import gpu_repository, vaapi_video
-from bc250cc.infrastructure.hardware_identity import (
+from bc250cc.infrastructure.distros.common.hardware_identity import (
     amdgpu_blocked_by_cmdline,
     amdgpu_blocked_message,
 )

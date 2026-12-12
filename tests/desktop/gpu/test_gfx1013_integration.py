@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.gfx1013_compute_policy import (
+from bc250cc.infrastructure.gpu.stack.gfx1013_compute_policy import (
     GFX1013_REVIEWED_COMMIT,
     GFX1013_REVIEWED_VERSION,
     GFX1013_TESTED_KERNEL,
@@ -95,14 +95,14 @@ def test_reviewed_revision_and_version_are_pinned_in_policy():
 
 
 def test_prepare_dependencies_never_invokes_unsafe_legacy_radv_installer():
-    source = Path('src/bc250cc/infrastructure/dependencias_repository.py').read_text(encoding='utf-8')
+    source = Path('sdk/bc250cc/infrastructure/dependencias_repository.py').read_text(encoding='utf-8')
     assert 'bc250-mesh-shader.sh' not in source
     assert './install.sh build' not in source
     assert './install.sh install' not in source
 
 
 def test_third_party_credit_identifies_the_official_gfx1013_workflow():
-    common = Path('packaging/common/os-scripts/common/common.sh').read_text(encoding='utf-8')
+    common = Path('platform/distros/common/common.sh').read_text(encoding='utf-8')
     expected = '- GFX1013 kernel/Mesa stack (official upstream workflow): https://github.com/DryhoppedIPA/bc250-gfx1013-fix'
     assert expected in common
     assert 'GFX1013 kernel/Mesa async-compute research' not in common
@@ -115,7 +115,7 @@ def test_third_party_notices_record_gfx1013_as_official_external_install():
 
 
 def test_gfx1013_visible_copy_is_translated_for_every_supported_language():
-    from frontends.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
+    from apps.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
 
     keys = (
         'GFX1013 async compute',
@@ -140,8 +140,8 @@ def test_gfx1013_visible_copy_is_translated_for_every_supported_language():
         'Could not open upstream project',
         'The upstream project link could not be opened by this desktop session.',
     )
-    from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
-    from frontends.desktop.i18n.locale_catalog import load_locale_catalog
+    from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
+    from apps.desktop.i18n.locale_catalog import load_locale_catalog
     for key in keys:
         assert key in INTERFACE_TRANSLATIONS
         for language in SUPPORTED_LANGUAGES:
@@ -155,14 +155,14 @@ def test_gpu_dependency_card_uses_primary_toolkit_routes_and_reviewed_metadata(q
 
     from PyQt6.QtWidgets import QAbstractButton
 
-    from bc250cc.infrastructure.steamos_real_toolkit import (
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
         REPOSITORY,
         REVISION,
         VERSION,
     )
-    from frontends.desktop.i18n import tr
-    from frontends.desktop.pages import gpu_governor_widgets
-    from frontends.desktop.pages.gpu_governor_widgets import DependencyPreparationDialog
+    from apps.desktop.i18n import tr
+    from apps.desktop.pages import gpu_governor_widgets
+    from apps.desktop.pages.gpu_governor_widgets import DependencyPreparationDialog
 
     calls = []
     dialog = SimpleNamespace(

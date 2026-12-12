@@ -1,4 +1,4 @@
-from frontends.desktop.core.operation_gate import OperationGate
+from apps.desktop.core.operation_gate import OperationGate
 
 
 def test_gate_allows_only_one_generation_at_a_time():

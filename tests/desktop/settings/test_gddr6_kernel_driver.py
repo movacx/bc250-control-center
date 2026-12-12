@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QSettings
 
-from bc250cc.infrastructure.system_setup import KERNEL_OPTIONS, MEMORY_SENSOR_OPTION
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-from frontends.desktop.i18n import tr
-from frontends.desktop.pages.settings import SettingsPage
+from bc250cc.infrastructure.ipc.system_setup import KERNEL_OPTIONS, MEMORY_SENSOR_OPTION
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.i18n import tr
+from apps.desktop.pages.settings import SettingsPage
 
 
 class _Service:

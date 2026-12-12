@@ -12,7 +12,7 @@ import sys
 import pytest
 
 from bc250cc.infrastructure import helixsr
-from bc250cc.infrastructure.helixsr import ActionNeeded
+from bc250cc.infrastructure.gpu.stack.helixsr import ActionNeeded
 
 
 def test_a_reviewed_archive_that_differs_is_checked_against_githubs_digest(monkeypatch):

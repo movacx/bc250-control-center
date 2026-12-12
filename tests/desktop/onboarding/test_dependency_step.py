@@ -12,8 +12,8 @@ killed.
 import pytest
 from PyQt6.QtWidgets import QWidget
 
-from frontends.desktop.onboarding.mini_console import MiniConsole
-from frontends.desktop.onboarding.welcome import WelcomeOverlay
+from apps.desktop.onboarding.mini_console import MiniConsole
+from apps.desktop.onboarding.welcome import WelcomeOverlay
 
 
 @pytest.fixture
@@ -95,13 +95,13 @@ def test_an_install_that_never_started_is_reported_where_output_would_be(overlay
 
 def test_it_answers_the_contract_a_console_host_asks_for(qtbot):
     """Pointing a host at this is what sends a workflow here instead."""
-    from frontends.desktop.console.console_host import ConsoleHost
+    from apps.desktop.console.console_host import ConsoleHost
 
     console = MiniConsole()
     qtbot.addWidget(console)
     host = ConsoleHost(console)
 
-    from bc250cc.infrastructure.terminal_repository import EmbeddedTerminalRequest
+    from bc250cc.infrastructure.terminal.terminal_repository import EmbeddedTerminalRequest
 
     result = host.launch(EmbeddedTerminalRequest(
         argv=("/bin/sleep", "300"), title="Preparar",
@@ -139,7 +139,7 @@ def test_a_second_workflow_is_declined_rather_than_replacing_the_first(qtbot):
 
 def test_a_running_install_is_handed_over_rather_than_killed(qtbot):
     """Finishing the setup must not kill a package manager halfway through."""
-    from frontends.desktop.console.console_panel import ConsolePanel
+    from apps.desktop.console.console_panel import ConsolePanel
 
     console = MiniConsole()
     qtbot.addWidget(console)
@@ -163,7 +163,7 @@ def test_a_running_install_is_handed_over_rather_than_killed(qtbot):
 
 
 def test_the_adopted_workflow_keeps_printing_into_its_new_home(qtbot):
-    from frontends.desktop.console.console_panel import ConsolePanel
+    from apps.desktop.console.console_panel import ConsolePanel
 
     console = MiniConsole()
     qtbot.addWidget(console)
@@ -185,7 +185,7 @@ def test_the_adopted_workflow_keeps_printing_into_its_new_home(qtbot):
 
 
 def test_adopting_nothing_is_not_a_crash(qtbot):
-    from frontends.desktop.console.console_panel import ConsolePanel
+    from apps.desktop.console.console_panel import ConsolePanel
 
     panel = ConsolePanel()
     qtbot.addWidget(panel)
@@ -196,7 +196,7 @@ def test_adopting_nothing_is_not_a_crash(qtbot):
 
 def test_what_was_already_printed_travels_with_the_workflow(qtbot):
     """Half an install the user just watched should not vanish on handover."""
-    from frontends.desktop.console.console_panel import ConsolePanel
+    from apps.desktop.console.console_panel import ConsolePanel
 
     console = MiniConsole()
     qtbot.addWidget(console)
@@ -227,7 +227,7 @@ def test_what_was_already_printed_travels_with_the_workflow(qtbot):
 
 def test_all_seven_components_are_offered(overlay):
     """The whole list, not a safe subset chosen on the user's behalf."""
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
     assert set(overlay.picker.tiles) == {key for key, _l, _d in PreparationSidebar.COMPONENTS}
 

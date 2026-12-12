@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-ROOT = Path("integrations/decky/bc250-quick-access")
+ROOT = Path("apps/decky")
 LOCALE_ROOT = ROOT / "locales"
 QUICK_ACCESS_LOCALES = ("en", "es", "es-419", "pt", "ru", "pl", "de", "uk")
 CORRUPTED_SENTINEL_RE = re.compile(r"QAZ|ZXQ|QXZ|XZZ|</?code\b|spantranslate", re.I)
@@ -92,7 +92,7 @@ def test_quick_access_keeps_memory_tuning_out_of_the_game_mode_panel():
 def test_the_gpu_memory_limit_goes_through_the_desktops_helper():
     """One implementation, one state: the plugin never writes the limit itself."""
     main = (ROOT / "main.py").read_text(encoding="utf-8")
-    helper = (ROOT.parents[2] / "privileged/helpers/bc250-quick-access-helper").read_text(encoding="utf-8")
+    helper = (ROOT.parents[2] / "platform/provisioners/legacy/bc250-quick-access-helper").read_text(encoding="utf-8")
     assert '"ttm-apply", normalized' in main
     assert "/sys/module/ttm" not in main and "kargs" not in main and "grub" not in main
     assert "SYSTEM_SETUP_HELPER" in helper

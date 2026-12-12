@@ -4,8 +4,8 @@ import time
 from PyQt6.QtWidgets import QApplication
 
 from bc250cc.application.gpu.telemetry import format_bytes, present_gpu_telemetry
-from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def test_gpu_telemetry_prefers_repository_busy_and_formats_live_counters():

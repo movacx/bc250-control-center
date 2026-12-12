@@ -1,6 +1,6 @@
 """A finished workflow's output stays on screen unless the user asked otherwise."""
 
-from frontends.desktop.console.console_panel import ConsolePanel
+from apps.desktop.console.console_panel import ConsolePanel
 
 
 def test_a_successful_workflow_does_not_hide_the_terminal_by_default(qtbot):

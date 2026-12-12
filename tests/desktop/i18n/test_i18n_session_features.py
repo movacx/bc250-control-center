@@ -1,5 +1,5 @@
-from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
-from frontends.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
+from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
+from apps.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
 
 GPU_AUDIT_KEYS = (
     "Governor",

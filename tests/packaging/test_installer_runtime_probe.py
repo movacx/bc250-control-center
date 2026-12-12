@@ -3,7 +3,7 @@
 R-1aad1216: on a Fedora with every package installed the installer said only
 "the GUI runtime is still incomplete" and exited 2, which the terminal read as
 a helper version mismatch. The real probe function and the real failure block
-are extracted from scripts/install-local.sh and run here.
+are extracted from tools/install-local.sh and run here.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-INSTALLER = ROOT / "scripts" / "install-local.sh"
+INSTALLER = ROOT / "tools" / "install-local.sh"
 
 
 def _fragments() -> tuple[str, str]:

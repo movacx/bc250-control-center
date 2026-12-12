@@ -12,7 +12,7 @@ import subprocess
 
 import pytest
 
-from bc250cc.infrastructure.terminal_plan import exit_explanation_shell
+from bc250cc.infrastructure.terminal.terminal_plan import exit_explanation_shell
 
 
 def _diagnose(tail: str, status: int = 62) -> str:
@@ -48,7 +48,7 @@ def test_a_compute_units_failure_keeps_its_code():
 def test_the_kernel_usage_method_on_a_stock_kernel_is_named_before_start():
     """A stock kernel answers gpu_busy_percent with EOPNOTSUPP; Cyan then died
     with a bare "Io(Os { code: 95 })". The startup guard says it first."""
-    from bc250cc.infrastructure.gpu_repository import GPURepository
+    from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
     guard = GPURepository._cyan_metrics_overlay_preflight_command(object.__new__(GPURepository))
     assert 'method[[:space:]]*=[[:space:]]*\\"kernel\\"' in guard

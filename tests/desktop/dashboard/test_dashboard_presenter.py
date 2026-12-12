@@ -1,6 +1,6 @@
 import math
 
-from frontends.desktop.core.dashboard_presenter import (
+from apps.desktop.core.dashboard_presenter import (
     present_activities,
     present_cu_labels,
     present_dashboard_fan,

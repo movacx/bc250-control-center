@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.pages import cpu_smu
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
+from apps.desktop.pages import cpu_smu
+from apps.desktop.pages.cpu_smu import CpuSmuPage
 
 
 def _page(monkeypatch, *, present: bool, answer=QDialog.DialogCode.Accepted):

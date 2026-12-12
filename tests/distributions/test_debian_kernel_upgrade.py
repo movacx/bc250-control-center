@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.debian_kernel_upgrade import (
+from bc250cc.infrastructure.distros.debian.debian_kernel_upgrade import (
     MESA_PACKAGES,
     build_debian_kernel_command,
     debian_kernel_upgrade_state,

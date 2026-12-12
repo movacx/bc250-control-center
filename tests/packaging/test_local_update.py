@@ -1,37 +1,35 @@
 from pathlib import Path
 
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_update_script_reuses_checkout_and_preserves_external_state():
-    script = (ROOT / "scripts" / "maintenance" / "update-local.sh").read_text(encoding="utf-8")
+    script = (ROOT / "tools" / "maintenance" / "update-local.sh").read_text(encoding="utf-8")
 
     assert "git -C \"$UPDATE_SOURCE\" pull --ff-only" in script
     assert "status --porcelain" in script
     assert "unexpected origin" in script
     assert "ResourceTools are preserved" in script
-    assert 'source/frontends/desktop' in script
-    assert 'source/packaging/common' in script
+    assert 'source/apps/desktop' in script
+    assert 'source/platform' in script
     assert "uninstall-local.sh" not in script
     assert "rm -rf \"$UPDATE_SOURCE\"" not in script
 
 
 def test_local_installer_stages_and_rolls_back_application_code():
-    installer = (ROOT / "scripts" / "install-local.sh").read_text(encoding="utf-8")
+    installer = (ROOT / "tools" / "install-local.sh").read_text(encoding="utf-8")
 
     assert "python3 -m compileall" in installer
     assert "APP_BACKUP" in installer
     assert "rolling back the application code" in installer
-    assert 'APP_COMPONENTS=(src frontends privileged packaging assets scripts integrations requirements-web.txt BUILD_REVISION BUILD_TYPE)' in installer
+    assert 'APP_COMPONENTS=(sdk apps platform packaging assets tools daemon requirements-web.txt BUILD_REVISION BUILD_TYPE)' in installer
     assert 'LEGACY_COMPONENTS=(mvc)' in installer
     assert 'cp -a -- "$APP_DIR/$component" "$APP_BACKUP/$component"' in installer
-    assert 'install -Dm755 "$ROOT_DIR/scripts/maintenance/update-local.sh"' in installer
-    assert 'privileged/policies' in installer
-    assert 'packaging/common' in installer
-    assert 'packaging/common' in installer
-    assert 'packaging/common' in installer
+    assert 'install -Dm755 "$ROOT_DIR/tools/maintenance/update-local.sh"' in installer
+    assert 'platform/polkit' in installer
+    assert 'platform/' in installer
     assert "bc250-privileged-backup" in installer
     assert '"${elevate[@]}" mktemp -d /var/tmp/bc250-privileged-backup.XXXXXX' in installer
     assert "restoring the previous privileged state" in installer
@@ -40,7 +38,7 @@ def test_local_installer_stages_and_rolls_back_application_code():
 
 
 def test_local_installer_matches_modern_debian_ubuntu_runtime_dependencies():
-    installer = (ROOT / "scripts" / "install-local.sh").read_text(encoding="utf-8")
+    installer = (ROOT / "tools" / "install-local.sh").read_text(encoding="utf-8")
 
     # The terminal profile installs the first list; the desktop adds polkit and the Qt packages.
     assert 'apt-get install -y python3 python3-psutil git jq)' in installer
@@ -51,7 +49,7 @@ def test_local_installer_matches_modern_debian_ubuntu_runtime_dependencies():
 
 
 def test_local_installer_normalizes_privileged_directory_trust_boundary():
-    installer = (ROOT / "scripts" / "install-local.sh").read_text(encoding="utf-8")
+    installer = (ROOT / "tools" / "install-local.sh").read_text(encoding="utf-8")
 
     assert "install -d -m0755 /usr/libexec/bc250-control-center /usr/libexec/bc250-control-center/lib" in installer
     assert "privileged directory must be root-owned mode 0755" in installer
@@ -101,7 +99,7 @@ def test_updater_refuses_to_overwrite_rpm_ostree_owned_install(tmp_path):
     result = subprocess.run(
         [
             "/usr/bin/bash",
-            str(ROOT / "scripts" / "maintenance" / "update-local.sh"),
+            str(ROOT / "tools" / "maintenance" / "update-local.sh"),
             "--prefix",
             str(prefix),
             "--source",
@@ -124,7 +122,7 @@ def test_updater_refuses_when_payload_is_package_owned_even_if_launcher_is_missi
     import subprocess
 
     prefix = tmp_path / "usr"
-    payload = prefix / "share" / "bc250-control-center" / "frontends" / "desktop" / "main.py"
+    payload = prefix / "share" / "bc250-control-center" / "apps" / "desktop" / "main.py"
     payload.parent.mkdir(parents=True)
     payload.write_text("# packaged payload\n", encoding="utf-8")
 
@@ -146,7 +144,7 @@ def test_updater_refuses_when_payload_is_package_owned_even_if_launcher_is_missi
     result = subprocess.run(
         [
             "/usr/bin/bash",
-            str(ROOT / "scripts" / "maintenance" / "update-local.sh"),
+            str(ROOT / "tools" / "maintenance" / "update-local.sh"),
             "--prefix",
             str(prefix),
             "--source",
@@ -168,7 +166,7 @@ def test_updater_refuses_when_package_owned_sentinel_was_manually_deleted(tmp_pa
     import subprocess
 
     prefix = tmp_path / "usr"
-    missing_payload = prefix / "share" / "bc250-control-center" / "frontends" / "desktop" / "main.py"
+    missing_payload = prefix / "share" / "bc250-control-center" / "apps" / "desktop" / "main.py"
 
     fakebin = tmp_path / "fakebin-deleted"
     fakebin.mkdir()
@@ -188,7 +186,7 @@ def test_updater_refuses_when_package_owned_sentinel_was_manually_deleted(tmp_pa
     result = subprocess.run(
         [
             "/usr/bin/bash",
-            str(ROOT / "scripts" / "maintenance" / "update-local.sh"),
+            str(ROOT / "tools" / "maintenance" / "update-local.sh"),
             "--prefix",
             str(prefix),
             "--source",
@@ -204,7 +202,7 @@ def test_updater_refuses_when_package_owned_sentinel_was_manually_deleted(tmp_pa
     assert "owned by the system package manager" in result.stderr
 
 def test_updater_documents_package_manager_guard():
-    script = (ROOT / "scripts" / "maintenance" / "update-local.sh").read_text(encoding="utf-8")
+    script = (ROOT / "tools" / "maintenance" / "update-local.sh").read_text(encoding="utf-8")
 
     assert "detect_package_owner" in script
     assert "rpm -qf" in script
@@ -223,7 +221,7 @@ def test_updater_detects_a_pacman_install_whatever_the_language(tmp_path):
     import subprocess
 
     prefix = tmp_path / "usr"
-    payload = prefix / "share" / "bc250-control-center" / "frontends" / "desktop" / "main.py"
+    payload = prefix / "share" / "bc250-control-center" / "apps" / "desktop" / "main.py"
     payload.parent.mkdir(parents=True)
     payload.write_text("# packaged payload\n", encoding="utf-8")
 
@@ -249,7 +247,7 @@ def test_updater_detects_a_pacman_install_whatever_the_language(tmp_path):
 
     env = dict(os.environ, PAYLOAD=str(payload), PATH=f"{fakebin}:{os.environ.get('PATH', '')}", LANG="es_MX.UTF-8")
     result = subprocess.run(
-        ["/usr/bin/bash", str(ROOT / "scripts" / "maintenance" / "update-local.sh"),
+        ["/usr/bin/bash", str(ROOT / "tools" / "maintenance" / "update-local.sh"),
          "--prefix", str(prefix), "--source", str(ROOT)],
         text=True, capture_output=True, env=env, check=False,
     )
@@ -265,7 +263,7 @@ def test_local_installer_warns_before_overlaying_a_system_package(tmp_path):
     import re
     import subprocess
 
-    installer = (ROOT / "scripts" / "install-local.sh").read_text(encoding="utf-8")
+    installer = (ROOT / "tools" / "install-local.sh").read_text(encoding="utf-8")
     function = re.search(r"^system_package_owner\(\) \{\n.*?^\}\n", installer, re.M | re.S).group()
     # Inside the helper installer, before the SteamOS unlock and the first helper is replaced.
     helpers = installer[installer.index("install_privileged_pwm_components() {"):]

@@ -1,12 +1,12 @@
 from PyQt6.QtWidgets import QDialog
 
-import frontends.desktop.pages.dashboard as dashboard_module
-from frontends.desktop.app import ControlCenterWindow
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.i18n import set_language, tr
-from frontends.desktop.pages.dashboard import SUPPORT_URL, DashboardPage
-from frontends.desktop.pages.fans import FansPage
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+import apps.desktop.pages.dashboard as dashboard_module
+from apps.desktop.app import ControlCenterWindow
+from apps.desktop.core.state import DashboardState
+from apps.desktop.i18n import set_language, tr
+from apps.desktop.pages.dashboard import SUPPORT_URL, DashboardPage
+from apps.desktop.pages.fans import FansPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 class _ActionTarget:
@@ -723,7 +723,7 @@ class _AcceptedDialog:
 
 
 def test_pwm_page_workflow_calls_the_controller_terminal_launcher(monkeypatch):
-    monkeypatch.setattr("frontends.desktop.pages.fans.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.fans.ConfirmDialog", _AcceptedDialog)
     calls = []
     parent = object()
     controller = type(
@@ -755,7 +755,7 @@ def test_pwm_page_workflow_calls_the_controller_terminal_launcher(monkeypatch):
 
 def test_dependency_page_workflow_calls_the_controller_terminal_launcher(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _AutomaticPreparationDialog,
     )
     calls = []
@@ -814,10 +814,10 @@ def test_dependency_page_workflow_calls_the_controller_terminal_launcher(monkeyp
 
 def test_dependency_workflow_with_a_conflict_uses_the_selected_backend_without_crashing(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _OberonPreparationDialog,
     )
-    monkeypatch.setattr("frontends.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
     calls = []
     controller = type(
         "ControllerStub",
@@ -905,7 +905,7 @@ def _dependency_route_page(calls, **controller_actions):
 
 def test_dependency_diagnostics_route_dispatches_only_the_read_only_workflow(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _DiagnosticsPreparationDialog,
     )
     calls = []
@@ -924,7 +924,7 @@ def test_dependency_diagnostics_route_dispatches_only_the_read_only_workflow(mon
 
 def test_dependency_compatibility_route_skips_extra_confirmation_when_kernel_is_ready(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _CompatibilityPreparationDialog,
     )
     calls = []
@@ -945,10 +945,10 @@ def test_dependency_compatibility_route_skips_extra_confirmation_when_kernel_is_
 
 def test_dependency_quick_access_route_never_uses_generic_preparation(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _QuickAccessPreparationDialog,
     )
-    monkeypatch.setattr("frontends.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
     calls = []
     page = _dependency_route_page(
         calls,
@@ -970,11 +970,11 @@ def test_dependency_quick_access_route_never_uses_generic_preparation(monkeypatc
 
 def test_dependency_mitigations_route_uses_the_explicit_bazzite_transaction(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _MitigationsPreparationDialog,
     )
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog
+        "apps.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog
     )
     calls = []
     page = _dependency_route_page(
@@ -1000,10 +1000,10 @@ def test_dependency_mitigations_route_uses_the_explicit_bazzite_transaction(monk
 
 def test_dependency_removal_persists_auto_only_after_confirmation(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _RemovalPreparationDialog,
     )
-    monkeypatch.setattr("frontends.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
     calls = []
     page = _dependency_route_page(
         calls,

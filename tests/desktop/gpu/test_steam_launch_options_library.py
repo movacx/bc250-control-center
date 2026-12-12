@@ -15,7 +15,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 from test_steam_launch_options import LOCALCONFIG, _proc  # noqa: E402
 
-from bc250cc.infrastructure.steam_launch_options import (  # noqa: E402
+from bc250cc.infrastructure.steam.steam_launch_options import (  # noqa: E402
     SteamConfigError,
     add_dll_override_to_library,
     installed_steam_games,
@@ -99,8 +99,8 @@ def test_the_button_confirms_once_and_reports_the_count(monkeypatch):
     from PyQt6.QtWidgets import QDialog
 
     from bc250cc.infrastructure import steam_launch_options
-    from frontends.desktop.pages import gpu_governor
-    from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+    from apps.desktop.pages import gpu_governor
+    from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
     shown, recorded = [], []
 

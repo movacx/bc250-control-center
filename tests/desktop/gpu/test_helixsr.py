@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import pytest
 
 from bc250cc.infrastructure import helixsr
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 needs_cmp = pytest.mark.skipif(shutil.which("cmp") is None, reason="the fake DLL check uses cmp (diffutils)")
 
@@ -1465,7 +1465,7 @@ def _cyberpunk(home: Path) -> Path:
 
 
 def test_a_non_steam_game_added_to_steam_is_found_and_handled_like_a_steam_game(home):
-    from bc250cc.infrastructure.steam_launch_options import steam_shortcut_game_folders
+    from bc250cc.infrastructure.steam.steam_launch_options import steam_shortcut_game_folders
 
     _ready(home)
     game = _cyberpunk(home)
@@ -1510,7 +1510,7 @@ def test_a_shortcut_to_a_folder_added_by_hand_is_not_listed_twice(home):
 
 
 def test_a_broken_shortcuts_file_is_ignored(home):
-    from bc250cc.infrastructure.steam_launch_options import steam_shortcut_game_folders
+    from bc250cc.infrastructure.steam.steam_launch_options import steam_shortcut_game_folders
 
     path = home / ".local/share/Steam/userdata/1/config/shortcuts.vdf"
     path.parent.mkdir(parents=True)

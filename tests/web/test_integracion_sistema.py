@@ -9,11 +9,11 @@ from unittest.mock import Mock
 import pytest
 
 from bc250cc.application.fan.calibration import CalibrationResult
-from frontends.tui.content import Panel
-from frontends.tui.i18n import current_language, set_language, tr, tr_format
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid
-from frontends.web.modulos import (
+from apps.tui.content import Panel
+from apps.tui.i18n import current_language, set_language, tr, tr_format
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid
+from apps.web.modulos import (
     acceso_remoto,
     ajustes_adicionales,
     caja_negra,
@@ -23,7 +23,7 @@ from frontends.web.modulos import (
     soporte,
     ventiladores,
 )
-from frontends.web.modulos.ajustes_adicionales_compat import Action, Fila
+from apps.web.modulos.ajustes_adicionales_compat import Action, Fila
 from scripts.qa.web.servicio_ejemplo import (
     PROCESOS,
     ConfiguracionEjemplo,

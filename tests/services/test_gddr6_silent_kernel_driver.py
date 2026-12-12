@@ -14,7 +14,7 @@ import importlib.util
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged/helpers"
+HELPERS = ROOT / "platform/provisioners/legacy"
 
 
 def _load(name: str, tmp_path: Path, *, hwmon: bool):
@@ -74,7 +74,7 @@ def test_a_driver_that_already_reads_is_left_alone(tmp_path, monkeypatch):
 
 
 def test_the_desktop_asks_for_the_sensor_not_just_the_module(tmp_path):
-    from bc250cc.infrastructure.gddr6_memory_temp_repository import (
+    from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
         kernel_driver_publishing,
     )
 

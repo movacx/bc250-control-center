@@ -2,7 +2,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNNER = ROOT / "scripts/qa/qa-clean-install-containers.sh"
+RUNNER = ROOT / "tools/qa/qa-clean-install-containers.sh"
 
 
 def test_clean_install_runner_is_valid_and_lists_declared_base_families():
@@ -41,7 +41,7 @@ def test_clean_install_runner_never_implicitly_pulls_or_mounts_host_writable():
     assert "--pull=never" in source
     assert '$ROOT_DIR:/src:ro' in source
     assert "BC250_SKIP_PRIVILEGED_HELPER=1" not in source
-    assert "BC250_QA_CONTAINER=1 bash /src/scripts/qa/check-installed-helpers.sh /src" in source
+    assert "BC250_QA_CONTAINER=1 bash /src/tools/qa/check-installed-helpers.sh /src" in source
     assert "bc250-control-center-cli --version" in source
     assert "qualification template --section compute_units" in source
     assert 'data[\"qualification_evidence_can_self_certify\"] is False' in source

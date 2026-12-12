@@ -72,7 +72,7 @@ def test_existing_runtime_is_upgraded_without_clearing_user_files(tmp_path, monk
 
 
 def test_cli_help_does_not_prepare_or_import_a_web_server(monkeypatch, capsys):
-    from frontends.web import __main__ as entry
+    from apps.web import __main__ as entry
 
     monkeypatch.setattr(entry.sys, 'argv', ['bc250-control-center', '--help'])
     monkeypatch.setattr(entry, 'launch_command', lambda: pytest.fail('Help must not install packages'))
@@ -83,18 +83,18 @@ def test_cli_help_does_not_prepare_or_import_a_web_server(monkeypatch, capsys):
 
 
 def test_cli_bootstrap_preserves_explicit_flags_when_switching_interpreters(monkeypatch):
-    from frontends.web import __main__ as entry
+    from apps.web import __main__ as entry
 
     def unsupported():
         raise ActionNeeded('old system Cheroot')
 
     def replace(path, argv):
         assert path == '/isolated/bin/python'
-        assert argv == ['/isolated/bin/python', '-m', 'frontends.web', '--port', '8300']
+        assert argv == ['/isolated/bin/python', '-m', 'apps.web', '--port', '8300']
         raise SystemExit(0)
 
     monkeypatch.setattr(entry, 'require_supported_version', unsupported)
-    monkeypatch.setattr(entry, 'launch_command', lambda: ['/isolated/bin/python', '-m', 'frontends.web'])
+    monkeypatch.setattr(entry, 'launch_command', lambda: ['/isolated/bin/python', '-m', 'apps.web'])
     monkeypatch.setattr(entry.os, 'execv', replace)
     with pytest.raises(SystemExit) as result:
         entry.main(['--port', '8300'])

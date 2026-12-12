@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.console.console_panel import ConsolePanel
+from apps.desktop.console.console_panel import ConsolePanel
 
 
 @pytest.fixture
@@ -95,7 +95,7 @@ def test_the_real_window_uses_this_rule(qtbot):
     """Pins that the behaviour above lives in the window, not only in a stub."""
     from pathlib import Path
 
-    source = Path("frontends/desktop/app.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/app.py").read_text(encoding="utf-8")
     body = source[source.index("def gamepad_back"):]
     body = body[: body.index("def gamepad_cycle_section")]
     assert "console.is_open" in body
@@ -107,5 +107,5 @@ def test_game_mode_asks_for_a_shorter_panel():
     """280 px is a third of a handheld screen."""
     from pathlib import Path
 
-    source = Path("frontends/desktop/app.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/app.py").read_text(encoding="utf-8")
     assert "200 if self._gamemode_session else 280" in source

@@ -7,7 +7,7 @@ from bc250cc.application.system.process_termination_policy import (
     authorize_process_termination,
 )
 from bc250cc.domain.common.proceso import Proceso
-from bc250cc.infrastructure.system_service import SistemaService
+from bc250cc.infrastructure.ipc.system_service import SistemaService
 
 
 def _identity(**changes):
@@ -92,8 +92,8 @@ def test_process_service_rechecks_identity_before_force_kill(monkeypatch):
             self.killed = True
 
     fake = FakeProcess()
-    monkeypatch.setattr("bc250cc.infrastructure.system_service.psutil.Process", lambda _pid: fake)
-    monkeypatch.setattr("bc250cc.infrastructure.system_service.psutil.wait_procs", lambda _items, timeout: ([], [fake]))
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.system_service.psutil.Process", lambda _pid: fake)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.system_service.psutil.wait_procs", lambda _items, timeout: ([], [fake]))
     service = SistemaService(object())
     service.uid = 1000
     service.pid_actual = 99

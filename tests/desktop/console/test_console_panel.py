@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.console.console_panel import (
+from apps.desktop.console.console_panel import (
     AUTO_HIDE_DELAY_MS,
     MINIMUM_HEIGHT,
     ConsolePanel,
@@ -281,7 +281,7 @@ def test_closing_the_only_tab_empties_it_rather_than_leaving_no_grid(qtbot, pane
 
 
 def test_the_panel_declines_once_every_tab_is_taken(qtbot, panel):
-    from frontends.desktop.console.console_panel import MAXIMUM_TABS
+    from apps.desktop.console.console_panel import MAXIMUM_TABS
 
     panel.set_auto_hide(False)
     for index in range(MAXIMUM_TABS):
@@ -414,7 +414,7 @@ def test_shutdown_is_safe_twice(panel):
 
 def test_a_finished_session_is_released_before_the_next_one(qtbot, panel):
     """One object per workflow would otherwise pile up for the whole session."""
-    from frontends.desktop.console.pty_session import PtySession
+    from apps.desktop.console.pty_session import PtySession
 
     panel.set_auto_hide(False)
     for _ in range(4):
@@ -473,7 +473,7 @@ def test_a_failed_run_offers_the_report_and_a_new_run_takes_it_back(qtbot, panel
 def test_the_report_button_sends_the_output_and_the_code(qtbot, panel, monkeypatch):
     sent = {}
     monkeypatch.setattr(
-        "frontends.desktop.components.feedback_dialog.open_feedback",
+        "apps.desktop.components.feedback_dialog.open_feedback",
         lambda parent=None, **kwargs: sent.update(kwargs) or 0,
     )
     run_and_wait(qtbot, panel, "echo 'Código de diagnóstico: BC250-TEST-001'; exit 3", title="Prueba")

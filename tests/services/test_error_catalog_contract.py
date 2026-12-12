@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
 
-HELPERS = Path("privileged/helpers")
+HELPERS = Path("platform/provisioners/legacy")
 QUICK_ACCESS_HELPER = HELPERS / "bc250-quick-access-helper"
 
 # Every fail(..., <status>) call, whatever shape its message takes. Matching
@@ -145,7 +145,7 @@ def test_every_entry_offers_a_next_step() -> None:
         assert entry.action.strip(), f"{entry.code} has no action"
 
 
-DECKY_PLUGIN = Path("integrations/decky/bc250-quick-access/src/index.tsx")
+DECKY_PLUGIN = Path("apps/decky/src/index.tsx")
 
 
 def test_quick_access_panel_uses_the_same_identifiers() -> None:
@@ -274,7 +274,7 @@ _AUDITED = {
 @pytest.mark.parametrize(("message", "code"), _AUDITED.items())
 def test_audited_messages_get_the_same_right_code_everywhere(message, code):
     from bc250cc.shared import error_catalog
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     assert (error_catalog.for_marker(message) or error_catalog.GENERAL_FAILURE).code == code
     assert diagnose_error(message, context="GPU governor").code == code
@@ -282,7 +282,7 @@ def test_audited_messages_get_the_same_right_code_everywhere(message, code):
 
 @pytest.mark.parametrize("outer", ["QUICK_ACCESS_CPU", "QUICK_ACCESS_FAN", "HELPER_RANGE"])
 def test_a_wrapped_helper_error_is_explained_by_its_inner_cause(outer):
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     message = f"{outer}: SMU_IN_USE: another tool holds the SMU"
     assert error_catalog.for_marker(message).code == "BC250-BUSY-001"
@@ -325,7 +325,7 @@ def test_a_failure_with_only_the_generic_line_keeps_the_neutral_code(tmp_path: P
 
 
 def test_the_var_space_report_is_one_error_block(tmp_path: Path) -> None:
-    script = Path(__file__).resolve().parents[2] / "packaging/common/os-scripts/common/steamos-root.sh"
+    script = Path(__file__).resolve().parents[2] / "platform/distros/common/steamos-root.sh"
     result = subprocess.run(
         ["bash", "-c", f'source "{script}"; BC250_STEAMOS_MIN_VAR_MB=999999999 bc250_steamos_require_var_space'],
         capture_output=True, text=True, check=False,

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from frontends.desktop.console.pty_session import PtySession
+from apps.desktop.console.pty_session import PtySession
 
 pytestmark = pytest.mark.skipif(
     not hasattr(os, "fork"), reason="a pseudo-terminal needs fork()"

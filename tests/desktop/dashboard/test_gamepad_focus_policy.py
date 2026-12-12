@@ -1,6 +1,6 @@
 import pytest
 
-from frontends.desktop.core.gamepad_focus_policy import (
+from apps.desktop.core.gamepad_focus_policy import (
     FocusRect,
     select_directional_target,
 )

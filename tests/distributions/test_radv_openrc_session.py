@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / 'scripts/system/bc250-async-compute-radv.sh'
+SCRIPT = Path(__file__).resolve().parents[2] / 'tools/system/bc250-async-compute-radv.sh'
 
 
 class RadvOpenrcSessionTests(unittest.TestCase):

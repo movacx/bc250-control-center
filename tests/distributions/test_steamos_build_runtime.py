@@ -15,20 +15,20 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.dependencias_constants import (
+from bc250cc.infrastructure.distros.common.dependencies_constants import (
     STEAMOS_FIX_DIRECTORY,
     STEAMOS_FIX_SUBDIRECTORY,
 )
-from bc250cc.infrastructure.dependencias_steamos import SteamosDependenciesMixin
-from bc250cc.infrastructure.steamos_amdgpu import (
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
     LEGACY_BUILD_ADAPTER_FILES,
     SUPPORTED_KERNEL_BASES,
     UPSTREAM_DEPENDENCY_RUNTIME_FAILURE,
     build_dependencies_command,
     retire_build_adapter_command,
 )
-from bc250cc.infrastructure.steamos_amdgpu_backend import STEAMOS_AMDGPU_AUDIO_FIX_ROOT
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu_backend import STEAMOS_AMDGPU_AUDIO_FIX_ROOT
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared.error_catalog import for_marker
 
 #: /etc/os-release and ``uname -r`` of the BC-250 this update was checked on.
@@ -82,7 +82,7 @@ def test_upstream_build_scripts_run_unchanged_and_in_order(tmp_path):
     assert "prepare-steamos-build-runtime" not in command
     for name in LEGACY_BUILD_ADAPTER_FILES:
         assert f"/usr/bin/bash {audio}/{name}" not in command
-    assert not Path("scripts/system/prepare-steamos-build-runtime.py").exists()
+    assert not Path("tools/system/prepare-steamos-build-runtime.py").exists()
     subprocess.run(["bash", "-n"], input=command, text=True, check=True)
 
 
@@ -184,7 +184,7 @@ def _real_os_release():
 
 
 def test_this_steamos_3_9_5_host_is_steamos_for_every_alternative_check(tmp_path):
-    from bc250cc.infrastructure.steamos_graphics_runtime import (
+    from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
         build_steamos_graphics_command,
     )
 

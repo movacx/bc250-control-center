@@ -2,13 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.gpu_repository import GPURepository
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
 
 def test_gpu_repository_has_no_generic_root_shell_adapter():
     source = Path(GPURepository.__module__.replace(".", "/") + ".py")
     if not source.is_file():
-        source = Path(__file__).resolve().parents[3] / "src/bc250cc/infrastructure/gpu_repository.py"
+        source = Path(__file__).resolve().parents[3] / "sdk/bc250cc/infrastructure/gpu/gpu_repository.py"
     text = source.read_text(encoding="utf-8")
 
     assert "_ejecutar_voltage_lab_pkexec" not in text
@@ -168,7 +168,7 @@ def test_oberon_voltage_lab_is_blocked_before_any_yaml_write():
 
 
 def test_cyan_runtime_recovery_message_is_localized_for_every_supported_language():
-    from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
+    from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
 
     message = (
         'Cyan D-Bus runtime range is not ready after a governor restart. '

@@ -2,11 +2,11 @@
 
 import unittest
 
-from frontends.tui.content import Buttons, Choice, cell_width
-from frontends.tui.i18n import set_language
-from frontends.tui.layout import Glyphs, build_layout
-from frontends.tui.pages import build_pages
-from frontends.tui.screen import Screen
+from apps.tui.content import Buttons, Choice, cell_width
+from apps.tui.i18n import set_language
+from apps.tui.layout import Glyphs, build_layout
+from apps.tui.pages import build_pages
+from apps.tui.screen import Screen
 from tests.tui.fakes import CU_STATE, FakeUI, make_context
 
 

@@ -13,7 +13,7 @@ import pytest
 from bc250cc.infrastructure.gpu import governor_toml as desktop
 
 ROOT = Path(__file__).resolve().parents[2]
-_spec = importlib.util.spec_from_file_location("privileged_governor_toml", ROOT / "privileged/lib/governor_toml.py")
+_spec = importlib.util.spec_from_file_location("privileged_governor_toml", ROOT / "platform/provisioners/governor-config/governor_toml.py")
 privileged = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = privileged
 _spec.loader.exec_module(privileged)

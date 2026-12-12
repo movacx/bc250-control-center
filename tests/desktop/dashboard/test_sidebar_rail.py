@@ -10,14 +10,14 @@ import pytest
 from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtWidgets import QHBoxLayout, QWidget
 
-from frontends.desktop.components.sidebar import Sidebar
-from frontends.desktop.i18n import (
+from apps.desktop.components.sidebar import Sidebar
+from apps.desktop.i18n import (
     SUPPORTED_LANGUAGES,
     localize_widget_tree,
     set_language,
     tr,
 )
-from frontends.desktop.theme import COLORS, application_stylesheet
+from apps.desktop.theme import COLORS, application_stylesheet
 
 
 def _shell(qtbot, sidebar: Sidebar) -> QWidget:

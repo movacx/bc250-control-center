@@ -11,7 +11,7 @@ from bc250cc.application.headless_dispatch import (
     log_result,
 )
 from bc250cc.platform.packages.strategies.detector import detect_os_info
-from frontends.cli import main
+from apps.cli.cli import main
 
 
 class Host:

@@ -12,8 +12,8 @@ from bc250cc.domain.fan.profile_exchange import (
     imported_profile_updates,
     parse_channel_profiles_document,
 )
-from frontends.desktop.pages import fans as module
-from frontends.desktop.pages import fans_widgets
+from apps.desktop.pages import fans as module
+from apps.desktop.pages import fans_widgets
 from tests.desktop.fans.test_fan_page import make_page, select
 
 PROFILES = [
@@ -259,7 +259,7 @@ def test_calibration_temperature_includes_hot_board_but_not_storage(tmp_path):
 
 
 def test_helper_capabilities_are_read_without_authentication(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.fan_repository import FanRepository
+    from bc250cc.infrastructure.fan.fan_repository import FanRepository
     helper = tmp_path / "fan-helper"
     helper.write_text("POLICY_SCHEMA = 1\n")
     repo = FanRepository()

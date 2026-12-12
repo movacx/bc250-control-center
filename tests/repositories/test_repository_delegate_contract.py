@@ -1,9 +1,9 @@
 import ast
 from pathlib import Path
 
-from bc250cc.infrastructure.cpu_repository import CPURepository
-from bc250cc.infrastructure.sistema_repository import SistemaRepository
-from bc250cc.infrastructure.system_service import SistemaService
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
+from bc250cc.infrastructure.ipc.system_service import SistemaService
 
 
 def _delegated_method_names(path: Path, attribute: str) -> set[str]:
@@ -29,7 +29,7 @@ def test_service_repository_delegate_contract_is_complete():
     service still delegated ``estado_cpu_oc_persistente`` after that repository
     method was accidentally removed during the Scale workflow refactor.
     """
-    methods = _delegated_method_names(Path('src/bc250cc/infrastructure/system_service.py'), 'repo')
+    methods = _delegated_method_names(Path('sdk/bc250cc/infrastructure/ipc/system_service.py'), 'repo')
     missing = sorted(name for name in methods if not hasattr(SistemaRepository, name))
     assert missing == []
 
@@ -82,7 +82,7 @@ def test_service_exposes_restored_cpu_persistence_status():
 
 def test_view_application_api_contract_is_complete():
     missing: dict[str, list[str]] = {}
-    for path in Path('frontends/desktop').rglob('*.py'):
+    for path in Path('apps/desktop').rglob('*.py'):
         methods = _delegated_method_names(path, 'controller')
         absent = sorted(name for name in methods if not hasattr(SistemaService, name))
         if absent:

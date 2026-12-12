@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "privileged/lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "platform/provisioners/legacy"))
 import system_setup_web_firewall as fw
 from system_setup_common import Host, SetupError
 

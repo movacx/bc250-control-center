@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 
 class RuntimeProbeRepository(DependenciasRepository):

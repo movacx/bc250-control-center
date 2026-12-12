@@ -10,7 +10,7 @@ from __future__ import annotations
 import subprocess
 
 from bc250cc.infrastructure import cpu_repository
-from bc250cc.infrastructure.cpu_repository import CPURepository
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
 HELPER = "/usr/libexec/bc250-control-center/bc250-cpu-smu-helper"
 

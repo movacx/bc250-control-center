@@ -2,16 +2,16 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.cpu_repository import CPURepository
-from bc250cc.infrastructure.cu_repository import CURepository
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from bc250cc.infrastructure.governor_conflicts import GovernorConflictError
-from bc250cc.infrastructure.gpu.governor_toml import (
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
+from bc250cc.infrastructure.compute_units.cu_repository import CURepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import GovernorConflictError
+from bc250cc.infrastructure.gpu.governors.governor_toml import (
     GOVERNOR_DEFAULT_SAFE_POINTS,
     voltage_profile,
 )
-from bc250cc.infrastructure.gpu_repository import GPURepository
-from bc250cc.infrastructure.sistema_repository import SistemaRepository
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 from bc250cc.platform.init.services import InitManagerState
 
 
@@ -33,10 +33,10 @@ def test_installer_blocks_before_opening_terminal_when_oberon_is_active(monkeypa
         def _abrir_terminal(self, *_args):
             raise AssertionError("installation must not start without confirmation")
 
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts.shutil.which", lambda _name: None)
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._find_unit", lambda _service: "")
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts.shutil.which", lambda _name: None)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._find_unit", lambda _service: "")
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts.detect_init_manager",
         lambda: InitManagerState("systemd", True, "test"),
     )
     with pytest.raises(GovernorConflictError, match="green screen"):
@@ -110,7 +110,7 @@ def test_governor_switch_disables_the_other_service_before_activation(monkeypatc
             return command
 
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.ensure_no_incompatible_governors",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.ensure_no_incompatible_governors",
         lambda *_args, **_kwargs: [{"service": "oberon-governor.service"}],
     )
 
@@ -186,7 +186,7 @@ def test_optional_recommends_report_unavailable_features(monkeypatch):
         lambda name: "/usr/bin/sensors" if name == "sensors" else "",
         raising=False,
     )
-    monkeypatch.setattr("bc250cc.infrastructure.dependencias_repository.importlib.util.find_spec", lambda _name: None)
+    monkeypatch.setattr("bc250cc.infrastructure.distros.common.dependencies_repository.importlib.util.find_spec", lambda _name: None)
     status = repository._optional_dependency_status()
     assert status["sensors"]["available"] is True
     assert status["stress"]["available"] is False
@@ -425,7 +425,7 @@ def test_repository_no_longer_imposes_control_center_level_three_curve(tmp_path,
         def estado_bc250(self, forzar=False):
             return {}
 
-    monkeypatch.setattr("bc250cc.infrastructure.gpu_repository.CyanGpuEngine", FakeEngine)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.gpu_repository.CyanGpuEngine", FakeEngine)
     result = Repository().aplicar_rango_bc250(1000, 2200)
 
     assert calls == [(1000, 2200)]
@@ -461,7 +461,7 @@ def test_repository_accepts_valid_interpolated_high_range_without_exact_safe_poi
         def estado_bc250(self, forzar=False):
             return {"current_min": 1000, "current_max": 2175}
 
-    monkeypatch.setattr("bc250cc.infrastructure.gpu_repository.CyanGpuEngine", FakeEngine)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.gpu_repository.CyanGpuEngine", FakeEngine)
     result = Repository().aplicar_rango_bc250(1000, 2175)
 
     assert calls == [(1000, 2175)]
@@ -517,14 +517,14 @@ def test_governor_restart_is_blocked_while_oberon_is_active(monkeypatch):
         def _abrir_terminal(self, *_args):
             raise AssertionError("restart must not start")
 
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts.shutil.which", lambda _name: None)
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._find_unit", lambda _service: "")
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts.shutil.which", lambda _name: None)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._find_unit", lambda _service: "")
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts.detect_init_manager",
         lambda: InitManagerState("systemd", True, "test"),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.gpu_repository.detect_init_manager",
+        "bc250cc.infrastructure.gpu.gpu_repository.detect_init_manager",
         lambda: InitManagerState("systemd", True, "test"),
     )
     with pytest.raises(GovernorConflictError):
@@ -546,11 +546,11 @@ def test_governor_activation_recovers_a_core_unlock_service_mask(monkeypatch):
             return "terminal"
 
     monkeypatch.setattr(
-        "bc250cc.infrastructure.gpu_repository.ensure_no_incompatible_governors",
+        "bc250cc.infrastructure.gpu.gpu_repository.ensure_no_incompatible_governors",
         lambda *_args, **_kwargs: [],
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.gpu_repository.detect_init_manager",
+        "bc250cc.infrastructure.gpu.gpu_repository.detect_init_manager",
         lambda: InitManagerState("systemd", True, "test"),
     )
 
@@ -570,7 +570,7 @@ def test_external_numeric_values_cannot_be_injected_into_privileged_commands():
 
 
 def test_40cu_reference_is_not_an_installed_or_cloned_dependency():
-    dependency_source = Path("src/bc250cc/infrastructure/dependencias_repository.py").read_text(encoding="utf-8")
+    dependency_source = Path("sdk/bc250cc/infrastructure/dependencias_repository.py").read_text(encoding="utf-8")
     # Inspect only packaging/install source. Generated package trees and binary
     # archives can legitimately embed the README/third-party notices and are not
     # installer instructions.
@@ -589,10 +589,10 @@ def test_40cu_reference_is_not_an_installed_or_cloned_dependency():
 
 def test_core_unlock_is_an_official_cloned_dependency():
     dependency_source = "\n".join(
-        Path(f"src/bc250cc/infrastructure/{name}.py").read_text(encoding="utf-8")
+        Path(f"sdk/bc250cc/infrastructure/{name}.py").read_text(encoding="utf-8")
         for name in ("dependencias_repository", "dependencias_constants")
     )
-    manifest_source = Path("src/bc250cc/infrastructure/external_tools/catalog.py").read_text(encoding="utf-8")
+    manifest_source = Path("sdk/bc250cc/infrastructure/external_tools/catalog.py").read_text(encoding="utf-8")
     assert "https://github.com/rw-r-r-0644/bc250-core-unlock" in manifest_source
     assert 'EXTERNAL_TOOLS["core_unlock"].upstream' in dependency_source
     assert "_hardware_source_checkout_command(CORE_UNLOCK_REPOSITORY" in dependency_source
@@ -617,7 +617,7 @@ def test_steamos_fixes_are_installed_only_when_running_kernel_is_not_ready(tmp_p
     user_build = f"/usr/bin/bash {tmp_path}/bc250-steamos/bc250-audio-fix/build.sh ||"
     assert user_build in command
     assert "build-bc250cc.sh ||" not in command
-    from bc250cc.infrastructure.steamos_amdgpu_backend import (
+    from bc250cc.infrastructure.distros.steamos.steamos_amdgpu_backend import (
         STEAMOS_AMDGPU_AUDIO_FIX_ROOT,
     )
 
@@ -647,7 +647,7 @@ def test_changed_40cu_output_format_produces_clear_error():
 def test_community_credits_remain_and_reference_only_projects_do_not_become_dependencies():
     readme = Path("README.md").read_text(encoding="utf-8")
     notices = Path("docs/THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
-    dependency_source = Path("src/bc250cc/infrastructure/dependencias_repository.py").read_text(
+    dependency_source = Path("sdk/bc250cc/infrastructure/dependencias_repository.py").read_text(
         encoding="utf-8"
     )
 
@@ -660,8 +660,8 @@ def test_community_credits_remain_and_reference_only_projects_do_not_become_depe
         assert project in readme or project in notices
     assert "DryhoppedIPA/bc250-gfx1013-fix" not in dependency_source
     # Real Toolkit is now an explicitly authorized provider, not reference-only.
-    from bc250cc.infrastructure.external_tools.catalog import EXTERNAL_TOOLS
-    from bc250cc.infrastructure.steamos_real_toolkit import (
+    from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
         REPOSITORY,
         REVISION,
         valid_revision,
@@ -722,8 +722,8 @@ def test_a_silent_cyan_says_what_the_user_must_do(tmp_path, monkeypatch, install
     class Completed:
         stdout = service + "\n"
 
-    monkeypatch.setattr("bc250cc.infrastructure.gpu_repository.subprocess.run", lambda *a, **k: Completed())
-    monkeypatch.setattr("bc250cc.infrastructure.gpu_repository.gpu_frequency_ceiling", lambda: (None, ""))
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.gpu_repository.subprocess.run", lambda *a, **k: Completed())
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.gpu_repository.gpu_frequency_ceiling", lambda: (None, ""))
     with pytest.raises(ActionNeeded, match=expected):
         Repository().aplicar_perfil_gpu(1000, 1850)
 

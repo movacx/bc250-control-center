@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-LIB = Path(__file__).resolve().parents[2] / "privileged/lib"
+LIB = Path(__file__).resolve().parents[2] / "platform/provisioners/legacy"
 sys.path.insert(0, str(LIB))
 import system_setup_kernel_args as kernel_args  # noqa: E402
 import system_setup_ttm as ttm  # noqa: E402

@@ -3,7 +3,7 @@ from threading import Event
 from PyQt6.QtCore import QThread
 from PyQt6.QtWidgets import QMainWindow
 
-from frontends.desktop.app import ControlCenterWindow
+from apps.desktop.app import ControlCenterWindow
 
 
 class PendingTask(QThread):

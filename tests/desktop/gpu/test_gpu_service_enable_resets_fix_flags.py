@@ -10,8 +10,8 @@ method, which are deliberate user choices.
 
 import pytest
 
-import frontends.desktop.pages.gpu_governor_integration as integration
-from frontends.desktop.core.error_diagnostics import diagnose_error
+import apps.desktop.pages.gpu_governor_integration as integration
+from apps.desktop.core.error_diagnostics import diagnose_error
 
 FAILING_START_LOG = """\
 sep 10 13:34:55 AMDBC250 cyan-skillfish-governor-smu[1407518]: GPU frequency fix enabled
@@ -86,7 +86,7 @@ HELPER = "/usr/libexec/bc250-control-center/bc250-governor-config-helper"
 
 
 def _activation_command(monkeypatch, compatibility, *, reset=True):
-    from bc250cc.infrastructure.gpu_repository import GPURepository
+    from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
     from bc250cc.platform.init.services import InitManagerState
 
     captured = {}
@@ -111,11 +111,11 @@ def _activation_command(monkeypatch, compatibility, *, reset=True):
             return "terminal"
 
     monkeypatch.setattr(
-        "bc250cc.infrastructure.gpu_repository.ensure_no_incompatible_governors",
+        "bc250cc.infrastructure.gpu.gpu_repository.ensure_no_incompatible_governors",
         lambda *_args, **_kwargs: [],
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.gpu_repository.detect_init_manager",
+        "bc250cc.infrastructure.gpu.gpu_repository.detect_init_manager",
         lambda: InitManagerState("systemd", True, "test"),
     )
     Repository().controlar_governor("activar", reset_cyan_fix_flags=reset)
@@ -175,7 +175,7 @@ def test_the_compatibility_panel_cannot_stay_out_of_sync_with_the_toml(qtbot):
     """
     from PyQt6.QtGui import QShowEvent
 
-    from frontends.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
+    from apps.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
 
     on_disk = GpuViewState(
         set_method="smu", usage_method="busy-flag", fix_metrics=False, fix_frequency=False
@@ -196,7 +196,7 @@ def test_the_compatibility_panel_cannot_stay_out_of_sync_with_the_toml(qtbot):
 
 
 def test_the_panel_mirrors_every_value_the_toml_reports(qtbot):
-    from frontends.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
+    from apps.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
 
     view = GpuGovernorView()
     qtbot.addWidget(view)

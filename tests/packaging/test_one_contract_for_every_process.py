@@ -33,11 +33,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "sdk"))
 
 from bc250cc.shared import contract  # noqa: E402
 
-GENERATOR = ROOT / "scripts" / "development" / "generate_contract.py"
+GENERATOR = ROOT / "tools" / "development" / "generate_contract.py"
 PYTHON_ARTEFACT = ROOT / "privileged" / "lib" / "bc250_contract.py"
 PANEL_ARTEFACT = (
     ROOT / "integrations" / "decky" / "bc250-quick-access"
@@ -82,7 +82,7 @@ def test_the_generated_artefacts_match_their_source():
         if not path.is_file() or path.read_text(encoding="utf-8") != text
     ]
     assert stale == [], (
-        "these are out of date — run scripts/development/generate_contract.py: "
+        "these are out of date — run tools/development/generate_contract.py: "
         + ", ".join(stale)
     )
 
@@ -188,7 +188,7 @@ def test_no_consumer_loads_the_contract_at_module_scope(name):
 
 
 def test_the_desktop_expects_the_protocol_the_helper_publishes():
-    from bc250cc.infrastructure.cu_repository import (
+    from bc250cc.infrastructure.compute_units.cu_repository import (
         QUICK_ACCESS_CU_RUNTIME_HELPER_PROTOCOL,
     )
 
@@ -227,7 +227,7 @@ def test_the_helper_and_the_contract_agree_about_oberon():
 
 
 def test_the_plugins_copy_of_the_profile_table_is_the_canonical_one():
-    canonical = ROOT / "src" / "bc250cc" / "domain" / "gpu" / "profiles.py"
+    canonical = ROOT / "sdk" / "bc250cc" / "domain" / "gpu" / "profiles.py"
     vendored = (
         ROOT / "integrations" / "decky" / "bc250-quick-access"
         / "bc250cc" / "domain" / "gpu" / "profiles.py"

@@ -5,8 +5,8 @@ from __future__ import annotations
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.pages import settings as settings_module
-from frontends.desktop.pages.settings import SettingsPage
+from apps.desktop.pages import settings as settings_module
+from apps.desktop.pages.settings import SettingsPage
 
 
 class _SettingsService:
@@ -112,7 +112,7 @@ def test_the_gddr6_warning_is_one_short_note(qtbot, tmp_path, monkeypatch):
 
 
 def test_the_sources_come_first_and_the_daemon_last(qtbot, tmp_path, monkeypatch):
-    from frontends.desktop.pages.settings import SettingsGroup
+    from apps.desktop.pages.settings import SettingsGroup
 
     page, _controller = _page(qtbot, tmp_path, monkeypatch, {"state": "not-installed", "supported": True})
     host = page.apu_telemetry_button.window()
@@ -128,7 +128,7 @@ def test_the_service_row_says_where_it_stands(qtbot, tmp_path, monkeypatch):
 
 
 def test_kernel_drivers_offer_the_action_their_state_needs(qtbot, tmp_path, monkeypatch):
-    from frontends.desktop.pages import dashboard
+    from apps.desktop.pages import dashboard
 
     monkeypatch.setattr(dashboard, "kernel_sensor_drivers", lambda: {
         "vrm_sensor": {"state": "update-available", "device": True},

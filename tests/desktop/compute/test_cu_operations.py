@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from bc250cc.infrastructure.cu_operations import (
+from bc250cc.infrastructure.compute_units.cu_operations import (
     plan_cu_mask_operations,
     validate_cu_masks,
 )
-from bc250cc.infrastructure.cu_repository import CURepository
+from bc250cc.infrastructure.compute_units.cu_repository import CURepository
 
 
 def test_mask_plan_disables_before_enabling_and_saves_last():

@@ -4,10 +4,10 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid, all_actions
-from frontends.web.data import Live
-from frontends.web.modulos import panel
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid, all_actions
+from apps.web.data import Live
+from apps.web.modulos import panel
 from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
@@ -28,7 +28,7 @@ class PruebasPanel(unittest.TestCase):
         self.assertEqual(self.ctx.service.llamadas, [])
 
     def test_se_importa_sin_qt(self):
-        codigo = "import sys, frontends.web.modulos; sys.exit(any(n.startswith('PyQt6') for n in sys.modules))"
+        codigo = "import sys, apps.web.modulos; sys.exit(any(n.startswith('PyQt6') for n in sys.modules))"
         self.assertEqual(subprocess.run([sys.executable, "-c", codigo], timeout=60).returncode, 0)
 
     def test_rechaza_componentes_sin_ejecutar(self):
@@ -86,7 +86,7 @@ class PruebasPanel(unittest.TestCase):
 
     def test_actualizacion_sin_red(self):
         from bc250cc.domain.updates import UpdateStatus
-        with patch("bc250cc.infrastructure.release_check.check_for_update", return_value=UpdateStatus("1.0", "2.0", reachable=True)):
+        with patch("bc250cc.infrastructure.reports.release_check.check_for_update", return_value=UpdateStatus("1.0", "2.0", reachable=True)):
             self.assertTrue(panel.actualizacion(None, {})["available"])
 
     def test_conflicto_requiere_consentimiento_explicito(self):
@@ -127,8 +127,8 @@ class PruebasPanel(unittest.TestCase):
     def test_guardas_memoria_copiadas_sin_cambios_del_escritorio(self):
         import ast
         from pathlib import Path
-        original = ast.parse(Path("frontends/desktop/core/gddr6_monitor.py").read_text())
-        modelo = ast.parse(Path("frontends/web/modulos/panel_modelo_memoria.py").read_text())
+        original = ast.parse(Path("apps/desktop/core/gddr6_monitor.py").read_text())
+        modelo = ast.parse(Path("apps/web/modulos/panel_modelo_memoria.py").read_text())
         for nombre in ("Gddr6Reading", "Gddr6Chip", "firmware_blocker"):
             primero = next(item for item in original.body if getattr(item, "name", None) == nombre)
             segundo = next(item for item in modelo.body if getattr(item, "name", None) == nombre)

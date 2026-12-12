@@ -8,7 +8,7 @@ from bc250cc.platform.packages.strategies.detector import OSInfo
 from bc250cc.shared.operation_contract import parse_result_line
 
 SCRIPTS = tuple(
-    Path("packaging/common/os-scripts", family, "prepare-dependencies.sh")
+    Path("platform/distros", family, "prepare-dependencies.sh")
     for family in ("arch", "debian", "fedora", "bazzite", "steamos")
 )
 
@@ -81,7 +81,7 @@ def test_repository_rejects_unknown_mode_before_building_command(tmp_path):
 
 
 def test_failed_component_emits_structured_error_with_real_exit_code():
-    common = Path("packaging/common/os-scripts/common/common.sh").resolve()
+    common = Path("platform/distros/common/common.sh").resolve()
     command = (
         f'source "{common}"; BC250_COMPONENT=runtime; BC250_MODE=check; '
         'apply_fn(){ return 0; }; check_fn(){ return 17; }; plan_fn(){ return 0; }; '

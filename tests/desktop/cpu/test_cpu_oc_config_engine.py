@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-import bc250cc.infrastructure.cpu_oc_config as engine
-from bc250cc.infrastructure.cpu_oc_config import (
+import bc250cc.infrastructure.cpu.cpu_oc_config as engine
+from bc250cc.infrastructure.cpu.cpu_oc_config import (
     estimated_vid,
     parse_cpu_oc_config,
     read_cpu_oc_config,

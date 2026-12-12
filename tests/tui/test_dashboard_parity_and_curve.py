@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.tui.pages import build_pages
+from apps.tui.pages import build_pages
 
 from .fakes import FakeService, FakeUI, make_context
 from .test_pages import choice, render, text_of

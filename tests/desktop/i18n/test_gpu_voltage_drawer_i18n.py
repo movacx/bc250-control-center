@@ -1,5 +1,5 @@
-from frontends.desktop.i18n import tr
-from frontends.desktop.i18n.locale_catalog import COMPLETE_LOCALES, load_locale_catalog
+from apps.desktop.i18n import tr
+from apps.desktop.i18n.locale_catalog import COMPLETE_LOCALES, load_locale_catalog
 
 GPU_VOLTAGE_WORKFLOW_SOURCES = (
     "GPU voltage curve",

@@ -23,7 +23,7 @@ FAN = {"key": "quiet", "name": "Quiet", "percent": 40}
 
 def _governor_toml(monkeypatch):
     spec = importlib.util.spec_from_file_location(
-        "bc250_governor_toml_writer_test", ROOT / "privileged/lib/governor_toml.py"
+        "bc250_governor_toml_writer_test", ROOT / "platform/provisioners/governor-config/governor_toml.py"
     )
     module = importlib.util.module_from_spec(spec)
     # Its dataclasses resolve annotations through sys.modules.

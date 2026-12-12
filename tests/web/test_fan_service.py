@@ -5,15 +5,15 @@ from types import SimpleNamespace
 import pytest
 
 from bc250cc.application.fan.board_actions import FanBoardError
-from frontends.tui.runtime import describe_error
-from frontends.web.actions import (
+from apps.tui.runtime import describe_error
+from apps.web.actions import (
     Invalid,
     fan_channel,
     fan_label,
     fan_profile,
     fan_service,
 )
-from frontends.web.data import _fans
+from apps.web.data import _fans
 
 
 class Settings:

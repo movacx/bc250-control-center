@@ -6,7 +6,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
-from frontends.desktop.pages.remote_access import RemoteAccessPage  # noqa: E402
+from apps.desktop.pages.remote_access import RemoteAccessPage  # noqa: E402
 
 
 class RemoteRenderingTests(unittest.TestCase):

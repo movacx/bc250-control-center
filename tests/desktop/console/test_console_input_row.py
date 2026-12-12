@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
 
 @pytest.fixture
 def panel(qtbot):
-    from frontends.desktop.console.console_panel import ConsolePanel
+    from apps.desktop.console.console_panel import ConsolePanel
 
     host = QWidget()
     host.resize(1100, 900)

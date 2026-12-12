@@ -10,7 +10,7 @@ from __future__ import annotations
 import subprocess
 from types import SimpleNamespace
 
-from bc250cc.infrastructure.fan_repository import FanRepository
+from bc250cc.infrastructure.fan.fan_repository import FanRepository
 
 
 class _Repo(FanRepository):

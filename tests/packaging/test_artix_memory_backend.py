@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-LIB = Path(__file__).resolve().parents[2] / 'privileged/lib'
+LIB = Path(__file__).resolve().parents[2] / 'platform/provisioners/legacy'
 sys.path.insert(0, str(LIB))
 import system_setup_memory as memory  # noqa: E402 - requires the source path configured above
 import system_setup_ttm as ttm  # noqa: E402 - requires the source path configured above

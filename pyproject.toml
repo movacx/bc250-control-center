@@ -1,14 +1,14 @@
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
-pythonpath = [".", "src"]
+pythonpath = [".", "sdk"]
 addopts = """
 -ra --strict-config --strict-markers
 --cov=bc250cc.domain.fan.persistence
---cov=bc250cc.infrastructure.governor_conflicts
+--cov=bc250cc.infrastructure.gpu.governor_conflicts
 --cov=bc250cc.infrastructure.gpu.governor_toml
---cov=bc250cc.infrastructure.cpu_telemetry
---cov=frontends.desktop.core.external_links
+--cov=bc250cc.infrastructure.cpu.cpu_telemetry
+--cov=apps.desktop.core.external_links
 --cov-report=term-missing
 """
 qt_api = "pyqt6"
@@ -22,7 +22,7 @@ select = ["E4", "E7", "E9", "F", "I"]
 [tool.coverage.run]
 branch = true
 omit = [
-  "frontends/desktop/theme/*",
+  "apps/desktop/theme/*",
 ]
 
 [tool.coverage.report]

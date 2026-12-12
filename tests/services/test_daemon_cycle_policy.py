@@ -5,7 +5,7 @@ from bc250cc.application.system.daemon_policy import (
     safe_bool,
     safe_number,
 )
-from bc250cc.infrastructure.daemon import BC250ControlCenterDaemon
+from bc250cc.infrastructure.ipc.daemon import BC250ControlCenterDaemon
 
 
 def test_cycle_plan_clamps_intervals_and_marks_only_due_lanes():
@@ -113,7 +113,7 @@ def test_real_daemon_cycle_uses_dedicated_snapshot_and_pure_metric(monkeypatch):
     daemon._last_health_write = 100
     daemon.aplicar_ventilador_persistente_si_corresponde = lambda metric, config: calls.append("fan")
     daemon._write_health = lambda **updates: calls.append(("health", updates))
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 100.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 100.0)
 
     daemon.ciclo()
 

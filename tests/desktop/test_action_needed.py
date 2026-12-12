@@ -11,8 +11,8 @@ import pytest
 
 from bc250cc.infrastructure import helixsr
 from bc250cc.shared.errors import ActionNeeded
-from frontends.desktop.components import widgets
-from frontends.desktop.core import raw_errors
+from apps.desktop.components import widgets
+from apps.desktop.core import raw_errors
 
 
 def _window(qtbot, monkeypatch, error: Exception):
@@ -53,7 +53,7 @@ def test_a_proton_game_passes_the_native_check(tmp_path):
 
 
 def test_a_translated_notice_still_finds_its_exception(monkeypatch):
-    from frontends.desktop.core import raw_errors
+    from apps.desktop.core import raw_errors
 
     raw_errors.clear()
     english = "Cyan is not installed. Press Prepare dependencies on the Dashboard, then start Cyan from the governor card."
@@ -61,16 +61,16 @@ def test_a_translated_notice_still_finds_its_exception(monkeypatch):
         raise ActionNeeded(english)
     except ActionNeeded as error:
         raw_errors.remember(error)
-    monkeypatch.setattr("frontends.desktop.i18n.tr", lambda text: "Cyan no está instalado." if text == english else text)
+    monkeypatch.setattr("apps.desktop.i18n.tr", lambda text: "Cyan no está instalado." if text == english else text)
     found = raw_errors.find("No se pudo guardar: Cyan no está instalado.")
     assert found is not None and found.kind == "ActionNeeded"
 
 
 def test_a_report_from_a_translated_window_is_titled_in_english(qtbot, monkeypatch):
-    from frontends.desktop.i18n import set_language, tr
+    from apps.desktop.i18n import set_language, tr
 
     opened = {}
-    import frontends.desktop.components.feedback_dialog as feedback_module
+    import apps.desktop.components.feedback_dialog as feedback_module
 
     class Form:
         def __init__(self, _parent, **kwargs):
@@ -92,7 +92,7 @@ def test_a_report_from_a_translated_window_is_titled_in_english(qtbot, monkeypat
 
 
 def test_a_translated_error_gets_the_code_of_its_english_original(qtbot):
-    from frontends.desktop.i18n import set_language, tr
+    from apps.desktop.i18n import set_language, tr
 
     raw_errors.clear()
     english = "The privileged governor configuration helper is not installed. Reinstall BC250 Control Center locally or from its package before editing /etc."
@@ -110,7 +110,7 @@ def test_a_translated_error_gets_the_code_of_its_english_original(qtbot):
 
 
 def test_a_cpu_target_above_the_voltage_ceiling_says_which_scale_fits(qtbot):
-    from bc250cc.infrastructure.cpu_command_policy import (
+    from bc250cc.infrastructure.cpu.cpu_command_policy import (
         CpuVoltageCeiling,
         validate_scale_target,
     )

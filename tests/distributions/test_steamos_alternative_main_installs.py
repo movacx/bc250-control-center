@@ -18,11 +18,11 @@ from pathlib import Path
 
 import pytest
 
-import bc250cc.infrastructure.steamos_amdgpu_backend as backend
-import bc250cc.infrastructure.steamos_graphics_runtime as graphics
-from bc250cc.infrastructure.dependencias_constants import STEAMOS_FIX_REVIEWED_COMMIT
-from bc250cc.infrastructure.dependencias_steamos import SteamosDependenciesMixin
-from bc250cc.infrastructure.steamos_amdgpu import build_steamos_compatibility_command
+import bc250cc.infrastructure.distros.steamos.steamos_amdgpu_backend as backend
+import bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime as graphics
+from bc250cc.infrastructure.distros.common.dependencies_constants import STEAMOS_FIX_REVIEWED_COMMIT
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import build_steamos_compatibility_command
 
 MAIN_REVISION = "e1563f2051727702a000b6ff6f6c524e2792aa21"
 REAL_KERNEL = "7.2.7-valve2-2-neptune-72-g31504582a073"
@@ -281,7 +281,7 @@ def test_update_and_removal_stage_v040_before_running_anything(tmp_path):
 
 
 def test_proton_install_waits_for_the_current_mesa_stage(tmp_path):
-    from bc250cc.infrastructure.steamos_proton import build_steamos_proton_command
+    from bc250cc.infrastructure.distros.steamos.steamos_proton import build_steamos_proton_command
 
     command = build_steamos_proton_command(
         "install", tmp_path / "bc250-steamos-proton",

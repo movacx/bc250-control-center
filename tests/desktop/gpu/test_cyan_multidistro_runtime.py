@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-INSTALLER = ROOT / "packaging/common/os-scripts/common/install-cyan-upstream-release.sh"
+INSTALLER = ROOT / "platform/distros/common/install-cyan-upstream-release.sh"
 PATCHER = INSTALLER.with_name("patch-cyan-bc250cc-runtime.py")
 
 

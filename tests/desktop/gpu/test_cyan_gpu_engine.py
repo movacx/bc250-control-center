@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from bc250cc.infrastructure.gpu.cyan_gpu_engine import (
+from bc250cc.infrastructure.gpu.governors.cyan_gpu_engine import (
     CyanGpuEngine,
     fixed_request_matches,
 )
@@ -213,7 +213,7 @@ def test_apply_range_reports_thermal_throttling_without_restart():
 def test_adaptive_ceiling_does_not_promise_a_fixed_clock_under_load():
     from types import SimpleNamespace
 
-    from bc250cc.infrastructure.gpu_repository import GPURepository
+    from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
     result = SimpleNamespace(
         hardware_verification="not-confirmed-under-load",
@@ -262,7 +262,7 @@ def test_live_2000_to_1850_to_1500_and_back_never_requires_idle_or_restart():
 def test_repository_rejects_known_fixed_hardware_mismatch_but_allows_pending_adaptive():
     from types import SimpleNamespace
 
-    from bc250cc.infrastructure.gpu_repository import GPURepository
+    from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
     fixed = SimpleNamespace(
         hardware_verification="not-confirmed",

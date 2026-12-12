@@ -13,7 +13,7 @@ from bc250cc.infrastructure.persistence import recovery_engine
 from bc250cc.infrastructure.persistence.recovery_engine import (
     RecoverySnapshotRepository,
 )
-from bc250cc.infrastructure.system_service import SistemaService
+from bc250cc.infrastructure.ipc.system_service import SistemaService
 
 
 class Repository(RecoveryRepository):

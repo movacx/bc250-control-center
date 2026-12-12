@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PyQt6.QtWidgets import QApplication
 
-from frontends.desktop.components.dashboard_widgets import (
+from apps.desktop.components.dashboard_widgets import (
     PreparationSidebar,
     game_matrix_rows,
 )
@@ -152,8 +152,8 @@ def test_every_helixsr3_action_reaches_the_backend(monkeypatch):
 
     from PyQt6.QtWidgets import QDialog, QWidget
 
-    from frontends.desktop.pages import gpu_governor
-    from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+    from apps.desktop.pages import gpu_governor
+    from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
     monkeypatch.setattr(gpu_governor.ConfirmDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
     sent = []
@@ -199,7 +199,7 @@ def test_anticheat_and_a_missing_network_are_said_on_the_row():
 
 
 def test_the_settings_form_shows_helixsr3_groups_by_way():
-    from frontends.desktop.components.dashboard_widgets import _HelixSRSettings
+    from apps.desktop.components.dashboard_widgets import _HelixSRSettings
 
     form = _HelixSRSettings()
     rows = [

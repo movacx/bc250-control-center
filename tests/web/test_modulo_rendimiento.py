@@ -2,11 +2,11 @@
 import unittest
 from types import SimpleNamespace
 
-from frontends.desktop.core.performance_model import KIND_FILTERS, PerformanceRecorder
-from frontends.desktop.core.performance_views import views_for
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid
-from frontends.web.modulos import rendimiento
+from apps.desktop.core.performance_model import KIND_FILTERS, PerformanceRecorder
+from apps.desktop.core.performance_views import views_for
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid
+from apps.web.modulos import rendimiento
 from scripts.qa.web.servicio_ejemplo import (
     ConfiguracionEjemplo,
     InventarioSensoresEjemplo,

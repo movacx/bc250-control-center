@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from bc250cc.infrastructure import bc250_opticlient as opticlient
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 
 @pytest.fixture
@@ -187,7 +187,7 @@ def test_open_goes_through_the_verified_launcher(home, monkeypatch):
     repository = DependenciasRepository()
     calls = []
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.launch_opticlient",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.launch_opticlient",
         lambda: calls.append(True) or {"launched": True},
     )
     assert repository.gestionar_fsr4_bc250("launch") == {"launched": True}

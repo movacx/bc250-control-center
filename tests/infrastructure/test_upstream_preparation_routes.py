@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from frontends.desktop.pages import gpu_governor
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from apps.desktop.pages import gpu_governor
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def _repository_for(
@@ -141,7 +141,7 @@ def test_steamos_graphics_guide_action_opens_documentation_without_running_a_too
     assert opened == ["https://github.com/rpf16rj/bc250-steamos-real-toolkit"]
     GpuGovernorPage._open_steamos_graphics_upstream(object(), dialog_parent=None, provider='keyboardspecialist')
     assert opened[-1] == 'https://github.com/keyboardspecialist/bc250-steamos'
-    from bc250cc.infrastructure.steamos_real_toolkit import CHANGELOG_URL
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import CHANGELOG_URL
 
     GpuGovernorPage._open_steamos_graphics_upstream(object(), dialog_parent=None, document='changelog')
     assert opened[-1] == CHANGELOG_URL

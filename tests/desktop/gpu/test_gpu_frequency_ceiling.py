@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure.gpu import governor_toml as reader
-from bc250cc.infrastructure.steamos_amdgpu import gpu_points_above_module_limit
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import gpu_points_above_module_limit
 
 ROOT = Path(__file__).resolve().parents[3]
 RELEASE = "6.18.50-valve2-1-neptune-618-gc7289a96b14d"
@@ -51,7 +51,7 @@ OBERON_YAML = """opps:
 
 @pytest.fixture()
 def editor(monkeypatch):
-    loader = SourceFileLoader("privileged_governor_toml_ceiling", str(ROOT / "privileged/lib/governor_toml.py"))
+    loader = SourceFileLoader("privileged_governor_toml_ceiling", str(ROOT / "platform/provisioners/governor-config/governor_toml.py"))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, loader.name, module)

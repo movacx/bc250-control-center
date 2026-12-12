@@ -21,13 +21,13 @@ from pathlib import Path
 
 import pytest
 
-HELPERS = Path("privileged/helpers")
+HELPERS = Path("platform/provisioners/legacy")
 EXPECTED_SHEBANG = "#!/usr/bin/python3 -I"
 
 
 def helper_files() -> list[Path]:
     if not HELPERS.is_dir():  # pragma: no cover - packaging layouts
-        pytest.skip("privileged/helpers is not present in this checkout")
+        pytest.skip("platform/provisioners/legacy is not present in this checkout")
     return sorted(
         path
         for path in HELPERS.iterdir()

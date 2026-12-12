@@ -21,7 +21,7 @@ from bc250cc.infrastructure.firmware.board import (
     read_installed_bios,
     record_prepared_kit,
 )
-from bc250cc.infrastructure.vrm_telemetry_reader import sondear_telemetria_vrm
+from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import sondear_telemetria_vrm
 
 P3 = BoardFirmware(board="AMD BC-250", version="P3.00")
 

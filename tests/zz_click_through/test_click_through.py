@@ -31,7 +31,7 @@ from PyQt6.QtWidgets import (
 )
 
 from bc250cc.application.container import ApplicationContainer
-from frontends.desktop.app import ControlCenterWindow
+from apps.desktop.app import ControlCenterWindow
 
 #: Buttons that end the session or hand control to something outside the app.
 SKIP_TEXT = ("quit", "exit", "restart", "reboot", "close")

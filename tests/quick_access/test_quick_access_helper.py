@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPER_SOURCE = ROOT / "privileged/helpers/bc250-quick-access-helper"
+HELPER_SOURCE = ROOT / "platform/provisioners/legacy/bc250-quick-access-helper"
 
 
 @pytest.fixture()
@@ -475,7 +475,7 @@ def test_stale_gpu_profile_override_reports_the_same_allowed_code(helper_module,
 def test_decky_reads_cyan_after_all_four_desktop_compatibility_controls_change(
     helper_module, tmp_path, monkeypatch
 ):
-    from bc250cc.infrastructure.gpu.governor_toml import GovernorTomlEditor
+    from bc250cc.infrastructure.gpu.governors.governor_toml import GovernorTomlEditor
 
     config = tmp_path / "config.toml"
     config.write_text(

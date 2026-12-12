@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from bc250cc.infrastructure.steamos_real_toolkit_recovery import (
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_recovery import (
     CTL_HANDOFF,
     CTL_PRELUDE,
     REVERT_ALL_STEPS,
@@ -99,7 +99,7 @@ def test_changed_bulk_revert_contract_cannot_skip_error_propagation():
 def test_recovery_checks_target_file_and_all_parents(tmp_path):
     import os
 
-    from bc250cc.infrastructure.steamos_real_toolkit_recovery import (
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_recovery import (
         RECOVERY_UNIT,
         unsafe_recovery,
     )
@@ -119,7 +119,7 @@ def test_recovery_checks_target_file_and_all_parents(tmp_path):
 
 
 def test_recovery_refuses_before_the_upstream_install_body():
-    from bc250cc.infrastructure.steamos_real_toolkit_recovery import (
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_recovery import (
         RECOVERY_REFUSAL,
         refuse_unsafe_install,
     )

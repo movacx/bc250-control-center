@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from bc250cc.infrastructure.cyan_governor_runtime import binary_understands
-from frontends.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
+from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import binary_understands
+from apps.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
 
 
 def test_the_panel_shows_and_sends_the_temperature_source(qtbot):
@@ -49,7 +49,7 @@ def test_support_is_read_from_the_binary_itself(tmp_path):
 
 
 def test_the_repository_sends_it_last_and_only_when_chosen(monkeypatch):
-    from bc250cc.infrastructure.gpu_repository import GPURepository
+    from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
     calls = []
     repo = GPURepository.__new__(GPURepository)

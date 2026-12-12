@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from frontends.desktop.i18n import (
+from apps.desktop.i18n import (
     _EXACT,
     DAEMON_DETAILS,
     LANGUAGE_OPTIONS,
@@ -14,7 +14,7 @@ from frontends.desktop.i18n import (
     tr_format,
     translate_history_event,
 )
-from frontends.desktop.i18n.polish_catalog import POLISH_TRANSLATIONS
+from apps.desktop.i18n.polish_catalog import POLISH_TRANSLATIONS
 
 _PLACEHOLDER = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*(?::[^{}]+)?\}")
 

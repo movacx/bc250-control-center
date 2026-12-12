@@ -2,8 +2,8 @@ from bc250cc.application.gpu.safe_points import (
     build_safe_point_plan,
     normalize_safe_points,
 )
-from bc250cc.infrastructure.gpu.governor_toml import GOVERNOR_DEFAULT_VOLTAGES
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from bc250cc.infrastructure.gpu.governors.governor_toml import GOVERNOR_DEFAULT_VOLTAGES
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def test_safe_points_normalize_invalid_duplicate_and_unsorted_evidence():

@@ -1,6 +1,6 @@
 """Additional settings carries the Dashboard's preparation tabs minus Components."""
 
-from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 
 def test_the_page_has_only_compatibility_memory_and_drivers_and_opens_on_compatibility(qtbot):
@@ -72,7 +72,7 @@ def test_each_group_is_one_list_without_a_banner(qtbot):
 
 
 def test_the_dashboard_copy_keeps_full_cards(qtbot):
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
     panel = PreparationSidebar()
     qtbot.addWidget(panel)
@@ -98,7 +98,7 @@ def test_buttons_of_a_collapsed_row_keep_their_width_and_accent_in_sync(qtbot):
 
 
 def test_boot_options_show_on_additional_settings_and_not_on_the_dashboard(qtbot):
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
     dashboard = PreparationSidebar()
     qtbot.addWidget(dashboard)
@@ -148,7 +148,7 @@ def test_the_dashboard_timer_keeps_reading_for_a_page_it_feeds():
     ticks must not stop because the Dashboard itself is hidden."""
     from types import SimpleNamespace
 
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     requests = []
     page = SimpleNamespace(_updates_active=False, _feeding=True,
@@ -165,7 +165,7 @@ def test_slow_package_checks_do_not_block_navigation_and_pause_rendering_when_hi
 
     from PyQt6.QtCore import QTimer
 
-    from frontends.desktop.pages import additional_settings as module
+    from apps.desktop.pages import additional_settings as module
 
     started, release = Event(), Event()
     threads, rendered, heartbeat = [], [], []

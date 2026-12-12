@@ -11,13 +11,13 @@ import subprocess
 
 import pytest
 
-from bc250cc.infrastructure.bazzite_async_compute import (
+from bc250cc.infrastructure.distros.bazzite.bazzite_async_compute import (
     build_bazzite_async_compute_command,
 )
-from bc250cc.infrastructure.cachyos_bc250_kernel import (
+from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
     build_cachyos_bc250_kernel_command,
 )
-from bc250cc.infrastructure.fedora_gfx1013 import build_fedora_gfx1013_command
+from bc250cc.infrastructure.gpu.stack.fedora_gfx1013 import build_fedora_gfx1013_command
 
 
 def _assert_valid_shell(script: str, label: str) -> None:

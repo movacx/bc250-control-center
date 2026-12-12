@@ -25,10 +25,10 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.vrm_telemetry_reader import leer_memoria_telemetria
+from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_memoria_telemetria
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged/helpers"
+HELPERS = ROOT / "platform/provisioners/legacy"
 BOTH = ["bc250-gddr6-temp-reader", "bc250-gddr6-temp-helper"]
 
 #: BC250-Telemetry's own README example of its published ``memory`` object.

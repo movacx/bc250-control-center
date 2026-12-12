@@ -1,6 +1,6 @@
 """SteamOS read-only panel: free space on /var and the button that clears its caches."""
 
-from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 
 def _panel(qtbot):

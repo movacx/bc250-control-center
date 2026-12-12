@@ -14,14 +14,14 @@ import time
 import pytest
 from PyQt6.QtCore import QThread
 
-from bc250cc.infrastructure.terminal_repository import (
+from bc250cc.infrastructure.terminal.terminal_repository import (
     EmbeddedTerminalRequest,
     TerminalRepository,
     embedded_terminal_launcher,
     set_embedded_terminal_launcher,
 )
-from frontends.desktop.console.console_host import EMBEDDED_TERMINAL_NAME, ConsoleHost
-from frontends.desktop.console.console_panel import ConsolePanel
+from apps.desktop.console.console_host import EMBEDDED_TERMINAL_NAME, ConsoleHost
+from apps.desktop.console.console_panel import ConsolePanel
 
 
 @pytest.fixture(autouse=True)
@@ -103,7 +103,7 @@ def test_the_console_still_declines_once_every_tab_is_taken(qtbot, host):
     Past it the request is declined exactly as the whole console used to be,
     and the caller opens a window rather than losing the workflow.
     """
-    from frontends.desktop.console.console_panel import MAXIMUM_TABS
+    from apps.desktop.console.console_panel import MAXIMUM_TABS
 
     for index in range(MAXIMUM_TABS):
         assert host.launch(

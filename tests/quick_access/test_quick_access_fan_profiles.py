@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPER_SOURCE = ROOT / "privileged/helpers/bc250-quick-access-helper"
+HELPER_SOURCE = ROOT / "platform/provisioners/legacy/bc250-quick-access-helper"
 
 
 @pytest.fixture()
@@ -26,11 +26,11 @@ def helper():
 
 def test_the_panel_localizes_names_the_desktop_left_at_their_default():
     """Exported names are no longer translated; the panel must know the defaults."""
-    from frontends.desktop.pages.cpu_control_view import DEFAULT_CPU_PROFILES
-    from frontends.desktop.pages.fans_widgets import DEFAULT_FAN_PROFILES
-    from frontends.desktop.pages.gpu_governor_view import DEFAULT_PROFILES
+    from apps.desktop.pages.cpu_control_view import DEFAULT_CPU_PROFILES
+    from apps.desktop.pages.fans_widgets import DEFAULT_FAN_PROFILES
+    from apps.desktop.pages.gpu_governor_view import DEFAULT_PROFILES
 
-    panel = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
+    panel = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
     decky_key = {"quiet": "quiet", "balanced": "balanced", "maximum": "boost"}
     fan_names = ", ".join(f'{decky_key[p.key]}: "{p.name}"' for p in DEFAULT_FAN_PROFILES)
     cpu_names = ", ".join(f'{p.key}: "{p.name}"' for p in DEFAULT_CPU_PROFILES)
@@ -41,9 +41,9 @@ def test_the_panel_localizes_names_the_desktop_left_at_their_default():
 
 
 def test_the_panel_says_which_fans_its_presets_drive():
-    panel = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
+    panel = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
     assert "{text.fanPresetsHint}" in panel
-    for path in (ROOT / "integrations/decky/bc250-quick-access/locales").glob("*.json"):
+    for path in (ROOT / "apps/decky/locales").glob("*.json"):
         hint = json.loads(path.read_text(encoding="utf-8"))["fanPresetsHint"]
         # Group presets drive PWM 1, 3, 4, 5 (SYSTEM_FAN_CHANNELS), never PWM2
         # and never a header the desktop marked as a pump (fan control v2).
@@ -92,8 +92,8 @@ def test_resume_releases_only_a_takeover_decky_recorded(helper, tmp_path, monkey
 
 
 def test_the_protocol_is_the_one_the_plugin_and_contract_expect(helper):
-    contract = (ROOT / "privileged/lib/bc250_contract.py").read_text(encoding="utf-8")
-    plugin = (ROOT / "integrations/decky/bc250-quick-access/main.py").read_text(encoding="utf-8")
+    contract = (ROOT / "sdk/contract/bc250_contract.py").read_text(encoding="utf-8")
+    plugin = (ROOT / "apps/decky/main.py").read_text(encoding="utf-8")
     assert helper.HELPER_PROTOCOL == 21
     assert "QUICK_ACCESS_PROTOCOL = 21" in contract
     assert "HELPER_PROTOCOL = 21" in plugin

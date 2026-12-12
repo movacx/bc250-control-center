@@ -11,7 +11,7 @@ from bc250cc.application.preparation.component_engine import (
     verification_shell,
 )
 from bc250cc.platform.packages.strategies.detector import OSInfo
-from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
+from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
 
 
 def test_runtime_is_mandatory_and_cu_manager_adds_umr():

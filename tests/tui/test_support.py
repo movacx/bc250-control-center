@@ -3,9 +3,9 @@
 from types import SimpleNamespace
 
 from bc250cc.domain.updates import UpdateStatus
-from frontends.tui import support
-from frontends.tui.pages import build_pages
-from frontends.tui.screen import Screen
+from apps.tui import support
+from apps.tui.pages import build_pages
+from apps.tui.screen import Screen
 
 from .fakes import FakeUI, make_context
 from .test_pages import render
@@ -34,7 +34,7 @@ def test_a_newer_release_shows_in_the_title_and_about_offers_the_update(monkeypa
     assert update.enabled
     installed = []
     monkeypatch.setattr(support, "install_update", lambda ctx, family: installed.append(family) or "ok")
-    monkeypatch.setattr("frontends.tui.pages.about.install_update", support.install_update)
+    monkeypatch.setattr("apps.tui.pages.about.install_update", support.install_update)
     ui = FakeUI()
     update.handler(ui)
     assert installed and ui.ran == ["Update now"]
@@ -77,9 +77,9 @@ def report_page(monkeypatch, facts=None):
 
     sent = []
     monkeypatch.setattr(form, "submit", lambda report: sent.append(report) or report.id)
-    monkeypatch.setattr("frontends.desktop.core.report_facts.read_report_facts",
+    monkeypatch.setattr("apps.desktop.core.report_facts.read_report_facts",
                         lambda attachments=True: dict(facts or {}, **({"attachments": [("kernel", "log")]} if attachments else {})))
-    monkeypatch.setattr("frontends.tui.report_form.read_light_facts", lambda draft: None)
+    monkeypatch.setattr("apps.tui.report_form.read_light_facts", lambda draft: None)
     return build_pages()["report"], sent
 
 
@@ -108,7 +108,7 @@ def test_the_automatic_report_can_be_left_out_and_an_idea_never_carries_it(monke
     row(page, ui, "Send the automatic report", ctx).handler(ui)
     row(page, ui, "Send", ctx).handler(ui)
     assert sent[0].attachments == [] and sent[0].system == {} and sent[0].history == []
-    page.open(__import__("frontends.tui.report_form", fromlist=["x"]).new_draft())
+    page.open(__import__("apps.tui.report_form", fromlist=["x"]).new_draft())
     row(page, ui, "Type", ctx).handler(ui)
     ui.answers = ["A darker theme"]
     row(page, ui, "Suggestions and ideas", ctx).handler(ui)
@@ -138,7 +138,7 @@ def test_a_failed_action_asks_first_and_opens_the_form_with_its_log(monkeypatch)
     for answer, opens in (("esc", False), ("r", True)):
         _window, screen = make_screen()
         screen._foreground = None
-        monkeypatch.setattr("frontends.tui.report_form.read_light_facts", lambda draft: None)
+        monkeypatch.setattr("apps.tui.report_form.read_light_facts", lambda draft: None)
         monkeypatch.setattr(screen, "_getch", lambda: 27)
         monkeypatch.setattr(screen, "_modal_key", lambda answer=answer: answer)
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.cpu_repository import CPURepository
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
 
 def _config_text(frequency=3850, scale=-37, temperature=90):

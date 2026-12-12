@@ -17,7 +17,7 @@ import pytest
 
 from bc250cc.infrastructure import problem_report as form
 from bc250cc.infrastructure import report_attachments
-from frontends.desktop.components.feedback_dialog import FeedbackDialog
+from apps.desktop.components.feedback_dialog import FeedbackDialog
 
 FACTS = {
     "system": {"Operating system": "Manjaro Linux", "Kernel": "7.1.13", "Session": "KDE · wayland"},
@@ -414,7 +414,7 @@ def test_workflow_report_preserves_raw_status_and_reviewed_sources():
 
 
 def test_installation_id_is_local_stable_and_independent_of_hardware(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.report_identity import _installation_id
+    from bc250cc.infrastructure.reports.report_identity import _installation_id
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "first"))
     first = _installation_id()
     assert len(first) == 32 and _installation_id() == first

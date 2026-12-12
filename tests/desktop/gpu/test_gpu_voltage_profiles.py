@@ -1,6 +1,6 @@
 import pytest
 
-from bc250cc.infrastructure.gpu.governor_toml import (
+from bc250cc.infrastructure.gpu.governors.governor_toml import (
     CUSTOM_VOLTAGE_MAX_MV,
     GOVERNOR_DEFAULT_SAFE_POINTS,
     GOVERNOR_DEFAULT_VOLTAGES,
@@ -11,7 +11,7 @@ from bc250cc.infrastructure.gpu.governor_toml import (
     main,
     voltage_profile,
 )
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def _packaged_config() -> str:

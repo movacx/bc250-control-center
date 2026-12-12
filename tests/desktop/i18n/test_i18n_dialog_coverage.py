@@ -4,9 +4,9 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from frontends.desktop.i18n import translation_coverage
+from apps.desktop.i18n import translation_coverage
 
-VIEW_ROOT = Path(__file__).resolve().parents[3] / "frontends" / "desktop"
+VIEW_ROOT = Path(__file__).resolve().parents[3] / "apps" / "desktop"
 DIALOG_CALLS = {"InfoDialog", "ConfirmDialog", "_show_info"}
 DIALOG_KEYWORDS = {
     "title", "message", "body", "detail", "confirm_text", "cancel_text",

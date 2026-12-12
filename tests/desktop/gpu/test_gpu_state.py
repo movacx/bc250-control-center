@@ -1,13 +1,13 @@
 from pathlib import Path
 
-from bc250cc.infrastructure.governor_conflicts import CYAN_GOVERNOR, OBERON_GOVERNOR
-from bc250cc.infrastructure.gpu_repository import GPURepository
-from bc250cc.infrastructure.gpu_state import (
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import CYAN_GOVERNOR, OBERON_GOVERNOR
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
+from bc250cc.infrastructure.gpu.gpu_state import (
     GpuDeviceEvidence,
     GpuGovernorEvidence,
     build_gpu_state_snapshot,
 )
-from bc250cc.infrastructure.sistema_repository import SistemaRepository
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 
 
 def _device(**updates):

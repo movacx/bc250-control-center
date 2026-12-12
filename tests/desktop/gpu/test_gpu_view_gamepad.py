@@ -17,7 +17,7 @@ import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QKeyEvent
 
-from frontends.desktop.pages.gpu_governor_view import (
+from apps.desktop.pages.gpu_governor_view import (
     FrequencyField,
     PickerRow,
     SafePointRail,
@@ -109,7 +109,7 @@ def test_the_rail_stops_at_the_ends_instead_of_wrapping(rail):
 
 
 def test_a_locked_rail_will_not_step_past_the_safe_ceiling(rail):
-    from frontends.desktop.pages.gpu_governor_view import SAFE_CEILING
+    from apps.desktop.pages.gpu_governor_view import SAFE_CEILING
 
     rail.set_unlocked(False)
     rail.set_active_handle("maximum")
@@ -119,7 +119,7 @@ def test_a_locked_rail_will_not_step_past_the_safe_ceiling(rail):
 
 
 def test_unlocking_opens_the_points_above_the_ceiling(rail):
-    from frontends.desktop.pages.gpu_governor_view import SAFE_CEILING
+    from apps.desktop.pages.gpu_governor_view import SAFE_CEILING
 
     rail.set_unlocked(True)
     rail.set_active_handle("maximum")
@@ -217,7 +217,7 @@ def test_a_frequency_readout_is_not_a_controller_stop(qtbot):
 def test_the_check_rows_are_buttons_so_accept_already_works(qtbot):
     from PyQt6.QtWidgets import QAbstractButton
 
-    from frontends.desktop.pages.gpu_governor_view import CheckRow
+    from apps.desktop.pages.gpu_governor_view import CheckRow
 
     row = CheckRow("Fix metrics")
     qtbot.addWidget(row)

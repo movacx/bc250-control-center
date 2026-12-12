@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.core.preferences import application_settings
-from frontends.desktop.pages import gpu_governor_integration as integration
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
-from frontends.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
-from frontends.desktop.pages.gpu_governor_view_classic import (
+from apps.desktop.core.preferences import application_settings
+from apps.desktop.pages import gpu_governor_integration as integration
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
+from apps.desktop.pages.gpu_governor_view_classic import (
     GpuGovernorView as ClassicGpuGovernorView,
 )
 

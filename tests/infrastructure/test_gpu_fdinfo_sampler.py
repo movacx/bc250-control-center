@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import gpu_fdinfo
-from bc250cc.infrastructure.gpu_fdinfo import DrmFdinfoSampler, busy_percent
+from bc250cc.infrastructure.gpu.gpu_fdinfo import DrmFdinfoSampler, busy_percent
 
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 
@@ -147,7 +147,7 @@ def test_the_compute_engine_is_kept_apart_with_the_process_using_it(proc):
 
 
 def test_the_busiest_client_is_the_one_whose_counter_moved_most():
-    from bc250cc.infrastructure.gpu_fdinfo import busiest_client
+    from bc250cc.infrastructure.gpu.gpu_fdinfo import busiest_client
 
     assert busiest_client({"a": 0, "b": 0}, {"a": 10, "b": 30}) == "b"
     assert busiest_client({"a": 5}, {"a": 5}) is None

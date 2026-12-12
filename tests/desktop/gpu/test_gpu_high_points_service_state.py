@@ -1,4 +1,4 @@
-from bc250cc.infrastructure.gpu_repository import GPURepository
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
 
 def test_high_point_toggle_is_a_configuration_only_action():

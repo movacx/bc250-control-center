@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import QLabel
 
 from bc250cc.platform.init.services import InitManagerState
-from frontends.desktop.pages import fans, fans_widgets
+from apps.desktop.pages import fans, fans_widgets
 
 
 def _dialog_text(dialog) -> str:

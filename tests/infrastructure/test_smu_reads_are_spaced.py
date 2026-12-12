@@ -3,7 +3,7 @@
 import threading
 
 from bc250cc.infrastructure import vrm_telemetry_reader as reader
-from bc250cc.infrastructure.sensor_inventory import SensorInventory
+from bc250cc.infrastructure.telemetry.sensor_inventory import SensorInventory
 
 
 def memory_driver(root, value=60000):
@@ -43,7 +43,7 @@ def test_the_dashboard_keeps_its_sample_and_stands_aside_during_a_cpu_run(tmp_pa
 
 
 def test_a_hung_read_is_not_repeated_at_once(monkeypatch):
-    from frontends.tui import runtime
+    from apps.tui import runtime
 
     waits = []
     ctx = runtime.Context(service=type("S", (), {"metricas_tiempo_real": lambda self: {}})())

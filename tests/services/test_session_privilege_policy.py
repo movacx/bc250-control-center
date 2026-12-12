@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.privilege_repository import PrivilegeRepository
-from bc250cc.infrastructure.session_privilege_policy import (
+from bc250cc.infrastructure.security.privilege_repository import PrivilegeRepository
+from bc250cc.infrastructure.security.session_privilege_policy import (
     SteamSessionSignals,
     classify_steamos_game_mode,
     trusted_helper_metadata,
@@ -107,7 +107,7 @@ def test_protocol_reader_is_bounded(tmp_path):
 def test_gui_requires_the_protocol_exported_by_the_staged_game_mode_helper():
     helper = (
         Path(__file__).resolve().parents[2]
-        / "privileged/helpers/bc250-steamos-game-helper"
+        / "platform/provisioners/steamos/bc250-steamos-game-helper"
     )
     required = PrivilegeRepository._STEAMOS_GAME_HELPER_PROTOCOL
 

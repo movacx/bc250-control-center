@@ -5,7 +5,7 @@ import importlib.machinery
 import importlib.util
 from pathlib import Path
 
-PREFLIGHT = Path(__file__).resolve().parents[2] / "privileged/helpers/bc250-cyan-overlay-preflight"
+PREFLIGHT = Path(__file__).resolve().parents[2] / "platform/provisioners/legacy/bc250-cyan-overlay-preflight"
 
 
 def _preflight():

@@ -2,10 +2,10 @@ import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QFrame, QLabel, QPushButton, QScrollArea
 
-from frontends.desktop.i18n import tr
-from frontends.desktop.pages import gpu_governor as gpu_governor_module
-from frontends.desktop.pages import gpu_governor_widgets
-from frontends.desktop.pages.gpu_governor import (
+from apps.desktop.i18n import tr
+from apps.desktop.pages import gpu_governor as gpu_governor_module
+from apps.desktop.pages import gpu_governor_widgets
+from apps.desktop.pages.gpu_governor import (
     DependencyPreparationDialog,
     GpuGovernorPage,
 )

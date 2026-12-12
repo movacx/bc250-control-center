@@ -35,7 +35,7 @@ def _bare_constructions() -> list[str]:
 
 
 def test_no_drop_down_is_built_from_the_bare_class():
-    assert _bare_constructions() == [], "use GuardedComboBox (frontends/desktop/components/wheel_guard.py)"
+    assert _bare_constructions() == [], "use GuardedComboBox (apps/desktop/components/wheel_guard.py)"
 
 
 def test_the_guard_is_a_method_of_the_list_and_not_an_event_filter():

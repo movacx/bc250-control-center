@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton
 
-from bc250cc.infrastructure.cpu_telemetry import build_cpu_telemetry, parse_cpuinfo
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
+from bc250cc.infrastructure.cpu.cpu_telemetry import build_cpu_telemetry, parse_cpuinfo
+from apps.desktop.pages.cpu_smu import CpuSmuPage
 
 CPUINFO = """
 processor : 0

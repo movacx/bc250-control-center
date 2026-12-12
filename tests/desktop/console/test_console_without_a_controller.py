@@ -18,7 +18,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-from frontends.desktop.console.console_panel import ConsolePanel
+from apps.desktop.console.console_panel import ConsolePanel
 
 
 @pytest.fixture
@@ -196,7 +196,7 @@ def test_the_window_connects_the_controller_to_the_console():
     """Pins the seam: without this the console never learns a controller exists."""
     from pathlib import Path
 
-    source = Path("frontends/desktop/app.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/app.py").read_text(encoding="utf-8")
     assert "_follow_controller_into_the_console" in source
     assert "self.gamepad.connection_changed.connect(" in source
     # A controller already plugged in when the window opens emits nothing.

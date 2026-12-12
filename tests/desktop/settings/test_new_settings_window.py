@@ -2,8 +2,8 @@
 
 from PyQt6.QtCore import QSettings
 
-from frontends.desktop import theme
-from frontends.desktop.pages.settings import SettingsPage, TerminalThemeCard
+from apps.desktop import theme
+from apps.desktop.pages.settings import SettingsPage, TerminalThemeCard
 
 
 class _Settings:
@@ -58,7 +58,7 @@ def test_the_controller_options_come_before_the_theme_grid(qtbot, tmp_path):
     page._ensure_section("console")
     from PyQt6.QtWidgets import QLabel
     titles = [label.text() for label in page.findChildren(QLabel) if label.property("groupTitle")]
-    from frontends.desktop.i18n import tr
+    from apps.desktop.i18n import tr
     assert titles.index(tr("Game controller")) < titles.index(tr("Terminal theme"))
 
 

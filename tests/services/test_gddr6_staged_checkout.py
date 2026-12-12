@@ -32,7 +32,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged/helpers"
+HELPERS = ROOT / "platform/provisioners/legacy"
 GIT = Path("/usr/bin/git")
 
 PACKAGE_INIT = b"""\

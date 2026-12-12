@@ -5,11 +5,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from frontends.desktop.i18n import current_language, set_language
-from frontends.tui.i18n import tr
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid, all_actions
-from frontends.web.modulos import gpu, panel, rendimiento, unidades
+from apps.desktop.i18n import current_language, set_language
+from apps.tui.i18n import tr
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid, all_actions
+from apps.web.modulos import gpu, panel, rendimiento, unidades
 from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 

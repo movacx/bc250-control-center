@@ -1,4 +1,4 @@
-from bc250cc.infrastructure.governor_conflicts import (
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
     KNOWN_INCOMPATIBLE_GOVERNORS,
     GovernorConflictError,
     ensure_no_incompatible_governors,
@@ -16,15 +16,15 @@ class FakeRepository:
 
 def test_oberon_active_blocks_governor(monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts.detect_init_manager",
         lambda: type("Init", (), {"kind": "systemd"})(),
     )
     repo = FakeRepository({
         ("systemctl", "is-active", "oberon-governor.service"): (0, "active", ""),
         ("systemctl", "is-enabled", "oberon-governor.service"): (0, "enabled", ""),
     })
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts.shutil.which", lambda _name: None)
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._find_unit", lambda _service: "")
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts.shutil.which", lambda _name: None)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._find_unit", lambda _service: "")
 
     try:
         ensure_no_incompatible_governors(repo)
@@ -38,14 +38,14 @@ def test_oberon_active_blocks_governor(monkeypatch):
 
 def test_explicit_confirmation_allows_detected_governor(monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts.detect_init_manager",
         lambda: type("Init", (), {"kind": "systemd"})(),
     )
     repo = FakeRepository({
         ("systemctl", "is-active", "oberon-governor.service"): (0, "active", ""),
     })
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts.shutil.which", lambda _name: None)
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._find_unit", lambda _service: "")
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts.shutil.which", lambda _name: None)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._find_unit", lambda _service: "")
     conflicts = ensure_no_incompatible_governors(repo, confirmed=True)
     assert conflicts and conflicts[0]["active"] is True
 

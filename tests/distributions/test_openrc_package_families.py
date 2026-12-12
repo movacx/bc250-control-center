@@ -35,7 +35,7 @@ def test_openrc_package_families_expose_real_preparation_and_pwm_scripts(tmp_pat
 
 
 def test_openrc_package_scripts_preserve_cpu_detector_contract():
-    root = Path(__file__).parents[2] / "packaging/common/os-scripts"
+    root = Path(__file__).parents[2] / "platform/distros"
     alpine = (root / "alpine/prepare-dependencies.sh").read_text(encoding="utf-8")
     gentoo = (root / "gentoo/prepare-dependencies.sh").read_text(encoding="utf-8")
     for source in (alpine, gentoo):
@@ -56,7 +56,7 @@ def test_openrc_package_scripts_preserve_cpu_detector_contract():
 
 def test_alpine_asks_apk_only_for_packages_alpine_ships():
     """apk refuses the whole list over one unknown name; dkms broke runtime."""
-    root = Path(__file__).parents[2] / "packaging/common/os-scripts/alpine"
+    root = Path(__file__).parents[2] / "platform/distros/alpine"
     dependencies = (root / "prepare-dependencies.sh").read_text(encoding="utf-8")
     fan_pwm = (root / "prepare-fan-pwm.sh").read_text(encoding="utf-8")
 
@@ -68,7 +68,7 @@ def test_alpine_asks_apk_only_for_packages_alpine_ships():
 
 
 def test_openrc_cyan_preparation_installs_the_dbus_client_and_service_integration():
-    root = Path(__file__).parents[2] / "packaging/common/os-scripts"
+    root = Path(__file__).parents[2] / "platform/distros"
     alpine = (root / "alpine/prepare-dependencies.sh").read_text(encoding="utf-8")
     gentoo = (root / "gentoo/prepare-dependencies.sh").read_text(encoding="utf-8")
 

@@ -18,11 +18,11 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtCore import QPropertyAnimation
 
-from frontends.desktop.components.dashboard_widgets import (
+from apps.desktop.components.dashboard_widgets import (
     DashboardFooter,
     _UpdateBadgeButton,
 )
-from frontends.desktop.i18n import tr
+from apps.desktop.i18n import tr
 
 
 @pytest.fixture
@@ -124,7 +124,7 @@ def test_the_glow_really_moves(qtbot, footer):
 
 
 def test_the_glow_is_in_the_accent_colour(footer):
-    from frontends.desktop import theme
+    from apps.desktop import theme
 
     assert footer.update_button.glow_color().name().lower() == theme.COLORS["blue"].lower()
 
@@ -138,7 +138,7 @@ def test_hiding_it_stops_the_animation(footer):
 
 
 def test_the_badge_has_its_own_icon():
-    from frontends.desktop.components.widgets import ICON_DIR
+    from apps.desktop.components.widgets import ICON_DIR
 
     assert (ICON_DIR / "update_badge.png").is_file()
 
@@ -159,7 +159,7 @@ def dashboard_page(qtbot):
     built = []
 
     def make():
-        from frontends.desktop.pages import dashboard as dashboard_module
+        from apps.desktop.pages import dashboard as dashboard_module
 
         widget = dashboard_module.DashboardPage(object())
         qtbot.addWidget(widget)
@@ -178,26 +178,26 @@ class _Status:
 
 
 def _lookup(published: str, available: bool, source=None):
-    from frontends.desktop.pages.dashboard import _UpdateLookup
+    from apps.desktop.pages.dashboard import _UpdateLookup
 
     return _UpdateLookup(status=_Status(published, available), source=source)
 
 
 def _aur_source(helper: str = "paru", package: str = "bc250-control-center-git"):
-    from bc250cc.infrastructure.install_source import InstallSource, UpdateChannel
+    from bc250cc.infrastructure.distros.common.install_source import InstallSource, UpdateChannel
 
     return InstallSource(UpdateChannel.AUR, package=package, manager="pacman", helper=helper)
 
 
 def _package_source(manager: str = "rpm"):
-    from bc250cc.infrastructure.install_source import InstallSource, UpdateChannel
+    from bc250cc.infrastructure.distros.common.install_source import InstallSource, UpdateChannel
 
     return InstallSource(UpdateChannel.PACKAGE, package="bc250-control-center", manager=manager)
 
 
 @pytest.fixture
 def page(monkeypatch, dashboard_page):
-    from frontends.desktop.pages import dashboard as dashboard_module
+    from apps.desktop.pages import dashboard as dashboard_module
 
     asked: list[str] = []
     monkeypatch.setattr(
@@ -275,7 +275,7 @@ def test_a_result_of_the_wrong_shape_is_survived(qtbot, page):
 
 
 def test_the_preference_off_means_no_request_at_all(monkeypatch, dashboard_page):
-    from frontends.desktop.pages import dashboard as dashboard_module
+    from apps.desktop.pages import dashboard as dashboard_module
 
     def explode():  # pragma: no cover - must not be reached
         raise AssertionError("the network was contacted with the check disabled")
@@ -307,7 +307,7 @@ def test_every_install_is_offered_the_same_look_at_what_is_new(page, source):
 
 
 def test_following_the_advice_opens_the_updater_not_a_browser(monkeypatch, page):
-    from frontends.desktop.pages import dashboard as dashboard_module
+    from apps.desktop.pages import dashboard as dashboard_module
 
     def explode(_url):  # pragma: no cover - must not be reached
         raise AssertionError("the updater, not a download page")
@@ -321,7 +321,7 @@ def test_following_the_advice_opens_the_updater_not_a_browser(monkeypatch, page)
 
 
 def test_with_no_window_to_update_it_the_release_page_opens(monkeypatch, page):
-    from frontends.desktop.pages import dashboard as dashboard_module
+    from apps.desktop.pages import dashboard as dashboard_module
 
     opened: list[str] = []
     monkeypatch.setattr(
@@ -395,7 +395,7 @@ def test_pressing_the_badge_never_opens_anything_by_itself(monkeypatch, page):
     be placed, so the same press behaved differently depending on whether the
     window was on screen — and in a test it reached a modal dialog and hung.
     """
-    from frontends.desktop.pages import dashboard as dashboard_module
+    from apps.desktop.pages import dashboard as dashboard_module
 
     def explode(*_args, **_kwargs):  # pragma: no cover - must not be reached
         raise AssertionError("pressing the badge must not act on its own")
@@ -411,7 +411,7 @@ def test_the_preference_defaults_to_on():
     """A release nobody hears about helps nobody."""
     from pathlib import Path
 
-    source = Path("frontends/desktop/core/preferences.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/core/preferences.py").read_text(encoding="utf-8")
     assert 'self.settings.setValue("settings/update_check", "true")' in source
 
 
@@ -419,7 +419,7 @@ def test_the_check_runs_off_the_interface_thread():
     """Pins the seam: a four-second request must never sit in a frame."""
     from pathlib import Path
 
-    source = Path("frontends/desktop/pages/dashboard.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/pages/dashboard.py").read_text(encoding="utf-8")
     assert "self._release_executor = BackgroundExecutor(self)" in source
     assert '"release-check"' in source
 
@@ -436,7 +436,7 @@ def shown_page(qtbot, monkeypatch, dashboard_page):
     """
     from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-    from frontends.desktop.pages import dashboard as dashboard_module
+    from apps.desktop.pages import dashboard as dashboard_module
 
     monkeypatch.setattr(
         dashboard_module, "_look_for_update", lambda: _lookup("1.20.0", True, _package_source())
@@ -488,7 +488,7 @@ def test_the_bubble_still_appears_when_the_answer_beats_the_window_on_screen(qtb
     """
     from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-    from frontends.desktop.pages import dashboard as dashboard_module
+    from apps.desktop.pages import dashboard as dashboard_module
 
     host = QWidget()
     host.resize(1200, 800)
@@ -697,7 +697,7 @@ def test_the_bubble_never_covers_the_badge_it_points_at(qtbot):
     """Neither below nor above: it steps off screen instead of onto the badge."""
     from PyQt6.QtWidgets import QPushButton, QWidget
 
-    from frontends.desktop.components.dashboard_widgets import UpdateCallout
+    from apps.desktop.components.dashboard_widgets import UpdateCallout
 
     window = QWidget()
     qtbot.addWidget(window)

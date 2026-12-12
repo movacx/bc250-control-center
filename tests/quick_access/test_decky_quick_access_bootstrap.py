@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from bc250cc.infrastructure.decky_quick_access import (
+from bc250cc.infrastructure.steam.decky_quick_access import (
     DECKY_OFFICIAL_INSTALLER_URL,
     DECKY_OFFICIAL_PRERELEASE_INSTALLER_URL,
     STEAM_RENAMED_INIT_API_BUILD,
@@ -11,7 +11,7 @@ from bc250cc.infrastructure.decky_quick_access import (
     build_decky_bootstrap_command,
     build_plugin_install_command,
 )
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 
 def test_decky_bootstrap_is_reviewable_after_gui_confirmation(tmp_path):
@@ -60,7 +60,7 @@ def test_bazzite_bootstrap_uses_distribution_native_ujust_path(tmp_path):
 
 
 def test_immutable_preflight_runs_before_existing_decky_is_required():
-    source = (Path(__file__).resolve().parents[2] / "scripts/install-decky-quick-access.sh").read_text(encoding="utf-8")
+    source = (Path(__file__).resolve().parents[2] / "tools/install-decky-quick-access.sh").read_text(encoding="utf-8")
 
     preflight = source.index('if [[ "${1:-}" == "--preflight-immutable-host" ]]')
     decky_directory_check = source.index('if [[ ! -d "$PLUGIN_ROOT" || -L "$PLUGIN_ROOT" ]]')
@@ -90,7 +90,7 @@ def test_repository_routes_missing_decky_to_explicit_bootstrap(monkeypatch, tmp_
         staticmethod(lambda: installer),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.quick_access_inventory",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory",
         lambda **_kwargs: SimpleNamespace(decky_detected=False),
     )
     repository = _QuickAccessRepository("steamos")
@@ -112,7 +112,7 @@ def test_repository_explicit_decky_action_updates_an_existing_loader(monkeypatch
         staticmethod(lambda: installer),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.quick_access_inventory",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory",
         lambda **_kwargs: SimpleNamespace(decky_detected=True),
     )
     repository = _QuickAccessRepository("steamos")
@@ -134,7 +134,7 @@ def test_repository_accepts_bazzite_when_decky_capability_is_present(monkeypatch
         staticmethod(lambda: installer),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.quick_access_inventory",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory",
         lambda **_kwargs: SimpleNamespace(decky_detected=True),
     )
     repository = _QuickAccessRepository("bazzite")
@@ -152,7 +152,7 @@ def test_repository_routes_missing_decky_to_bazzite_native_setup(monkeypatch, tm
         staticmethod(lambda: installer),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.quick_access_inventory",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory",
         lambda **_kwargs: SimpleNamespace(decky_detected=False),
     )
     repository = _QuickAccessRepository("bazzite")
@@ -172,7 +172,7 @@ def test_repository_accepts_cachyos_handheld_when_decky_capability_is_present(mo
         staticmethod(lambda: installer),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.quick_access_inventory",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory",
         lambda **_kwargs: SimpleNamespace(decky_detected=True),
     )
     repository = _QuickAccessRepository("cachyos")
@@ -190,7 +190,7 @@ def test_repository_routes_missing_decky_on_cachyos_to_official_bootstrap(monkey
         staticmethod(lambda: installer),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.quick_access_inventory",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory",
         lambda **_kwargs: SimpleNamespace(decky_detected=False, init_system="systemd"),
     )
     repository = _QuickAccessRepository("cachyos")
@@ -210,7 +210,7 @@ def test_repository_routes_missing_decky_on_generic_systemd_to_official_bootstra
         staticmethod(lambda: installer),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.quick_access_inventory",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory",
         lambda **_kwargs: SimpleNamespace(decky_detected=False, init_system="systemd"),
     )
     repository = _QuickAccessRepository("arch")
@@ -230,7 +230,7 @@ def test_repository_requires_existing_decky_off_systemd(monkeypatch, tmp_path):
         staticmethod(lambda: installer),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.quick_access_inventory",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory",
         lambda **_kwargs: SimpleNamespace(decky_detected=False, init_system="openrc"),
     )
     repository = _QuickAccessRepository("arch")
@@ -248,7 +248,7 @@ def test_repository_accepts_existing_decky_on_other_systemd_distribution(monkeyp
         staticmethod(lambda: installer),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.quick_access_inventory",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory",
         lambda **_kwargs: SimpleNamespace(decky_detected=True),
     )
     repository = _QuickAccessRepository("arch")

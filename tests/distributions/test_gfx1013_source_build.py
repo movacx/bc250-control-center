@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import gfx1013_source
-from bc250cc.infrastructure.gfx1013_source import (
+from bc250cc.infrastructure.gpu.stack.gfx1013_source import (
     build_gfx1013_source_command,
     gfx1013_source_state,
     gfx1013_source_supported,

@@ -21,8 +21,8 @@ from bc250cc.domain.fan.profile_exchange import (
     fan_profiles_document,
     parse_fan_profiles_document,
 )
-from bc250cc.infrastructure.governor_config_request import plan_governor_config_request
-from bc250cc.infrastructure.system_fan_control import build_system_fan_policy
+from bc250cc.infrastructure.gpu.governors.governor_config_request import plan_governor_config_request
+from bc250cc.infrastructure.fan.system_fan_control import build_system_fan_policy
 
 ROOT = Path(__file__).resolve().parents[3]
 PROFILES = [
@@ -94,7 +94,7 @@ def test_the_unprivileged_side_refuses_what_the_helper_would(profiles):
 
 
 def _governor_toml(monkeypatch):
-    spec = importlib.util.spec_from_file_location("bc250_governor_toml_test", ROOT / "privileged/lib/governor_toml.py")
+    spec = importlib.util.spec_from_file_location("bc250_governor_toml_test", ROOT / "platform/provisioners/governor-config/governor_toml.py")
     module = importlib.util.module_from_spec(spec)
     # Its dataclasses resolve annotations through sys.modules.
     monkeypatch.setitem(sys.modules, spec.name, module)

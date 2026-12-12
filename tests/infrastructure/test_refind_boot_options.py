@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "privileged/lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "platform/provisioners/legacy"))
 import system_setup_kernel_args as kernel
 from system_setup_common import Host, SetupError
 

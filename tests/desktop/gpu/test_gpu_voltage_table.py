@@ -1,7 +1,7 @@
 import pytest
 
 from bc250cc.application.gpu.voltage_table import build_voltage_table_plan
-from bc250cc.infrastructure.gpu.governor_toml import GOVERNOR_DEFAULT_VOLTAGES
+from bc250cc.infrastructure.gpu.governors.governor_toml import GOVERNOR_DEFAULT_VOLTAGES
 
 
 def _plan(level, *, points=((1000, 800), (2000, 960)), **kwargs):

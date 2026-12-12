@@ -1,6 +1,6 @@
 """The GPU memory limit in Game Mode goes through the desktop's own helper.
 
-One implementation (privileged/lib/system_setup_ttm.py) and one state: the
+One implementation (platform/provisioners/system/system_setup_ttm.py) and one state: the
 panel asks the root Quick Access helper, which asks bc250-system-setup-helper,
 which is what the desktop runs too. Nothing here writes a kernel argument.
 """

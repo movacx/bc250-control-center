@@ -6,22 +6,22 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 HELPERS = ROOT / "privileged" / "helpers"
-POLICY = ROOT / "privileged" / "policies" / "io.github.movacx.bc250-control-center.policy"
+POLICY = ROOT / "platform" / "polkit" / "io.github.movacx.bc250-control-center.policy"
 
 
 def test_install_source_preflight_requires_every_packaged_desktop_helper():
-    validator = (ROOT / "scripts/qa/validate-install-source.sh").read_text(encoding="utf-8")
-    staged = (ROOT / "packaging/scripts/stage-package-root.sh").read_text(encoding="utf-8")
+    validator = (ROOT / "tools/qa/validate-install-source.sh").read_text(encoding="utf-8")
+    staged = (ROOT / "packaging/stage-package-root.sh").read_text(encoding="utf-8")
 
     for helper in (
         "bc250-service-helper",
         "bc250-maintenance-helper",
     ):
-        assert validator.count(f"privileged/helpers/{helper}") >= 2
+        assert validator.count(f"platform/provisioners/legacy/{helper}") >= 2
         assert helper in staged
 
     completed = subprocess.run(
-        ["bash", str(ROOT / "scripts/qa/validate-install-source.sh"), str(ROOT)],
+        ["bash", str(ROOT / "tools/qa/validate-install-source.sh"), str(ROOT)],
         capture_output=True,
         text=True,
         check=False,

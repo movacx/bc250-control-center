@@ -19,8 +19,8 @@ import pytest
 from bc250cc.domain.fan import engine
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPER_SOURCE = ROOT / "privileged/helpers/bc250-quick-access-helper"
-BACKEND = ROOT / "integrations/decky/bc250-quick-access/main.py"
+HELPER_SOURCE = ROOT / "platform/provisioners/legacy/bc250-quick-access-helper"
+BACKEND = ROOT / "apps/decky/main.py"
 
 
 def _backend_module(monkeypatch):
@@ -130,7 +130,7 @@ def test_the_panel_resumes_the_desktops_fan_service(monkeypatch):
 
 
 def test_the_panel_shows_v2_modes_and_keeps_pumps_over_their_floor():
-    panel = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
+    panel = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
     assert f"const PUMP_FLOOR_PERCENT = {engine.PUMP_FLOOR_PERCENT};" in panel
     assert "fanPump ? PUMP_FLOOR_PERCENT : 0" in panel
     assert "applyFanChannel(fanChannel, Math.max(fanMin, fanDuty))" in panel

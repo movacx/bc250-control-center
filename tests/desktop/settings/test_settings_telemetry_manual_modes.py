@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QSettings
 
-from frontends.desktop.pages import settings as settings_module
-from frontends.desktop.pages.settings import SettingsPage
+from apps.desktop.pages import settings as settings_module
+from apps.desktop.pages.settings import SettingsPage
 
 
 class _SettingsService:
@@ -68,7 +68,7 @@ def test_a_board_that_is_not_on_p3_is_told_beside_the_gddr6_switch(qtbot, tmp_pa
 
 
 def test_detection_names_the_kernel_driver_on_the_bc250_kernel(monkeypatch):
-    from frontends.desktop.pages import settings as settings_module
+    from apps.desktop.pages import settings as settings_module
 
     describe = settings_module.SettingsPage.describe_vrm_detection
     reading = {"daemon": "kernel", "rails": {"cpu": {"valid": True}, "gpu": {"valid": True}}}

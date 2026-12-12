@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from bc250cc.infrastructure.governor_conflicts import CYAN_GOVERNOR
-from bc250cc.infrastructure.sistema_repository import SistemaRepository
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import CYAN_GOVERNOR
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 
 SPEC = {"binary": "cyan-skillfish-governor-smu", "service": "cyan-skillfish-governor-smu.service"}
 
@@ -95,7 +95,7 @@ def test_the_error_names_the_process_method_when_it_is_the_cause(repository, mon
 
 
 def test_the_gpu_screen_says_why_instead_of_zero_to_zero(qtbot):
-    from frontends.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
+    from apps.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
 
     view = GpuGovernorView()
     qtbot.addWidget(view)

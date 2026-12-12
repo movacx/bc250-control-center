@@ -1,7 +1,7 @@
 """Graphics provider selection must preserve the other provider's artifacts."""
 import pytest
 
-from bc250cc.infrastructure.steamos_graphics_ownership import (
+from bc250cc.infrastructure.distros.steamos.steamos_graphics_ownership import (
     graphics_conflicts,
     require_graphics_provider,
 )

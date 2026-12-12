@@ -8,7 +8,7 @@ import pytest
 
 from bc250cc.infrastructure import helixsr
 from bc250cc.shared.errors import ActionNeeded, ActionNeededValue
-from frontends.desktop.core.error_diagnostics import diagnose_error, error_sections
+from apps.desktop.core.error_diagnostics import diagnose_error, error_sections
 
 
 def test_a_gpu_failure_without_a_rule_shows_its_own_sentence():

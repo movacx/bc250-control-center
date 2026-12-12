@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from PyQt6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
-from frontends.desktop.components import toast as toast_module
-from frontends.desktop.components.toast import (
+from apps.desktop.components import toast as toast_module
+from apps.desktop.components.toast import (
     MAX_DURATION_MS,
     MAX_TOASTS,
     MIN_DURATION_MS,
@@ -78,7 +78,7 @@ def test_no_window_means_no_toast(monkeypatch):
 def test_a_long_notice_gets_the_height_its_wrapped_text_needs(qtbot):
     # The size hint counted too few lines, and the last line of a long
     # dashboard notice was cut off at the bottom of the card.
-    from frontends.desktop.theme import application_stylesheet
+    from apps.desktop.theme import application_stylesheet
 
     window, _button = _window(qtbot)
     window.setStyleSheet(application_stylesheet())
@@ -86,7 +86,7 @@ def test_a_long_notice_gets_the_height_its_wrapped_text_needs(qtbot):
         window,
         "Los componentes de sistema de Control Center están desactualizados",
         "Son de otra versión, así que algunas acciones pueden fallar. "
-        "Ejecuta scripts/install-local.sh desde esta copia.",
+        "Ejecuta tools/install-local.sh desde esta copia.",
         tone="orange",
     )
     qtbot.wait(50)

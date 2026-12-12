@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from bc250cc.infrastructure import remote_access
-from frontends.desktop.pages.remote_access import RemoteAccessPage
+from apps.desktop.pages.remote_access import RemoteAccessPage
 
 
 def test_remote_access_is_one_web_workspace(qtbot):
     from PyQt6.QtWidgets import QPushButton
 
-    from frontends.desktop.components.page_widgets import SectionCard
+    from apps.desktop.components.page_widgets import SectionCard
     page = RemoteAccessPage()
     qtbot.addWidget(page)
     assert len(page.findChildren(SectionCard)) == 1
@@ -83,8 +83,8 @@ def test_device_control_and_revocation_are_owner_actions(qtbot, monkeypatch):
     qtbot.addWidget(page)
     calls = []
     monkeypatch.setattr(page, "_run", lambda _name, work: work())
-    monkeypatch.setattr("frontends.desktop.pages.remote_access.web_access.approve", lambda d: calls.append(("approve", d)))
-    monkeypatch.setattr("frontends.desktop.pages.remote_access.web_access.revoke", lambda d: calls.append(d))
+    monkeypatch.setattr("apps.desktop.pages.remote_access.web_access.approve", lambda d: calls.append(("approve", d)))
+    monkeypatch.setattr("apps.desktop.pages.remote_access.web_access.revoke", lambda d: calls.append(d))
     page._apply_web({"devices": [{"id": "device", "address": "192.168.0.22", "agent": "Phone", "control": False}]})
     page.device_table.selectRow(0)
     from PyQt6.QtWidgets import QPushButton
@@ -152,7 +152,7 @@ def test_device_table_grip_persists_height_and_refresh_does_not_override_it(qtbo
 def test_open_browser_uses_the_selected_address_and_hides_subnet_details(qtbot, monkeypatch):
     from PyQt6.QtWidgets import QLabel
 
-    from frontends.desktop.pages import remote_access
+    from apps.desktop.pages import remote_access
     page = remote_access.RemoteAccessPage()
     qtbot.addWidget(page)
     urls = ["https://bc250cc.local:8250", "https://192.168.0.15:8250"]
@@ -171,7 +171,7 @@ def test_open_browser_uses_the_selected_address_and_hides_subnet_details(qtbot, 
 
 
 def test_opening_the_page_does_not_announce_saved_devices(qtbot, monkeypatch):
-    from frontends.desktop.pages import remote_access
+    from apps.desktop.pages import remote_access
     shown = []
     monkeypatch.setattr(remote_access, "show_toast", lambda *args, **kwargs: shown.append(args))
     page = remote_access.RemoteAccessPage()

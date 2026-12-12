@@ -1,10 +1,10 @@
 from PyQt6.QtWidgets import QFrame, QSpinBox
 
-from frontends.desktop.core.voltage_keypad_guard import (
+from apps.desktop.core.voltage_keypad_guard import (
     clear_voltage_keypad_state,
     voltage_keypad_edit_active,
 )
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 class _Application:

@@ -60,19 +60,19 @@ def test_the_scripts_root_is_absolute_from_an_unrelated_directory(elsewhere):
     root = _repository().scripts_root
     assert root.is_absolute(), root
     assert root.is_dir(), root
-    assert root == REPOSITORY_ROOT / "packaging" / "common" / "os-scripts"
+    assert root == REPOSITORY_ROOT / "platform" / "distros"
 
 
 def test_the_scripts_root_does_not_follow_the_working_directory(elsewhere):
     """A decoy tree next to the process must not win over the real one."""
-    decoy = elsewhere / "packaging" / "common" / "os-scripts"
+    decoy = elsewhere / "platform" / "distros"
     decoy.mkdir(parents=True)
     (decoy / "arch").mkdir()
     (decoy / "arch" / "prepare-dependencies.sh").write_text("#!/bin/sh\nexit 9\n")
 
     root = _repository().scripts_root
     assert root != decoy
-    assert root == REPOSITORY_ROOT / "packaging" / "common" / "os-scripts"
+    assert root == REPOSITORY_ROOT / "platform" / "distros"
 
 
 def test_the_generated_command_names_the_script_absolutely(elsewhere):
@@ -110,7 +110,7 @@ def test_every_distribution_resolves_its_own_dependency_script(elsewhere):
 
 def test_an_explicit_install_directory_is_still_honoured(tmp_path, monkeypatch):
     staged = tmp_path / "installed"
-    scripts = staged / "packaging" / "common" / "os-scripts"
+    scripts = staged / "platform" / "distros"
     scripts.mkdir(parents=True)
     monkeypatch.setenv("BC250_CONTROL_CENTER_DIR", str(staged))
     assert _repository().scripts_root == scripts.resolve()
@@ -122,7 +122,7 @@ def test_a_blank_install_directory_is_ignored_rather_than_read_as_the_cwd(monkey
     monkeypatch.chdir(tmp_path)
     root = _repository().scripts_root
     assert root.is_absolute()
-    assert root == REPOSITORY_ROOT / "packaging" / "common" / "os-scripts"
+    assert root == REPOSITORY_ROOT / "platform" / "distros"
 
 
 def test_the_console_does_not_move_the_workflow_to_another_directory():
@@ -132,7 +132,7 @@ def test_the_console_does_not_move_the_workflow_to_another_directory():
     path above; the two fixes are independent, and both belong here.
     """
     # The tab owns the pseudo-terminal now; the panel only decides which one.
-    console = REPOSITORY_ROOT / "frontends" / "desktop" / "console"
+    console = REPOSITORY_ROOT / "apps" / "desktop" / "console"
     tab = (console / "console_tab.py").read_text(encoding="utf-8")
     assert re.search(r"cwd: str \| None = None", tab)
     # A workflow never names a directory; only the user's own F4 shell does

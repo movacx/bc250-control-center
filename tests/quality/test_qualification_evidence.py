@@ -18,7 +18,7 @@ from bc250cc.infrastructure.persistence.qualification_evidence import (
     validate_qualification_evidence,
 )
 from bc250cc.shared.version import __version__
-from frontends.cli import main
+from apps.cli.cli import main
 
 
 class Host:

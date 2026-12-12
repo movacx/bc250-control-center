@@ -1,5 +1,5 @@
-from bc250cc.infrastructure.sistema_repository import SistemaRepository
-from bc250cc.infrastructure.system_service import SistemaService
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
+from bc250cc.infrastructure.ipc.system_service import SistemaService
 
 
 def test_sistema_repository_exposes_gddr6_memory_temp_methods():

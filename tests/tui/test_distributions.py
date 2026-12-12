@@ -2,8 +2,8 @@
 
 import pytest
 
-from frontends.tui.pages.dashboard import DashboardPage
-from frontends.tui.pages.extras import AdditionalSettingsPage
+from apps.tui.pages.dashboard import DashboardPage
+from apps.tui.pages.extras import AdditionalSettingsPage
 
 from .fakes import FakeService, FakeUI, make_context
 from .test_pages import render, text_of
@@ -121,7 +121,7 @@ def test_mesa_and_decky_appear_only_when_this_system_offers_them():
 def test_nothing_asked_from_the_terminal_interface_goes_through_polkit(monkeypatch, tmp_path):
     from bc250cc.infrastructure import polkit_session as auth
     from bc250cc.infrastructure.firmware.udisks import UDisksClient
-    from bc250cc.infrastructure.self_update import _rpm_ostree_install
+    from bc250cc.infrastructure.reports.self_update import _rpm_ostree_install
 
     monkeypatch.delenv(auth.WEB_SUDO_AUTH_ENV, raising=False)
     monkeypatch.setenv(auth.TERMINAL_AUTH_ENV, "1")
@@ -149,7 +149,7 @@ def test_no_service_names_pkexec_directly():
     from pathlib import Path
 
     found = []
-    for path in Path("src/bc250cc").rglob("*.py"):
+    for path in Path("sdk/bc250cc").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.List) and node.elts and isinstance(node.elts[0], ast.Constant) and node.elts[0].value == "pkexec" \
                     and len(node.elts) > 1:
@@ -165,7 +165,7 @@ def test_preparing_from_the_terminal_interface_needs_neither_polkit_nor_qt(tmp_p
 
     from bc250cc.application.preparation.component_engine import verification_shell
 
-    root = Path("packaging/common/os-scripts")
+    root = Path("platform/distros")
     for family in ("arch", "bazzite", "fedora", "steamos", "debian", "alpine", "gentoo"):
         text = (root / family / "prepare-dependencies.sh").read_text()
         assert "verify_command pkexec" not in text and "import PyQt6" not in text and "bc250_fit_packages_to_interface" in text, family

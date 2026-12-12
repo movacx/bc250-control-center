@@ -13,7 +13,7 @@ pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git is not 
 
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMON = ROOT / "packaging/common/os-scripts/common/common.sh"
+COMMON = ROOT / "platform/distros/common/common.sh"
 
 
 def _git(command: list[str], cwd: Path) -> str:
@@ -61,7 +61,7 @@ def test_reviewed_nct_stage_preserves_worktree_edits_and_archives_the_pinned_com
 
 
 def test_all_nct_build_scripts_clean_the_temporary_reviewed_source_stage():
-    scripts = ROOT / "packaging/common/os-scripts"
+    scripts = ROOT / "platform/distros"
     for family in ("arch", "bazzite", "debian", "fedora", "steamos"):
         source = (scripts / family / "prepare-fan-pwm.sh").read_text(encoding="utf-8")
         assert "NCT_SOURCE_STAGE" in source, family
@@ -71,7 +71,7 @@ def test_all_nct_build_scripts_clean_the_temporary_reviewed_source_stage():
 
 
 def test_dkms_wrappers_clean_root_owned_staging_with_matching_authority():
-    scripts = ROOT / "packaging/common/os-scripts"
+    scripts = ROOT / "platform/distros"
     for family in ("arch", "debian", "fedora"):
         source = (scripts / family / "prepare-fan-pwm.sh").read_text(encoding="utf-8")
         assert 'as_root rm -rf -- "$NCT_SOURCE_STAGE"' in source, family

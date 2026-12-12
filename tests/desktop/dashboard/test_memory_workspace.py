@@ -12,8 +12,8 @@ from PyQt6.QtCore import QPointF, QSettings, Qt
 from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtWidgets import QApplication, QComboBox
 
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-from frontends.desktop.components.memory_workspace import (
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.components.memory_workspace import (
     ComboRail,
     SwapList,
     _gib_label,
@@ -188,7 +188,7 @@ def test_distribution_options_are_correct_before_inventory_arrives(qtbot, monkey
     from types import SimpleNamespace
 
     from bc250cc.platform.packages.strategies import detector
-    from frontends.desktop.components.system_setup_controls import (
+    from apps.desktop.components.system_setup_controls import (
         BAZZITE_MEMORY_OPTIONS,
         MEMORY_OPTIONS,
         STEAMOS_MEMORY_OPTIONS,

@@ -21,7 +21,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 HELPER = ROOT / "privileged" / "helpers" / "bc250-fan-pwm-helper"
-COMMON_INSTALLER = ROOT / "packaging" / "common" / "os-scripts" / "common" / "install-fan-persistence.sh"
+COMMON_INSTALLER = ROOT / "platform" / "distros" / "common" / "install-fan-persistence.sh"
 SYSTEM_UNITS = Path("/usr/lib/systemd/system")
 
 
@@ -94,7 +94,7 @@ def test_the_units_skip_cleanly_when_a_steamos_update_removed_their_programs():
 
     Restart=on-failure with no start limit then retried the loader forever.
     """
-    script = (ROOT / "packaging/common/os-scripts/common/install-fan-persistence.sh").read_text(encoding="utf-8")
+    script = (ROOT / "platform/distros/common/install-fan-persistence.sh").read_text(encoding="utf-8")
     loader = script[script.index("sudo tee /etc/systemd/system/nct6687-load.service"):]
     loader = loader[:loader.index("\nEOF")]
     assert "ConditionPathExists=/usr/local/sbin/bc250-load-nct6687" in loader

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.domain.cpu import FREQUENCY_RANGE
-from bc250cc.infrastructure.quick_access_policy import (
+from bc250cc.infrastructure.steam.quick_access_policy import (
     CPU_QAM_FREQUENCIES,
     CPU_QAM_MAX_ESTIMATED_VID_MV,
     CPU_QAM_SCALES,
@@ -57,11 +57,11 @@ def test_quick_access_cpu_domain_is_finite_and_fans_are_named_presets():
 
 
 def test_decky_plugin_and_helper_keep_a_finite_root_protocol():
-    helper = (ROOT / "privileged/helpers/bc250-quick-access-helper").read_text(encoding="utf-8")
-    backend = (ROOT / "integrations/decky/bc250-quick-access/main.py").read_text(encoding="utf-8")
-    frontend = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
-    bundle = (ROOT / "integrations/decky/bc250-quick-access/dist/index.js").read_text(encoding="utf-8")
-    manifest = (ROOT / "integrations/decky/bc250-quick-access/plugin.json").read_text(encoding="utf-8")
+    helper = (ROOT / "platform/provisioners/legacy/bc250-quick-access-helper").read_text(encoding="utf-8")
+    backend = (ROOT / "apps/decky/main.py").read_text(encoding="utf-8")
+    frontend = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
+    bundle = (ROOT / "apps/decky/dist/index.js").read_text(encoding="utf-8")
+    manifest = (ROOT / "apps/decky/plugin.json").read_text(encoding="utf-8")
 
     assert '"root"' in manifest
     assert '"_root"' in manifest
@@ -190,7 +190,7 @@ def test_decky_plugin_and_helper_keep_a_finite_root_protocol():
 
 
 def test_decky_frontend_uses_native_buttons_for_every_gamepad_selector_and_cu_cell():
-    frontend = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
+    frontend = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
 
     # QAM's native Button owns A/click delivery. Focusable is kept only for
     # directional containers; selection remains inline and independent from
@@ -219,7 +219,7 @@ def test_decky_frontend_uses_native_buttons_for_every_gamepad_selector_and_cu_ce
 
 
 def test_qam_compact_header_starts_directly_with_gpu_after_a_clean_top_margin():
-    frontend = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
+    frontend = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
     content = frontend.split('return <Focusable flow-children="down"', 1)[1]
 
     # The duplicate brand header and passive dashboard consumed scarce QAM
@@ -235,7 +235,7 @@ def test_qam_compact_header_starts_directly_with_gpu_after_a_clean_top_margin():
 
 
 def test_qam_action_rows_keep_identical_geometry_when_buttons_are_disabled():
-    frontend = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
+    frontend = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
     pad_button = frontend.split("function PadButton", 1)[1].split("function SectionTitle", 1)[0]
 
     # A disabled action used to become a raw content-box div, adding padding
@@ -254,9 +254,9 @@ def test_qam_action_rows_keep_identical_geometry_when_buttons_are_disabled():
 
 
 def test_qam_cpu_sliders_use_real_detector_inputs_and_native_gamepad_steps():
-    frontend = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
-    backend = (ROOT / "integrations/decky/bc250-quick-access/main.py").read_text(encoding="utf-8")
-    helper = (ROOT / "privileged/helpers/bc250-quick-access-helper").read_text(encoding="utf-8")
+    frontend = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
+    backend = (ROOT / "apps/decky/main.py").read_text(encoding="utf-8")
+    helper = (ROOT / "platform/provisioners/legacy/bc250-quick-access-helper").read_text(encoding="utf-8")
 
     assert "function CompactSlider" in frontend
     assert 'showValue={false}' in frontend
@@ -310,8 +310,8 @@ def test_qam_cpu_sliders_use_real_detector_inputs_and_native_gamepad_steps():
 
 
 def test_qam_cpu_keeps_requested_frequency_separate_from_safe_detector_result():
-    frontend = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
-    bundle = (ROOT / "integrations/decky/bc250-quick-access/dist/index.js").read_text(encoding="utf-8")
+    frontend = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
+    bundle = (ROOT / "apps/decky/dist/index.js").read_text(encoding="utf-8")
 
     assert "detectedCpu.requested_frequency === detectedCpu.frequency" in frontend
     assert "detectedCpu.requested_frequency === detectedCpu.frequency" in bundle
@@ -326,7 +326,7 @@ def test_qam_cpu_keeps_requested_frequency_separate_from_safe_detector_result():
 
 
 def test_decky_theme_preserves_the_current_desktop_dark_orange_visual_concept():
-    theme = (ROOT / "integrations/decky/bc250-quick-access/src/theme.ts").read_text(encoding="utf-8")
+    theme = (ROOT / "apps/decky/src/theme.ts").read_text(encoding="utf-8")
 
     # The accepted visual concept uses Desktop graphite, orange for deliberate
     # selections/actions, amber for pending attention, and white only for
@@ -341,10 +341,10 @@ def test_decky_theme_preserves_the_current_desktop_dark_orange_visual_concept():
 
 
 def test_decky_installer_is_explicit_and_does_not_install_decky_loader():
-    source = (ROOT / "scripts/install-decky-quick-access.sh").read_text(encoding="utf-8")
-    local_installer = (ROOT / "scripts/install-local.sh").read_text(encoding="utf-8")
+    source = (ROOT / "tools/install-decky-quick-access.sh").read_text(encoding="utf-8")
+    local_installer = (ROOT / "tools/install-local.sh").read_text(encoding="utf-8")
     assert 'install-decky-quick-access.sh" \\' in local_installer
-    assert 'integrations/decky/bc250-quick-access/$decky_runtime' in local_installer
+    assert 'apps/decky/$decky_runtime' in local_installer
     assert 'for decky_runtime in plugin.json package.json main.py dist/index.js \\' in local_installer
     assert 'bc250cc/domain/gpu/profiles.py' in local_installer
     assert 'decky-installer/releases' not in local_installer
@@ -352,7 +352,7 @@ def test_decky_installer_is_explicit_and_does_not_install_decky_loader():
     assert 'Decky Loader plugin directory was not found' in source
     assert 'It does not install Decky Loader' in source
     assert 'bc250-quick-access-helper' in source
-    assert '/usr/share/bc250-control-center/integrations/decky/bc250-quick-access' in source
+    assert '/usr/share/bc250-control-center/apps/decky' in source
     assert 'run this installer as the Desktop Mode user, not as root' in source
     assert 'Decky itself is a separate trusted root-plugin environment' in source
     assert 'sudo chown -R root:root "$PLUGIN_DEST"' not in source
@@ -379,14 +379,14 @@ def test_decky_installer_is_explicit_and_does_not_install_decky_loader():
 
 
 def test_distribution_staging_includes_qam_without_development_dependencies():
-    staging = (ROOT / "packaging/scripts/stage-package-root.sh").read_text(encoding="utf-8")
-    assert 'integrations/decky/bc250-quick-access' in staging
+    staging = (ROOT / "packaging/stage-package-root.sh").read_text(encoding="utf-8")
+    assert 'apps/decky' in staging
     assert 'bc250-control-center-decky-install' in staging
     assert 'bc250-quick-access/node_modules' in staging
 
 
 def test_packaged_quick_access_installer_is_discoverable_from_immutable_builds():
-    source = (ROOT / "src/bc250cc/infrastructure/dependencias_repository.py").read_text(encoding="utf-8")
+    source = (ROOT / "sdk/bc250cc/infrastructure/dependencias_repository.py").read_text(encoding="utf-8")
     assert "Path('/usr/bin/bc250-control-center-decky-install')" in source
 
 
@@ -395,15 +395,15 @@ def test_all_quick_access_channel_lists_include_the_five_physical_headers():
     import json
 
     from bc250cc.domain.fan.headers import BC250_FAN_HEADERS
-    from bc250cc.infrastructure.quick_access_policy import QAM_FAN_CHANNELS
+    from bc250cc.infrastructure.steam.quick_access_policy import QAM_FAN_CHANNELS
     from bc250cc.shared.contract import QUICK_ACCESS_FAN_CHANNELS
 
     expected = tuple(BC250_FAN_HEADERS)
     assert expected == (1, 2, 3, 4, 5)
     assert QUICK_ACCESS_FAN_CHANNELS == QAM_FAN_CHANNELS == expected
     for path, name in (
-        (ROOT / "privileged/helpers/bc250-quick-access-helper", "QAM_FAN_CHANNELS"),
-        (ROOT / "integrations/decky/bc250-quick-access/main.py", "FAN_CHANNELS"),
+        (ROOT / "platform/provisioners/legacy/bc250-quick-access-helper", "QAM_FAN_CHANNELS"),
+        (ROOT / "apps/decky/main.py", "FAN_CHANNELS"),
     ):
         assignments = {
             target.id: node.value
@@ -414,7 +414,7 @@ def test_all_quick_access_channel_lists_include_the_five_physical_headers():
         }
         assert ast.literal_eval(assignments[name]) == expected
 
-    plugin = ROOT / "integrations/decky/bc250-quick-access"
+    plugin = ROOT / "apps/decky"
     declaration = f"const fanChannels = {list(expected)}"
     assert declaration in (plugin / "src/index.tsx").read_text()
     assert declaration in (plugin / "dist/index.js").read_text()

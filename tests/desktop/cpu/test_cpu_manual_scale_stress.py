@@ -20,15 +20,15 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.cpu_command_policy import (
+from bc250cc.infrastructure.cpu.cpu_command_policy import (
     CPUScaleTarget,
     build_verify_scale_command,
 )
-from frontends.desktop.pages.cpu_control_view import CpuControlView, CpuTuningState
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
+from apps.desktop.pages.cpu_control_view import CpuControlView, CpuTuningState
+from apps.desktop.pages.cpu_smu import CpuSmuPage
 
 ROOT = Path(__file__).resolve().parents[3]
-HELPER = ROOT / "privileged/helpers/bc250-cpu-smu-helper"
+HELPER = ROOT / "platform/provisioners/cpu-oc/bc250-cpu-smu-helper"
 
 
 def _helper():
@@ -246,7 +246,7 @@ class _Controller:
 
 
 def test_manual_apply_runs_the_stepped_test_and_records_it_like_a_detection(qtbot, monkeypatch):
-    monkeypatch.setattr("frontends.desktop.pages.cpu_smu.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.cpu_smu.ConfirmDialog", _AcceptedDialog)
     controller = _Controller()
     page = CpuSmuPage(controller)
     qtbot.addWidget(page)

@@ -16,16 +16,16 @@ from bc250cc.infrastructure import (
     privacy,
     system_snapshot,
 )
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "privileged/lib"))
+sys.path.insert(0, str(ROOT / "platform/provisioners/legacy"))
 import system_setup_kernel_args as kernel  # noqa: E402
 from system_setup_common import Host  # noqa: E402
 
-CYAN_SCRIPT = ROOT / "packaging/common/os-scripts/common/install-cyan-upstream-release.sh"
-AUR_SCRIPT = ROOT / "packaging/common/os-scripts/common/aur.sh"
+CYAN_SCRIPT = ROOT / "platform/distros/common/install-cyan-upstream-release.sh"
+AUR_SCRIPT = ROOT / "platform/distros/common/aur.sh"
 
 
 def _repair(text: str, tmp_path: Path) -> subprocess.CompletedProcess:
@@ -165,7 +165,7 @@ def test_a_grub_package_without_a_menu_is_not_taken_for_the_boot_loader(tmp_path
 
 def _bazzite_removal(tmp_path: Path, status: str) -> subprocess.CompletedProcess:
     """Run the real uninstall script against stand-ins for the system's commands."""
-    from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+    from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
     calls = []
 
@@ -314,7 +314,7 @@ def test_an_inactive_swapfile_of_another_size_is_recreated_without_swapoff(tmp_p
 
 
 def _ostree_update(tmp_path: Path, failures: int) -> tuple[subprocess.CompletedProcess, int]:
-    from bc250cc.infrastructure.self_update import _rpm_ostree_install
+    from bc250cc.infrastructure.reports.self_update import _rpm_ostree_install
 
     bin_dir, count = tmp_path / "bin", tmp_path / "count"
     bin_dir.mkdir()

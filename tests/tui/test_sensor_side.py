@@ -8,11 +8,11 @@ from unittest import mock
 
 import pytest
 
-from bc250cc.infrastructure.sensor_inventory import SensorReading
-from frontends.desktop.core.performance_model import PerformanceRecorder
-from frontends.tui.layout import side_widths
-from frontends.tui.pages import build_pages
-from frontends.tui.screen import Screen
+from bc250cc.infrastructure.telemetry.sensor_inventory import SensorReading
+from apps.desktop.core.performance_model import PerformanceRecorder
+from apps.tui.layout import side_widths
+from apps.tui.pages import build_pages
+from apps.tui.screen import Screen
 from scripts.qa.tui.render import Window
 from tests.tui.fakes import make_context
 

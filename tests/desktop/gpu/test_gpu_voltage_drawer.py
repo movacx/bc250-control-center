@@ -1,9 +1,9 @@
 from PyQt6.QtCore import QAbstractAnimation
 from PyQt6.QtWidgets import QDialog, QSpinBox, QWidget
 
-import frontends.desktop.pages.gpu_governor as gpu_governor_module
-from frontends.desktop.components.voltage_lab_drawer import VoltageLabDrawer
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+import apps.desktop.pages.gpu_governor as gpu_governor_module
+from apps.desktop.components.voltage_lab_drawer import VoltageLabDrawer
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def _gpu_state():

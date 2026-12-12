@@ -3,8 +3,8 @@ import curses
 
 import pytest
 
-from frontends.tui.console import Console
-from frontends.tui.pointer import Mouse, character_at
+from apps.tui.console import Console
+from apps.tui.pointer import Mouse, character_at
 
 from .test_screen import make_screen
 
@@ -101,10 +101,10 @@ def test_scroll_wheel_and_scrollbar_drag_work_on_long_pages(monkeypatch):
     _kind, x, top, view, _thumb, maximum, _offset = track
     event(monkeypatch, screen, x, top + view - 1)
     assert screen.scroll[screen._slot()] == maximum
-    monkeypatch.setattr('frontends.tui.pointer.read_mouse', lambda: Mouse(x, top, 'move'))
+    monkeypatch.setattr('apps.tui.pointer.read_mouse', lambda: Mouse(x, top, 'move'))
     screen.handle(curses.KEY_MOUSE)
     assert screen.scroll[screen._slot()] == 0
-    monkeypatch.setattr('frontends.tui.pointer.read_mouse', lambda: Mouse(x, top, 'release'))
+    monkeypatch.setattr('apps.tui.pointer.read_mouse', lambda: Mouse(x, top, 'release'))
     screen.handle(curses.KEY_MOUSE)
     assert screen._pointer_drag is None
 

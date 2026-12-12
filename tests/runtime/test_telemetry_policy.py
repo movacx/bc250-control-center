@@ -3,8 +3,8 @@ import subprocess
 import pytest
 
 from bc250cc.infrastructure import telemetry_policy
-from bc250cc.infrastructure.gpu_repository import GPURepository
-from frontends.desktop.core.state import ControllerStateCache, DashboardState
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
+from apps.desktop.core.state import ControllerStateCache, DashboardState
 
 
 @pytest.mark.parametrize(

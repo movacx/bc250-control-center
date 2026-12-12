@@ -1,7 +1,7 @@
 """The palettes the web draws with are the desktop's own."""
 
-from frontends.desktop.theme import ACCENTS, STYLES, THEMES, theme_palette
-from frontends.web.server import theme_data
+from apps.desktop.theme import ACCENTS, STYLES, THEMES, theme_palette
+from apps.web.server import theme_data
 
 
 def test_every_desktop_palette_is_offered():

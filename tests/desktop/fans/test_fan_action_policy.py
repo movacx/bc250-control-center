@@ -1,10 +1,10 @@
 import math
 
-from frontends.desktop.core.fan_action_policy import (
+from apps.desktop.core.fan_action_policy import (
     plan_automatic_curve,
     plan_fan_action_availability,
 )
-from frontends.desktop.pages.fans import FansPage
+from apps.desktop.pages.fans import FansPage
 
 
 def curve(**updates):

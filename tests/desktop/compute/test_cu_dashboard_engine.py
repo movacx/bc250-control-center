@@ -1,7 +1,7 @@
 import inspect
 
-from bc250cc.infrastructure.cu_dashboard import clean_dashboard, parse_dashboard
-from bc250cc.infrastructure.cu_repository import CURepository
+from bc250cc.infrastructure.compute_units.cu_dashboard import clean_dashboard, parse_dashboard
+from bc250cc.infrastructure.compute_units.cu_repository import CURepository
 
 ROWS = ("SE0.SH0", "SE0.SH1", "SE1.SH0", "SE1.SH1")
 
@@ -122,14 +122,14 @@ def test_missing_umr_is_a_preparation_notice_not_a_topology_format_error(monkeyp
 
     from bc250cc.shared.errors import ActionNeeded
 
-    monkeypatch.setattr("bc250cc.infrastructure.cu_repository.probe_bazzite_reboot_pending",
+    monkeypatch.setattr("bc250cc.infrastructure.compute_units.cu_repository.probe_bazzite_reboot_pending",
                         lambda: {"packages": ["git"]})
     with pytest.raises(ActionNeeded, match='Prepare the UMR component'):
         CURepository()._estado_cu_autorizado(
             '+--- BC-250 CU Dashboard ---+\n[WARN] UMR register view skipped; umr was not found.'
         )
 
-    monkeypatch.setattr("bc250cc.infrastructure.cu_repository.probe_bazzite_reboot_pending",
+    monkeypatch.setattr("bc250cc.infrastructure.compute_units.cu_repository.probe_bazzite_reboot_pending",
                         lambda: {"packages": ["umr"]})
     with pytest.raises(ActionNeeded, match="Restart to use the staged"):
         CURepository()._estado_cu_autorizado("umr was not found")

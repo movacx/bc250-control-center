@@ -163,7 +163,7 @@ def test_openrc_runlevel_query_failure_is_not_disabled(tmp_path):
 def test_openrc_cu_script_waits_for_any_render_node_not_a_fixed_minor():
     helper = (
         Path(__file__).resolve().parents[2]
-        / 'privileged/helpers/bc250-openrc-service-helper'
+        / 'platform/provisioners/openrc/bc250-openrc-service-helper'
     ).read_text(encoding='utf-8')
 
     assert '/dev/dri/renderD128' not in helper
@@ -173,7 +173,7 @@ def test_openrc_cu_script_waits_for_any_render_node_not_a_fixed_minor():
 def test_openrc_fan_service_requires_a_real_nct_fan_pwm_hwmon_after_loading():
     helper = (
         Path(__file__).resolve().parents[2]
-        / 'privileged/helpers/bc250-openrc-service-helper'
+        / 'platform/provisioners/openrc/bc250-openrc-service-helper'
     ).read_text(encoding='utf-8')
     fan_script = helper.split('def _fan_script() -> str:', 1)[1].split('\n\ndef _governor_script', 1)[0]
 
@@ -185,7 +185,7 @@ def test_openrc_fan_service_requires_a_real_nct_fan_pwm_hwmon_after_loading():
 def test_core_unlock_uses_openrc_stop_and_reboot_paths_when_openrc_is_active():
     helper = (
         Path(__file__).resolve().parents[2]
-        / 'privileged/helpers/bc250-core-unlock-helper'
+        / 'platform/provisioners/core-unlock/bc250-core-unlock-helper'
     ).read_text(encoding='utf-8')
 
     assert "['rc-update', 'del', key, 'default']" in helper
@@ -197,7 +197,7 @@ def test_core_unlock_uses_openrc_stop_and_reboot_paths_when_openrc_is_active():
 def test_openrc_helper_refuses_to_replace_an_unmanaged_root_service():
     helper = (
         Path(__file__).resolve().parents[2]
-        / 'privileged/helpers/bc250-openrc-service-helper'
+        / 'platform/provisioners/openrc/bc250-openrc-service-helper'
     ).read_text(encoding='utf-8')
 
     install_body = helper.split('def install(name: str) -> int:', 1)[1].split('\n\ndef remove', 1)[0]
@@ -208,7 +208,7 @@ def test_openrc_helper_refuses_to_replace_an_unmanaged_root_service():
 def test_cyan_preparation_does_not_enable_openrc_persistence_implicitly():
     installer = (
         Path(__file__).resolve().parents[2]
-        / 'packaging/common/os-scripts/common/install-cyan-upstream-release.sh'
+        / 'platform/distros/common/install-cyan-upstream-release.sh'
     ).read_text(encoding='utf-8')
 
     openrc_body = installer.split('if is_openrc; then', 1)[1].split('load_state=', 1)[0]
@@ -218,7 +218,7 @@ def test_cyan_preparation_does_not_enable_openrc_persistence_implicitly():
 def test_openrc_service_property_mapping_does_not_need_systemctl():
     source = (
         Path(__file__).resolve().parents[2]
-        / 'src/bc250cc/infrastructure/sistema_repository.py'
+        / 'sdk/bc250cc/infrastructure/sistema_repository.py'
     ).read_text(encoding='utf-8')
     method = source.split('    def _service_prop(self, servicio, prop):', 1)[1].split('\n    def _command_path', 1)[0]
 
@@ -231,7 +231,7 @@ def test_openrc_service_property_mapping_does_not_need_systemctl():
 def test_openrc_does_not_offer_the_systemd_user_daemon_controls():
     source = (
         Path(__file__).resolve().parents[2]
-        / 'frontends/desktop/pages/settings.py'
+        / 'apps/desktop/pages/settings.py'
     ).read_text(encoding='utf-8')
 
     daemon_command = source.split('    def _daemon_command(', 1)[1].split('\n    def refresh_daemon_status', 1)[0]
@@ -242,7 +242,7 @@ def test_openrc_does_not_offer_the_systemd_user_daemon_controls():
 def test_openrc_cyan_actions_require_the_existing_dbus_preflight():
     source = (
         Path(__file__).resolve().parents[2]
-        / 'src/bc250cc/infrastructure/gpu_repository.py'
+        / 'sdk/bc250cc/infrastructure/gpu/gpu_repository.py'
     ).read_text(encoding='utf-8')
 
     assert 'def _require_openrc_governor_preflight' in source
@@ -254,7 +254,7 @@ def test_openrc_cyan_actions_require_the_existing_dbus_preflight():
 def test_openrc_cyan_restart_verifies_dbus_without_journalctl():
     source = (
         Path(__file__).resolve().parents[2]
-        / 'src/bc250cc/infrastructure/gpu_repository.py'
+        / 'sdk/bc250cc/infrastructure/gpu/gpu_repository.py'
     ).read_text(encoding='utf-8')
     restart = source.split('    def _governor_restart_command(', 1)[1].split('\n    def _governor_config_helper_path', 1)[0]
 

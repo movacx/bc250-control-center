@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QApplication
 
-from frontends.desktop.components import full_diagnosis_dialog as module
-from frontends.desktop.components.full_diagnosis_dialog import (
+from apps.desktop.components import full_diagnosis_dialog as module
+from apps.desktop.components.full_diagnosis_dialog import (
     FullDiagnosisView,
     section_group,
 )
@@ -46,7 +46,7 @@ def test_each_section_belongs_to_one_tab(title, group):
 
 def test_section_titles_are_the_ones_the_report_uses_in_every_language(dialog):
     """Both sides read the same words: no translated title the maintainer's page does not have."""
-    from frontends.desktop.i18n import set_language
+    from apps.desktop.i18n import set_language
 
     set_language("es")
     try:
@@ -157,7 +157,7 @@ def test_refreshing_replaces_the_sections_instead_of_adding_to_them(dialog, qtbo
 def test_settings_diagnostics_has_no_full_diagnosis_button():
     import inspect
 
-    from frontends.desktop.pages import settings as settings_module
+    from apps.desktop.pages import settings as settings_module
 
     # The full diagnosis lives in the Black box page only.
     assert not hasattr(settings_module.SettingsPage, "_view_full_diagnosis")
@@ -165,10 +165,10 @@ def test_settings_diagnostics_has_no_full_diagnosis_button():
 
 
 def test_the_terminal_prints_the_same_sections_with_dash_dash_full(monkeypatch, capsys):
-    from frontends import cli
+    from apps.cli import cli
 
     monkeypatch.setattr(
-        "bc250cc.infrastructure.report_attachments.collect_attachments", lambda: list(SECTIONS[:2])
+        "bc250cc.infrastructure.reports.report_attachments.collect_attachments", lambda: list(SECTIONS[:2])
     )
     assert cli.main(["diagnose", "--full"]) == 0
     out = capsys.readouterr().out
@@ -216,7 +216,7 @@ def test_dragging_the_grip_down_makes_the_box_taller_and_up_shorter(dialog, qtbo
 
 
 def test_the_box_cannot_be_dragged_smaller_than_a_few_lines_or_absurdly_tall(dialog):
-    from frontends.desktop.components.full_diagnosis_dialog import (
+    from apps.desktop.components.full_diagnosis_dialog import (
         MAX_HEIGHT,
         MIN_HEIGHT,
     )
@@ -264,7 +264,7 @@ def test_the_mouse_on_the_grip_really_drags_it(dialog, qtbot):
 
 
 def test_double_click_fits_the_box_to_its_text_and_again_goes_back(dialog):
-    from frontends.desktop.components.full_diagnosis_dialog import DEFAULT_HEIGHT
+    from apps.desktop.components.full_diagnosis_dialog import DEFAULT_HEIGHT
 
     section = _open_first(dialog)
     section.body.setPlainText("\n".join(f"line {n}" for n in range(60)))
@@ -276,7 +276,7 @@ def test_double_click_fits_the_box_to_its_text_and_again_goes_back(dialog):
 
 
 def test_a_short_text_fits_in_less_than_the_usual_box(dialog):
-    from frontends.desktop.components.full_diagnosis_dialog import DEFAULT_HEIGHT
+    from apps.desktop.components.full_diagnosis_dialog import DEFAULT_HEIGHT
 
     section = _open_first(dialog)
     section.body.setPlainText("one line")
@@ -325,7 +325,7 @@ def test_the_tooltip_says_redaction_cannot_know_everything_and_to_read_it_first(
 @pytest.fixture()
 def theme():
     """Let a test switch the theme and always put it back."""
-    from frontends.desktop.theme import (
+    from apps.desktop.theme import (
         ACTIVE_ACCENT,
         ACTIVE_DENSITY,
         ACTIVE_SCALE,
@@ -352,8 +352,8 @@ def test_every_control_of_the_view_has_a_look_of_its_own(dialog):
 
 
 def test_the_sheet_carries_the_colours_of_the_theme_it_was_made_in(theme):
-    from frontends.desktop.components import full_diagnosis_dialog as module
-    from frontends.desktop.theme import COLORS
+    from apps.desktop.components import full_diagnosis_dialog as module
+    from apps.desktop.theme import COLORS
 
     theme("dark", "blue", "comfortable", 100, "formal")
     dark = module._stylesheet()
@@ -366,7 +366,7 @@ def test_the_sheet_carries_the_colours_of_the_theme_it_was_made_in(theme):
 
 def test_the_view_takes_the_new_colours_when_the_theme_changes_under_it(qtbot, theme):
     """The reported case: opened in dark, switched to light, pale text on a pale page."""
-    from frontends.desktop.theme import COLORS
+    from apps.desktop.theme import COLORS
 
     theme("dark", "blue", "comfortable", 100, "formal")
     view = FullDiagnosisView(None, collect=lambda: list(SECTIONS))
@@ -385,8 +385,8 @@ def test_the_view_takes_the_new_colours_when_the_theme_changes_under_it(qtbot, t
 
 
 def test_the_black_box_page_passes_the_theme_change_on_to_the_diagnosis(qtbot, theme):
-    from frontends.desktop.pages.blackbox import BlackBoxPage
-    from frontends.desktop.theme import COLORS
+    from apps.desktop.pages.blackbox import BlackBoxPage
+    from apps.desktop.theme import COLORS
 
     class Controller:
         def blackbox_estado(self, filas=None):

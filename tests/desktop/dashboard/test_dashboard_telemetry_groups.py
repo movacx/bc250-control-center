@@ -13,9 +13,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.i18n import tr
-from frontends.desktop.pages.dashboard import DashboardPage
+from apps.desktop.core.state import DashboardState
+from apps.desktop.i18n import tr
+from apps.desktop.pages.dashboard import DashboardPage
 
 
 @pytest.fixture

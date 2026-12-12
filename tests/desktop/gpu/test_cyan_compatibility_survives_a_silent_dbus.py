@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-from bc250cc.infrastructure.gpu_repository import GPURepository
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
 
 class _Repo(GPURepository):

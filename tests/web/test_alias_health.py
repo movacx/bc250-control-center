@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from bc250cc.infrastructure import web_network
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'privileged/lib'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'platform/provisioners/legacy'))
 from system_setup_common import STATE, Host, SetupError  # noqa: E402
 from system_setup_mdns import repair  # noqa: E402
 

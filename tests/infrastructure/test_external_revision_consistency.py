@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from bc250cc.infrastructure.core_unlock_trust import REVIEWED_REVISION
-from bc250cc.infrastructure.dependencias_repository import (
+from bc250cc.infrastructure.cpu.core_unlock_trust import REVIEWED_REVISION
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
     CORE_UNLOCK_REPOSITORY,
     CYAN_GOVERNOR_REPOSITORY,
     STANDARD_CU_REVIEWED_COMMIT,
@@ -13,16 +13,16 @@ from bc250cc.infrastructure.dependencias_repository import (
     STEAMOS_SMU_OC_REVIEWED_COMMIT,
     DependenciasRepository,
 )
-from bc250cc.infrastructure.external_tools.catalog import EXTERNAL_TOOLS
-from bc250cc.infrastructure.gfx1013_compute_policy import (
+from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
+from bc250cc.infrastructure.gpu.stack.gfx1013_compute_policy import (
     GFX1013_REVIEWED_COMMIT,
     GFX1013_UPSTREAM,
     STEAMOS_GFX1013_ALTERNATIVE_BACKEND,
     STEAMOS_GFX1013_BACKEND,
     STEAMOS_GFX1013_BACKEND_REVISION,
 )
-from bc250cc.infrastructure.steamos_real_toolkit import REPOSITORY
-from bc250cc.infrastructure.tool_inventory import STANDARD_CU_URL, STEAMOS_CU_URL
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import REPOSITORY
+from bc250cc.infrastructure.distros.common.tool_inventory import STANDARD_CU_URL, STEAMOS_CU_URL
 
 
 def test_dependency_orchestrator_uses_manifest_provenance():
@@ -60,7 +60,7 @@ def test_all_python_integration_inventories_share_manifest_provenance():
 
 
 def test_every_fan_script_uses_manifest_reviewed_revision():
-    scripts = Path("packaging/common/os-scripts")
+    scripts = Path("platform/distros")
     for family in ("arch", "bazzite", "debian", "fedora", "steamos"):
         script = (scripts / family / "prepare-fan-pwm.sh").read_text(encoding="utf-8")
         assert EXTERNAL_TOOLS["nct6687"].reviewed_revision in script, family
@@ -69,6 +69,6 @@ def test_every_fan_script_uses_manifest_reviewed_revision():
 
 def test_arch_fan_script_does_not_prefer_mutable_aur_git_package():
     script = Path(
-        "packaging/common/os-scripts/arch/prepare-fan-pwm.sh"
+        "platform/distros/arch/prepare-fan-pwm.sh"
     ).read_text(encoding="utf-8")
     assert "nct6687d-dkms-git" not in script

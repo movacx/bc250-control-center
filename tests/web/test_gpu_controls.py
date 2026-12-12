@@ -7,8 +7,8 @@ from bc250cc.domain.gpu.voltage_profiles import (
     GOVERNOR_DEFAULT_VOLTAGES,
     voltage_profile,
 )
-from frontends.web.actions import Invalid, gpu_voltage, gpu_voltage_custom
-from frontends.web.data import _gpu
+from apps.web.actions import Invalid, gpu_voltage, gpu_voltage_custom
+from apps.web.data import _gpu
 
 
 def state(*, enabled=True, loaded=2000, backend="cyan-skillfish-governor-smu"):

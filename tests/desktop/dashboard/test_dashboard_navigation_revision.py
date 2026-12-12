@@ -3,19 +3,19 @@ from types import SimpleNamespace
 import pytest
 from PyQt6.QtWidgets import QHBoxLayout, QWidget
 
-from frontends.desktop.app import ControlCenterWindow
-from frontends.desktop.components.sidebar import Sidebar
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.i18n import (
+from apps.desktop.app import ControlCenterWindow
+from apps.desktop.components.sidebar import Sidebar
+from apps.desktop.core.state import DashboardState
+from apps.desktop.i18n import (
     SUPPORTED_LANGUAGES,
     localize_widget_tree,
     set_language,
     tr,
 )
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
-from frontends.desktop.pages.dashboard import DashboardPage
-from frontends.desktop.pages.fans import FansPage
-from frontends.desktop.theme import application_stylesheet
+from apps.desktop.pages.cpu_smu import CpuSmuPage
+from apps.desktop.pages.dashboard import DashboardPage
+from apps.desktop.pages.fans import FansPage
+from apps.desktop.theme import application_stylesheet
 
 
 def test_dashboard_buttons_emit_navigation_not_hardware_operations(qtbot):

@@ -6,7 +6,7 @@ is offered only on a kernel that has that module parameter, and stays visible
 when it was already staged or set by hand so that it can still be taken back.
 """
 
-from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 OPTION = "amdgpu.bc250_cc_write_mode=3"
 

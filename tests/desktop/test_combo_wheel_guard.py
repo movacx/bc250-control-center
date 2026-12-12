@@ -6,7 +6,7 @@ from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtWidgets import QApplication, QComboBox, QScrollArea, QVBoxLayout, QWidget
 
-from frontends.desktop.components.wheel_guard import GuardedComboBox
+from apps.desktop.components.wheel_guard import GuardedComboBox
 
 
 def _wheel(widget: QWidget) -> None:
@@ -68,7 +68,7 @@ def test_no_drop_down_on_the_real_pages_moves_under_the_wheel():
     HelixSR's settings, ...) keeps its value."""
     from types import SimpleNamespace
 
-    from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+    from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
     _app = QApplication.instance() or QApplication([])
     page = AdditionalSettingsPage()

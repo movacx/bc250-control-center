@@ -11,8 +11,8 @@ from __future__ import annotations
 from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QLabel
 
-from frontends.desktop.components.toggle_switch import ToggleSwitch
-from frontends.desktop.pages.settings import SettingsPage
+from apps.desktop.components.toggle_switch import ToggleSwitch
+from apps.desktop.pages.settings import SettingsPage
 
 
 class _SettingsService:

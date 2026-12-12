@@ -15,7 +15,7 @@ class XdgAutostartTests(unittest.TestCase):
         for context in (
             patch.dict(os.environ, {'XDG_CONFIG_HOME': self.temp.name}),
             patch.object(web, 'systemd_available', return_value=False),
-            patch.object(web, '_command', return_value=['/usr/bin/python', '-m', 'frontends.web']),
+            patch.object(web, '_command', return_value=['/usr/bin/python', '-m', 'apps.web']),
             patch.object(web, 'access_key', return_value='TEST-KEY1'),
             patch.object(web, '_systemctl', side_effect=AssertionError('systemd unavailable')),
         ):
@@ -27,7 +27,7 @@ class XdgAutostartTests(unittest.TestCase):
             self.assertTrue(web.set_autostart(True)['enabled'])
             entry = web._desktop_path().read_text()
             self.assertIn('[Desktop Entry]', entry)
-            self.assertIn('"-m" "frontends.web"', entry)
+            self.assertIn('"-m" "apps.web"', entry)
             self.assertFalse(web.set_autostart(False)['enabled'])
             self.assertFalse(web._desktop_path().exists())
 

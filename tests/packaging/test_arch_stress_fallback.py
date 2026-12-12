@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path('packaging/common/os-scripts/arch/prepare-dependencies.sh')
+SCRIPT = Path('platform/distros/arch/prepare-dependencies.sh')
 
 
 @pytest.mark.parametrize(

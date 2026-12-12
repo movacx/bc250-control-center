@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QApplication
 
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
 
 def _sidebar() -> PreparationSidebar:

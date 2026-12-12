@@ -14,7 +14,7 @@ import pytest
 
 from bc250cc.application.system import web_access
 from bc250cc.infrastructure import web_devices
-from frontends.web import actions, server
+from apps.web import actions, server
 
 KEY = "ABCD-EFGH"
 
@@ -45,7 +45,7 @@ class Settings:
 
 @pytest.fixture
 def web(monkeypatch, tmp_path):
-    monkeypatch.setattr("frontends.tui.console.shutil.which", lambda _name: None)  # no pkttyagent in tests
+    monkeypatch.setattr("apps.tui.console.shutil.which", lambda _name: None)  # no pkttyagent in tests
     web_access.save_settings(pin=KEY, lan_password=False)
     web_devices.revoke_all()  # each test starts with no device: the list is bounded
     service = Service()
@@ -295,7 +295,7 @@ def test_the_action_list_is_closed_and_runs_nothing_outside_the_service_layer():
 
 
 def test_every_string_the_page_asks_for_is_in_the_catalogue():
-    from frontends.desktop.i18n.locale_catalog import LOCALE_DIRECTORY
+    from apps.desktop.i18n.locale_catalog import LOCALE_DIRECTORY
     catalogue = json.loads((LOCALE_DIRECTORY / "en.json").read_text(encoding="utf-8"))
     strings = json.loads((server.DIST / "strings.json").read_text(encoding="utf-8"))
     assert strings and not [text for text in strings if text not in catalogue]
@@ -336,7 +336,7 @@ def test_the_access_key_is_private_and_xdg_autostart_works_without_systemd(monke
     assert re.fullmatch(r"[A-Z2-9]{4}-[A-Z2-9]{4}", key) and web_control.settings_path().stat().st_mode & 0o777 == 0o600
     monkeypatch.setattr(web_control, "systemd_available", lambda: False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    monkeypatch.setattr(web_control, "_command", lambda: ["/usr/bin/python", "-m", "frontends.web"])
+    monkeypatch.setattr(web_control, "_command", lambda: ["/usr/bin/python", "-m", "apps.web"])
     assert web_control.set_autostart(True)["enabled"]
     assert web_control._desktop_path().is_file()
     assert not web_control.set_autostart(False)["enabled"]
@@ -381,9 +381,9 @@ def test_input_reaches_nothing_when_no_action_asks_for_it(client):
 
 
 def test_failed_inherited_workflow_never_falls_back_to_another_terminal(monkeypatch):
-    from frontends.web.action_worker import InheritedTerminal
+    from apps.web.action_worker import InheritedTerminal
     calls = []
-    monkeypatch.setattr("frontends.web.action_worker.subprocess.call", lambda argv: calls.append(argv) or 1)
+    monkeypatch.setattr("apps.web.action_worker.subprocess.call", lambda argv: calls.append(argv) or 1)
     terminal = InheritedTerminal()
     request = SimpleNamespace(argv=("bash", "workflow.sh"), title="test", status_file="status", log_file="log")
     assert terminal(request).terminal == "bc250-web"
@@ -442,8 +442,8 @@ def test_a_custom_port_does_not_overwrite_the_installed_server_pid(tmp_path, mon
 
 
 def test_job_panel_masks_native_sudo_password_and_rejects_control_input():
-    from frontends.tui.console import Console
-    from frontends.web.console_session import ConsoleSession
+    from apps.tui.console import Console
+    from apps.web.console_session import ConsoleSession
     session = ConsoleSession.__new__(ConsoleSession)
     session.job_console = Console("authorization")
     session._job_id, session._active = 1, True
@@ -766,7 +766,7 @@ def test_a_real_server_process_restarts_on_the_new_code(tmp_path):
         import os, sys, threading, http.server
         sys.path[:0] = {[str(Path("src").resolve()), str(Path(".").resolve())]!r}
         from pathlib import Path
-        from frontends.web import server
+        from apps.web import server
         with open({str(marks)!r}, "a") as out:
             out.write("run\\n")
         if len(open({str(marks)!r}).read().split()) > 1:

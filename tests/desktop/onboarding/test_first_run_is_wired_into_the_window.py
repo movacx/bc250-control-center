@@ -8,9 +8,9 @@ These check the seams rather than the panel, which has its own file.
 import pytest
 from PyQt6.QtWidgets import QMainWindow, QWidget
 
-from frontends.desktop.app import ControlCenterWindow
-from frontends.desktop.i18n import tr
-from frontends.desktop.onboarding import TourGuide, WelcomeOverlay, tour_stops
+from apps.desktop.app import ControlCenterWindow
+from apps.desktop.i18n import tr
+from apps.desktop.onboarding import TourGuide, WelcomeOverlay, tour_stops
 
 
 def test_the_window_offers_the_two_entry_points():
@@ -21,7 +21,7 @@ def test_the_window_offers_the_two_entry_points():
 
 def test_the_update_bubble_waits_while_a_panel_covers_the_shell(qtbot):
     """It is a sibling of the panel, so nothing but this stops it landing on top."""
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     source = DashboardPage._place_callout.__code__.co_consts
     assert any(
@@ -109,7 +109,7 @@ def test_the_stops_that_open_something_close_it_again(qtbot, window):
 
 def test_the_performance_views_are_introduced_on_their_own(qtbot, window):
     """People who took the tour before these existed are shown just them."""
-    from frontends.desktop.onboarding import PERFORMANCE_VIEWS_FEATURE, feature_stops
+    from apps.desktop.onboarding import PERFORMANCE_VIEWS_FEATURE, feature_stops
 
     stops = feature_stops(PERFORMANCE_VIEWS_FEATURE)
     assert [stop.page for stop in stops] == ["performance", "performance"]
@@ -118,7 +118,7 @@ def test_the_performance_views_are_introduced_on_their_own(qtbot, window):
 
 def test_upscaling_is_introduced_on_its_own_after_compatibility(qtbot, window):
     """Tours taken before the Upscaling tab had stops are shown just those."""
-    from frontends.desktop.onboarding import UPSCALING_FEATURE, feature_stops
+    from apps.desktop.onboarding import UPSCALING_FEATURE, feature_stops
 
     stops = feature_stops(UPSCALING_FEATURE)
     assert [stop.page for stop in stops] == ["extras"] * 5
@@ -134,8 +134,8 @@ def test_each_upscaling_stop_points_at_a_part_of_the_tab(qtbot):
     arrange step opens the Upscaling tab they live on."""
     from types import SimpleNamespace
 
-    from frontends.desktop.onboarding import UPSCALING_FEATURE, feature_stops
-    from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+    from apps.desktop.onboarding import UPSCALING_FEATURE, feature_stops
+    from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
     page = AdditionalSettingsPage()
     qtbot.addWidget(page)
@@ -159,8 +159,8 @@ def test_opening_the_upscaling_tab_introduces_it(qtbot):
     """Only Upscaling, only once the tab is still open, never before the welcome."""
     from types import SimpleNamespace
 
-    from frontends.desktop.onboarding import UPSCALING_FEATURE
-    from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+    from apps.desktop.onboarding import UPSCALING_FEATURE
+    from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
     page = AdditionalSettingsPage()
     qtbot.addWidget(page)
@@ -200,7 +200,7 @@ def test_opening_the_upscaling_tab_introduces_it(qtbot):
 def test_a_feature_is_introduced_once(tmp_path):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.onboarding import (
+    from apps.desktop.onboarding import (
         introduced_features,
         mark_features_introduced,
     )
@@ -226,7 +226,7 @@ def test_a_guide_built_over_a_bare_window_does_not_raise(qtbot, window):
 
 def test_a_bubble_already_on_screen_is_taken_down_for_the_panel(qtbot):
     """Asking before appearing is not enough for one that is already there."""
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     assert callable(getattr(DashboardPage, "dismiss_floating_callout", None))
     source = ControlCenterWindow._clear_floating_widgets.__code__.co_consts

@@ -9,7 +9,7 @@ garbled output, not like a crash — so the checks are on the resulting grid.
 
 from __future__ import annotations
 
-from frontends.desktop.console.terminal_screen import (
+from apps.desktop.console.terminal_screen import (
     DEFAULT_STYLE,
     TerminalScreen,
 )

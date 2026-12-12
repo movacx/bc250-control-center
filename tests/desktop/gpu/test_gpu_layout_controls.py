@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.core.preferences import application_settings
-from frontends.desktop.pages import gpu_governor_integration as integration
-from frontends.desktop.pages import gpu_governor_view_classic as classic
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
-from frontends.desktop.pages.gpu_governor_view import GpuGovernorView
+from apps.desktop.core.preferences import application_settings
+from apps.desktop.pages import gpu_governor_integration as integration
+from apps.desktop.pages import gpu_governor_view_classic as classic
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor_view import GpuGovernorView
 
 
 @pytest.fixture(autouse=True)

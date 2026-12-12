@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.pages.dashboard import DashboardPage
-from frontends.tui.pages.dashboard import extra_disk_meters
+from apps.desktop.core.state import DashboardState
+from apps.desktop.pages.dashboard import DashboardPage
+from apps.tui.pages.dashboard import extra_disk_meters
 
 GIB = 1 << 30
 SYSTEM = {"mountpoint": "/", "label": "System", "kind": "system", "used": 100 * GIB, "total": 400 * GIB, "percent": 25.0}

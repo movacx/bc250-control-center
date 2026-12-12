@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.desktop.core.decky_export_feedback import (
+from apps.desktop.core.decky_export_feedback import (
     export_and_check_plugin,
     export_message,
     export_tone,

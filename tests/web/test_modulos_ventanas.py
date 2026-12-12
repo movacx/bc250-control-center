@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import pytest
 
 from bc250cc.domain.firmware.catalog import FAMILIES_BY_KEY
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid
-from frontends.web.modulos import (
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid
+from apps.web.modulos import (
     acceso_remoto,
     ajustes_adicionales,
     configuracion,

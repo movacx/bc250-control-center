@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from bc250cc.infrastructure.dependencias_repository import (
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
     CYAN_GOVERNOR_REPOSITORY,
     OBERON_REPOSITORY,
     OBERON_REVIEWED_COMMIT,
@@ -14,7 +14,7 @@ from bc250cc.infrastructure.dependencias_repository import (
     STEAMOS_CYAN_REVIEWED_COMMIT,
     DependenciasRepository,
 )
-from bc250cc.infrastructure.governor_install_shell import (
+from bc250cc.infrastructure.gpu.governors.governor_install_shell import (
     cyan_runtime_verification_command,
     cyan_upstream_runtime_command,
     oberon_install_command,
@@ -22,7 +22,7 @@ from bc250cc.infrastructure.governor_install_shell import (
 
 
 def _os_repository(tmp_path: Path, family: str):
-    installer = tmp_path / "scripts/common/install-cyan-upstream-release.sh"
+    installer = tmp_path / "tools/common/install-cyan-upstream-release.sh"
     installer.parent.mkdir(parents=True, exist_ok=True)
     installer.write_text("#!/bin/bash\n", encoding="utf-8")
     return SimpleNamespace(
@@ -75,7 +75,7 @@ def test_cyan_delegate_matches_extracted_builder(tmp_path, family):
     os_repository = _os_repository(tmp_path, family)
     repository = _repository(tmp_path)
     destination = tmp_path / "tools/cyan-skillfish-governor-smu"
-    installer = tmp_path / "scripts/common/install-cyan-upstream-release.sh"
+    installer = tmp_path / "tools/common/install-cyan-upstream-release.sh"
     checkout = repository._clone_or_update_commit_command(
         CYAN_GOVERNOR_REPOSITORY,
         destination,

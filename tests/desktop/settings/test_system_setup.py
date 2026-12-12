@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-LIB = Path(__file__).resolve().parents[3] / "privileged/lib"
+LIB = Path(__file__).resolve().parents[3] / "platform/provisioners/legacy"
 sys.path.insert(0, str(LIB))
 import system_setup_acpi as acpi  # noqa: E402
 import system_setup_kernel_args as kernel_args  # noqa: E402
@@ -1148,7 +1148,7 @@ def test_live_tables_of_an_earlier_release_are_recognised(sandbox, monkeypatch):
 
 
 def test_bridge_offers_the_acpi_update():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
     assert "bc250-system-setup-helper acpi-update" in command("acpi-update")
 
 
@@ -1165,7 +1165,7 @@ def test_desktop_acpi_check_cache_expires_after_reboot_and_never_authorizes_inst
 
 
 def test_bridge_rejects_arbitrary_arguments_and_uses_one_finite_helper():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
     assert command("memory-apply", "swap-16", 8).count("sudo ") == 1
     for action, policy, ttm in (("sh", "preserve", 0), ("memory-apply", "$(id)", 0), ("memory-apply", "preserve", True)):
         with pytest.raises(ValueError):
@@ -1370,7 +1370,7 @@ def test_vram_apply_refuses_when_unsupported(sandbox):
 
 
 def test_bridge_rejects_vram_out_of_range_and_builds_the_uma_size_flag():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
     script = command("vram-apply", uma_size_mb=512)
     assert "--uma-size 512" in script
     assert script.count("sudo ") == 1
@@ -1957,7 +1957,7 @@ def test_steamos_is_not_offered_the_bc250_kernel_switches(argument):
 
 
 def test_the_desktop_bridge_takes_the_new_switches_in_a_fixed_order():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
 
     text = command(
         "kernel-options-set",
@@ -1971,7 +1971,7 @@ def test_the_desktop_bridge_takes_the_new_switches_in_a_fixed_order():
 
 
 def test_the_desktop_bridge_passes_only_the_reviewed_options():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
 
     text = command("kernel-options-set", kernel_options=("nosmt", "mitigations=off"))
     assert "kernel-options-set --kernel-options mitigations=off,nosmt" in text
@@ -2310,7 +2310,7 @@ def test_the_setup_helper_blocks_removal_while_a_boot_argument_is_ours(sandbox):
     import importlib.machinery
     import importlib.util
     loader = importlib.machinery.SourceFileLoader(
-        "setup_helper_under_test", str(Path(__file__).parents[3] / "privileged/helpers/bc250-system-setup-helper"))
+        "setup_helper_under_test", str(Path(__file__).parents[3] / "platform/provisioners/system/bc250-system-setup-helper"))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)

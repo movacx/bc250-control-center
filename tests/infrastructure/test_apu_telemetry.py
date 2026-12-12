@@ -2,9 +2,9 @@
 import pytest
 
 from bc250cc.domain.telemetry import voltage_mv
-from bc250cc.infrastructure.apu_telemetry import collect_apu_telemetry, dpm_reading
-from bc250cc.infrastructure.sistema_repository import SistemaRepository
-from frontends.desktop.core.state import _voltage_millivolts
+from bc250cc.infrastructure.telemetry.apu_telemetry import collect_apu_telemetry, dpm_reading
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
+from apps.desktop.core.state import _voltage_millivolts
 
 
 @pytest.mark.parametrize("raw", [40058, 45344, 4063234, 960000, 0.039, -1, float("nan"), float("inf"), True])

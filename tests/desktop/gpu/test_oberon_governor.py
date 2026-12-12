@@ -3,20 +3,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from bc250cc.infrastructure.governor_conflicts import (
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
     CYAN_GOVERNOR,
     OBERON_GOVERNOR,
     GovernorConflictError,
     detect_incompatible_governors,
     resolve_gpu_governor,
 )
-from bc250cc.infrastructure.gpu.governor_toml import (
+from bc250cc.infrastructure.gpu.governors.governor_toml import (
     GovernorTomlEditor,
     OberonYamlEditor,
     OberonYamlError,
 )
-from bc250cc.infrastructure.gpu_repository import GPURepository
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
 UPSTREAM_YAML = """opps:
   - frequency:
@@ -87,7 +87,7 @@ def test_oberon_editor_refuses_unsafe_voltage_without_touching_file(tmp_path):
 
 def test_auto_detection_selects_uniquely_active_oberon(monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts.detect_init_manager",
         lambda: SimpleNamespace(kind="systemd"),
     )
     repo = FakeRepository(
@@ -97,8 +97,8 @@ def test_auto_detection_selects_uniquely_active_oberon(monkeypatch):
         },
         binaries={OBERON_GOVERNOR},
     )
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._package_installed", lambda *_: False)
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._find_unit", lambda _service: "")
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._package_installed", lambda *_: False)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._find_unit", lambda _service: "")
     state = resolve_gpu_governor(repo, "auto")
     assert state["selected"] == OBERON_GOVERNOR
     assert state["detected_backend"] == OBERON_GOVERNOR
@@ -107,15 +107,15 @@ def test_auto_detection_selects_uniquely_active_oberon(monkeypatch):
 
 def test_clean_system_keeps_cyan_as_preparation_target_without_detecting_it(monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts.detect_init_manager",
         lambda: SimpleNamespace(kind="systemd"),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts._package_installed",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts._package_installed",
         lambda *_: False,
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts._find_unit",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts._find_unit",
         lambda _service: "",
     )
 
@@ -128,12 +128,12 @@ def test_clean_system_keeps_cyan_as_preparation_target_without_detecting_it(monk
 
 def test_disabled_supported_governor_can_remain_installed_beside_selected_backend(monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts.detect_init_manager",
         lambda: SimpleNamespace(kind="systemd"),
     )
     repo = FakeRepository(binaries={CYAN_GOVERNOR, OBERON_GOVERNOR})
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._package_installed", lambda *_: False)
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._find_unit", lambda _service: "")
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._package_installed", lambda *_: False)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._find_unit", lambda _service: "")
     conflicts = detect_incompatible_governors(repo, OBERON_GOVERNOR)
     assert conflicts == []
 
@@ -143,7 +143,7 @@ def test_disabled_supported_governor_can_remain_installed_beside_selected_backen
 
 def test_selected_oberon_blocks_enabled_cyan_runtime(monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.governor_conflicts.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.governor_conflicts.detect_init_manager",
         lambda: SimpleNamespace(kind="systemd"),
     )
     repo = FakeRepository(
@@ -153,12 +153,12 @@ def test_selected_oberon_blocks_enabled_cyan_runtime(monkeypatch):
         },
         binaries={CYAN_GOVERNOR, OBERON_GOVERNOR},
     )
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._package_installed", lambda *_: False)
-    monkeypatch.setattr("bc250cc.infrastructure.governor_conflicts._find_unit", lambda _service: "")
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._package_installed", lambda *_: False)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.governor_conflicts._find_unit", lambda _service: "")
     conflicts = detect_incompatible_governors(repo, OBERON_GOVERNOR)
     assert [item["identifier"] for item in conflicts] == [CYAN_GOVERNOR]
 
-    from bc250cc.infrastructure.governor_conflicts import (
+    from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
         ensure_no_incompatible_governors,
     )
     with pytest.raises(GovernorConflictError) as caught:
@@ -286,7 +286,7 @@ def test_oberon_idle_gate_requires_three_complete_idle_samples(monkeypatch):
         def _gpu_hwmon_live_metrics(self, _gpu):
             return 1000, 930
 
-    monkeypatch.setattr("bc250cc.infrastructure.gpu_repository.time.sleep", sleeps.append)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.gpu_repository.time.sleep", sleeps.append)
     observed = Repository()._require_oberon_idle_transition()
 
     assert observed == ((2, 1000), (2, 1000), (2, 1000))
@@ -341,7 +341,7 @@ def test_oberon_idle_gate_uses_fdinfo_when_busy_sysfs_is_unsupported(monkeypatch
         def _gpu_hwmon_live_metrics(self, _gpu):
             return 1000, 993
 
-    monkeypatch.setattr("bc250cc.infrastructure.gpu_repository.time.sleep", sleeps.append)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.gpu_repository.time.sleep", sleeps.append)
     observed = Repository()._require_oberon_idle_transition()
 
     assert observed == ((3, 1000), (2, 1000), (1, 1000))

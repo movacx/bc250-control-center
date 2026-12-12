@@ -11,23 +11,23 @@ from pathlib import Path
 import pytest
 from PyQt6.QtCore import QModelIndex, Qt
 
-from bc250cc.infrastructure.sensor_inventory import (
+from bc250cc.infrastructure.telemetry.sensor_inventory import (
     GROUP_CPU,
     SensorInventory,
     SensorReading,
     cpu_topology,
     discover_hwmon,
 )
-from frontends.desktop.core.performance_views import (
+from apps.desktop.core.performance_views import (
     VIEW_BY_KEY,
     available_views,
     series_label,
     views_for,
 )
-from frontends.desktop.core.sensor_log import SensorLog, format_sensor_value
-from frontends.desktop.i18n import tr
-from frontends.desktop.pages.performance import PerformancePage
-from frontends.desktop.pages.performance_sensors import (
+from apps.desktop.core.sensor_log import SensorLog, format_sensor_value
+from apps.desktop.i18n import tr
+from apps.desktop.pages.performance import PerformancePage
+from apps.desktop.pages.performance_sensors import (
     NAME,
     VALUE,
     SensorBoard,

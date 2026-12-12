@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _helper(name):
-    loader = SourceFileLoader(name.replace('-', '_') + '_coexistence', str(ROOT / 'privileged/helpers' / name))
+    loader = SourceFileLoader(name.replace('-', '_') + '_coexistence', str(ROOT / 'platform/provisioners/legacy' / name))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)

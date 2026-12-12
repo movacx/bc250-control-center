@@ -15,29 +15,29 @@ from pathlib import Path
 import pytest
 from PyQt6.QtCore import QSettings
 
-from frontends.desktop.core.preferences import application_settings
-from frontends.desktop.i18n import COMPLETE_LOCALES, set_language, shipped_name, tr
-from frontends.desktop.pages.cpu_control_integration import (
+from apps.desktop.core.preferences import application_settings
+from apps.desktop.i18n import COMPLETE_LOCALES, set_language, shipped_name, tr
+from apps.desktop.pages.cpu_control_integration import (
     _load_profiles,
     _persist_profile,
 )
-from frontends.desktop.pages.cpu_control_view import (
+from apps.desktop.pages.cpu_control_view import (
     DEFAULT_CPU_PROFILES,
     CpuProfileCard,
     cpu_profile_name,
 )
-from frontends.desktop.pages.fans import DEFAULT_FAN_PROFILES, load_fan_profiles
-from frontends.desktop.pages.gpu_governor import (
+from apps.desktop.pages.fans import DEFAULT_FAN_PROFILES, load_fan_profiles
+from apps.desktop.pages.gpu_governor import (
     _load_custom_gpu_profile,
     _save_custom_gpu_profile,
 )
-from frontends.desktop.pages.gpu_governor_view import (
+from apps.desktop.pages.gpu_governor_view import (
     DEFAULT_PROFILES,
     ProfileCardEditable,
     gpu_profile_name,
 )
 
-LOCALES = Path(__file__).resolve().parents[3] / "frontends" / "desktop" / "i18n" / "locales"
+LOCALES = Path(__file__).resolve().parents[3] / "apps" / "desktop" / "i18n" / "locales"
 
 
 @pytest.fixture

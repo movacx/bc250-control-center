@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-COMMON = ROOT / "packaging/common/os-scripts/common/common.sh"
+COMMON = ROOT / "platform/distros/common/common.sh"
 PIN = "3e4861052c5d7931e66b6cb6a6484e733ff8a419"
 KERNEL = "7.3.5-test"
 
@@ -96,7 +96,7 @@ def test_an_incomplete_tree_is_refused_before_dkms(tmp_path):
 
 
 def test_every_route_uses_the_new_pin_and_none_calls_upstreams_dkms_target():
-    scripts = ROOT / "packaging/common/os-scripts"
+    scripts = ROOT / "platform/distros"
     for family in ("arch", "debian", "fedora", "steamos", "bazzite"):
         text = (scripts / family / "prepare-fan-pwm.sh").read_text(encoding="utf-8")
         assert PIN in text and "make dkms/install" not in text, family
@@ -121,7 +121,7 @@ def test_an_already_built_revision_is_reused_without_uninstalling_it(tmp_path, s
 
 
 def test_debian_route_does_not_require_the_debhelper_addon_absent_on_jammy():
-    text = (ROOT / 'packaging/common/os-scripts/debian/prepare-fan-pwm.sh').read_text()
+    text = (ROOT / 'platform/distros/debian/prepare-fan-pwm.sh').read_text()
     assert 'dh-dkms' not in text
     assert 'dkms kmod' in text
 
@@ -131,7 +131,7 @@ def test_fedora_fallback_builds_against_the_tree_that_preflight_verified(tmp_pat
     source.mkdir()
     headers = tmp_path / 'verified-headers'
     headers.mkdir()
-    text = (ROOT / 'packaging/common/os-scripts/fedora/prepare-fan-pwm.sh').read_text()
+    text = (ROOT / 'platform/distros/fedora/prepare-fan-pwm.sh').read_text()
     block = text[text.index('if bc250_nct6687_dkms_install'):text.index('as_root depmod')]
     script = f'''set -Eeuo pipefail
 NCT_SOURCE_STAGE={source}

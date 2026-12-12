@@ -2,14 +2,14 @@
 import pytest
 
 from bc250cc.application.system import remote_access, web_access
-from frontends.tui.pages.remote import RemoteAccessPage
+from apps.tui.pages.remote import RemoteAccessPage
 
 from .fakes import FakeUI, make_context
 from .test_pages import choice, render, text_of
 
 
 def test_the_page_opens_with_its_information_and_a_qr_that_never_carries_the_key(isolated_remote_access, monkeypatch):
-    from frontends.tui.pages import remote
+    from apps.tui.pages import remote
 
     web, _ssh = isolated_remote_access
     web.update(running=True, lan=True, key='SECRET-KEY', urls=['http://plain:1', 'https://192.0.2.1:8250', 'https://10.0.0.2:8250'])
@@ -32,7 +32,7 @@ def test_the_page_opens_with_its_information_and_a_qr_that_never_carries_the_key
 
 
 def test_without_access_or_the_local_network_no_code_is_issued(isolated_remote_access, monkeypatch):
-    from frontends.tui.pages import remote
+    from apps.tui.pages import remote
 
     web, _ssh = isolated_remote_access
     monkeypatch.setattr(remote.web_pairing, 'issue', lambda: (_ for _ in ()).throw(AssertionError('issued')))
@@ -106,7 +106,7 @@ def test_native_ssh_commands_use_the_active_init_adapter(manager, expected, monk
 
 
 def test_a_small_terminal_shows_the_qr_over_the_whole_screen():
-    from frontends.tui.pages.remote import qr_rows
+    from apps.tui.pages.remote import qr_rows
 
     from .test_screen import make_screen
 
@@ -121,7 +121,7 @@ def test_a_small_terminal_shows_the_qr_over_the_whole_screen():
 
 
 def test_build_never_issues_a_pairing_token(isolated_remote_access, monkeypatch):
-    from frontends.tui.pages import remote
+    from apps.tui.pages import remote
 
     web, _ssh = isolated_remote_access
     web.update(running=True, lan=True, urls=['https://192.0.2.1:8250'])
@@ -132,7 +132,7 @@ def test_build_never_issues_a_pairing_token(isolated_remote_access, monkeypatch)
 
 
 def test_device_table_moves_opens_and_keeps_selection_after_refresh(isolated_remote_access, monkeypatch):
-    from frontends.tui.content import Pad
+    from apps.tui.content import Pad
 
     web, _ssh = isolated_remote_access
     first = {'id': 'first-device', 'agent': 'Mozilla/5.0 Android Chrome/140', 'address': '192.0.2.1'}
@@ -288,7 +288,7 @@ def test_a_cancelled_ssh_switch_does_not_configure(isolated_remote_access, monke
 
 
 def test_small_terminal_pairing_uses_the_full_screen_fallback(isolated_remote_access):
-    from frontends.tui.content import Choice
+    from apps.tui.content import Choice
 
     web, _ssh = isolated_remote_access
     web.update(running=True, lan=True, urls=['https://192.0.2.1:8250'])
@@ -308,9 +308,9 @@ def test_small_terminal_pairing_uses_the_full_screen_fallback(isolated_remote_ac
 @pytest.mark.parametrize('unicode', [True, False])
 @pytest.mark.parametrize('width,height', [(142, 36), (92, 32), (52, 16)])
 def test_all_tabs_fit_terminal_content_widths(isolated_remote_access, language, unicode, width, height):
-    from frontends.tui.content import cell_width
-    from frontends.tui.i18n import set_language
-    from frontends.tui.layout import Glyphs, build_page
+    from apps.tui.content import cell_width
+    from apps.tui.i18n import set_language
+    from apps.tui.layout import Glyphs, build_page
 
     web, ssh = isolated_remote_access
     web.update(running=True, lan=True, urls=['https://192.0.2.1:8250'],
@@ -384,7 +384,7 @@ def test_a_custom_session_replaces_the_permanent_reading(isolated_remote_access)
 
 
 def test_one_action_offers_everything_a_phone_still_needs(isolated_remote_access, monkeypatch):
-    from frontends.tui.pages import remote
+    from apps.tui.pages import remote
 
     web, _ssh = isolated_remote_access
     ran = []
@@ -406,8 +406,8 @@ def test_one_action_offers_everything_a_phone_still_needs(isolated_remote_access
 
 def test_the_linux_console_gets_a_qr_of_coloured_spaces(monkeypatch):
     """Its font draws ▀ and ▄ as bars: there every module is two spaces with a background."""
-    from frontends.tui.pages.remote import qr_rows, qr_width
-    from frontends.web.comenzar import dibujar_qr
+    from apps.tui.pages.remote import qr_rows, qr_width
+    from apps.web.comenzar import dibujar_qr
 
     from .test_screen import make_screen
 
@@ -428,7 +428,7 @@ def test_the_linux_console_gets_a_qr_of_coloured_spaces(monkeypatch):
 def test_web_setup_says_how_big_the_terminal_must_be_instead_of_breaking_the_qr(monkeypatch, capsys):
     import os
 
-    from frontends.web import comenzar
+    from apps.web import comenzar
 
     monkeypatch.setenv("TERM", "linux")
     monkeypatch.setattr(comenzar.sys.stdout, "isatty", lambda: True)

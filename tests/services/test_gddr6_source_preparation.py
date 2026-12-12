@@ -7,11 +7,11 @@ from bc250cc.application.preparation.component_engine import (
     COMPONENT_SPECS,
     normalize_components,
 )
-from bc250cc.infrastructure.external_tools.catalog import (
+from bc250cc.infrastructure.steam.external_tools.catalog import (
     EXTERNAL_TOOL_DIRECTORIES,
     EXTERNAL_TOOLS,
 )
-from bc250cc.infrastructure.preparation_workflow import (
+from bc250cc.infrastructure.distros.common.preparation_workflow import (
     PreparationContext,
     _mutable_source_commands,
 )

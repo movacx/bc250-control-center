@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from bc250cc.infrastructure.polkit_session import (
+from bc250cc.infrastructure.security.polkit_session import (
     TERMINAL_AUTH_ENV,
     ensure_graphical_polkit_agent,
 )

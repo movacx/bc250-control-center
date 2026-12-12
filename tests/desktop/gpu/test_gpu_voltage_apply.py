@@ -1,10 +1,10 @@
 import pytest
 from PyQt6.QtWidgets import QDialog
 
-import frontends.desktop.pages.gpu_governor as gpu_page_module
+import apps.desktop.pages.gpu_governor as gpu_page_module
 from bc250cc.application.gpu.voltage_apply import plan_voltage_apply
-from bc250cc.infrastructure.gpu.governor_toml import voltage_profile
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from bc250cc.infrastructure.gpu.governors.governor_toml import voltage_profile
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def test_voltage_apply_reports_unavailable_without_profile_points():

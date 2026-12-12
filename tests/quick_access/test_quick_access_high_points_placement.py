@@ -10,8 +10,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = (ROOT / "integrations/decky/bc250-quick-access/src/index.tsx").read_text(encoding="utf-8")
-BUNDLE = (ROOT / "integrations/decky/bc250-quick-access/dist/index.js").read_text(encoding="utf-8")
+SOURCE = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
+BUNDLE = (ROOT / "apps/decky/dist/index.js").read_text(encoding="utf-8")
 
 
 def _body(name: str) -> str:
@@ -41,7 +41,7 @@ def test_the_drawer_is_offered_on_cyan_even_before_any_point_is_unlocked():
 
 def test_every_language_names_it():
     names = {path.stem: json.loads(path.read_text(encoding="utf-8")).get("unlockFrequencies")
-             for path in (ROOT / "integrations/decky/bc250-quick-access/locales").glob("*.json")}
+             for path in (ROOT / "apps/decky/locales").glob("*.json")}
     assert all(names.values()), names
 
 

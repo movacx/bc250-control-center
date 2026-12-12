@@ -1,4 +1,4 @@
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
+from apps.desktop.pages.cpu_smu import CpuSmuPage
 
 
 def test_core_unlock_button_survives_a_transient_eligibility_refresh_failure(qtbot):
@@ -56,7 +56,7 @@ def test_core_unlock_button_explains_missing_privileged_helper():
 def test_core_unlock_button_requires_official_upstream_clone_first(monkeypatch):
     from PyQt6.QtWidgets import QDialog
 
-    from frontends.desktop.pages import cpu_smu
+    from apps.desktop.pages import cpu_smu
 
     calls, started = [], []
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.self_update import _rpm_ostree_install
+from bc250cc.infrastructure.reports.self_update import _rpm_ostree_install
 
 DEPSOLVE = ("error: Could not depsolve transaction; 1 problem detected:\n Problem: conflicting requests\n"
             "  - package logitech-trueforce-0.42.6-1.fc45.noarch from @System requires "

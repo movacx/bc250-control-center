@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 
 def _repository(family: str):
@@ -62,7 +62,7 @@ def test_smt_is_switched_through_the_protected_helper_in_the_terminal(mode):
 
 
 def test_anything_but_on_or_off_is_refused_for_smt():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
 
     repository = _repository("arch")
     with pytest.raises(ValueError):

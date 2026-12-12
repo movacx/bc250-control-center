@@ -14,10 +14,10 @@ import threading
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 
-from frontends.desktop.components.busy_spinner import BusyBadge, BusySpinner
-from frontends.desktop.components.page_widgets import SectionCard
-from frontends.desktop.components.widgets import InfoDialog
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.components.busy_spinner import BusyBadge, BusySpinner
+from apps.desktop.components.page_widgets import SectionCard
+from apps.desktop.components.widgets import InfoDialog
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def test_the_ring_only_turns_while_it_is_running_and_on_screen(qtbot):

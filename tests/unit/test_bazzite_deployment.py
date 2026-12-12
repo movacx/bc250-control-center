@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 
-from bc250cc.infrastructure.bazzite_deployment import (
+from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import (
     pending_prepared_packages,
     probe_bazzite_reboot_pending,
 )
@@ -74,11 +74,11 @@ def test_the_package_list_follows_the_bazzite_preparation_script():
     import re
     from pathlib import Path
 
-    from bc250cc.infrastructure.bazzite_deployment import PREPARED_PACKAGES
+    from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import PREPARED_PACKAGES
 
     script = (
         Path(__file__).resolve().parents[2]
-        / "packaging/common/os-scripts/bazzite/prepare-dependencies.sh"
+        / "platform/distros/bazzite/prepare-dependencies.sh"
     ).read_text(encoding="utf-8")
     runtime = re.search(r"runtime_packages=\(\s*(.*?)\)", script, re.S).group(1).split()
     extra = re.search(r'layer_packages "\$\{runtime_packages\[@\]\}" (.*)', script).group(1).split()
@@ -101,7 +101,7 @@ def test_runtime_layers_packages_without_triggering_unrelated_dkms_dependencies(
         executable = commands / name
         executable.write_text(source)
         executable.chmod(0o755)
-    script = Path(__file__).parents[2] / "packaging/common/os-scripts/bazzite/prepare-dependencies.sh"
+    script = Path(__file__).parents[2] / "platform/distros/bazzite/prepare-dependencies.sh"
     result = subprocess.run(
         ["bash", str(script), "--component", "runtime"],
         env={**os.environ, "PATH": f"{commands}:{os.environ['PATH']}",

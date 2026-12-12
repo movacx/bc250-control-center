@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.steamos_graphics_runtime import (
+from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
     CURRENT_FSR4_PATCH_SHA256,
     CURRENT_MESA_TAG,
     CURRENT_RADV_PROFILE_REVISION,
@@ -162,7 +162,7 @@ def test_probe_rejects_a_changed_generator_and_an_unknown_profile(tmp_path):
 def test_current_runtime_constants_match_the_reviewed_v040_mesh_shader():
     # bc250-mesh-shader.sh at keyboardspecialist 0d567d3 (v0.40.1): RADV_PROFILE_REVISION,
     # DEFAULT_MESA_TAG, UPSTREAM_COMMIT and LEGACY_UPSTREAM_COMMIT.
-    from bc250cc.infrastructure.steamos_graphics_runtime import (
+    from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
         CURRENT_DIRECTMESH_RELEASE,
     )
 

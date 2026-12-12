@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import apu_telemetry_service as service
-from bc250cc.infrastructure.apu_telemetry_service import (
+from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
     APU_TELEMETRY_DIRECTORY,
     APU_TELEMETRY_REVIEWED_COMMIT,
     APU_TELEMETRY_UPSTREAM,
@@ -18,8 +18,8 @@ from bc250cc.infrastructure.apu_telemetry_service import (
     apu_telemetry_supported,
     build_apu_telemetry_command,
 )
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from bc250cc.infrastructure.external_tools.catalog import (
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.steam.external_tools.catalog import (
     EXTERNAL_TOOL_DIRECTORIES,
     EXTERNAL_TOOL_LIFECYCLES,
     EXTERNAL_TOOLS,
@@ -273,7 +273,7 @@ def test_the_repository_refuses_to_install_where_it_is_not_offered():
 
 
 def test_the_unit_gets_a_fresh_run_directory_and_hwmon_only_beside_the_kernel_driver():
-    from bc250cc.infrastructure.apu_telemetry_service import _install
+    from bc250cc.infrastructure.telemetry.apu_telemetry_service import _install
 
     script = _install(Path("/x/checkout"), "arch")
     assert "/sys/module/bc250_vrm" in script and "--vrm-source hwmon" in script

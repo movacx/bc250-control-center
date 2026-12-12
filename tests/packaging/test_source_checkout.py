@@ -4,8 +4,8 @@ import tarfile
 
 import pytest
 
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from bc250cc.infrastructure.source_checkout import (
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.source_checkout import (
     SourceCheckoutError,
     clone_or_update,
     clone_or_update_branch,
@@ -37,7 +37,7 @@ def test_checkout_builders_generate_valid_bash(tmp_path, builder, args):
 
 
 def test_hardware_checkout_uses_manifest_revision_on_every_distribution(tmp_path):
-    from bc250cc.infrastructure.external_tools.catalog import EXTERNAL_TOOLS
+    from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 
     repository = DependenciasRepository()
     observed = []

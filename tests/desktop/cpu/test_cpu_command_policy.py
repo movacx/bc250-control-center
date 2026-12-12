@@ -1,6 +1,6 @@
 import pytest
 
-from bc250cc.infrastructure.cpu_command_policy import (
+from bc250cc.infrastructure.cpu.cpu_command_policy import (
     build_detect_command,
     build_disable_command,
     build_scale_command,

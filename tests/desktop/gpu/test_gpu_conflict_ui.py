@@ -1,4 +1,4 @@
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 class SafetyNotice:

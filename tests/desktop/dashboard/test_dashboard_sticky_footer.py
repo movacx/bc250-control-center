@@ -2,16 +2,16 @@ import pytest
 from PyQt6.QtCore import QAbstractAnimation, QPoint, Qt
 from PyQt6.QtGui import QImage
 
-import frontends.desktop.pages.dashboard as dashboard_module
-from frontends.desktop.components.widgets import ICON_DIR
-from frontends.desktop.i18n import localize_widget_tree, set_language, tr
-from frontends.desktop.pages.dashboard import (
+import apps.desktop.pages.dashboard as dashboard_module
+from apps.desktop.components.widgets import ICON_DIR
+from apps.desktop.i18n import localize_widget_tree, set_language, tr
+from apps.desktop.pages.dashboard import (
     CONTACT_URL,
     SUPPORT_URL,
     TELEGRAM_URL,
     DashboardPage,
 )
-from frontends.desktop.theme import application_stylesheet
+from apps.desktop.theme import application_stylesheet
 
 
 @pytest.mark.parametrize("width", (360, 720, 1440))

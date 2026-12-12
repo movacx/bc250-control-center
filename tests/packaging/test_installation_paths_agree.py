@@ -20,9 +20,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-INSTALL_LOCAL = ROOT / "scripts" / "install-local.sh"
+INSTALL_LOCAL = ROOT / "tools" / "install-local.sh"
 UNINSTALL_LOCAL = ROOT / "scripts" / "uninstall-local.sh"
-STAGE_PACKAGE = ROOT / "packaging" / "scripts" / "stage-package-root.sh"
+STAGE_PACKAGE = ROOT / "packaging" / "stage-package-root.sh"
 DROPIN = ROOT / "packaging" / "common" / "91-bc250-control-center-overlay-preflight.conf"
 PREFLIGHT = "/usr/libexec/bc250-control-center/bc250-cyan-overlay-preflight"
 

@@ -1,13 +1,13 @@
 import pytest
 
-from bc250cc.infrastructure.governor_config_request import (
+from bc250cc.infrastructure.gpu.governors.governor_config_request import (
     GOVERNOR_CONFIG_HELPER_PROTOCOL,
     GovernorConfigRequest,
     governor_config_helper_protocol,
     plan_governor_config_request,
 )
-from bc250cc.infrastructure.gpu_repository import GPURepository
-from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
+from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
 
 
 @pytest.mark.parametrize(
@@ -144,7 +144,7 @@ def test_repository_invokes_only_the_planned_argv_and_invalidates_cache():
 
 
 def test_decky_export_uses_the_game_mode_helper():
-    from bc250cc.infrastructure.privilege_repository import PrivilegeRepository
+    from bc250cc.infrastructure.security.privilege_repository import PrivilegeRepository
 
     repository = object.__new__(PrivilegeRepository)
     calls = []

@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from bc250cc.infrastructure.steamos_real_toolkit import ACTIONS, REPOSITORY
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import ACTIONS, REPOSITORY
 
 INVENTORY = Path(__file__).resolve().parents[2] / 'docs/steamos-real-toolkit-inventory.json'
 # Offered natively by Control Center (GPU/CPU/CU/profiles, memory and swap, fans

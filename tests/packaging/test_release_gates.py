@@ -2,7 +2,7 @@ from argparse import Namespace
 
 from bc250cc.application.headless_dispatch import dispatch_safe
 from bc250cc.application.recovery.release_gates import build_release_gate_report
-from bc250cc.infrastructure.external_tools.catalog import EXTERNAL_TOOLS
+from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 
 
 def test_release_report_never_converts_static_tests_into_public_readiness():

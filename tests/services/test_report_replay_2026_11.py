@@ -16,9 +16,9 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import system_setup
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
-from frontends.desktop.core.error_diagnostics import diagnose_error
+from apps.desktop.core.error_diagnostics import diagnose_error
 
 
 def _terminal(detail: str, tmp_path: Path, status: int = 1) -> str:
@@ -321,7 +321,7 @@ def test_an_available_glibc_version_is_not_a_library_mismatch(tmp_path):
 
 def test_the_scripts_pci_check_reads_as_missing_hardware_in_the_terminal(tmp_path):
     """R-ffde613d and two more Mint reports: bc250-gfx1013-source.sh's die() line, now paren-free."""
-    for script in ("scripts/system/bc250-gfx1013-source.sh", "scripts/system/bc250-async-compute-radv.sh"):
+    for script in ("tools/system/bc250-gfx1013-source.sh", "tools/system/bc250-async-compute-radv.sh"):
         source = Path(script).read_text(encoding="utf-8")
         assert 'die "AMD BC-250 PCI device 1002:13fe was not found."' in source, script
         assert "(PCI 1002:13fe) was not found" not in source, script
@@ -389,7 +389,7 @@ def test_a_real_failure_after_a_yes_is_still_diagnosed(tmp_path):
 
 def test_failures_that_had_no_code_of_their_own():
     from bc250cc.shared import error_catalog
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     for text, code in (
         ('Error: Message("Cyan Skillfish GPU not found at expected PCI bus location")', "BC250-GPU-009"),

@@ -14,8 +14,8 @@ from dataclasses import replace
 
 import pytest
 
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.pages.dashboard import DashboardPage
+from apps.desktop.core.state import DashboardState
+from apps.desktop.pages.dashboard import DashboardPage
 
 READY_STATUS = {
     "hardware_detected": True,
@@ -147,8 +147,8 @@ def test_a_marked_reading_is_actually_painted_in_its_tone(qtbot):
     only the frame left warm, hot and invalid readings in the plain colour."""
     from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-    from frontends.desktop import theme
-    from frontends.desktop.components.dashboard_instruments import Reading
+    from apps.desktop import theme
+    from apps.desktop.components.dashboard_instruments import Reading
 
     host = QWidget()
     host.setStyleSheet(theme.application_stylesheet())

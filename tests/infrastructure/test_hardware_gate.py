@@ -57,7 +57,7 @@ def test_gate_blocks_only_a_confirmed_absence(monkeypatch):
 
 def test_gate_message_is_diagnosed_as_hardware():
     from bc250cc.shared.error_catalog import HARDWARE_GATE_MESSAGE
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     assert getattr(diagnose_error(HARDWARE_GATE_MESSAGE), "code", "") == "BC250-HW-001"
 

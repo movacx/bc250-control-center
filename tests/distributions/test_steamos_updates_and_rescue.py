@@ -16,19 +16,19 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.install_source import InstallSource, UpdateChannel
-from bc250cc.infrastructure.self_update import (
+from bc250cc.infrastructure.distros.common.install_source import InstallSource, UpdateChannel
+from bc250cc.infrastructure.reports.self_update import (
     ReleaseAsset,
     UpdatePlan,
     install_command,
     parse_release,
     plan_update,
 )
-from bc250cc.infrastructure.steamos_readonly import (
+from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
     build_steamos_readonly_command,
     probe_steamos_readonly,
 )
-from bc250cc.infrastructure.steamos_rescue import (
+from bc250cc.infrastructure.distros.steamos.steamos_rescue import (
     RESCUE_DESKTOP_ID,
     RESCUE_SCRIPT_NAME,
     ensure_steamos_rescue,
@@ -199,7 +199,7 @@ def test_the_rescue_files_are_written_only_on_steamos(tmp_path):
     assert is_steamos(steamos) and not is_steamos(arch)
 
     data, apps = tmp_path / "data", tmp_path / "applications"
-    package = Path("/usr/share/bc250-control-center/src/bc250cc/infrastructure/steamos_rescue.py")
+    package = Path("/usr/share/bc250-control-center/sdk/bc250cc/infrastructure/distros/steamos/steamos_rescue.py")
     common = {"data_dir": data, "applications_dir": apps, "installed_at": package}
     assert ensure_steamos_rescue(os_release=arch, **common) is False
     assert not data.exists()
@@ -219,8 +219,8 @@ def test_a_script_install_on_steamos_gets_no_package_reinstaller(tmp_path):
     steamos.write_text("ID=steamos\n")
     data, apps = tmp_path / "data", tmp_path / "applications"
     for script_install in (
-        Path("/home/deck/.local/share/bc250-control-center/src/bc250cc/infrastructure/steamos_rescue.py"),
-        Path("/usr/local/share/bc250-control-center/src/bc250cc/infrastructure/steamos_rescue.py"),
+        Path("/home/deck/.local/share/bc250-control-center/sdk/bc250cc/infrastructure/distros/steamos/steamos_rescue.py"),
+        Path("/usr/local/share/bc250-control-center/sdk/bc250cc/infrastructure/distros/steamos/steamos_rescue.py"),
     ):
         assert ensure_steamos_rescue(
             os_release=steamos, data_dir=data, applications_dir=apps, installed_at=script_install

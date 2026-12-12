@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-REPAIR = (ROOT / "packaging/common/bc250-package-maintenance").read_text().split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+REPAIR = (ROOT / "packaging/bc250-package-maintenance").read_text().split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
 
 
 def _run(monkeypatch, *, mode=0o777, uid=0, gid=0, symlink=False, check=False):

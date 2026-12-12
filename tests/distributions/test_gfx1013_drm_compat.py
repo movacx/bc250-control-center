@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / 'scripts/system/bc250-gfx1013-source.sh'
+SCRIPT = Path(__file__).resolve().parents[2] / 'tools/system/bc250-gfx1013-source.sh'
 FUNCTION = SCRIPT.read_text().split('adapt_drm_exec() {', 1)[1].split('\nprepare_meson()', 1)[0]
 FUNCTION = 'adapt_drm_exec() {' + FUNCTION
 

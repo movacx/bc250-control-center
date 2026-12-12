@@ -1,4 +1,4 @@
-from bc250cc.infrastructure.cpu_live_test_policy import classify_cpu_live_test
+from bc250cc.infrastructure.cpu.cpu_live_test_policy import classify_cpu_live_test
 
 
 def _detection(**overrides):

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path('scripts/system/repair-steamos-kernel-index.py')
+SCRIPT = Path('tools/system/repair-steamos-kernel-index.py')
 spec = importlib.util.spec_from_file_location('kernel_index_repair', SCRIPT)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -66,7 +66,7 @@ def test_failed_reconstruction_keeps_existing_index(tmp_path, monkeypatch):
 
 def test_generated_workflow_recovers_corrupt_index_and_retries_drift(tmp_path):
     """Execute the application's generated build segment, without privileged actions."""
-    from bc250cc.infrastructure.dependencias_steamos import SteamosDependenciesMixin
+    from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
 
     class Repository(SteamosDependenciesMixin):
         def _tool_dir(self):
@@ -100,7 +100,7 @@ def test_generated_workflow_recovers_corrupt_index_and_retries_drift(tmp_path):
     )
     command = Repository()._steamos_compatibility_stage_command(install=True)
     start = command.index(f'/usr/bin/bash {audio}/fetch-sources.sh')
-    from bc250cc.infrastructure.steamos_shell import steamos_writable_root_wrapper
+    from bc250cc.infrastructure.distros.steamos.steamos_shell import steamos_writable_root_wrapper
     end = command.index(f'/usr/bin/bash {steamos_writable_root_wrapper()}', start)
     result = subprocess.run(['bash', '-Eeuo', 'pipefail', '-c', command[start:end]],
                             capture_output=True, text=True, env=os.environ.copy())

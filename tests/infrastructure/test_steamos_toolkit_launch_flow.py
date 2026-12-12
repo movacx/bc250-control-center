@@ -15,7 +15,7 @@ import pytest
 
 from bc250cc.infrastructure import steamos_real_toolkit as provider
 from bc250cc.infrastructure import steamos_real_toolkit_runtime as runtime
-from bc250cc.infrastructure.steamos_real_toolkit_recovery import (
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_recovery import (
     REVERT_ALL_STEPS,
     REVERT_FLAG_BODY,
 )
@@ -31,8 +31,8 @@ def launch(tmp_path, monkeypatch):
     home.mkdir()
     (installed / 'lib').mkdir(parents=True)
     for relative, source, mode in [
-        ('bc250-steamos-toolkit-check', 'scripts/system/check-steamos-toolkit-conflicts.py', 0o755),
-        ('lib/bc250_steamos_toolkit_runtime.zip', 'privileged/lib/bc250_steamos_toolkit_runtime.zip', 0o644),
+        ('bc250-steamos-toolkit-check', 'tools/system/check-steamos-toolkit-conflicts.py', 0o755),
+        ('lib/bc250_steamos_toolkit_runtime.zip', 'platform/provisioners/steamos/bc250_steamos_toolkit_runtime.zip', 0o644),
     ]:
         target = installed / relative
         target.write_bytes((ROOT / source).read_bytes())

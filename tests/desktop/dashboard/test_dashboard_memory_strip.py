@@ -1,10 +1,10 @@
 """The dashboard's GDDR6 strip mirrors a reading; it never takes one."""
 
-from frontends.desktop.components.dashboard_widgets import (
+from apps.desktop.components.dashboard_widgets import (
     GDDR6_CHIP_COUNT,
     DashboardMemorySummary,
 )
-from frontends.desktop.pages.dashboard import DashboardPage
+from apps.desktop.pages.dashboard import DashboardPage
 
 READY_STATUS = {
     "hardware_detected": True,

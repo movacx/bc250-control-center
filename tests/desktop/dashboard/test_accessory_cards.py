@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-from frontends.desktop.core.state import DashboardState
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.core.state import DashboardState
 
 
 @pytest.fixture
@@ -81,7 +81,7 @@ class _Controller:
 
 
 def _window(controller):
-    from frontends.desktop.app import ControlCenterWindow
+    from apps.desktop.app import ControlCenterWindow
 
     return type("W", (), {
         "controller": controller,
@@ -93,7 +93,7 @@ def _window(controller):
 
 
 def _run(window, accessory, operation):
-    from frontends.desktop.app import ControlCenterWindow
+    from apps.desktop.app import ControlCenterWindow
 
     ControlCenterWindow._dashboard_accessory(window, accessory, operation)
 
@@ -109,7 +109,7 @@ def test_install_goes_straight_to_the_terminal():
     (QDialog.DialogCode.Rejected, []),
 ])
 def test_removing_asks_first(monkeypatch, answer, calls):
-    from frontends.desktop.components import page_widgets
+    from apps.desktop.components import page_widgets
 
     class Dialog:
         DialogCode = QDialog.DialogCode
@@ -129,7 +129,7 @@ def test_removing_asks_first(monkeypatch, answer, calls):
 def test_configure_starts_trcc_detached_and_corsair_opens_its_panel(monkeypatch):
     from PyQt6 import QtCore
 
-    from frontends.desktop.core import external_links
+    from apps.desktop.core import external_links
 
     started, opened = [], []
     monkeypatch.setattr(QtCore.QProcess, "startDetached", staticmethod(lambda program, args: started.append((program, args)) or True))
@@ -176,7 +176,7 @@ class _Signal:
 
 def _fake_dialog(monkeypatch):
     """A stand-in for the TV window: it records that it opened and asks for one automation."""
-    from frontends.desktop.pages import tv_control
+    from apps.desktop.pages import tv_control
 
     opened = []
 

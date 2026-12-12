@@ -1,6 +1,6 @@
 from PyQt6.QtCore import QObject
 
-from frontends.desktop.components.async_tools import AsyncRefresh
+from apps.desktop.components.async_tools import AsyncRefresh
 
 
 def test_authoritative_result_replaces_replay_cache_without_rerender(qtbot):
@@ -51,7 +51,7 @@ def test_a_finished_task_does_not_touch_a_destroyed_executor(qtbot):
 
     from PyQt6.QtWidgets import QWidget
 
-    from frontends.desktop.components.async_tools import BackgroundExecutor, _alive
+    from apps.desktop.components.async_tools import BackgroundExecutor, _alive
 
     owner = QWidget()
     qtbot.addWidget(owner)
@@ -79,7 +79,7 @@ def test_a_finished_task_releases_its_signals_only_after_delivering_them(qtbot):
     """
     from PyQt6.QtWidgets import QWidget
 
-    from frontends.desktop.components.async_tools import (
+    from apps.desktop.components.async_tools import (
         AsyncRefresh,
         BackgroundExecutor,
         _alive,
@@ -108,7 +108,7 @@ def test_a_finished_task_releases_its_signals_only_after_delivering_them(qtbot):
 def test_liveness_is_answered_for_the_awkward_inputs(qtbot):
     from PyQt6.QtWidgets import QWidget
 
-    from frontends.desktop.components.async_tools import _alive
+    from apps.desktop.components.async_tools import _alive
 
     assert _alive(None) is False
     widget = QWidget()
@@ -120,7 +120,7 @@ def test_the_refresher_ignores_a_result_that_arrives_too_late(qtbot):
     """Its success handler is a lambda, so Qt cannot disconnect it either."""
     from PyQt6.QtWidgets import QWidget
 
-    from frontends.desktop.components.async_tools import AsyncRefresh, _alive
+    from apps.desktop.components.async_tools import AsyncRefresh, _alive
 
     owner = QWidget()
     qtbot.addWidget(owner)
@@ -138,7 +138,7 @@ def test_the_refresher_ignores_a_result_that_arrives_too_late(qtbot):
 def test_worker_completion_after_signal_destruction_does_not_abort(qtbot):
     from PyQt6 import sip
 
-    from frontends.desktop.components.async_tools import _FunctionTask
+    from apps.desktop.components.async_tools import _FunctionTask
 
     for fails in (False, True):
         def operation():
@@ -162,7 +162,7 @@ from threading import Event
 from PyQt6 import sip
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import QThreadPool
-from frontends.desktop.components.async_tools import _FunctionTask, _submit, pending_background_tasks
+from apps.desktop.components.async_tools import _FunctionTask, _submit, pending_background_tasks
 app=QApplication([])
 started, release=Event(), Event()
 def operation():

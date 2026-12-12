@@ -13,13 +13,13 @@ import subprocess
 
 import pytest
 
-from bc250cc.infrastructure.terminal_plan import (
+from bc250cc.infrastructure.terminal.terminal_plan import (
     LOG_SYNC_OSC,
     log_sync_path,
     workflow_wrapper,
 )
-from bc250cc.infrastructure.terminal_transcript import TranscriptLog
-from frontends.desktop.console.pty_session import PtySession
+from bc250cc.infrastructure.terminal.terminal_transcript import TranscriptLog
+from apps.desktop.console.pty_session import PtySession
 
 
 def transcript(tmp_path, *chunks: bytes) -> str:

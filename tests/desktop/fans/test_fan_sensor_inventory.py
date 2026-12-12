@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.fan_repository import FanRepository
+from bc250cc.infrastructure.fan.fan_repository import FanRepository
 
 
 class FixtureFanRepository(FanRepository):
@@ -100,7 +100,7 @@ def test_nct_selector_prefers_writable_pwm_over_earlier_read_only_node(
     repo._fan_hwmon_root = tmp_path
     repo._root_puede_escribir = lambda path: Path(path).parent == ready
     monkeypatch.setattr(
-        "bc250cc.infrastructure.fan_repository.os.access",
+        "bc250cc.infrastructure.fan.fan_repository.os.access",
         lambda path, _mode: Path(path).parent == ready,
     )
 
@@ -120,7 +120,7 @@ def test_nct_selector_prefers_richer_telemetry_then_stable_path(tmp_path, monkey
     repo = FanRepository()
     repo._fan_hwmon_root = tmp_path
     repo._root_puede_escribir = lambda _path: False
-    monkeypatch.setattr("bc250cc.infrastructure.fan_repository.os.access", lambda *_args: False)
+    monkeypatch.setattr("bc250cc.infrastructure.fan.fan_repository.os.access", lambda *_args: False)
 
     assert repo._sensor_nct_principal() == rich
 

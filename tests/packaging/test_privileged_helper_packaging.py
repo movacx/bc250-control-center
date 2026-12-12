@@ -51,7 +51,7 @@ def test_core_unlock_helper_launches_only_validated_official_upstream_script():
 
 
 def test_local_installer_removes_archived_core_implementation():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
     assert "SYSTEM_GOVERNOR_TOML_IMPLEMENTATION" in installer
     assert 'install -Dm644 "$governor_toml_source"' in installer
     assert "LEGACY_CORE_UNLOCK_IMPLEMENTATION" in installer
@@ -62,7 +62,7 @@ def test_local_installer_removes_archived_core_implementation():
 
 
 def test_governor_helper_and_editor_are_deployed_together_with_current_protocol():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
     helper = _text(PRIVILEGED / "bc250-governor-config-helper")
 
     assert "BC250_GOVERNOR_CONFIG_PROTOCOL = 7" in helper
@@ -74,7 +74,7 @@ def test_governor_helper_and_editor_are_deployed_together_with_current_protocol(
 
 
 def test_local_installer_executes_dependency_commands_as_argv_arrays():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
 
     assert 'sudo "${missing_python_deps_command[@]}"' in installer
     assert '"${missing_python_deps_command[@]}"' in installer
@@ -82,15 +82,15 @@ def test_local_installer_executes_dependency_commands_as_argv_arrays():
 
 
 def test_local_installer_preflights_complete_source_before_copying_or_privilege():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
-    validator = ROOT / "scripts" / "qa" / "validate-install-source.sh"
+    installer = _text(ROOT / "tools" / "install-local.sh")
+    validator = ROOT / "tools" / "qa" / "validate-install-source.sh"
 
     assert validator.is_file()
-    assert installer.count('scripts/qa/validate-install-source.sh') == 2
+    assert installer.count('tools/qa/validate-install-source.sh') == 2
     assert installer.index('--structure-only') < installer.index(
         '\n  prepare_steamos_pacman_install_local'
     )
-    assert installer.rindex('scripts/qa/validate-install-source.sh') < installer.index('install -dm755')
+    assert installer.rindex('tools/qa/validate-install-source.sh') < installer.index('install -dm755')
 
     completed = subprocess.run(
         ["bash", str(validator), str(ROOT)],
@@ -105,7 +105,7 @@ def test_local_installer_preflights_complete_source_before_copying_or_privilege(
 
 def test_local_installer_makes_the_staged_application_world_readable():
     """A 0600 source file made a root install unreadable to the desktop user."""
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
 
     normalise = installer.index('chmod -R a+rX "$APP_STAGE"')
     assert installer.index('cp -a "$ROOT_DIR/$component" "$APP_STAGE/"') < normalise
@@ -187,7 +187,7 @@ def test_local_uninstall_removes_the_decky_profile_exports(tmp_path):
 
 
 def test_package_removal_deletes_the_decky_profile_exports():
-    maintenance = _text(ROOT / "packaging/common/bc250-package-maintenance")
+    maintenance = _text(ROOT / "packaging/bc250-package-maintenance")
     pre_remove = maintenance.split("pre-remove)", 1)[1].split(";;", 1)[0]
 
     assert "for kind in gpu cpu fan" in pre_remove
@@ -213,7 +213,7 @@ def test_install_source_preflight_runs_with_busybox_find(tmp_path):
     (shims / "find").chmod(0o755)
 
     completed = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "qa" / "validate-install-source.sh"), str(ROOT), "--structure-only"],
+        ["bash", str(ROOT / "tools" / "qa" / "validate-install-source.sh"), str(ROOT), "--structure-only"],
         text=True,
         capture_output=True,
         timeout=20,
@@ -225,10 +225,10 @@ def test_install_source_preflight_runs_with_busybox_find(tmp_path):
 
 
 def test_local_install_and_uninstall_manage_headless_cli_and_isolated_prefixes():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
     uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
 
-    assert 'scripts/entrypoints/bc250-control-center-cli" "$BIN_DIR/bc250-control-center-cli"' in installer
+    assert 'tools/entrypoints/bc250-control-center-cli" "$BIN_DIR/bc250-control-center-cli"' in installer
     assert 'remove_path "$BIN_DIR/bc250-control-center-cli"' in uninstaller
     assert '--keep-privileged' in uninstaller
     assert '"$SYSTEMD_USER_DIR" != "$expected_user_systemd_dir"' in uninstaller
@@ -237,14 +237,12 @@ def test_local_install_and_uninstall_manage_headless_cli_and_isolated_prefixes()
 def test_dependency_preparation_clones_and_credits_upstream_core_unlock():
     common = _text(
         ROOT
-        / "packaging"
-        / "common"
-        / "os-scripts"
+        / "platform" / "distros"
         / "common"
         / "common.sh"
     )
-    dependencies = _text(ROOT / "src" / "bc250cc" / "infrastructure" / "dependencias_repository.py")
-    workflow = _text(ROOT / "src" / "bc250cc" / "infrastructure" / "preparation_workflow.py")
+    dependencies = _text(ROOT / "sdk" / "bc250cc" / "infrastructure" / "dependencias_repository.py")
+    workflow = _text(ROOT / "sdk" / "bc250cc" / "infrastructure" / "preparation_workflow.py")
     assert "rw-r-r-0644/bc250-core-unlock" in common
     assert "official repository cloned and launched by the GUI" in common
     assert "CORE_UNLOCK_REPOSITORY" in dependencies
@@ -259,7 +257,7 @@ def test_local_reimplementation_is_not_in_runtime_sources():
     # This QA branch deliberately omits package/archive payloads. The security
     # invariant is that the retired local implementation is not present in the
     # runtime tree or local installer sources.
-    assert not (ROOT / "src" / "bc250cc" / "infrastructure" / "core_unlock.py").exists()
+    assert not (ROOT / "sdk" / "bc250cc" / "infrastructure" / "core_unlock.py").exists()
     install_sources = "\n".join(
         _text(path)
         for root in ("scripts", "packaging")
@@ -267,15 +265,15 @@ def test_local_reimplementation_is_not_in_runtime_sources():
         for path in (ROOT / root).rglob("*")
         if path.is_file()
     )
-    assert "src/bc250cc/infrastructure/core_unlock.py" not in install_sources
+    assert "sdk/bc250cc/infrastructure/core_unlock.py" not in install_sources
 
 
 def test_release_source_builders_exclude_the_archived_implementation():
     builders = (
-        ROOT / "packaging" / "scripts" / "build-tarball.sh",
-        ROOT / "packaging" / "scripts" / "build-rpm.sh",
-        ROOT / "packaging" / "scripts" / "build-local-pkg.sh",
-        ROOT / "packaging" / "scripts" / "build-deb.sh",
+        ROOT / "packaging" / "build-tarball.sh",
+        ROOT / "packaging" / "build-rpm.sh",
+        ROOT / "packaging" / "build-local-pkg.sh",
+        ROOT / "packaging" / "build-deb.sh",
     )
 
     if not all(builder.is_file() for builder in builders):
@@ -286,10 +284,10 @@ def test_release_source_builders_exclude_the_archived_implementation():
 
 
 def test_steamos_game_mode_helper_remains_a_separate_packaged_protocol():
-    policy_path = ROOT / "privileged" / "policies" / "io.github.movacx.bc250-control-center.policy"
+    policy_path = ROOT / "platform" / "polkit" / "io.github.movacx.bc250-control-center.policy"
     assert policy_path.is_file()
     helper = _text(PRIVILEGED / "bc250-steamos-game-helper")
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
     policy = _text(policy_path)
     assert "BC250_HELPER_PROTOCOL=22" in helper
     assert "BC250_HELPER_PROTOCOL=7" not in installer
@@ -641,8 +639,8 @@ def test_game_mode_cpu_service_uses_no_tty_root_helper_and_validates_values(tmp_
 
 def test_game_mode_gpu_voltage_uses_a_root_owned_staged_script():
     helper = _text(PRIVILEGED / "bc250-steamos-game-helper")
-    installer = _text(ROOT / "scripts" / "install-local.sh")
-    package_stage = _text(ROOT / "packaging" / "scripts" / "stage-package-root.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
+    package_stage = _text(ROOT / "packaging" / "stage-package-root.sh")
 
     assert "GPU_LAB_SCRIPT = pathlib.Path('/usr/libexec/bc250-control-center/bc250-gpu-voltage-lab.sh')" in helper
     assert "def trusted_installed_payload" in helper
@@ -655,8 +653,8 @@ def test_game_mode_gpu_voltage_uses_a_root_owned_staged_script():
 
 
 def test_cyan_frequency_overlay_preflight_is_staged_before_service_start():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
-    package_stage = _text(ROOT / "packaging" / "scripts" / "stage-package-root.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
+    package_stage = _text(ROOT / "packaging" / "stage-package-root.sh")
     preflight = _text(PRIVILEGED / "bc250-cyan-overlay-preflight")
 
     dropin = _text(ROOT / "packaging" / "common"
@@ -832,14 +830,14 @@ def test_steamos_daemon_helper_requires_exact_user_service_identity(monkeypatch)
 
     assert validate(
         "0::/user.slice/user-1000.slice/user@1000.service/app.slice/bc250-control-centerd.service",
-        "/usr/bin/python3 -m bc250cc.infrastructure.daemon",
+        "/usr/bin/python3 -m bc250cc.infrastructure.ipc.daemon",
         {"BC250_CONTROL_CENTER_DAEMON": "1"},
         1000,
         1000,
     ) == ""
     assert "not inside" in validate(
         "0::/user.slice/user-1000.slice/session.scope",
-        "/usr/bin/python3 -m bc250cc.infrastructure.daemon",
+        "/usr/bin/python3 -m bc250cc.infrastructure.ipc.daemon",
         {"BC250_CONTROL_CENTER_DAEMON": "1"},
         1000,
         1000,
@@ -868,14 +866,14 @@ def test_forwarded_uid_cannot_overwrite_polkit_caller(monkeypatch):
 
 
 def test_user_daemon_unit_marks_the_dedicated_privileged_context():
-    service_path = ROOT / "packaging/common/bc250-control-centerd.service"
+    service_path = ROOT / "platform/systemd/user/bc250-control-centerd.service"
     assert service_path.is_file()
     service = _text(service_path)
     assert "Environment=BC250_CONTROL_CENTER_DAEMON=1" in service
 
 
 def test_steamos_daemon_polkit_path_never_requires_an_unavailable_gui_prompt():
-    policy_path = ROOT / "privileged" / "policies" / "io.github.movacx.bc250-control-center.policy"
+    policy_path = ROOT / "platform" / "polkit" / "io.github.movacx.bc250-control-center.policy"
     assert policy_path.is_file()
     policy = _text(policy_path)
     action = policy.split(
@@ -925,7 +923,7 @@ def test_cpu_smu_helper_uses_root_owned_audited_vendor_payload():
 
 
 def test_local_installer_stages_cpu_smu_helper_and_vendor_as_root_owned_files():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
     uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
 
     assert "SYSTEM_CPU_SMU_HELPER" in installer
@@ -939,7 +937,7 @@ def test_local_installer_stages_cpu_smu_helper_and_vendor_as_root_owned_files():
 
 
 def test_steamos_amdgpu_overlay_is_packaged_and_uninstalled_with_its_staged_runtime():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
     uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
 
     assert "SYSTEM_STEAMOS_AMDGPU_OVERLAY" in installer
@@ -950,7 +948,7 @@ def test_steamos_amdgpu_overlay_is_packaged_and_uninstalled_with_its_staged_runt
 
 
 def test_uninstaller_removes_every_local_privileged_helper_and_reloads_a_removed_cyan_dropin():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
     uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
 
     for token in (
@@ -1061,7 +1059,7 @@ def test_cpu_smu_boot_install_rolls_back_files_if_systemctl_enable_fails(tmp_pat
 def test_cpu_smu_boot_config_is_root_readable_for_unprivileged_validation(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from bc250cc.infrastructure.cpu_repository import CPURepository
+    from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
     namespace = runpy.run_path(str(PRIVILEGED / "bc250-cpu-smu-helper"))
     boot = tmp_path / "bc250-smu-oc.conf"
@@ -1088,7 +1086,7 @@ def test_cpu_smu_boot_config_is_root_readable_for_unprivileged_validation(tmp_pa
 
 
 def test_local_installer_migrates_legacy_private_cpu_boot_config_to_readable_root_owned_mode():
-    installer = _text(ROOT / "scripts" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install-local.sh")
     assert 'SYSTEM_CPU_SMU_CONFIG="/etc/bc250-smu-oc.conf"' in installer
     assert 'config_owner=' in installer
     assert 'config_type=' in installer

@@ -16,7 +16,7 @@ from __future__ import annotations
 import pytest
 
 from bc250cc.shared import error_catalog
-from frontends.desktop.core.error_diagnostics import diagnose_error
+from apps.desktop.core.error_diagnostics import diagnose_error
 
 CODE = "BC250-CPUTOOL-001"
 
@@ -85,7 +85,7 @@ def test_the_backend_catalog_carries_the_same_identifier_and_wording():
 
 
 def test_the_diagnosis_is_translated_everywhere_it_is_shown():
-    from frontends.desktop.i18n import translation_coverage
+    from apps.desktop.i18n import translation_coverage
 
     diagnosis = diagnose_error(REAL_FAILURE)
     missing = translation_coverage(

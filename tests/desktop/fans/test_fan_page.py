@@ -7,7 +7,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QDialog
 
 from bc250cc.application.fan.channels import FanChannelsService
-from frontends.desktop.pages import fans as fans_module
+from apps.desktop.pages import fans as fans_module
 
 
 class ImmediateTask(QObject):
@@ -204,8 +204,8 @@ def test_indirect_editor_and_table_labels_are_catalogued_in_every_locale():
     """The global literal scan cannot see labels passed through helper tuples."""
     import json
 
-    from frontends.desktop.i18n import SUPPORTED_LANGUAGES
-    from frontends.desktop.i18n.locale_catalog import LOCALE_DIRECTORY
+    from apps.desktop.i18n import SUPPORTED_LANGUAGES
+    from apps.desktop.i18n.locale_catalog import LOCALE_DIRECTORY
 
     labels = {
         *(label for label, _right in fans_module.COLUMNS),

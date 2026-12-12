@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import bc250_opticlient, helixsr, opticlient_undo
-from frontends.desktop.components.dashboard_widgets import game_matrix_rows
+from apps.desktop.components.dashboard_widgets import game_matrix_rows
 
 
 def _sha(data: bytes) -> str:
@@ -361,8 +361,8 @@ def test_scaler_waits_until_the_clients_optiscaler_is_out():
 def _page(monkeypatch, fsr4: dict, result: dict, *, accept=True):
     from PyQt6.QtWidgets import QDialog
 
-    from frontends.desktop.pages import gpu_governor
-    from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+    from apps.desktop.pages import gpu_governor
+    from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
     shown, recorded, calls = [], [], []
 

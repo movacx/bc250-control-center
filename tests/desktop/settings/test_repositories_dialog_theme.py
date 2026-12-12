@@ -1,5 +1,5 @@
-from frontends.desktop.pages.settings import RepositoriesDialog, settings_stylesheet
-from frontends.desktop.theme import application_stylesheet
+from apps.desktop.pages.settings import RepositoriesDialog, settings_stylesheet
+from apps.desktop.theme import application_stylesheet
 
 
 def test_repositories_dialog_owns_a_theme_aware_surface(qtbot):
@@ -14,7 +14,7 @@ def test_repositories_dialog_owns_a_theme_aware_surface(qtbot):
 
 
 def test_the_search_filters_the_repositories_and_the_count(qtbot):
-    from frontends.desktop.pages.settings import OFFICIAL_REPOSITORIES
+    from apps.desktop.pages.settings import OFFICIAL_REPOSITORIES
 
     dialog = RepositoriesDialog()
     qtbot.addWidget(dialog)
@@ -37,7 +37,7 @@ def test_the_search_filters_the_repositories_and_the_count(qtbot):
 
 
 def test_an_archived_repository_says_so_and_can_be_searched_for(qtbot):
-    from frontends.desktop.pages.settings import (
+    from apps.desktop.pages.settings import (
         ARCHIVED_REPOSITORIES,
         OFFICIAL_REPOSITORIES,
     )
@@ -56,7 +56,7 @@ def test_every_upstream_the_application_uses_is_credited():
     import re
     from pathlib import Path
 
-    from frontends.desktop.pages.settings import OFFICIAL_REPOSITORIES
+    from apps.desktop.pages.settings import OFFICIAL_REPOSITORIES
 
     root = Path(__file__).resolve().parents[3]
     listed = {repository.split("/tree/")[0].lower() for _name, repository, _url in OFFICIAL_REPOSITORIES}

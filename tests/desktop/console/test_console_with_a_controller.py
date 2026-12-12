@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
 
-from frontends.desktop.console.console_panel import ConsolePanel
+from apps.desktop.console.console_panel import ConsolePanel
 
 
 @pytest.fixture
@@ -92,7 +92,7 @@ def test_clicking_into_the_grid_returns_its_cursor(qtbot, panel):
 
 def test_the_window_reports_the_room_the_console_takes(qtbot):
     """The legend floats at a fixed offset from the bottom of the window."""
-    from frontends.desktop.app import ControlCenterWindow
+    from apps.desktop.app import ControlCenterWindow
 
     inset = ControlCenterWindow.gamepad_bottom_inset
 
@@ -103,7 +103,7 @@ def test_the_window_reports_the_room_the_console_takes(qtbot):
 
 
 def test_a_closed_console_reserves_nothing(qtbot, panel):
-    from frontends.desktop.app import ControlCenterWindow
+    from apps.desktop.app import ControlCenterWindow
 
     class _Window:
         pass
@@ -113,7 +113,7 @@ def test_a_closed_console_reserves_nothing(qtbot, panel):
 
 
 def test_an_open_console_reserves_its_own_height(qtbot, panel):
-    from frontends.desktop.app import ControlCenterWindow
+    from apps.desktop.app import ControlCenterWindow
 
     assert panel.run(["/bin/sleep", "300"], title="Prueba")
     # ``is_open`` turns true on the first frame of the slide, when the panel
@@ -136,7 +136,7 @@ def test_the_navigation_asks_the_window_instead_of_assuming(qtbot):
     """Pins the seam: the legend must consult, not hard-code, the bottom edge."""
     from pathlib import Path
 
-    source = Path("frontends/desktop/core/gamepad.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/core/gamepad.py").read_text(encoding="utf-8")
     assert 'getattr(top, "gamepad_bottom_inset", None)' in source
     assert "- 18 - inset" in source
 

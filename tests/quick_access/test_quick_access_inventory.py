@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from bc250cc.infrastructure.external_tools.quick_access_inventory import (
+from bc250cc.infrastructure.steam.external_tools.quick_access_inventory import (
     EXPECTED_HELPER_PROTOCOL,
     quick_access_inventory,
 )
@@ -18,7 +18,7 @@ def test_quick_access_inventory_requires_game_mode_family_and_existing_decky(tmp
     _root_owned(helper, executable=True)
     # The test process is not root. Simulate only ownership evidence, keeping
     # every filesystem path local and read-only after setup.
-    import bc250cc.infrastructure.external_tools.quick_access_inventory as module
+    import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as module
     monkeypatch.setattr(module, "_protected_regular", lambda path, **_kwargs: path.is_file())
     monkeypatch.setattr(
         module,
@@ -57,7 +57,7 @@ def test_quick_access_inventory_requires_game_mode_family_and_existing_decky(tmp
 
 
 def test_quick_access_inventory_offers_bootstrap_on_generic_systemd_independent_of_packages(tmp_path, monkeypatch):
-    import bc250cc.infrastructure.external_tools.quick_access_inventory as module
+    import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as module
     monkeypatch.setattr(
         module,
         "detect_init_manager",
@@ -86,7 +86,7 @@ def test_quick_access_inventory_reports_ready_only_for_complete_safe_payload(tmp
     _root_owned(plugin / "bc250cc/domain/gpu/profiles.py")
     helper = tmp_path / "libexec" / "helper"
     _root_owned(helper, executable=True)
-    import bc250cc.infrastructure.external_tools.quick_access_inventory as module
+    import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as module
     monkeypatch.setattr(module, "_protected_regular", lambda path, **_kwargs: path.is_file())
 
     inventory = quick_access_inventory(
@@ -125,7 +125,7 @@ def test_quick_access_inventory_reports_ready_only_for_complete_safe_payload(tmp
 
 
 def test_protocol_inventory_does_not_execute_plugin_and_rejects_dynamic_values(tmp_path):
-    from bc250cc.infrastructure.external_tools.quick_access_inventory import (
+    from bc250cc.infrastructure.steam.external_tools.quick_access_inventory import (
         _declared_protocol,
     )
 
@@ -160,7 +160,7 @@ def test_inventory_requires_new_decky_for_the_renamed_steam_init_api(
     )
     helper = tmp_path / "libexec" / "helper"
     _root_owned(helper, executable=True)
-    import bc250cc.infrastructure.external_tools.quick_access_inventory as module
+    import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as module
     monkeypatch.setattr(module, "_protected_regular", lambda path, **_kwargs: path.is_file())
 
     incompatible = quick_access_inventory(
@@ -187,7 +187,7 @@ def test_quick_access_inventory_requires_package_metadata_for_modern_decky_loade
         _root_owned(path)
     helper = tmp_path / "libexec" / "helper"
     _root_owned(helper, executable=True)
-    import bc250cc.infrastructure.external_tools.quick_access_inventory as module
+    import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as module
     monkeypatch.setattr(module, "_protected_regular", lambda path, **_kwargs: path.is_file())
 
     inventory = quick_access_inventory(
@@ -212,7 +212,7 @@ def test_quick_access_inventory_rejects_a_symlinked_decky_payload(tmp_path, monk
     (plugin / "dist" / "index.js").symlink_to(target)
     helper = tmp_path / "libexec" / "helper"
     _root_owned(helper, executable=True)
-    import bc250cc.infrastructure.external_tools.quick_access_inventory as module
+    import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as module
     monkeypatch.setattr(module, "_protected_regular", lambda path, **_kwargs: path.is_file())
 
     inventory = quick_access_inventory(
@@ -236,7 +236,7 @@ def test_quick_access_inventory_never_reports_a_symlinked_plugin_root_as_ready(t
     plugin_root_link.symlink_to(real_root, target_is_directory=True)
     helper = tmp_path / "libexec" / "helper"
     _root_owned(helper, executable=True)
-    import bc250cc.infrastructure.external_tools.quick_access_inventory as module
+    import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as module
     monkeypatch.setattr(module, "_protected_regular", lambda path, **_kwargs: path.is_file())
 
     inventory = quick_access_inventory(
@@ -259,7 +259,7 @@ def test_quick_access_inventory_treats_an_unreadable_decky_payload_as_unverified
         _root_owned(path)
     helper = tmp_path / "libexec" / "helper"
     _root_owned(helper, executable=True)
-    import bc250cc.infrastructure.external_tools.quick_access_inventory as module
+    import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as module
     monkeypatch.setattr(module, "_protected_regular", lambda path, **_kwargs: path.is_file())
     payloads = {plugin / "plugin.json", plugin / "package.json", plugin / "main.py", plugin / "dist" / "index.js"}
     original_stat = Path.stat
@@ -281,12 +281,12 @@ def test_quick_access_inventory_treats_an_unreadable_decky_payload_as_unverified
 
 def test_the_detector_expects_exactly_what_the_shipped_helper_and_plugin_declare():
     """A stale copy of the number reported a good install as needing repair."""
-    from bc250cc.infrastructure.external_tools.quick_access_inventory import (
+    from bc250cc.infrastructure.steam.external_tools.quick_access_inventory import (
         _declared_protocol,
     )
 
     root = Path(__file__).resolve().parents[2]
-    helper = root / "privileged/helpers/bc250-quick-access-helper"
-    plugin = root / "integrations/decky/bc250-quick-access/main.py"
+    helper = root / "platform/provisioners/legacy/bc250-quick-access-helper"
+    plugin = root / "apps/decky/main.py"
     assert _declared_protocol(helper) == EXPECTED_HELPER_PROTOCOL
     assert _declared_protocol(plugin) == EXPECTED_HELPER_PROTOCOL

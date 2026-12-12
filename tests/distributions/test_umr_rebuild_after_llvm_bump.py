@@ -17,10 +17,10 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS = ROOT / "packaging/common/os-scripts"
+SCRIPTS = ROOT / "platform/distros"
 COMMON = SCRIPTS / "common/common.sh"
 AUR = SCRIPTS / "common/aur.sh"
 ARCH = SCRIPTS / "arch/prepare-dependencies.sh"

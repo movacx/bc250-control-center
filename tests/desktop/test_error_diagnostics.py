@@ -3,13 +3,13 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QLabel
 
-from frontends.desktop.components.widgets import InfoDialog
-from frontends.desktop.core.error_diagnostics import (
+from apps.desktop.components.widgets import InfoDialog
+from apps.desktop.core.error_diagnostics import (
     diagnose_error,
     format_error_for_user,
     umr_repair_command,
 )
-from frontends.desktop.i18n import tr
+from apps.desktop.i18n import tr
 
 
 @pytest.mark.parametrize(
@@ -163,10 +163,10 @@ def test_steamos_and_unknown_systems_get_steps_but_no_command_to_paste():
 def test_umr_dialog_puts_its_copy_button_in_the_footer_where_the_steps_point(qtbot, monkeypatch):
     from PyQt6.QtWidgets import QApplication, QPushButton
 
-    from frontends.desktop.core import error_diagnostics
+    from apps.desktop.core import error_diagnostics
 
     monkeypatch.setattr(error_diagnostics, "_os_family", lambda: "cachyos")
-    monkeypatch.setattr("frontends.desktop.components.widgets.record_window_error", lambda *a, **k: None)
+    monkeypatch.setattr("apps.desktop.components.widgets.record_window_error", lambda *a, **k: None)
     dialog = InfoDialog("Compute Units operation failed", UMR_WGP_READ_FAILED, tone="red", notice="")
     qtbot.addWidget(dialog)
     copy = next(button for button in dialog.findChildren(QPushButton) if button.text() == "Copy command")
@@ -240,10 +240,10 @@ def test_a_missing_umr_is_an_error_window_with_its_command_and_the_report_button
     from PyQt6.QtWidgets import QApplication, QPushButton
 
     from bc250cc.shared.errors import ActionNeeded
-    from frontends.desktop.core import error_diagnostics
+    from apps.desktop.core import error_diagnostics
 
     monkeypatch.setattr(error_diagnostics, "_os_family", lambda: "bazzite")
-    monkeypatch.setattr("frontends.desktop.components.widgets.record_window_error", lambda *a, **k: None)
+    monkeypatch.setattr("apps.desktop.components.widgets.record_window_error", lambda *a, **k: None)
     dialog = InfoDialog("Compute Units operation failed", str(ActionNeeded(MISSING_UMR)), tone="red", notice="")
     qtbot.addWidget(dialog)
     texts = [button.text() for button in dialog.findChildren(QPushButton)]
@@ -257,9 +257,9 @@ def test_only_the_missing_umr_keeps_the_error_window_among_the_refusals(qtbot, m
     from PyQt6.QtWidgets import QPushButton
 
     from bc250cc.shared.errors import ActionNeeded
-    from frontends.desktop.core import raw_errors
+    from apps.desktop.core import raw_errors
 
-    monkeypatch.setattr("frontends.desktop.components.widgets.record_window_error", lambda *a, **k: None)
+    monkeypatch.setattr("apps.desktop.components.widgets.record_window_error", lambda *a, **k: None)
     refusal = ActionNeeded("Close Steam completely first (Steam > Exit), then try again.")
     raw_errors.remember(refusal)
     calm = InfoDialog("Could not change the Steam launch option", str(refusal), tone="red", notice="")

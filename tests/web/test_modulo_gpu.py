@@ -6,9 +6,9 @@ import unittest
 from types import SimpleNamespace
 
 from bc250cc.domain.gpu.oberon import OBERON_DESKTOP_PROFILES
-from frontends.tui.i18n import tr
-from frontends.web.actions import Invalid, all_actions
-from frontends.web.modulos import gpu
+from apps.tui.i18n import tr
+from apps.web.actions import Invalid, all_actions
+from apps.web.modulos import gpu
 from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
@@ -18,7 +18,7 @@ class PruebasGpu(unittest.TestCase):
         self.ctx = SimpleNamespace(service=ServicioEjemplo(), settings=ConfiguracionEjemplo())
 
     def test_modulos_importan_sin_qt(self):
-        resultado = subprocess.run([sys.executable, '-c', "import frontends.web.modulos; import sys; assert not any(k.startswith('PyQt6') for k in sys.modules)"], capture_output=True, text=True)
+        resultado = subprocess.run([sys.executable, '-c', "import apps.web.modulos; import sys; assert not any(k.startswith('PyQt6') for k in sys.modules)"], capture_output=True, text=True)
         assert resultado.returncode == 0, resultado.stderr
 
     def test_lectura_perfiles_y_edicion_persistente(self):

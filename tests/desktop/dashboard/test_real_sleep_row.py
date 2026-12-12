@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
 
 def _row(qtbot, **info):

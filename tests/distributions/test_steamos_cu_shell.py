@@ -1,7 +1,7 @@
 import subprocess
 
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from bc250cc.infrastructure.steamos_cu_shell import service_backend_update_command
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.steamos.steamos_cu_shell import service_backend_update_command
 
 
 def test_delegated_steamos_cu_fragments_are_valid_bash(tmp_path):

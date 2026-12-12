@@ -24,19 +24,19 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import core_unlock_trust
-from bc250cc.infrastructure.core_unlock_persistence import (
+from bc250cc.infrastructure.cpu.core_unlock_persistence import (
     BOOT_SERVICE_STATE,
     BOOT_SERVICE_UNIT,
     BOOT_SERVICE_WANTS_LINK,
     detect_core_unlock_persistence,
 )
-from bc250cc.infrastructure.external_tools.catalog import (
+from bc250cc.infrastructure.steam.external_tools.catalog import (
     EXTERNAL_TOOL_DIRECTORIES,
     EXTERNAL_TOOL_LIFECYCLES,
     EXTERNAL_TOOLS,
 )
-from bc250cc.infrastructure.preparation_workflow import core_unlock_persistent_commands
-from frontends.desktop.pages.cpu_control_view import (
+from bc250cc.infrastructure.distros.common.preparation_workflow import core_unlock_persistent_commands
+from apps.desktop.pages.cpu_control_view import (
     UNLOCK_MODE_PERSISTENT,
     UNLOCK_MODE_TEMPORARY,
     CoreUnlockState,
@@ -75,7 +75,7 @@ def test_the_tool_is_pinned_once_and_the_helper_agrees_with_it():
 
 
 def test_preparation_clones_it_at_the_pinned_revision_and_secures_the_executable(tmp_path):
-    from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+    from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
     repository = DependenciasRepository.__new__(DependenciasRepository)
     destination = tmp_path / "core_unlock_bc250"
@@ -466,7 +466,7 @@ def _hosted_view(qtbot, width):
     the 1180 px breakpoint settled one relayout later with the mask combo."""
     from PyQt6.QtWidgets import QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
-    from frontends.desktop.components.responsive import configure_responsive_scroll_area
+    from apps.desktop.components.responsive import configure_responsive_scroll_area
 
     outer = QWidget()
     box = QVBoxLayout(outer)
@@ -604,7 +604,7 @@ def _console_view(qtbot, settings):
 def test_the_console_keeps_the_height_it_was_last_dragged_to(qtbot, tmp_path):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.pages.cpu_control_view import (
+    from apps.desktop.pages.cpu_control_view import (
         CONSOLE_DEFAULT_HEIGHT,
         CONSOLE_HEIGHT_KEY,
     )
@@ -626,7 +626,7 @@ def test_the_console_keeps_the_height_it_was_last_dragged_to(qtbot, tmp_path):
 def test_the_console_grip_sits_below_it_and_double_click_fits_the_text(qtbot, tmp_path):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.pages.cpu_control_view import CONSOLE_DEFAULT_HEIGHT
+    from apps.desktop.pages.cpu_control_view import CONSOLE_DEFAULT_HEIGHT
 
     view = _console_view(qtbot, QSettings(str(tmp_path / "ui.ini"), QSettings.Format.IniFormat))
     console, grip = view._console, view.console_grip
@@ -640,7 +640,7 @@ def test_the_console_grip_sits_below_it_and_double_click_fits_the_text(qtbot, tm
 def test_a_broken_saved_height_falls_back_and_is_clamped(qtbot, tmp_path):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.pages.cpu_control_view import (
+    from apps.desktop.pages.cpu_control_view import (
         CONSOLE_DEFAULT_HEIGHT,
         CONSOLE_HEIGHT_KEY,
         CONSOLE_MIN_HEIGHT,
@@ -659,7 +659,7 @@ def test_a_broken_saved_height_falls_back_and_is_clamped(qtbot, tmp_path):
 @pytest.mark.parametrize("spec, expected", [("0-11", 12), ("0-15", 16), ("0-5,6-11", 12),
                                             ("0", 1), ("", 0), ("garbage", 0)])
 def test_present_threads_are_counted_from_sysfs(tmp_path, spec, expected):
-    from bc250cc.infrastructure.hardware_identity import cpu_threads_present
+    from bc250cc.infrastructure.distros.common.hardware_identity import cpu_threads_present
 
     path = tmp_path / "present"
     path.write_text(spec + "\n")

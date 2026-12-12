@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.web.actions import Invalid, gddr6_monitor
-from frontends.web.console_session import ConsoleSession
-from frontends.web.gddr6 import readiness
+from apps.web.actions import Invalid, gddr6_monitor
+from apps.web.console_session import ConsoleSession
+from apps.web.gddr6 import readiness
 
 
 def status(**changes):

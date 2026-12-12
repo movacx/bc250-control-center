@@ -1,4 +1,4 @@
-from bc250cc.infrastructure.external_tools.catalog import (
+from bc250cc.infrastructure.steam.external_tools.catalog import (
     EXTERNAL_TOOL_DIRECTORIES,
     EXTERNAL_TOOL_LIFECYCLES,
     EXTERNAL_TOOLS,
@@ -30,7 +30,7 @@ def test_lifecycle_never_exposes_rollback_since_only_a_power_cycle_reverts_it():
 
 
 def test_apply_requires_confirmation_and_is_flagged_as_writing_hardware(tmp_path):
-    from bc250cc.infrastructure.external_tools.catalog import ExternalToolAdapter
+    from bc250cc.infrastructure.steam.external_tools.catalog import ExternalToolAdapter
 
     class VerifiedGitReader:
         def origin(self, _path):

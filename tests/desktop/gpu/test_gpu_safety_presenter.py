@@ -1,7 +1,7 @@
 import pytest
 
 from bc250cc.application.gpu.safety import present_gpu_safety
-from frontends.desktop.pages.gpu_governor import DynamicSafetyNotice
+from apps.desktop.pages.gpu_governor import DynamicSafetyNotice
 
 
 def _oberon(*, detected=False, active="not-found"):

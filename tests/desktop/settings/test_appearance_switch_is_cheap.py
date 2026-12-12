@@ -11,8 +11,8 @@ from __future__ import annotations
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QMainWindow
 
-from frontends.desktop.app import ControlCenterWindow
-from frontends.desktop.core.preferences import UiPreferences
+from apps.desktop.app import ControlCenterWindow
+from apps.desktop.core.preferences import UiPreferences
 
 
 class ThemedWindow(ControlCenterWindow):

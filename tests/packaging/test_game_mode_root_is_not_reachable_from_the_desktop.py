@@ -26,8 +26,8 @@ from pathlib import Path
 
 import pytest
 
-HELPER = Path("privileged/helpers/bc250-steamos-game-helper")
-POLICY = Path("privileged/policies/io.github.movacx.bc250-control-center.policy")
+HELPER = Path("platform/provisioners/steamos/bc250-steamos-game-helper")
+POLICY = Path("platform/polkit/io.github.movacx.bc250-control-center.policy")
 
 
 @pytest.fixture(scope="module")

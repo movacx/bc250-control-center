@@ -3,7 +3,7 @@ import tomllib
 
 import pytest
 
-from bc250cc.infrastructure.gpu.governor_toml import (
+from bc250cc.infrastructure.gpu.governors.governor_toml import (
     GovernorTomlEditor,
     GovernorTomlError,
     OberonYamlEditor,
@@ -586,7 +586,7 @@ def test_the_root_copy_of_the_editor_handles_temp_read_the_same_way(tmp_path, mo
     import sys
     from pathlib import Path
 
-    source = Path(__file__).resolve().parents[3] / "privileged/lib/governor_toml.py"
+    source = Path(__file__).resolve().parents[3] / "platform/provisioners/governor-config/governor_toml.py"
     spec = importlib.util.spec_from_file_location("bc250_root_governor_toml", source)
     module = importlib.util.module_from_spec(spec)
     # Its dataclasses resolve annotations through sys.modules.
@@ -615,7 +615,7 @@ def test_root_decky_gpu_writer_accepts_a_fixed_clock_profile(tmp_path, monkeypat
     import sys
     from pathlib import Path
 
-    source = Path(__file__).resolve().parents[3] / "privileged/lib/governor_toml.py"
+    source = Path(__file__).resolve().parents[3] / "platform/provisioners/governor-config/governor_toml.py"
     spec = importlib.util.spec_from_file_location("bc250_root_decky_writer", source)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
@@ -749,7 +749,7 @@ def test_oberon_yaml_edit_preserves_comments_and_validates_safe_bounds(tmp_path)
 def test_a_commented_copy_beside_the_active_key_is_not_a_duplicate():
     """R-2942b02f: Cyan's own default config ships ` #fix-freq = false` above
     ` fix-freq = true`; TOML accepts it and so must the editor."""
-    from bc250cc.infrastructure.gpu.governor_toml import (
+    from bc250cc.infrastructure.gpu.governors.governor_toml import (
         GovernorTomlEditor,
         GovernorTomlError,
     )

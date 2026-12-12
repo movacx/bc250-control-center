@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-import bc250cc.infrastructure.steamos_amdgpu_backend as backend
-from bc250cc.infrastructure.steamos_amdgpu import (
+import bc250cc.infrastructure.distros.steamos.steamos_amdgpu_backend as backend
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
     build_steamos_amdgpu_diagnostic_command,
 )
 

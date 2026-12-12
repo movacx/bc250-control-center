@@ -10,9 +10,9 @@ import threading
 from types import SimpleNamespace
 
 from bc250cc.infrastructure import terminal_repository
-from bc250cc.infrastructure.terminal_repository import TerminalLaunchResult
-from frontends.desktop.app import ControlCenterWindow
-from frontends.desktop.core.workflow_watch import (
+from bc250cc.infrastructure.terminal.terminal_repository import TerminalLaunchResult
+from apps.desktop.app import ControlCenterWindow
+from apps.desktop.core.workflow_watch import (
     EMBEDDED_TERMINAL_NAME,
     WorkflowCompletionWatcher,
     read_exit_status,

@@ -6,11 +6,11 @@ from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton, QScrollArea
 
 from bc250cc.shared import known_errors
-from frontends.desktop.components import known_errors as views
-from frontends.desktop.components.known_errors import DistributionSelector
-from frontends.desktop.components.widgets import InfoDialog
-from frontends.desktop.i18n import current_language, set_language, tr
-from frontends.desktop.pages.settings import SettingsPage, SupportCard
+from apps.desktop.components import known_errors as views
+from apps.desktop.components.known_errors import DistributionSelector
+from apps.desktop.components.widgets import InfoDialog
+from apps.desktop.i18n import current_language, set_language, tr
+from apps.desktop.pages.settings import SettingsPage, SupportCard
 
 
 @pytest.fixture
@@ -96,7 +96,7 @@ def test_empty_search_offers_a_nearby_module(page):
 
 
 def test_enter_searches_without_closing_the_settings_dialog(qtbot, tmp_path):
-    from frontends.desktop.pages.settings import SettingsDialog
+    from apps.desktop.pages.settings import SettingsDialog
 
     dialog = SettingsDialog(object(), settings_service=SimpleNamespace(read_local_config=lambda: {}),
                             activity_service=SimpleNamespace(clear=lambda: True),

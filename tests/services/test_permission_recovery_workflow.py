@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import helper_permissions, terminal_repository
-from bc250cc.infrastructure.terminal_repository import (
+from bc250cc.infrastructure.terminal.terminal_repository import (
     TerminalLaunchResult,
     TerminalRepository,
 )
@@ -16,14 +16,14 @@ from bc250cc.infrastructure.terminal_repository import (
 @pytest.mark.parametrize("needs_repair", [True, False])
 def test_recovery_aborts_on_failure_and_leaves_healthy_workflows_unauthenticated(tmp_path, monkeypatch, needs_repair):
     app = tmp_path / "app"
-    maintenance = app / "packaging/common/bc250-package-maintenance"
+    maintenance = app / "packaging/bc250-package-maintenance"
     maintenance.parent.mkdir(parents=True)
     maintenance.write_text(
         '#!/bin/bash\nBC250_PERMISSION_REPAIR_PROTOCOL=1\nrepair_permissions() {\n'
         f'if [ "${{1:-}}" = check ]; then return {0 if needs_repair else 1}; fi\n'
         'return 77\n}\ncase "${1:-}" in\n*) exit 64;;\nesac\n'
     )
-    monkeypatch.setattr(helper_permissions, "__file__", str(app / "src/bc250cc/infrastructure/helper_permissions.py"))
+    monkeypatch.setattr(helper_permissions, "__file__", str(app / "sdk/bc250cc/infrastructure/security/helper_permissions.py"))
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
     sudo = fake_bin / "sudo"
@@ -50,9 +50,9 @@ def test_recovery_aborts_on_failure_and_leaves_healthy_workflows_unauthenticated
 
 def test_a_mixed_old_repair_program_is_refused_before_launch(tmp_path, monkeypatch):
     app = tmp_path / "app"
-    maintenance = app / "packaging/common/bc250-package-maintenance"
+    maintenance = app / "packaging/bc250-package-maintenance"
     maintenance.parent.mkdir(parents=True)
     maintenance.write_text('repair_permissions() { :; }\ncase "${1:-}" in\n*) exit 64;;\nesac\n')
-    monkeypatch.setattr(helper_permissions, "__file__", str(app / "src/bc250cc/infrastructure/helper_permissions.py"))
+    monkeypatch.setattr(helper_permissions, "__file__", str(app / "sdk/bc250cc/infrastructure/security/helper_permissions.py"))
     with pytest.raises(RuntimeError, match="permission repair is unavailable"):
         helper_permissions.recovery_preflight()

@@ -2,11 +2,11 @@ from bc250cc.application.gpu.voltage_lab_state import (
     build_voltage_lab_state,
     voltage_for_level,
 )
-from bc250cc.infrastructure.gpu.governor_toml import (
+from bc250cc.infrastructure.gpu.governors.governor_toml import (
     GOVERNOR_DEFAULT_SAFE_POINTS,
     voltage_profile,
 )
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def _points(values):

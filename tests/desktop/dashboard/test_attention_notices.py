@@ -12,12 +12,12 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import privileged_install_state as helpers_module
-from bc250cc.infrastructure.privileged_install_state import privileged_install_state
-from frontends.desktop.core import attention
-from frontends.desktop.core.attention import attention_items
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.pages import dashboard as dashboard_module
-from frontends.desktop.pages.dashboard import DashboardPage
+from bc250cc.infrastructure.security.privileged_install_state import privileged_install_state
+from apps.desktop.core import attention
+from apps.desktop.core.attention import attention_items
+from apps.desktop.core.state import DashboardState
+from apps.desktop.pages import dashboard as dashboard_module
+from apps.desktop.pages.dashboard import DashboardPage
 
 HEALTHY = {
     "privileged_install": {"state": "current", "outdated": [], "checkout": False},
@@ -69,7 +69,7 @@ def test_outdated_helpers_point_at_the_updater_or_the_installer():
     checkout = attention_items(
         _with(privileged_install={"state": "outdated", "outdated": ["x"], "checkout": True})
     )
-    assert "scripts/install-local.sh" in checkout[0].message
+    assert "tools/install-local.sh" in checkout[0].message
 
 
 def test_helpers_owned_by_a_package_point_at_the_package_manager():

@@ -6,8 +6,8 @@ from collections import namedtuple
 
 import pytest
 
-from bc250cc.infrastructure.sensor_inventory import SensorInventory
-from bc250cc.infrastructure.storage_volumes import decode_udev_label, list_real_disks
+from bc250cc.infrastructure.telemetry.sensor_inventory import SensorInventory
+from bc250cc.infrastructure.memory.storage_volumes import decode_udev_label, list_real_disks
 
 Part = namedtuple("Part", "device mountpoint fstype opts")
 Usage = namedtuple("Usage", "total used free percent")
@@ -204,7 +204,7 @@ def test_every_disk_after_the_first_is_a_space_reading_in_the_sensor_list():
 
 
 def test_each_disk_gets_its_own_read_write_and_active_time():
-    from bc250cc.infrastructure.sistema_repository import SistemaRepository
+    from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 
     Counter = namedtuple("Counter", "read_bytes write_bytes busy_time")
     repo = SistemaRepository.__new__(SistemaRepository)

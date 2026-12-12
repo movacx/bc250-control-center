@@ -3,7 +3,7 @@ request builder and a row in Additional settings for each of them."""
 
 import pytest
 
-from bc250cc.infrastructure.system_setup import (
+from bc250cc.infrastructure.ipc.system_setup import (
     CU_UNLOCK_OPTION,
     HDMI21_OFF_OPTION,
     HIDE_BOOT_MESSAGES_OPTION,
@@ -11,8 +11,8 @@ from bc250cc.infrastructure.system_setup import (
     RELINK_OFF_OPTION,
     SCHED_POLICY_OPTION,
 )
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 MAIN = ("mitigations=off", "nosmt", CU_UNLOCK_OPTION, HIDE_BOOT_MESSAGES_OPTION)
 
@@ -185,7 +185,7 @@ def test_the_adapter_firmware_files_are_offered_and_flashing_is_not(qtbot):
     button = sidebar.cachyos_ch7218_button
     assert not button.isHidden() and sidebar.cachyos_ch7218_remove_button.isHidden()
     assert button.request_payload["action"] == "cachyos_bc250_extra-ch7218"
-    from bc250cc.infrastructure.cachyos_bc250_kernel import (
+    from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
         build_cachyos_bc250_kernel_command,
     )
 

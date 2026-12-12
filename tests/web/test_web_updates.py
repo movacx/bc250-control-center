@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from frontends.web import server
+from apps.web import server
 
 
 class WebUpdateTests(unittest.TestCase):

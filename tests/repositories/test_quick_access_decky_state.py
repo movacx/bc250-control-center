@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from bc250cc.infrastructure import dependencias_repository as module
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 
 def test_the_decky_state_is_the_inventory_for_the_detected_family(monkeypatch):

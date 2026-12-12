@@ -1,7 +1,7 @@
 """A long label in the settings sidebar keeps its icon and its left alignment."""
 from PyQt6.QtWidgets import QGridLayout, QWidget
 
-from frontends.desktop.pages import settings as page
+from apps.desktop.pages import settings as page
 
 
 def _column(qtbot, width=190):

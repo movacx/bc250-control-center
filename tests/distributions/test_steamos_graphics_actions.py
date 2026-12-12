@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.steamos_graphics_runtime import (
+from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
     STEAMOS_GRAPHICS_ACTIONS,
     _graphics_status_report_command,
     build_steamos_graphics_command,
@@ -288,7 +288,7 @@ def test_graphics_status_shows_the_directmesh_release(tmp_path):
 
 @pytest.mark.parametrize("retry_status", [0, 29])
 def test_setup_repairs_only_the_reported_pgp_archives_once(tmp_path, retry_status):
-    from bc250cc.infrastructure.steamos_graphics_runtime import (
+    from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
         _setup_with_keyring_repair,
     )
 
@@ -324,7 +324,7 @@ def test_setup_repairs_only_the_reported_pgp_archives_once(tmp_path, retry_statu
 def test_setup_keeps_quoted_paths_answers_and_child_status_with_or_without_script(tmp_path, available, exit_code):
     import shlex
 
-    from bc250cc.infrastructure.steamos_graphics_runtime import (
+    from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
         _setup_with_keyring_repair,
     )
     setup = tmp_path / "setup with 'quotes'.sh"

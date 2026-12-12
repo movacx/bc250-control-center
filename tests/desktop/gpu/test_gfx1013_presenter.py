@@ -1,6 +1,6 @@
 import pytest
 
-from frontends.desktop.core.gfx1013_presenter import (
+from apps.desktop.core.gfx1013_presenter import (
     RADV_ROUTE_SECOND_FIX,
     present_gfx1013,
     present_radv_route,

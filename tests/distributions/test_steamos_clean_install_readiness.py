@@ -3,8 +3,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-import bc250cc.infrastructure.dependencias_repository as dependencies_module
-from bc250cc.infrastructure.dependencias_repository import (
+import bc250cc.infrastructure.distros.common.dependencies_repository as dependencies_module
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
     STEAMOS_CORE_UNLOCK_REVIEWED_COMMIT,
     STEAMOS_CU_REVIEWED_COMMIT,
     STEAMOS_FIX_REVIEWED_COMMIT,
@@ -100,14 +100,14 @@ def test_explicit_steamos_compatibility_action_is_separate_and_pinned(tmp_path, 
     repository = _repository(tmp_path, monkeypatch)
     command = repository.preparar_compatibilidad_steamos()
 
-    from bc250cc.infrastructure.steamos_real_toolkit import launch_command
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import launch_command
     assert command == launch_command('combined-install')
     assert 'keyboardspecialist' not in command
     assert 'ResourceTools' not in command
 
 
 def test_alternative_kernel_uses_the_protected_reviewed_backend(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.steamos_alternative import run_alternative
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import run_alternative
 
     repository = _repository(tmp_path, monkeypatch)
     command = run_alternative(repository, 'kernel-install')
@@ -121,7 +121,7 @@ def test_alternative_kernel_uses_the_protected_reviewed_backend(tmp_path, monkey
 
 
 def test_alternative_graphics_status_never_clones_or_switches_provider(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.steamos_alternative import run_alternative
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import run_alternative
 
     repository = _repository(tmp_path, monkeypatch)
     command = run_alternative(repository, 'graphics-status')
@@ -134,7 +134,7 @@ def test_alternative_graphics_status_never_clones_or_switches_provider(tmp_path,
 def test_alternative_kernel_preserves_control_center_frequency_guard(tmp_path, monkeypatch):
     import pytest
 
-    from bc250cc.infrastructure.steamos_alternative import run_alternative
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import run_alternative
     from bc250cc.shared.errors import ActionNeeded
 
     repository = _repository(tmp_path, monkeypatch)
@@ -145,7 +145,7 @@ def test_alternative_kernel_preserves_control_center_frequency_guard(tmp_path, m
 
 
 def test_stock_kernel_recovery_is_scoped_and_never_adopts_unknown_modules(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.steamos_alternative import run_alternative
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import run_alternative
 
     repository = _repository(tmp_path, monkeypatch)
     command = run_alternative(repository, 'kernel-rollback')
@@ -170,7 +170,7 @@ def test_stock_kernel_recovery_stops_when_the_protected_backend_is_untrusted(tmp
 
 
 def test_steamos_graphics_status_uses_real_toolkit_verification(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.steamos_real_toolkit import launch_command
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import launch_command
     repository = _repository(tmp_path, monkeypatch)
     assert repository.gestionar_graficos_steamos('status') == launch_command('verify')
 
@@ -221,7 +221,7 @@ def test_steamos_umr_selector_is_derived_from_the_validated_database(tmp_path, m
 
 def test_steamos_fan_source_is_pinned_and_root_guarded():
     source = Path(
-        "packaging/common/os-scripts/steamos/prepare-fan-pwm.sh"
+        "platform/distros/steamos/prepare-fan-pwm.sh"
     ).read_text(encoding="utf-8")
     assert "3e4861052c5d7931e66b6cb6a6484e733ff8a419" in source
     assert "bc250_steamos_unlock_root" in source
@@ -231,14 +231,14 @@ def test_steamos_fan_source_is_pinned_and_root_guarded():
 
 
 def test_install_local_restores_steamos_root_state_on_exit():
-    source = Path("scripts/install-local.sh").read_text(encoding="utf-8")
+    source = Path("tools/install-local.sh").read_text(encoding="utf-8")
     assert "steamos-root.sh" in source
     assert "bc250_steamos_unlock_root" in source
     assert "bc250_steamos_restore_root" in source
 
 
 def test_new_steamos_workflow_copy_is_translated_in_every_supported_language():
-    from frontends.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
+    from apps.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
 
     keys = (
         "Install or update the SteamOS user-space/runtime components, Cyan, UMR and BC-250 tools. The high-impact amdgpu/initramfs compatibility repair stays a separate explicit action.",
@@ -256,7 +256,7 @@ def test_new_steamos_workflow_copy_is_translated_in_every_supported_language():
         "Reboot",
         "Required after installation",
     )
-    from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
+    from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
     for key in keys:
         assert key in INTERFACE_TRANSLATIONS, key
         for language in SUPPORTED_LANGUAGES:
@@ -266,7 +266,7 @@ def test_new_steamos_workflow_copy_is_translated_in_every_supported_language():
 
 
 def test_gfx1013_steamos_state_copy_distinguishes_kernel_half_from_complete_async_compute():
-    from frontends.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
+    from apps.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
 
     keys = (
         "Async compute detected",
@@ -275,7 +275,7 @@ def test_gfx1013_steamos_state_copy_distinguishes_kernel_half_from_complete_asyn
         "The verified SteamOS kernel repair and an external GFX1013 RADV path were both detected. Control Center can report this combination but does not take ownership of the external RADV files.",
         "The SteamOS kernel compute repair is active, but GFX1013 async compute is not complete until a matching Mesa/RADV compute patch is installed. Control Center does not install the legacy mesh/task path.",
     )
-    from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
+    from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
     for key in keys:
         assert key in INTERFACE_TRANSLATIONS
         for language in SUPPORTED_LANGUAGES:
@@ -286,7 +286,7 @@ def test_gfx1013_steamos_state_copy_distinguishes_kernel_half_from_complete_asyn
 
 def test_steamos_cyan_uses_verified_release_instead_of_aur_package_layer():
     source = Path(
-        "packaging/common/os-scripts/steamos/prepare-dependencies.sh"
+        "platform/distros/steamos/prepare-dependencies.sh"
     ).read_text(encoding="utf-8")
     runtime_block = source.split("install_runtime() {", 1)[1].split("}\n", 1)[0]
     governor_block = source.split("install_governor() {", 1)[1].split("}\n", 1)[0]
@@ -296,7 +296,7 @@ def test_steamos_cyan_uses_verified_release_instead_of_aur_package_layer():
 
 
 def test_install_local_helper_window_does_not_refresh_pacman_when_gui_deps_exist():
-    source = Path("scripts/install-local.sh").read_text(encoding="utf-8")
+    source = Path("tools/install-local.sh").read_text(encoding="utf-8")
     helper = source.split("install_privileged_pwm_components() {", 1)[1]
     steamos_window = helper.split("if is_steamos_install_local; then", 1)[1].split("\n  fi\n", 1)[0]
     assert "bc250_steamos_unlock_root" in steamos_window

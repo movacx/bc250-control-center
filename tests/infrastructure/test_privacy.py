@@ -221,7 +221,7 @@ def test_the_short_diagnosis_the_terminal_prints_is_redacted_too():
 
 
 def test_the_text_settings_copies_for_a_report_is_redacted_too():
-    from frontends.desktop.core.diagnostic_history import diagnostic_report
+    from apps.desktop.core.diagnostic_history import diagnostic_report
 
     text = diagnostic_report([("Network", "192.168.1.50 on CasaDeMarta5G")], [])
     assert "192.168.1.50" not in text and "CasaDeMarta5G" not in text

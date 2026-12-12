@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from bc250cc.infrastructure import web_devices, web_network, web_tls
-from frontends.web import server
+from apps.web import server
 
 
 def test_lan_policy_accepts_only_connected_physical_home_subnets(monkeypatch):

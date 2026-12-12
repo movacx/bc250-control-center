@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtGui import QFontMetricsF
 
-from frontends.desktop.console.terminal_view import (
+from apps.desktop.console.terminal_view import (
     LINE_HEIGHT,
     PADDING_TOP,
     PADDING_X,
@@ -123,7 +123,7 @@ def test_a_click_on_the_left_inset_selects_the_first_column(view):
 def _panel(qtbot, height=330, window=(1200, 800)):
     from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-    from frontends.desktop.console.console_panel import ConsolePanel
+    from apps.desktop.console.console_panel import ConsolePanel
 
     host = QWidget()
     host.resize(*window)

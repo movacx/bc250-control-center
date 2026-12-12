@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import pytest
 
 from bc250cc.application.fan.calibration import CalibrationResult
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid, all_actions
-from frontends.web.modulos import ventiladores
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid, all_actions
+from apps.web.modulos import ventiladores
 from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 

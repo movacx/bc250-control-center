@@ -9,16 +9,16 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.core.performance_model import PerformanceRecorder
-from frontends.desktop.core.performance_sample_presenter import present_disk_volumes
-from frontends.desktop.core.performance_views import (
+from apps.desktop.core.performance_model import PerformanceRecorder
+from apps.desktop.core.performance_sample_presenter import present_disk_volumes
+from apps.desktop.core.performance_views import (
     VIEW_BY_KEY,
     disk_views,
     sync_disk_views,
     views_for,
 )
-from frontends.desktop.pages.performance import PerformancePage
-from frontends.tui.pages.performance import view_options
+from apps.desktop.pages.performance import PerformancePage
+from apps.tui.pages.performance import view_options
 
 GIB = 1024 ** 3
 SYSTEM = {"mountpoint": "/", "label": "System", "kind": "system", "device": "/dev/nvme0n1p2",

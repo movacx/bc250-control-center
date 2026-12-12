@@ -1,7 +1,7 @@
 """Disabled native persistence is protected from overlapping installer actions."""
 import pytest
 
-from bc250cc.infrastructure.steamos_toolkit_conflicts import (
+from bc250cc.infrastructure.distros.steamos.steamos_toolkit_conflicts import (
     native_conflicts,
     require_no_native_conflicts,
 )

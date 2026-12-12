@@ -5,17 +5,17 @@ from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtWidgets import QApplication, QLabel
 
-from frontends.desktop.components.sidebar import Sidebar
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.i18n import (
+from apps.desktop.components.sidebar import Sidebar
+from apps.desktop.core.state import DashboardState
+from apps.desktop.i18n import (
     SUPPORTED_LANGUAGES,
     localize_widget_tree,
     set_language,
     tr,
     tr_format,
 )
-from frontends.desktop.pages.dashboard import DashboardPage
-from frontends.desktop.theme import application_stylesheet
+from apps.desktop.pages.dashboard import DashboardPage
+from apps.desktop.theme import application_stylesheet
 
 
 def test_dashboard_telemetry_headings_reuse_existing_icons(qtbot):

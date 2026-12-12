@@ -1,7 +1,7 @@
 from pathlib import Path
 
-import bc250cc.infrastructure.cpu_oc_config as cpu_oc_config
-from bc250cc.infrastructure.cpu_repository import CPURepository
+import bc250cc.infrastructure.cpu.cpu_oc_config as cpu_oc_config
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
 
 def _config_text(frequency=3850, scale=-30, temperature=90):

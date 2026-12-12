@@ -8,8 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from bc250cc.infrastructure.dependencias_steamos import SteamosDependenciesMixin
-from bc250cc.infrastructure.steamos_shell import steamos_writable_root_wrapper
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
+from bc250cc.infrastructure.distros.steamos.steamos_shell import steamos_writable_root_wrapper
 
 
 class Repository(SteamosDependenciesMixin):
@@ -69,7 +69,7 @@ exec "$@"''',
                         'test -f "$(dirname "$0")/amdgpu.ko.zst" || exit 90\n'
                         f'echo INSTALL_CALLED\nexit {failure}\n'
                     )
-                    with patch('bc250cc.infrastructure.dependencias_steamos.STEAMOS_AMDGPU_AUDIO_FIX_ROOT', protected):
+                    with patch('bc250cc.infrastructure.distros.steamos.dependencies_steamos.STEAMOS_AMDGPU_AUDIO_FIX_ROOT', protected):
                         command = Repository(root)._steamos_compatibility_stage_command(install=True)
                     subprocess.run(['bash', '-n', '-c', command], check=True)
                     # Extract the exact generated inner command, keeping shell quoting intact.
@@ -87,7 +87,7 @@ exec "$@"''',
                     self.assertNotIn('/fetch-sources.sh', transfer)
 
     def test_quick_access_generated_command_restores_root_even_after_failure(self):
-        from bc250cc.infrastructure.dependencias_repository import (
+        from bc250cc.infrastructure.distros.common.dependencies_repository import (
             DependenciasRepository,
         )
         for initial in ('enabled', 'disabled'):
@@ -105,7 +105,7 @@ exec "$@"''',
                         _quick_access_installer_path=lambda: installer,
                         _abrir_terminal=lambda command, title: command,
                     )
-                    with patch('bc250cc.infrastructure.dependencias_repository.quick_access_inventory',
+                    with patch('bc250cc.infrastructure.distros.common.dependencies_repository.quick_access_inventory',
                                return_value=SimpleNamespace(decky_detected=True)):
                         command = DependenciasRepository.preparar_quick_access_steamos(fake, install_decky=False)
                     result = subprocess.run(['bash', '-Eeuo', 'pipefail', '-c', command],

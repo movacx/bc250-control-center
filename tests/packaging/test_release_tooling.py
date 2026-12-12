@@ -43,16 +43,16 @@ def test_links_shared_before_the_rename_keep_working():
 
 
 def test_every_place_that_carries_the_version_agrees():
-    package = json.loads((ROOT / "integrations/decky/bc250-quick-access/package.json").read_text(encoding="utf-8"))
+    package = json.loads((ROOT / "apps/decky/package.json").read_text(encoding="utf-8"))
     assert package["version"] == VERSION
-    metainfo = (ROOT / "packaging/common/io.github.movacx.bc250-control-center.metainfo.xml").read_text(encoding="utf-8")
+    metainfo = (ROOT / "platform/desktop-entry/io.github.movacx.bc250-control-center.metainfo.xml").read_text(encoding="utf-8")
     assert re.search(r'<release version="([^"]+)"', metainfo).group(1) == VERSION
     pkgbuild = (ROOT / "packaging/arch/aur/PKGBUILD").read_text(encoding="utf-8")
     assert re.search(r"^pkgver=(\S+)$", pkgbuild, re.M).group(1).startswith(VERSION)
 
 
 @pytest.mark.parametrize("script", [
-    "packaging/scripts/build-release.sh",
+    "packaging/build-release.sh",
     "packaging/arch/aur/publish-aur.sh",
 ])
 def test_release_scripts_are_valid_bash(script):

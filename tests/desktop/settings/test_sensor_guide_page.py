@@ -10,10 +10,10 @@ from __future__ import annotations
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.components.i2c_guide import _Photo
-from frontends.desktop.pages import dashboard
-from frontends.desktop.pages import settings as settings_module
-from frontends.desktop.pages.settings import LinkRow, SettingsPage
+from apps.desktop.components.i2c_guide import _Photo
+from apps.desktop.pages import dashboard
+from apps.desktop.pages import settings as settings_module
+from apps.desktop.pages.settings import LinkRow, SettingsPage
 
 
 class _Service:
@@ -103,11 +103,11 @@ def test_every_reason_the_service_gives_is_translated(tmp_path):
     import json
     from pathlib import Path
 
-    from bc250cc.infrastructure.apu_telemetry_service import (
+    from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
         _BLOCKED_FAMILIES,
         apu_telemetry_supported,
     )
-    from frontends.desktop.i18n.locale_catalog import COMPLETE_LOCALES, LOCALE_DIRECTORY
+    from apps.desktop.i18n.locale_catalog import COMPLETE_LOCALES, LOCALE_DIRECTORY
 
     reasons = {
         apu_telemetry_supported(family="nixos", immutable=True, kernel_module=tmp_path / "none")[1],

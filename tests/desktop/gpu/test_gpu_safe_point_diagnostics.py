@@ -1,5 +1,5 @@
-from bc250cc.infrastructure.gpu_repository import GPURepository
-from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
+from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
 
 
 def test_gpu_safe_point_snapshot_uses_the_validated_editor(tmp_path):

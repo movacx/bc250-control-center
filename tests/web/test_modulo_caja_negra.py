@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid
-from frontends.web.modulos import caja_negra
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid
+from apps.web.modulos import caja_negra
 from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
@@ -82,7 +82,7 @@ def test_servicio_ajeno_y_error_del_diagnostico():
 
 
 def test_handler_descarga_adjunto_con_nombre_cerrado():
-    from frontends.web.server import Handler
+    from apps.web.server import Handler
     web = ejemplo()
     web.live = SimpleNamespace(touch=lambda: None)
     respuestas = []

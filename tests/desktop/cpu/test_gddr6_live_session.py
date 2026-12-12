@@ -8,7 +8,7 @@ streams one JSON sample per line, and ends itself; the interface follows it.
 import json
 import sys
 
-from frontends.desktop.core.gddr6_monitor import (
+from apps.desktop.core.gddr6_monitor import (
     LIVE_SESSION_SECONDS,
     Gddr6Monitor,
 )
@@ -283,7 +283,7 @@ def test_an_outdated_checkout_points_at_the_prepare_button(qtbot):
 
 def test_a_reading_from_the_kernel_driver_is_not_credited_to_bc250_telemetry(qtbot):
     """2026-11-21: bc250_memory's reading said "Read by BC250-Telemetry" and MR3 0x00."""
-    from frontends.desktop.core.gddr6_monitor import EXTERNAL_SOURCE, KERNEL_SOURCE
+    from apps.desktop.core.gddr6_monitor import EXTERNAL_SOURCE, KERNEL_SOURCE
 
     monitor = _monitor(qtbot, SessionController())
     kernel = {

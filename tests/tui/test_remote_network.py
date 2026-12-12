@@ -4,10 +4,10 @@ import unittest
 from unittest.mock import patch
 
 from bc250cc.application.system import web_access
-from frontends.tui.content import Choice, Panel
-from frontends.tui.i18n import set_language
-from frontends.tui.layout import Glyphs, build_layout
-from frontends.tui.pages.remote import RemoteAccessPage
+from apps.tui.content import Choice, Panel
+from apps.tui.i18n import set_language
+from apps.tui.layout import Glyphs, build_layout
+from apps.tui.pages.remote import RemoteAccessPage
 from tests.tui.fakes import FakeUI, make_context
 from tests.tui.test_pages import text_of
 
@@ -59,8 +59,8 @@ class RemoteNetworkTests(unittest.TestCase):
                          ["Prepare the connection", "Configure LAN firewall", "Repair local address"])
 
     def test_network_diagnosis_fits_narrow_terminals_in_english_and_spanish(self):
-        from frontends.tui.content import cell_width
-        from frontends.tui.layout import Glyphs, build_layout
+        from apps.tui.content import cell_width
+        from apps.tui.layout import Glyphs, build_layout
 
         try:
             for language in ("en", "es"):
@@ -178,8 +178,8 @@ if __name__ == "__main__":
 
 
 def test_a_single_repair_fits_beside_the_other_reading():
-    from frontends.tui.content import cell_width
-    from frontends.tui.layout import build_page
+    from apps.tui.content import cell_width
+    from apps.tui.layout import build_page
 
     page, ctx, ui = RemoteAccessPage(), make_context(), FakeUI()
     for firewall_repair in (True, False):

@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from bc250cc.infrastructure.helixsr import _fetch_check
+from bc250cc.infrastructure.gpu.stack.helixsr import _fetch_check
 
 
 @pytest.mark.skipif(shutil.which('curl') is None, reason='curl is required')

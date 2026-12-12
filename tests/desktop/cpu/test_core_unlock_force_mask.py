@@ -20,10 +20,10 @@ from pathlib import Path
 import pytest
 from PyQt6.QtWidgets import QDialog
 
-from bc250cc.infrastructure.cpu_repository import CORE_UNLOCK_REPOSITORY, CPURepository
-from frontends.desktop.pages import cpu_smu
-from frontends.desktop.pages.cpu_control_view import CoreUnlockState, CpuControlView
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
+from bc250cc.infrastructure.cpu.cpu_repository import CORE_UNLOCK_REPOSITORY, CPURepository
+from apps.desktop.pages import cpu_smu
+from apps.desktop.pages.cpu_control_view import CoreUnlockState, CpuControlView
+from apps.desktop.pages.cpu_smu import CpuSmuPage
 
 HELPER = Path(__file__).resolve().parents[3] / "privileged" / "helpers" / "bc250-core-unlock-helper"
 
@@ -277,7 +277,7 @@ def test_the_mask_list_and_the_force_box_ride_on_the_button(qtbot):
     ("", None),
 ])
 def test_the_mask_a_tool_read_is_recognised(text, mask):
-    from frontends.desktop.pages.cpu_control_view import reported_core_mask
+    from apps.desktop.pages.cpu_control_view import reported_core_mask
 
     assert reported_core_mask(text) == mask
 
@@ -299,7 +299,7 @@ def test_the_mask_read_on_this_board_is_listed_and_picked_once(qtbot):
 
 
 def test_a_refused_cpu_unlock_is_not_a_gpu_fault():
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     text = ("This board's core mask is 0xE7, not the 0x7E you chose. Nothing was written to the SMU; "
             "the GPU governors are back as they were.")
@@ -307,8 +307,8 @@ def test_a_refused_cpu_unlock_is_not_a_gpu_fault():
 
 
 def test_a_refused_unlock_hands_the_mask_to_the_card(qtbot):
-    from frontends.desktop.pages import cpu_control_integration
-    from frontends.desktop.pages.cpu_smu import CORE_UNLOCK_OPERATIONS
+    from apps.desktop.pages import cpu_control_integration
+    from apps.desktop.pages.cpu_smu import CORE_UNLOCK_OPERATIONS
 
     source = __import__("inspect").getsource(CpuSmuPage._process_finished)
     assert cpu_control_integration._ATTRIBUTE in source
@@ -316,7 +316,7 @@ def test_a_refused_unlock_hands_the_mask_to_the_card(qtbot):
 
 
 def test_a_mask_an_owner_saw_crash_says_so_in_brackets(qtbot):
-    from frontends.desktop.pages.cpu_control_view import CORE_MASK_LABEL, CoreMaskLine
+    from apps.desktop.pages.cpu_control_view import CORE_MASK_LABEL, CoreMaskLine
 
     line = CoreMaskLine(CORE_MASK_LABEL)
     qtbot.addWidget(line)

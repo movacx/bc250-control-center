@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from bc250cc.infrastructure.dependencias_steamos import SteamosDependenciesMixin
-from bc250cc.infrastructure.steamos_alternative import (
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
+from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
     ALTERNATIVE_ACTIONS,
     run_alternative,
 )

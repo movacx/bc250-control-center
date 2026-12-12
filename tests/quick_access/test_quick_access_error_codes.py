@@ -26,9 +26,9 @@ BACKEND = PLUGIN / "main.py"
 HELPER = ROOT / "privileged" / "helpers" / "bc250-quick-access-helper"
 PANEL = PLUGIN / "src" / "index.tsx"
 BUNDLE = PLUGIN / "dist" / "index.js"
-DESKTOP_RULES = ROOT / "frontends" / "desktop" / "core" / "error_diagnostics.py"
+DESKTOP_RULES = ROOT / "apps" / "desktop" / "core" / "error_diagnostics.py"
 
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "sdk"))
 from bc250cc.shared import error_catalog  # noqa: E402
 
 

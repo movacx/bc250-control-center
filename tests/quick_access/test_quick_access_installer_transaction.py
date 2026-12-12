@@ -35,28 +35,28 @@ def _write_fake_sudo(path: Path) -> None:
 def _prepare_project(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     project = tmp_path / "project"
     (project / "scripts").mkdir(parents=True)
-    plugin = project / "integrations/decky/bc250-quick-access"
+    plugin = project / "apps/decky"
     shutil.copytree(
-        ROOT / "integrations/decky/bc250-quick-access",
+        ROOT / "apps/decky",
         plugin,
         ignore=shutil.ignore_patterns("node_modules", "__pycache__", ".ruff_cache"),
     )
-    helper_source = project / "privileged/helpers/bc250-quick-access-helper"
+    helper_source = project / "platform/provisioners/legacy/bc250-quick-access-helper"
     helper_source.parent.mkdir(parents=True)
-    shutil.copy2(ROOT / "privileged/helpers/bc250-quick-access-helper", helper_source)
+    shutil.copy2(ROOT / "platform/provisioners/legacy/bc250-quick-access-helper", helper_source)
     helper_source.chmod(0o755)
-    cpu_helper_source = project / "privileged/helpers/bc250-cpu-smu-helper"
-    shutil.copy2(ROOT / "privileged/helpers/bc250-cpu-smu-helper", cpu_helper_source)
+    cpu_helper_source = project / "platform/provisioners/cpu-oc/bc250-cpu-smu-helper"
+    shutil.copy2(ROOT / "platform/provisioners/cpu-oc/bc250-cpu-smu-helper", cpu_helper_source)
     cpu_helper_source.chmod(0o755)
-    cpu_vendor_source = project / "privileged/lib/bc250_smu_oc_vendor.zip"
+    cpu_vendor_source = project / "platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip"
     cpu_vendor_source.parent.mkdir(parents=True)
-    shutil.copy2(ROOT / "privileged/lib/bc250_smu_oc_vendor.zip", cpu_vendor_source)
-    governor_helper_source = project / "privileged/helpers/bc250-governor-config-helper"
-    shutil.copy2(ROOT / "privileged/helpers/bc250-governor-config-helper", governor_helper_source)
+    shutil.copy2(ROOT / "platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip", cpu_vendor_source)
+    governor_helper_source = project / "platform/provisioners/governor-config/bc250-governor-config-helper"
+    shutil.copy2(ROOT / "platform/provisioners/governor-config/bc250-governor-config-helper", governor_helper_source)
     governor_helper_source.chmod(0o755)
-    governor_editor_source = project / "privileged/lib/governor_toml.py"
+    governor_editor_source = project / "platform/provisioners/governor-config/governor_toml.py"
     governor_editor_source.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "privileged/lib/governor_toml.py", governor_editor_source)
+    shutil.copy2(ROOT / "platform/provisioners/governor-config/governor_toml.py", governor_editor_source)
 
     helper_dest = tmp_path / "protected/bc250-quick-access-helper"
     helper_dest.parent.mkdir(parents=True)
@@ -67,7 +67,7 @@ def _prepare_project(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     governor_editor_dest = tmp_path / "protected/lib/governor_toml.py"
     shutil.copy2(governor_helper_source, governor_helper_dest)
     shutil.copy2(governor_editor_source, governor_editor_dest)
-    source = (ROOT / "scripts/install-decky-quick-access.sh").read_text(encoding="utf-8")
+    source = (ROOT / "tools/install-decky-quick-access.sh").read_text(encoding="utf-8")
     # The transaction fixture uses a complete temporary protected-helper tree.
     # Do not let the host running pytest (for example Bazzite) select the
     # immutable-host deployment branch for this isolated mutable fixture.
@@ -95,7 +95,7 @@ def _prepare_project(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         'GOVERNOR_EDITOR_DEST="/usr/libexec/bc250-control-center/lib/governor_toml.py"',
         f'GOVERNOR_EDITOR_DEST="{governor_editor_dest}"',
     )
-    script = project / "scripts/install-decky-quick-access.sh"
+    script = project / "tools/install-decky-quick-access.sh"
     script.write_text(source, encoding="utf-8")
     script.chmod(0o755)
 
@@ -190,10 +190,10 @@ def test_decky_installer_commits_user_plugin_and_fixed_helper_atomically(tmp_pat
     ]
     assert helper_dest.read_bytes() == helper_source.read_bytes()
     assert (tmp_path / "protected/bc250-cpu-smu-helper").read_bytes() == (
-        ROOT / "privileged/helpers/bc250-cpu-smu-helper"
+        ROOT / "platform/provisioners/cpu-oc/bc250-cpu-smu-helper"
     ).read_bytes()
     assert (tmp_path / "protected/lib/bc250_smu_oc_vendor.zip").read_bytes() == (
-        ROOT / "privileged/lib/bc250_smu_oc_vendor.zip"
+        ROOT / "platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip"
     ).read_bytes()
     assert not list(plugins.glob(".bc250-decky-stage.*"))
     assert not list(plugins.glob(".bc250-decky-backup.*"))

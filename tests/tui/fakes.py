@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from frontends.tui.runtime import Context
+from apps.tui.runtime import Context
 
 METRICS = {
     "cpu": {"usage_percent": 12.0, "per_core_percent": [10.0, 20.0], "per_core_frequency_mhz": [3500.0, 3400.0],

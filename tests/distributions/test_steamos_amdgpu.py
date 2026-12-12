@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.steamos_amdgpu import (
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
     build_steamos_amdgpu_diagnostic_command,
     build_steamos_compatibility_command,
     parse_amdgpu_status,

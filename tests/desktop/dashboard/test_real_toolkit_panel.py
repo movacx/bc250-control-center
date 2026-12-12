@@ -1,15 +1,15 @@
 """Provider components are ordinary Compatibility rows, never executed by browsing."""
 import pytest
 
-from bc250cc.infrastructure.steamos_real_toolkit import ACTIONS, DIRECT_ACTIONS
-from frontends.desktop.components.real_toolkit import (
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import ACTIONS, DIRECT_ACTIONS
+from apps.desktop.components.real_toolkit import (
     ALTERNATIVE_SCOPE,
     LABELS,
     REAL_TOOLKIT_SCOPE,
     RealToolkitRows,
     SteamOSAlternativeRows,
 )
-from frontends.desktop.pages.gpu_governor_state import GpuGovernorStateMixin
+from apps.desktop.pages.gpu_governor_state import GpuGovernorStateMixin
 
 OFFERED_ELSEWHERE = {'cpu-install', 'gpu-install', 'cu', 'cores-install', 'profiles', 'swap',
                      'zswap-install', 'uma-install', 'coolercontrol', 'sensors', 'extras', 'emulators',
@@ -20,8 +20,8 @@ OFFERED_ELSEWHERE = {'cpu-install', 'gpu-install', 'cu', 'cores-install', 'profi
 def _sidebar(qtbot, tmp_path, os_family='steamos'):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-    from frontends.desktop.core.state import DashboardState
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.core.state import DashboardState
     sidebar = PreparationSidebar(settings=QSettings(str(tmp_path / 'ui.ini'), QSettings.Format.IniFormat),
                                  standalone=True)
     qtbot.addWidget(sidebar)
@@ -30,7 +30,7 @@ def _sidebar(qtbot, tmp_path, os_family='steamos'):
 
 
 def test_alternative_buttons_keep_the_provider_explicit(qtbot):
-    from bc250cc.infrastructure.steamos_alternative import ALTERNATIVE_ACTIONS
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import ALTERNATIVE_ACTIONS
 
     rows = SteamOSAlternativeRows()
     assert set(rows.buttons) == set(ALTERNATIVE_ACTIONS)
@@ -79,8 +79,8 @@ def test_all_provider_actions_have_native_controls():
 
 
 def test_component_groups_preserve_every_action_exactly_once():
-    from bc250cc.infrastructure.steamos_alternative import ALTERNATIVE_ACTIONS
-    from frontends.desktop.components.real_toolkit import ALTERNATIVE_TOOLS, TOOLS
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import ALTERNATIVE_ACTIONS
+    from apps.desktop.components.real_toolkit import ALTERNATIVE_TOOLS, TOOLS
 
     keys = [key for _category, _names, _description, actions in TOOLS for key in actions]
     assert len(keys) == len(set(keys)) == len(_ROW_ACTIONS)
@@ -102,7 +102,7 @@ def test_rows_are_placed_in_the_topic_that_owns_them(qtbot, tmp_path):
 
 
 def test_component_row_groups_secondary_actions_in_the_native_more_menu(qtbot, tmp_path):
-    from frontends.desktop.i18n import tr
+    from apps.desktop.i18n import tr
 
     sidebar = _sidebar(qtbot, tmp_path)
     rows = sidebar.real_toolkit_rows
@@ -122,7 +122,7 @@ def test_component_row_groups_secondary_actions_in_the_native_more_menu(qtbot, t
 def test_toolkit_changelog_uses_a_documentation_route_without_a_backend_action(qtbot, tmp_path):
     from types import SimpleNamespace
 
-    from frontends.desktop.i18n import tr
+    from apps.desktop.i18n import tr
 
     sidebar = _sidebar(qtbot, tmp_path)
     rows = sidebar.real_toolkit_rows
@@ -141,12 +141,12 @@ def test_toolkit_changelog_uses_a_documentation_route_without_a_backend_action(q
 
 
 def test_live_language_change_preserves_routes_and_more_actions(qtbot):
-    from frontends.desktop.i18n import (
+    from apps.desktop.i18n import (
         current_language,
         localize_widget_tree,
         set_language,
     )
-    from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+    from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
     previous = current_language()
     page = AdditionalSettingsPage()
@@ -211,8 +211,8 @@ def test_native_request_reaches_the_toolkit_action_handler():
 def test_dashboard_uses_real_toolkit_configuration_without_old_kernel_gate(qtbot, tmp_path):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-    from frontends.desktop.core.state import DashboardState
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.core.state import DashboardState
     sidebar = PreparationSidebar(settings=QSettings(str(tmp_path / 'ui.ini'), QSettings.Format.IniFormat),
                                  standalone=True)
     qtbot.addWidget(sidebar)
@@ -239,9 +239,9 @@ def test_dashboard_uses_real_toolkit_configuration_without_old_kernel_gate(qtbot
 def test_dashboard_never_falls_back_to_old_provider_steps_while_inventory_changes(qtbot, tmp_path, graphics, label):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-    from frontends.desktop.core.state import DashboardState
-    from frontends.desktop.i18n import tr
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.core.state import DashboardState
+    from apps.desktop.i18n import tr
 
     sidebar = PreparationSidebar(settings=QSettings(str(tmp_path / 'ui.ini'), QSettings.Format.IniFormat),
                                  standalone=True)
@@ -263,9 +263,9 @@ def test_dashboard_never_falls_back_to_old_provider_steps_while_inventory_change
 def test_partial_proton_variants_are_shown_as_incomplete(qtbot, tmp_path):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-    from frontends.desktop.core.state import DashboardState
-    from frontends.desktop.i18n import tr
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.core.state import DashboardState
+    from apps.desktop.i18n import tr
 
     sidebar = PreparationSidebar(settings=QSettings(str(tmp_path / 'ui.ini'), QSettings.Format.IniFormat),
                                  standalone=True)
@@ -290,7 +290,7 @@ def test_toolkit_rows_are_enabled_only_on_steamos(qtbot, tmp_path):
 
 
 def test_steamos_names_whose_row_each_one_is_and_hides_our_acpi(qtbot, tmp_path):
-    from frontends.desktop.components.real_toolkit import NATIVE_SCOPE
+    from apps.desktop.components.real_toolkit import NATIVE_SCOPE
 
     sidebar = _sidebar(qtbot, tmp_path, 'steamos')
     assert NATIVE_SCOPE == 'SteamOS · BC250 Control Center'
@@ -318,7 +318,7 @@ SAME_IN_LANGUAGE = {('hu', 'Intel BE200 Wi-Fi firmware')}
 
 def _row_strings():
     from bc250cc.application.preparation.steamos_providers import ALTERNATIVE_ACTIONS
-    from frontends.desktop.components.real_toolkit import ALTERNATIVE_TOOLS, TOOLS
+    from apps.desktop.components.real_toolkit import ALTERNATIVE_TOOLS, TOOLS
     strings = {pair[0] for pair in (*LABELS.values(), *ALTERNATIVE_ACTIONS.values())}
     for spec in (TOOLS, ALTERNATIVE_TOOLS):
         for _category, names, descriptions, _keys in spec:
@@ -328,7 +328,7 @@ def _row_strings():
 
 
 def test_every_provider_row_string_is_translated_in_every_language():
-    from frontends.desktop.i18n.locale_catalog import (
+    from apps.desktop.i18n.locale_catalog import (
         COMPLETE_LOCALES,
         load_locale_catalog,
     )
@@ -344,8 +344,8 @@ def test_every_provider_row_string_is_translated_in_every_language():
 
 
 def test_rows_follow_the_interface_language_for_all_thirty_languages(qtbot):
-    from frontends.desktop.i18n import current_language, set_language, tr
-    from frontends.desktop.i18n.locale_catalog import COMPLETE_LOCALES
+    from apps.desktop.i18n import current_language, set_language, tr
+    from apps.desktop.i18n.locale_catalog import COMPLETE_LOCALES
 
     previous = current_language()
     rows = RealToolkitRows()
@@ -366,8 +366,8 @@ def test_provider_cards_never_become_windows_on_a_page_that_does_not_place_them(
     parentless card there opened dozens of loose windows."""
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-    from frontends.desktop.core.state import DashboardState
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.core.state import DashboardState
 
     sidebar = PreparationSidebar(settings=QSettings(str(tmp_path / 'ui.ini'), QSettings.Format.IniFormat))
     qtbot.addWidget(sidebar)
@@ -383,7 +383,7 @@ def test_provider_cards_never_become_windows_on_a_page_that_does_not_place_them(
 
 
 def test_every_driver_row_on_steamos_names_whose_it_is(qtbot, tmp_path):
-    from frontends.desktop.components.real_toolkit import (
+    from apps.desktop.components.real_toolkit import (
         ALTERNATIVE_SCOPE,
         NATIVE_SCOPE,
         REAL_TOOLKIT_SCOPE,
@@ -405,8 +405,8 @@ def test_every_driver_row_on_steamos_names_whose_it_is(qtbot, tmp_path):
 def _steamos_with(qtbot, tmp_path, os_family='steamos', **tools):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-    from frontends.desktop.core.state import DashboardState
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.core.state import DashboardState
     sidebar = PreparationSidebar(settings=QSettings(str(tmp_path / 'ui.ini'), QSettings.Format.IniFormat),
                                  standalone=True)
     qtbot.addWidget(sidebar)
@@ -465,7 +465,7 @@ def test_boot_options_sit_under_the_list_of_tools_not_above_it(qtbot, tmp_path):
     ({}, 'Not installed'),
 ])
 def test_an_install_from_the_previous_version_shows_its_kernel_state_on_the_alternative_row(kernel, text):
-    from frontends.desktop.i18n import tr
+    from apps.desktop.i18n import tr
 
     rows = SteamOSAlternativeRows()
     rows.set_provider_state({'radv': {'state': 'ready'}, 'kernel': kernel})
@@ -478,7 +478,7 @@ def test_an_install_from_the_previous_version_shows_its_kernel_state_on_the_alte
     ('active', True), ('outdated', True), ('needs-repair', True), ('pending-reboot', True),
 ])
 def test_our_acpi_stays_for_whoever_installed_it_with_the_previous_version(qtbot, tmp_path, status, visible):
-    from frontends.desktop.components.real_toolkit import NATIVE_SCOPE
+    from apps.desktop.components.real_toolkit import NATIVE_SCOPE
 
     sidebar = _steamos_with(qtbot, tmp_path, system_setup={'helper_available': True, 'acpi': {'status': status}})
     assert (not sidebar.acpi_card.isHidden()) is visible
@@ -494,8 +494,8 @@ FOREIGN = ['/usr/lib/libvulkan_radeon_driconf.so',
 
 
 def test_the_combined_fix_is_off_and_says_why_while_keyboardspecialist_owns_the_graphics():
-    from frontends.desktop.components.real_toolkit import FOREIGN_GRAPHICS_NOTE
-    from frontends.desktop.i18n import tr
+    from apps.desktop.components.real_toolkit import FOREIGN_GRAPHICS_NOTE
+    from apps.desktop.i18n import tr
 
     rows = RealToolkitRows()
     rows.set_provider_state({'foreign_graphics': FOREIGN, 'graphics': {'kernel_override_installed': True}})
@@ -519,7 +519,7 @@ def test_the_combined_fix_comes_back_once_those_files_are_gone():
 
 @pytest.mark.parametrize('present,text', [(True, 'Installed'), (False, 'Not installed')])
 def test_toolkit_rows_say_what_is_installed_instead_of_always_offering_install(present, text):
-    from frontends.desktop.i18n import tr
+    from apps.desktop.i18n import tr
 
     rows = RealToolkitRows()
     rows.set_provider_state({'components': {'acpi': present, 'video': present, 'dual-audio': present}})
@@ -536,8 +536,8 @@ def test_rows_without_evidence_on_disk_claim_nothing():
 
 
 def test_an_orphaned_keyboardspecialist_mesa_explains_that_remove_cleans_it():
-    from frontends.desktop.components.real_toolkit import ORPHANED_RUNTIME_NOTE
-    from frontends.desktop.i18n import tr
+    from apps.desktop.components.real_toolkit import ORPHANED_RUNTIME_NOTE
+    from apps.desktop.i18n import tr
 
     rows = SteamOSAlternativeRows()
     rows.set_provider_state({'radv': {'state': 'invalid'}, 'orphaned': FOREIGN[:1]})
@@ -565,8 +565,8 @@ def test_other_systems_keep_their_driver_support_rows(qtbot, tmp_path):
 
 def test_fsr4_proton_is_off_and_says_why_until_the_toolkits_own_mesa_is_set_up():
     # R-20261118-065618: the toolkit refused after the password ("Patched Mesa/RADV not found").
-    from frontends.desktop.components.real_toolkit import TOOLKIT_RADV_NOTE
-    from frontends.desktop.i18n import tr
+    from apps.desktop.components.real_toolkit import TOOLKIT_RADV_NOTE
+    from apps.desktop.i18n import tr
 
     rows = RealToolkitRows()
     rows.set_provider_state({'proton': {'state': 'not-installed', 'radv_ready': False}})
@@ -617,7 +617,7 @@ def test_the_combined_fix_warns_where_its_build_tools_are_too_new():
 
 
 def test_the_other_route_is_offered_by_kernel_base_only():
-    from bc250cc.infrastructure.steamos_real_toolkit_state import _alternative_kernel
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_state import _alternative_kernel
 
     assert _alternative_kernel('7.2.7-valve2-1-neptune-72')
     assert not _alternative_kernel('7.20.1-valve1')

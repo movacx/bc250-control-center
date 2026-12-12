@@ -4,9 +4,9 @@ import curses
 
 import pytest
 
-from frontends.tui import keys
-from frontends.tui.pages import build_pages
-from frontends.tui.screen import (
+from apps.tui import keys
+from apps.tui.pages import build_pages
+from apps.tui.screen import (
     MIN_HEIGHT,
     MIN_WIDTH,
     Quit,
@@ -262,12 +262,12 @@ def test_mutating_actions_leave_curses_through_the_foreground_hook():
 
 
 def test_without_unicode_everything_drawn_is_plain_ascii_for_the_english_interface():
-    from frontends.tui.i18n import set_language
+    from apps.tui.i18n import set_language
 
     set_language("en")
     window, screen = make_screen()
     screen.unicode = False
-    from frontends.tui.layout import Glyphs
+    from apps.tui.layout import Glyphs
     screen.glyphs = Glyphs.for_terminal(unicode_ok=False)
     for key in screen.order:
         screen._go(screen.order.index(key))

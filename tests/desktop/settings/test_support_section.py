@@ -6,7 +6,7 @@ from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QLabel
 
 from bc250cc.infrastructure import problem_report as reports
-from frontends.desktop.pages.settings import SentReportsList, SettingsPage
+from apps.desktop.pages.settings import SentReportsList, SettingsPage
 
 
 class _Service:
@@ -143,7 +143,7 @@ def test_enter_in_a_search_box_does_not_close_settings(qtbot, tmp_path):
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QLineEdit
 
-    from frontends.desktop.pages.settings import SettingsDialog
+    from apps.desktop.pages.settings import SettingsDialog
 
     dialog = SettingsDialog(object(), settings_service=_Service(), activity_service=_Activity(),
                             app_settings=QSettings(str(tmp_path / "ui.ini"), QSettings.Format.IniFormat))

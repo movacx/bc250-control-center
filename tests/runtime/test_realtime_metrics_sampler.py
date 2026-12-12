@@ -2,7 +2,7 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
-from bc250cc.infrastructure.sistema_repository import SistemaRepository
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 
 
 def test_realtime_sampler_builds_one_coherent_passive_snapshot(monkeypatch):
@@ -18,37 +18,37 @@ def test_realtime_sampler_builds_one_coherent_passive_snapshot(monkeypatch):
     }
     disk = SimpleNamespace(read_bytes=300, write_bytes=500, busy_time=30)
     network = SimpleNamespace(bytes_recv=1400, bytes_sent=700)
-    monkeypatch.setattr("bc250cc.infrastructure.sistema_repository.time.monotonic", lambda: 10.0)
+    monkeypatch.setattr("bc250cc.infrastructure.persistence.system_repository.time.monotonic", lambda: 10.0)
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.psutil.cpu_percent",
+        "bc250cc.infrastructure.persistence.system_repository.psutil.cpu_percent",
         lambda interval=None, percpu=False: [25, 125] if percpu else 50,
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.psutil.cpu_freq",
+        "bc250cc.infrastructure.persistence.system_repository.psutil.cpu_freq",
         lambda percpu=False: (
             [SimpleNamespace(current=3400), SimpleNamespace(current=3600)]
             if percpu
             else SimpleNamespace(current=3500)
         ),
     )
-    monkeypatch.setattr("bc250cc.infrastructure.sistema_repository.psutil.cpu_count", lambda logical=True: 4 if logical else 2)
+    monkeypatch.setattr("bc250cc.infrastructure.persistence.system_repository.psutil.cpu_count", lambda logical=True: 4 if logical else 2)
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.psutil.virtual_memory",
+        "bc250cc.infrastructure.persistence.system_repository.psutil.virtual_memory",
         lambda: SimpleNamespace(percent=75, total=1000, available=250),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.psutil.swap_memory",
+        "bc250cc.infrastructure.persistence.system_repository.psutil.swap_memory",
         lambda: SimpleNamespace(percent=10, used=100, total=1000),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.psutil.disk_usage",
+        "bc250cc.infrastructure.persistence.system_repository.psutil.disk_usage",
         lambda _path: SimpleNamespace(percent=60, used=600, total=1000),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.psutil.net_io_counters",
+        "bc250cc.infrastructure.persistence.system_repository.psutil.net_io_counters",
         lambda **_kwargs: {"eth0": network},
     )
-    monkeypatch.setattr("bc250cc.infrastructure.sistema_repository.os.getloadavg", lambda: (1.0, 2.0, 3.0))
+    monkeypatch.setattr("bc250cc.infrastructure.persistence.system_repository.os.getloadavg", lambda: (1.0, 2.0, 3.0))
     repo._contador_disco_raiz = lambda _device="": ("nvme0n1", disk)
     repo._interfaz_red_predeterminada = lambda: "eth0"
     repo._gpu_device_path = lambda: Path("/mock/card0/device")
@@ -102,7 +102,7 @@ def test_auxiliary_temperature_prefers_nvme_and_ignores_disconnected_inputs(tmp_
     repo._aux_temperature_cache = {}
     repo._aux_temperature_cache_time = 0.0
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.time.monotonic", lambda: 20.0
+        "bc250cc.infrastructure.persistence.system_repository.time.monotonic", lambda: 20.0
     )
 
     nvme = tmp_path / "hwmon0"
@@ -135,7 +135,7 @@ def test_auxiliary_temperatures_keep_labelled_board_and_vrm_independent(tmp_path
     repo._aux_temperature_cache = {}
     repo._aux_temperature_cache_time = 0.0
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.time.monotonic", lambda: 30.0
+        "bc250cc.infrastructure.persistence.system_repository.time.monotonic", lambda: 30.0
     )
     nct = tmp_path / "hwmon0"
     nct.mkdir()
@@ -189,11 +189,11 @@ def test_cpu_usage_is_measured_over_the_samplers_own_interval(monkeypatch):
         ]
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.psutil.cpu_times",
+        "bc250cc.infrastructure.persistence.system_repository.psutil.cpu_times",
         lambda percpu=False: next(readings),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.sistema_repository.psutil.cpu_percent",
+        "bc250cc.infrastructure.persistence.system_repository.psutil.cpu_percent",
         lambda interval=None, percpu=False: [0.0, 0.0] if percpu else 0.0,
     )
 

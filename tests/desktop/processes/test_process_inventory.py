@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from bc250cc.infrastructure import process_inventory as inventory
-from bc250cc.infrastructure.process_inventory import (
+from bc250cc.infrastructure.telemetry.process_inventory import (
     DesktopIndex,
     ProcessInventory,
     appimage_name,

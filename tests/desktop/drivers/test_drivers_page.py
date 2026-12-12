@@ -1,8 +1,8 @@
 from PyQt6.QtWidgets import QLabel
 
-from frontends.desktop.components.sidebar import Sidebar
-from frontends.desktop.i18n import COMPLETE_LOCALES, set_language, tr
-from frontends.desktop.pages.drivers import DriversPage
+from apps.desktop.components.sidebar import Sidebar
+from apps.desktop.i18n import COMPLETE_LOCALES, set_language, tr
+from apps.desktop.pages.drivers import DriversPage
 
 
 class _Controller:

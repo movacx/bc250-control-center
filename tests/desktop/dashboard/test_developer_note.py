@@ -9,9 +9,9 @@ from __future__ import annotations
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QLabel
 
-from frontends.desktop.components import developer_note
-from frontends.desktop.components.dashboard_footer import DashboardFooter
-from frontends.desktop.components.developer_note import DeveloperNoteDialog
+from apps.desktop.components import developer_note
+from apps.desktop.components.dashboard_footer import DashboardFooter
+from apps.desktop.components.developer_note import DeveloperNoteDialog
 
 
 def test_the_note_sits_between_report_and_kofi(qtbot):
@@ -33,8 +33,8 @@ def test_the_note_says_why_when_and_how_to_help(qtbot):
 
 
 def test_kofi_sits_at_the_bottom_left_across_from_close(monkeypatch, qtbot):
-    from frontends.desktop.core import external_links
-    from frontends.desktop.pages.dashboard import SUPPORT_URL
+    from apps.desktop.core import external_links
+    from apps.desktop.pages.dashboard import SUPPORT_URL
 
     opened = []
     monkeypatch.setattr(external_links, "open_external_url", lambda url: (opened.append(url) or True, ""))
@@ -43,7 +43,7 @@ def test_kofi_sits_at_the_bottom_left_across_from_close(monkeypatch, qtbot):
     dialog.resize(640, 780)
     dialog.show()
     qtbot.wait(50)
-    from frontends.desktop.components.buttons import WrappingButton
+    from apps.desktop.components.buttons import WrappingButton
 
     close = next(b for b in dialog.findChildren(WrappingButton) if b.objectName() == "DialogPrimary")
     assert not dialog.kofi_button.text()
@@ -68,8 +68,8 @@ def test_reading_the_note_stops_the_glow(monkeypatch, qtbot):
 
 
 def test_a_narrow_window_folds_telegram_and_a_wide_one_brings_it_back(qtbot):
-    from frontends.desktop.pages.dashboard import DashboardPage
-    from frontends.desktop.theme import application_stylesheet
+    from apps.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.theme import application_stylesheet
 
     page = DashboardPage(object())
     qtbot.addWidget(page)
@@ -86,7 +86,7 @@ def test_a_narrow_window_folds_telegram_and_a_wide_one_brings_it_back(qtbot):
 
 
 def test_the_profile_button_opens_the_discord_profile(monkeypatch, qtbot):
-    from frontends.desktop.core import external_links
+    from apps.desktop.core import external_links
 
     opened = []
     monkeypatch.setattr(external_links, "open_external_url", lambda url: (opened.append(url) or True, ""))
@@ -112,7 +112,7 @@ def test_the_note_reads_like_a_letter_and_ends_with_the_signature(qtbot):
 def test_kofi_beats_the_note_rings_and_the_switch_stills_both(qtbot):
     from PyQt6.QtCore import QAbstractAnimation
 
-    from frontends.desktop.components.dashboard_footer import (
+    from apps.desktop.components.dashboard_footer import (
         _BroadcastButton,
         _HeartbeatButton,
     )
@@ -159,7 +159,7 @@ def _seen_store(monkeypatch, seen=False):
 def test_the_note_opens_by_itself_only_once(monkeypatch, qtbot):
     from PyQt6.QtWidgets import QWidget
 
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     store = _seen_store(monkeypatch)
     opened = []
@@ -181,7 +181,7 @@ def test_the_note_opens_by_itself_only_once(monkeypatch, qtbot):
 def test_the_note_waits_for_the_welcome_screen_and_the_tour(monkeypatch, qtbot):
     from PyQt6.QtWidgets import QWidget
 
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     store = _seen_store(monkeypatch)
     opened = []

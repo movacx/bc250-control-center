@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-import bc250cc.infrastructure.terminal_repository as terminal_repository
-from bc250cc.infrastructure.terminal_plan import terminal_candidates, workflow_wrapper
-from bc250cc.infrastructure.terminal_repository import (
+import bc250cc.infrastructure.terminal.terminal_repository as terminal_repository
+from bc250cc.infrastructure.terminal.terminal_plan import terminal_candidates, workflow_wrapper
+from bc250cc.infrastructure.terminal.terminal_repository import (
     TerminalLaunchResult,
     TerminalRepository,
 )
@@ -244,7 +244,7 @@ def test_web_workflow_logs_and_keeps_the_parent_authorization_tty(tmp_path):
     """A workflow must not create a second tty and lose sudo's session cache."""
     import shlex
 
-    from frontends.tui.console import Console
+    from apps.tui.console import Console
     command = "python3 -c 'import os; print(\"same tty:\", os.ttyname(0) == os.environ[\"BC250_EXPECTED_TTY\"]); raise SystemExit(7)'"
     log, status = tmp_path / "workflow.log", tmp_path / "status"
     wrapped = workflow_wrapper(command, status, log, hold=False, inherit_tty=True)

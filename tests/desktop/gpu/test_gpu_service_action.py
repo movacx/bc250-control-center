@@ -2,7 +2,7 @@ import pytest
 from PyQt6.QtWidgets import QDialog
 
 from bc250cc.application.gpu.service_action import plan_gpu_service_action
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 @pytest.mark.parametrize(
@@ -76,7 +76,7 @@ def test_real_page_adapter_dispatches_the_exact_confirmed_plan(monkeypatch):
             return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.ConfirmDialog", AcceptedDialog
+        "apps.desktop.pages.gpu_governor.ConfirmDialog", AcceptedDialog
     )
     controller = type(
         "Controller",
@@ -142,7 +142,7 @@ def test_service_actions_go_straight_to_the_password(monkeypatch, action):
     """No window before the terminal's own password prompt: one decision, one step."""
     calls = []
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.ConfirmDialog",
+        "apps.desktop.pages.gpu_governor.ConfirmDialog",
         lambda *args, **kwargs: calls.append("dialog"),
     )
     GpuGovernorPage._service_action(_page_without_conflicts(calls), action)
@@ -152,7 +152,7 @@ def test_service_actions_go_straight_to_the_password(monkeypatch, action):
 
 def test_the_status_opens_in_the_terminal_and_a_stopped_service_is_not_a_failure(monkeypatch):
     from bc250cc.infrastructure import gpu_repository
-    from bc250cc.infrastructure.gpu_repository import GPURepository
+    from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
     opened = []
     monkeypatch.setattr(gpu_repository, "detect_init_manager", lambda: type(
@@ -181,8 +181,8 @@ def test_the_advanced_card_has_no_console(qtbot):
     """Service output runs in the application's terminal: no empty console on the GPU page."""
     from PyQt6.QtWidgets import QPlainTextEdit
 
-    from frontends.desktop.pages import gpu_governor_view
-    from frontends.desktop.pages.gpu_governor_view import GpuGovernorView
+    from apps.desktop.pages import gpu_governor_view
+    from apps.desktop.pages.gpu_governor_view import GpuGovernorView
 
     view = GpuGovernorView()
     qtbot.addWidget(view)

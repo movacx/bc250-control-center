@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged/helpers"
+HELPERS = ROOT / "platform/provisioners/legacy"
 WINDOW = "/sys/bus/pci/devices/0000:00:00.0/config"
 
 HOLDER = (
@@ -32,7 +32,7 @@ HOLDER = (
 
 def test_the_cpu_oc_tool_still_locks_the_window_this_lock_pairs_with():
     """If upstream ever drops its lock, ours protects nothing."""
-    vendor = zipfile.ZipFile(ROOT / "privileged/lib/bc250_smu_oc_vendor.zip")
+    vendor = zipfile.ZipFile(ROOT / "platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip")
     transport = vendor.read("bc250_smu/transport.py").decode()
     assert "flock" in transport
     for entry in ("bc250_apply.py", "bc250_detect.py"):

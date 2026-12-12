@@ -35,7 +35,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 HELPERS = ROOT / "privileged" / "helpers"
 
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "sdk"))
 from bc250cc.shared.error_catalog import (  # noqa: E402
     _CODES,
     for_exit_status,
@@ -53,7 +53,7 @@ def _failures() -> list[tuple[str, int, str]]:
     """Every ``fail(<literal>, <literal>)`` in every helper."""
     found: list[tuple[str, int, str]] = []
     if not HELPERS.is_dir():  # pragma: no cover - packaging layouts
-        pytest.skip("privileged/helpers is not present in this checkout")
+        pytest.skip("platform/provisioners/legacy is not present in this checkout")
     for helper in sorted(HELPERS.iterdir()):
         if not helper.is_file() or helper.is_symlink() or helper.name == "README.md":
             continue

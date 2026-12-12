@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.debian_kernel_upgrade import debian_kernel_upgrade_state
-from bc250cc.infrastructure.mesa_desktop import mesa_desktop_state, os_release_fields
+from bc250cc.infrastructure.distros.debian.debian_kernel_upgrade import debian_kernel_upgrade_state
+from bc250cc.infrastructure.gpu.stack.mesa_desktop import mesa_desktop_state, os_release_fields
 from bc250cc.platform.packages.strategies.detector import (  # noqa: F401
     detect_os_info,
     read_os_release,

@@ -17,7 +17,7 @@ from PyQt6.QtCore import QRect
 from PyQt6.QtGui import QColor, QImage, QPainter
 from PyQt6.QtWidgets import QDialog
 
-import frontends.desktop.pages.firmware as firmware_module
+import apps.desktop.pages.firmware as firmware_module
 from bc250cc.domain.firmware.boot_logo import check_logo_jpeg
 from bc250cc.domain.firmware.catalog import FAMILIES_BY_KEY, FIRMWARE_FAMILIES
 from bc250cc.domain.firmware.usb import UsbDrive, UsbPartition
@@ -29,8 +29,8 @@ from bc250cc.infrastructure.firmware.preparation import (
     steps_for,
 )
 from bc250cc.infrastructure.firmware.store import FirmwareStore
-from frontends.desktop.i18n import localize_widget_tree, set_language, tr
-from frontends.desktop.pages.firmware import FirmwarePage
+from apps.desktop.i18n import localize_widget_tree, set_language, tr
+from apps.desktop.pages.firmware import FirmwarePage
 
 GB = 1000 ** 3
 
@@ -159,7 +159,7 @@ def test_the_list_groups_modded_images_above_stock_ones(page):
 
 
 def test_no_card_carries_a_pill_any_more(page):
-    from frontends.desktop.components.widgets import PillLabel
+    from apps.desktop.components.widgets import PillLabel
 
     assert page.findChildren(PillLabel) == []
 
@@ -302,7 +302,7 @@ def test_without_udisks_the_page_explains_and_does_not_offer_to_prepare(qtbot, p
 
 def test_the_steps_are_left_to_the_tour(page):
     """The page no longer carries a numbered guide; the tour does."""
-    from frontends.desktop.onboarding.script import tour_stops
+    from apps.desktop.onboarding.script import tour_stops
 
     assert not hasattr(page, "guide_steps")
     flash = [stop for stop in tour_stops() if stop.page == "firmware" and stop.ordered]

@@ -8,10 +8,10 @@ from bc250cc.infrastructure import (
     gpu_repository,
     sistema_repository,
 )
-from bc250cc.infrastructure.cpu_repository import CPURepository
-from bc250cc.infrastructure.cu_repository import CURepository
-from bc250cc.infrastructure.gpu_repository import GPURepository
-from bc250cc.infrastructure.sistema_repository import SistemaRepository
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
+from bc250cc.infrastructure.compute_units.cu_repository import CURepository
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 from bc250cc.platform.init.services import InitManagerState
 from bc250cc.platform.packages.strategies.detector import detect_os_info
 

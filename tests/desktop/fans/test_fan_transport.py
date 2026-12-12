@@ -1,7 +1,7 @@
 import pytest
 
-from bc250cc.infrastructure.fan_repository import FanRepository
-from bc250cc.infrastructure.fan_transport import (
+from bc250cc.infrastructure.fan.fan_repository import FanRepository
+from bc250cc.infrastructure.fan.fan_transport import (
     PWMTransport,
     PWMTransportSignals,
     select_pwm_transport,
@@ -90,7 +90,7 @@ def test_direct_pwm_waits_for_manual_mode_before_verifying_duty(tmp_path, monkey
             return sensor
 
     repository = Repository()
-    monkeypatch.setattr("bc250cc.infrastructure.fan_repository.time.sleep", sleeps.append)
+    monkeypatch.setattr("bc250cc.infrastructure.fan.fan_repository.time.sleep", sleeps.append)
 
     result = repository._apply_direct_pwm(sensor, 2, 170)
 
@@ -118,7 +118,7 @@ def test_direct_pwm_reports_bounded_settle_failure(tmp_path, monkeypatch):
                 "enable": int((sensor / f"pwm{pwm}_enable").read_text(encoding="ascii")),
             }
 
-    monkeypatch.setattr("bc250cc.infrastructure.fan_repository.time.sleep", lambda _delay: None)
+    monkeypatch.setattr("bc250cc.infrastructure.fan.fan_repository.time.sleep", lambda _delay: None)
 
     with pytest.raises(RuntimeError, match="after 16 attempts"):
         Repository()._apply_direct_pwm(sensor, 2, 170)
@@ -145,7 +145,7 @@ def test_direct_pwm_restores_automatic_after_permanently_unsettled_duty(
                 "enable": int((sensor / f"pwm{pwm}_enable").read_text(encoding="ascii")),
             }
 
-    monkeypatch.setattr("bc250cc.infrastructure.fan_repository.time.sleep", lambda _delay: None)
+    monkeypatch.setattr("bc250cc.infrastructure.fan.fan_repository.time.sleep", lambda _delay: None)
 
     with pytest.raises(RuntimeError, match="Previous automatic mode was restored"):
         Repository()._apply_direct_pwm(sensor, 4, 178)
@@ -170,7 +170,7 @@ def test_helper_acknowledgement_waits_for_settled_pwm_readback(tmp_path, monkeyp
         def leer_pwm_fan(self, pwm):
             return {"pwm": pwm, "value": next(samples), "enable": 1}
 
-    monkeypatch.setattr("bc250cc.infrastructure.fan_repository.time.sleep", sleeps.append)
+    monkeypatch.setattr("bc250cc.infrastructure.fan.fan_repository.time.sleep", sleeps.append)
 
     result = Repository()._resultado_pwm_con_lectura(2, 170, "OK PWM 2 170")
 
@@ -194,7 +194,7 @@ def test_helper_acknowledgement_does_not_claim_success_on_stale_duty(tmp_path, m
         def leer_pwm_fan(self, pwm):
             return {"pwm": pwm, "value": 127, "enable": 1}
 
-    monkeypatch.setattr("bc250cc.infrastructure.fan_repository.time.sleep", lambda _delay: None)
+    monkeypatch.setattr("bc250cc.infrastructure.fan.fan_repository.time.sleep", lambda _delay: None)
 
     result = Repository()._resultado_pwm_con_lectura(2, 170, "OK PWM 2 170")
 
@@ -207,7 +207,7 @@ def test_helper_preserves_mode_after_duty_write_error(tmp_path, monkeypatch, ini
     import runpy
     from pathlib import Path
 
-    path = Path(__file__).resolve().parents[3] / "privileged/helpers/bc250-fan-pwm-helper"
+    path = Path(__file__).resolve().parents[3] / "platform/provisioners/legacy/bc250-fan-pwm-helper"
     apply = runpy.run_path(str(path))["apply_pwm"]
     mode = tmp_path / "pwm2_enable"
     mode.write_text(str(initial_mode))

@@ -1,6 +1,6 @@
 import stat
 
-from bc250cc.infrastructure.protected_file_health import (
+from bc250cc.infrastructure.security.protected_file_health import (
     ProtectedFileEvidence,
 )
 

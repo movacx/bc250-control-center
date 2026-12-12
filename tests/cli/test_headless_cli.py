@@ -5,13 +5,13 @@ from types import SimpleNamespace
 import pytest
 
 from bc250cc.application.recovery import service as recovery_facade
-from bc250cc.infrastructure.external_tools.catalog import EXTERNAL_TOOLS
+from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 from bc250cc.infrastructure.persistence import recovery_engine
 from bc250cc.infrastructure.persistence.recovery_engine import (
     RecoverySnapshotRepository,
 )
 from bc250cc.platform.init.services import InitManagerState
-from frontends.cli import HeadlessHost, main
+from apps.cli.cli import HeadlessHost, main
 
 
 class Host:
@@ -129,7 +129,7 @@ def test_integration_filter_rejects_undeclared_tool(tmp_path):
 
 
 def test_quick_access_inventory_cli_is_read_only_and_machine_readable(tmp_path, capsys, monkeypatch):
-    import bc250cc.infrastructure.external_tools.quick_access_inventory as inventory_module
+    import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as inventory_module
     monkeypatch.setattr(
         inventory_module,
         "detect_init_manager",

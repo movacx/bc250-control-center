@@ -6,7 +6,7 @@ its SteamOS meaning only through the runtime preflight's own marker.
 import shlex
 import subprocess
 
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared.error_catalog import for_marker
 
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from bc250cc.infrastructure.external_tools.catalog import (
+from bc250cc.infrastructure.steam.external_tools.catalog import (
     EXTERNAL_TOOL_LIFECYCLES,
     EXTERNAL_TOOLS,
     ExternalToolAdapter,

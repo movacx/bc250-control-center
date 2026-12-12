@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git is not 
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS = ROOT / "packaging" / "common" / "os-scripts"
+SCRIPTS = ROOT / "platform" / "distros"
 RELEASE = "7.2.7-1-cachyos"
 
 
@@ -183,7 +183,7 @@ def test_the_arch_pwm_step_stops_before_any_package_or_build_work(tmp_path):
 
 
 def test_the_terminal_says_up_front_what_is_already_there():
-    from bc250cc.infrastructure.preparation_workflow import _presence_notes
+    from bc250cc.infrastructure.distros.common.preparation_workflow import _presence_notes
 
     notes = _presence_notes(
         frozenset({"governor", "umr", "cpu_oc"}), frozenset({"governor", "umr", "fan_pwm"})

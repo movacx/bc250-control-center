@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.pages.performance import PerformancePage
+from apps.desktop.pages.performance import PerformancePage
 
 SAMPLE = {
     "cpu": {"usage_percent": 9.0, "frequency_mhz": 1070, "temperature_c": 47.4, "load_average": [1.99]},

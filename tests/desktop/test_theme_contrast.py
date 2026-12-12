@@ -13,8 +13,8 @@ import pytest
 from PyQt6.QtCore import QPoint
 from PyQt6.QtWidgets import QApplication, QPushButton, QToolTip, QVBoxLayout, QWidget
 
-from frontends.desktop import theme
-from frontends.desktop.components.widgets import PillLabel
+from apps.desktop import theme
+from apps.desktop.components.widgets import PillLabel
 
 
 def _luminance(color: str) -> float:
@@ -97,7 +97,7 @@ def test_density_pass_survives_a_page_that_shadows_layout(qtbot):
     """Pages keep a layout in ``self.layout``; the pass must not call it."""
     from PyQt6.QtWidgets import QVBoxLayout
 
-    from frontends.desktop.components.density import apply_layout_density
+    from apps.desktop.components.density import apply_layout_density
 
     page = QWidget()
     page.layout = QVBoxLayout(page)

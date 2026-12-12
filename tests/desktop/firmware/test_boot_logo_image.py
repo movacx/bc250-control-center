@@ -20,8 +20,8 @@ from bc250cc.domain.firmware.boot_logo import (
     BootLogoError,
     check_logo_jpeg,
 )
-from frontends.desktop.core import boot_logo_image
-from frontends.desktop.core.boot_logo_image import (
+from apps.desktop.core import boot_logo_image
+from apps.desktop.core.boot_logo_image import (
     LogoImageError,
     encode_logo,
     load_picture,

@@ -13,7 +13,7 @@ import re
 
 import pytest
 
-from frontends.desktop.i18n.locale_catalog import COMPLETE_LOCALES, LOCALE_DIRECTORY
+from apps.desktop.i18n.locale_catalog import COMPLETE_LOCALES, LOCALE_DIRECTORY
 
 #: (English source, language, pattern that must NOT match the translation)
 FALSE_FRIENDS = (

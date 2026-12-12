@@ -41,7 +41,7 @@ voltage = 960
 
 @pytest.fixture()
 def editor_module(monkeypatch):
-    loader = SourceFileLoader("privileged_governor_toml", str(ROOT / "privileged/lib/governor_toml.py"))
+    loader = SourceFileLoader("privileged_governor_toml", str(ROOT / "platform/provisioners/governor-config/governor_toml.py"))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     # Dataclasses resolve their module through sys.modules while the class
@@ -116,5 +116,5 @@ def test_repeated_table_with_new_values_is_not_silently_moved(editor_module, tmp
 
 
 def test_the_installer_no_longer_rolls_back_over_this_step():
-    installer = (ROOT / "scripts/install-local.sh").read_text(encoding="utf-8")
+    installer = (ROOT / "tools/install-local.sh").read_text(encoding="utf-8")
     assert 'if ! "${elevate[@]}" "$SYSTEM_GOVERNOR_CONFIG_HELPER" migrate-legacy-frequency-range; then' in installer

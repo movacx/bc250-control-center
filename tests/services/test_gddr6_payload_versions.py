@@ -24,13 +24,13 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import gddr6_memory_temp_repository as desktop
-from bc250cc.infrastructure.gddr6_memory_temp_trust import (
+from bc250cc.infrastructure.telemetry.gddr6_memory_temp_trust import (
     REVIEWED_PATCH_SCRIPT_SHA256,
     REVIEWED_REVISION,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged/helpers"
+HELPERS = ROOT / "platform/provisioners/legacy"
 
 #: Stand-in for the first payload's bytes: the reader compares a hash, and the
 #: tests point that hash at these instead of shipping the real binary.

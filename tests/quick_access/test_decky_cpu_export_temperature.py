@@ -20,12 +20,12 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.governor_config_request import plan_governor_config_request
+from bc250cc.infrastructure.gpu.governors.governor_config_request import plan_governor_config_request
 
 ROOT = Path(__file__).resolve().parents[2]
-BACKEND = ROOT / "integrations/decky/bc250-quick-access/main.py"
-HELPER = ROOT / "privileged/helpers/bc250-quick-access-helper"
-GOVERNOR_TOML = ROOT / "privileged/lib/governor_toml.py"
+BACKEND = ROOT / "apps/decky/main.py"
+HELPER = ROOT / "platform/provisioners/legacy/bc250-quick-access-helper"
+GOVERNOR_TOML = ROOT / "platform/provisioners/governor-config/governor_toml.py"
 
 CARD = {"key": "mid_point", "name": "Cool", "frequency": 3850, "vid": 1150, "temperature": 75}
 

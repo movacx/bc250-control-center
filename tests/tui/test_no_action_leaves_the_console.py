@@ -10,10 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.tui.pages import about as about_page
-from frontends.tui.pages import build_pages
-from frontends.tui.pages import firmware as firmware_page
-from frontends.tui.pages import support as support_page
+from apps.tui.pages import about as about_page
+from apps.tui.pages import build_pages
+from apps.tui.pages import firmware as firmware_page
+from apps.tui.pages import support as support_page
 
 from .fakes import FakeService, FakeUI, make_context
 from .test_pages import render
@@ -101,7 +101,7 @@ def nothing_real(monkeypatch, tmp_path):
     monkeypatch.setattr(firmware_page, "prepare_update_usb", prepare_update_usb)
     monkeypatch.setattr("bc250cc.application.system.diagnostics.collect_diagnostics", lambda: "report")
     yield
-    from frontends.tui.i18n import set_language
+    from apps.tui.i18n import set_language
 
     set_language("en")  # the Language action picks the first option, "auto": the next tests read English
 
@@ -121,7 +121,7 @@ def test_every_action_of_every_page_calls_services_only_inside_the_console():
 
 
 def test_the_interface_starts_no_process_of_its_own_except_on_the_console_pty():
-    for path in (ROOT / "frontends" / "tui").rglob("*.py"):
+    for path in (ROOT / "apps" / "tui").rglob("*.py"):
         if path.name == "console.py":
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))

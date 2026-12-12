@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import directmesh
-from bc250cc.infrastructure.directmesh import _damaged_source_check
+from bc250cc.infrastructure.gpu.stack.directmesh import _damaged_source_check
 
 TAG = "directmesh-v1.4"
 GOOD_WRAP = "[wrap-git]\ndirectory = DirectX-Headers-1.0\nurl = https://example.invalid/x.git\n"

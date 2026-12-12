@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.install_source import InstallSource, UpdateChannel
-from bc250cc.infrastructure.self_update import (
+from bc250cc.infrastructure.distros.common.install_source import InstallSource, UpdateChannel
+from bc250cc.infrastructure.reports.self_update import (
     ReleaseAsset,
     ReleaseInfo,
     UpdateError,
@@ -163,7 +163,7 @@ def test_a_script_install_uses_the_source_archive(tmp_path):
     plan = plan_update(release, InstallSource(UpdateChannel.RELEASE), project_root=_root(tmp_path))
     assert plan.kind == "source" and plan.asset.name.endswith(".tar.gz")
     command = install_command(plan, tmp_path / "bc250-control-center-1.20.0.tar.gz")
-    assert "sha256sum -c -" in command and "scripts/install-local.sh" in command
+    assert "sha256sum -c -" in command and "tools/install-local.sh" in command
 
 
 @pytest.mark.parametrize(
@@ -427,7 +427,7 @@ def test_a_download_that_is_not_the_published_file_is_thrown_away(tmp_path, prob
 
 def test_the_service_only_installs_from_the_updates_folder(tmp_path, monkeypatch):
     from bc250cc.infrastructure import self_update
-    from bc250cc.infrastructure.system_service import SistemaService
+    from bc250cc.infrastructure.ipc.system_service import SistemaService
 
     updates = tmp_path / "updates"
     updates.mkdir()
@@ -472,7 +472,7 @@ def test_a_script_install_is_updated_under_its_own_prefix(tmp_path):
     package = tmp_path / "bc250-control-center-1.20.0.tar.gz"
     user_copy = _installed_copy(tmp_path / "home" / ".local")
     command = install_command(plan, package, install_root=user_copy)
-    assert command.endswith(f"&& env PREFIX={tmp_path / 'home' / '.local'} bash scripts/install-local.sh")
+    assert command.endswith(f"&& env PREFIX={tmp_path / 'home' / '.local'} bash tools/install-local.sh")
 
 
 def test_a_copy_installed_with_sudo_is_updated_with_sudo_in_place(tmp_path):
@@ -486,11 +486,11 @@ def test_a_copy_installed_with_sudo_is_updated_with_sudo_in_place(tmp_path):
         system_copy.chmod(0o755)
     if os.geteuid() == 0:
         pytest.skip("root can write anywhere")
-    assert command.endswith(f"&& sudo env PREFIX={tmp_path / 'usr' / 'local'} bash scripts/install-local.sh")
+    assert command.endswith(f"&& sudo env PREFIX={tmp_path / 'usr' / 'local'} bash tools/install-local.sh")
 
 
 def test_an_unrecognised_layout_keeps_the_installer_default(tmp_path):
     release = parse_release(_payload())
     plan = plan_update(release, InstallSource(UpdateChannel.RELEASE), project_root=_root(tmp_path))
     command = install_command(plan, tmp_path / "pkg.tar.gz", install_root=tmp_path / "bc250-control-center-1.20.3")
-    assert command.endswith("&& bash scripts/install-local.sh")
+    assert command.endswith("&& bash tools/install-local.sh")

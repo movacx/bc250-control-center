@@ -1,4 +1,4 @@
-from frontends.desktop.core.compute_units_presenter import (
+from apps.desktop.core.compute_units_presenter import (
     plan_cu_action_availability,
     present_compute_units_state,
 )
@@ -132,7 +132,7 @@ def test_malformed_pending_count_cannot_unlock_live_apply():
 
 
 def test_kernel_managed_cus_leave_only_removing_an_old_boot_service():
-    from frontends.desktop.core.compute_units_presenter import (
+    from apps.desktop.core.compute_units_presenter import (
         plan_cu_action_availability,
     )
 

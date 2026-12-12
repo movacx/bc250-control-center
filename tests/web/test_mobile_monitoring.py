@@ -11,8 +11,8 @@ from bc250cc.application.system.sensors import (
     USAGE,
     SensorReading,
 )
-from frontends.desktop.core.performance_model import PerformanceRecorder
-from frontends.web.data import _chart, _sensors, performance
+from apps.desktop.core.performance_model import PerformanceRecorder
+from apps.web.data import _chart, _sensors, performance
 
 
 @pytest.mark.parametrize("resource,rate", [("memory", False), ("disk", True), ("network", True)])

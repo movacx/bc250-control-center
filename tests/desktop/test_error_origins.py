@@ -26,10 +26,10 @@ from bc250cc.shared.error_origins import (
     raise_site,
     section_of,
 )
-from frontends.desktop.components.async_tools import _FunctionTask
-from frontends.desktop.components.widgets import InfoDialog
-from frontends.desktop.core import diagnostic_history, raw_errors
-from frontends.desktop.core.diagnostic_history import diagnostic_report, history_entries
+from apps.desktop.components.async_tools import _FunctionTask
+from apps.desktop.components.widgets import InfoDialog
+from apps.desktop.core import diagnostic_history, raw_errors
+from apps.desktop.core.diagnostic_history import diagnostic_report, history_entries
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -69,10 +69,10 @@ def test_a_code_is_never_given_twice_nor_reused_after_retirement():
 
 
 def test_regenerating_keeps_every_code_and_retires_removed_functions(tmp_path):
-    module = tmp_path / "src" / "bc250cc" / "infrastructure" / "helixsr.py"
+    module = tmp_path / "sdk" / "bc250cc" / "infrastructure" / "helixsr.py"
     module.parent.mkdir(parents=True)
     module.write_text("def install():\n    pass\n\ndef remove():\n    pass\n", encoding="utf-8")
-    (tmp_path / "frontends" / "desktop").mkdir(parents=True)
+    (tmp_path / "apps" / "desktop").mkdir(parents=True)
     first = build_catalog(tmp_path)
     assert first["modules"]["bc250cc/infrastructure/helixsr.py"] == {"install": "UPS-0001", "remove": "UPS-0002"}
 
@@ -84,24 +84,24 @@ def test_regenerating_keeps_every_code_and_retires_removed_functions(tmp_path):
 
 
 def test_a_module_that_changes_section_keeps_the_codes_it_had(tmp_path, monkeypatch):
-    module = tmp_path / "frontends" / "desktop" / "pages" / "foo.py"
+    module = tmp_path / "apps" / "desktop" / "pages" / "foo.py"
     module.parent.mkdir(parents=True)
     module.write_text("def run():\n    pass\n", encoding="utf-8")
-    (tmp_path / "src" / "bc250cc").mkdir(parents=True)
+    (tmp_path / "sdk" / "bc250cc").mkdir(parents=True)
     first = build_catalog(tmp_path)
-    assert first["modules"]["frontends/desktop/pages/foo.py"] == {"run": "UI-0001"}
+    assert first["modules"]["apps/desktop/pages/foo.py"] == {"run": "UI-0001"}
     monkeypatch.setattr(error_origins, "section_of", lambda key: "GPU")
     module.write_text("def run():\n    pass\n\ndef stop():\n    pass\n", encoding="utf-8")
     second = build_catalog(tmp_path, first)
-    assert second["modules"]["frontends/desktop/pages/foo.py"] == {"run": "UI-0001", "stop": "GPU-0001"}
+    assert second["modules"]["apps/desktop/pages/foo.py"] == {"run": "UI-0001", "stop": "GPU-0001"}
 
 
 @pytest.mark.parametrize(
     ("path", "key"),
     (
-        ("/home/a/.local/share/bc250-control-center/src/bc250cc/infrastructure/helixsr.py",
+        ("/home/a/.local/share/bc250-control-center/sdk/bc250cc/infrastructure/gpu/stack/helixsr.py",
          "bc250cc/infrastructure/helixsr.py"),
-        ("/opt/x/frontends/desktop/pages/gpu_governor.py", "frontends/desktop/pages/gpu_governor.py"),
+        ("/opt/x/apps/desktop/pages/gpu_governor.py", "apps/desktop/pages/gpu_governor.py"),
         ("/usr/lib/python3/json/decoder.py", ""),
     ),
 )
@@ -113,12 +113,12 @@ def test_an_installed_copy_and_a_checkout_name_a_module_alike(path, key):
     ("key", "section"),
     (
         ("bc250cc/infrastructure/helixsr.py", "UPS"),
-        ("frontends/desktop/pages/gpu_governor.py", "GPU"),
-        ("frontends/desktop/pages/cpu_smu.py", "CPU"),
-        ("frontends/desktop/pages/fans.py", "FAN"),
-        ("frontends/desktop/console/terminal_view.py", "CON"),
+        ("apps/desktop/pages/gpu_governor.py", "GPU"),
+        ("apps/desktop/pages/cpu_smu.py", "CPU"),
+        ("apps/desktop/pages/fans.py", "FAN"),
+        ("apps/desktop/console/terminal_view.py", "CON"),
         ("bc250cc/infrastructure/cu_operations.py", "CU"),
-        ("frontends/desktop/components/feedback_dialog.py", "DIAG"),
+        ("apps/desktop/components/feedback_dialog.py", "DIAG"),
     ),
 )
 def test_modules_fall_into_the_section_of_the_app_they_serve(key, section):
@@ -166,7 +166,7 @@ def _origin_from(path: str, source: str, namespace: dict) -> object:
 
 def test_the_origin_skips_the_helpers_that_only_draw_the_window():
     namespace = _origin_from(
-        "/x/frontends/desktop/pages/fans.py",
+        "/x/apps/desktop/pages/fans.py",
         "class FansPage:\n"
         "    def _apply_curve(self):\n"
         "        return self._show_info()\n"
@@ -239,7 +239,7 @@ def test_an_error_window_shows_where_it_happened_and_the_raw_exception(qtbot, jo
         raw_errors.remember(error)
         message = str(error)
     namespace = _origin_from(
-        "/x/frontends/desktop/pages/gpu_governor.py",
+        "/x/apps/desktop/pages/gpu_governor.py",
         "class GpuGovernorPage:\n"
         "    def _install_helixsr_game(self):\n"
         "        return InfoDialog('HelixSR could not be installed', message, eyebrow='HelixSR', tone='red')\n",
@@ -306,7 +306,7 @@ if sys.version_info < (3, 11):  # pragma: no cover - co_qualname is 3.11+
     ),
 )
 def test_other_modules_words_are_not_read_as_an_upscaler_failure(message):
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     assert diagnose_error(message).code != "BC250-UPSCALE-001"
 
@@ -317,7 +317,7 @@ def test_removable_drives_lose_the_user_name_too():
 
 
 def test_a_report_without_an_exception_sends_the_english_message(qtbot, journal_file, monkeypatch):
-    from frontends.desktop.i18n import set_language
+    from apps.desktop.i18n import set_language
 
     set_language("ja")
     try:
@@ -332,7 +332,7 @@ def test_a_report_without_an_exception_sends_the_english_message(qtbot, journal_
             def exec(self):
                 return 0
 
-        import frontends.desktop.components.feedback_dialog as feedback_module
+        import apps.desktop.components.feedback_dialog as feedback_module
         monkeypatch.setattr(feedback_module, "FeedbackDialog", Report)
         dialog.report_button.click()
         assert captured["raw"] == "No such directory: /nowhere/at/all"
@@ -342,7 +342,7 @@ def test_a_report_without_an_exception_sends_the_english_message(qtbot, journal_
 
 def test_a_failure_no_rule_knows_takes_its_sections_code(qtbot, journal_file):
     namespace = _origin_from(
-        "/x/frontends/desktop/pages/gpu_governor.py",
+        "/x/apps/desktop/pages/gpu_governor.py",
         "class GpuGovernorPage:\n"
         "    def _apply_profile(self):\n"
         "        return InfoDialog('Profile not applied', 'zx-unmatched failure 42', tone='red')\n",
@@ -356,7 +356,7 @@ def test_a_failure_no_rule_knows_takes_its_sections_code(qtbot, journal_file):
 
 
 def test_a_section_code_can_be_explained_later():
-    from frontends.desktop.core.error_diagnostics import explain_code
+    from apps.desktop.core.error_diagnostics import explain_code
 
     explained = explain_code("BC250-UPS-000")
     assert explained is not None and explained.summary.startswith("Upscaling (FSR4, HelixSR):")
@@ -364,7 +364,7 @@ def test_a_section_code_can_be_explained_later():
 
 
 def test_a_known_failure_keeps_its_specific_code_whatever_the_section():
-    from frontends.desktop.core.error_diagnostics import diagnose_error, with_section
+    from apps.desktop.core.error_diagnostics import diagnose_error, with_section
 
     diagnosis = diagnose_error("Cyan D-Bus is not ready")
     assert with_section(diagnosis, ("UPS", "Upscaling (FSR4, HelixSR)")).code == diagnosis.code

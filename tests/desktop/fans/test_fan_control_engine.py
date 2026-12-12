@@ -13,7 +13,7 @@ from bc250cc.domain.fan.persistence import (
 from bc250cc.domain.fan.persistence import (
     plan_persistent_fan as _plan_persistent_fan,
 )
-from bc250cc.infrastructure.system_fan_control import build_system_fan_policy
+from bc250cc.infrastructure.fan.system_fan_control import build_system_fan_policy
 
 
 def plan_persistent_fan(metric, config, memory, *, now):

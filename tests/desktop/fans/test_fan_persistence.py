@@ -6,8 +6,8 @@ from bc250cc.domain.fan.persistence import (
     normalize_fan_preset,
     validate_fan_curve_points,
 )
-from bc250cc.infrastructure.daemon import BC250ControlCenterDaemon
-from bc250cc.infrastructure.fan_repository import FanRepository
+from bc250cc.infrastructure.ipc.daemon import BC250ControlCenterDaemon
+from bc250cc.infrastructure.fan.fan_repository import FanRepository
 from bc250cc.infrastructure.persistence.configuracion_local import ConfiguracionLocal
 
 
@@ -55,7 +55,7 @@ def test_daemon_applies_saved_static_preset(monkeypatch):
         "aplicar_pwm_fan": lambda self, pwm, value: applied.append((pwm, value)),
         "registrar_evento": lambda *args, **kwargs: None,
     })()
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 10.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 10.0)
     daemon.aplicar_ventilador_persistente_si_corresponde(
         {"gpu_temp": 50},
         {
@@ -124,7 +124,7 @@ def test_daemon_prefers_enabled_curve_and_curve_survives_restart(monkeypatch):
         "enabled": True, "pwm": 2,
         "t1": 40, "s1": 45, "t2": 60, "s2": 70, "t3": 80, "s3": 100,
     })
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 10.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 10.0)
     daemon.aplicar_ventilador_persistente_si_corresponde(
         {"gpu_temp": 60},
         {
@@ -175,7 +175,7 @@ def test_daemon_does_not_write_on_its_first_cycle_when_hardware_already_matches(
         "enabled": True, "pwm": 2,
         "t1": 50, "s1": 70, "t2": 65, "s2": 100, "t3": 70, "s3": 100,
     })
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 10.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 10.0)
 
     # 50 C sits on the first point: 70 %, the 178/255 the hardware reads back.
     daemon.aplicar_ventilador_persistente_si_corresponde(
@@ -215,7 +215,7 @@ def test_daemon_still_applies_a_genuinely_different_target_on_first_cycle(monkey
         "enabled": True, "pwm": 2,
         "t1": 50, "s1": 70, "t2": 65, "s2": 100, "t3": 70, "s3": 100,
     })
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 10.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 10.0)
 
     daemon.aplicar_ventilador_persistente_si_corresponde(
         {"gpu_temp": 75.0}, {"fan_curve": curve},
@@ -325,7 +325,7 @@ def test_daemon_uses_all_custom_curve_points(monkeypatch):
             {"temperature": 80, "speed": 100},
         ],
     })
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 10.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 10.0)
 
     daemon.aplicar_ventilador_persistente_si_corresponde(
         {"gpu_temp": 72},
@@ -360,7 +360,7 @@ def test_daemon_same_percent_on_a_different_channel_is_not_skipped(monkeypatch):
     applied = []
     daemon = _daemon_for_write_tests(applied)
     ticks = iter((10.0, 20.0))
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: next(ticks))
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: next(ticks))
     first = {"fan_curve": {"enabled": False}, "fan_preset": {"enabled": True, "preset": "balanced", "percent": 70, "pwm": 2}}
     second = {"fan_curve": {"enabled": False}, "fan_preset": {"enabled": True, "preset": "balanced", "percent": 70, "pwm": 3}}
 
@@ -380,7 +380,7 @@ def test_daemon_periodic_readback_avoids_an_unnecessary_privileged_write(monkeyp
     daemon.ultimo_fan_target = (2, 70, "preset:balanced")
     daemon.ultimo_fan_curve_percent = 70
     daemon.ultimo_fan_sensor_path = "/sys/class/hwmon/hwmon2"
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 40.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 40.0)
 
     daemon.aplicar_ventilador_persistente_si_corresponde(
         {"gpu_temp": 50},
@@ -400,7 +400,7 @@ def test_daemon_rewrites_when_readback_drifted(monkeypatch):
     daemon.ultimo_fan_target = (2, 70, "preset:balanced")
     daemon.ultimo_fan_curve_percent = 70
     daemon.ultimo_fan_sensor_path = "/sys/class/hwmon/hwmon2"
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 40.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 40.0)
 
     daemon.aplicar_ventilador_persistente_si_corresponde(
         {"gpu_temp": 50},
@@ -414,7 +414,7 @@ def test_daemon_uses_failsafe_after_temperature_sensor_timeout(monkeypatch):
     applied = []
     daemon = _daemon_for_write_tests(applied)
     ticks = iter((10.0, 30.0))
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: next(ticks))
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: next(ticks))
     config = {
         "fan_curve": normalize_fan_curve({"enabled": True, "pwm": 2}),
         "fan_preset": {"enabled": False},
@@ -448,7 +448,7 @@ def test_disabling_pwm_setup_also_removes_the_boot_time_fan_restore(monkeypatch)
             return type("OS", (), {"info": type("Info", (), {"family": "arch"})()})()
 
     monkeypatch.setattr(
-        "bc250cc.infrastructure.fan_repository.detect_init_manager",
+        "bc250cc.infrastructure.fan.fan_repository.detect_init_manager",
         lambda: InitManagerState("systemd", True, "systemd unit management is available."),
     )
 
@@ -474,7 +474,7 @@ def test_disabling_pwm_setup_removes_the_openrc_fan_restore_service(monkeypatch)
             return type("OS", (), {"info": type("Info", (), {"family": "arch"})()})()
 
     monkeypatch.setattr(
-        "bc250cc.infrastructure.fan_repository.detect_init_manager",
+        "bc250cc.infrastructure.fan.fan_repository.detect_init_manager",
         lambda: InitManagerState("openrc", True, "OpenRC runlevel management is available."),
     )
 
@@ -561,7 +561,7 @@ def test_failed_or_unverified_write_never_becomes_engine_baseline(monkeypatch):
         daemon._write_health = lambda **kwargs: None
         daemon.activity_service = type("Activity", (), {"record": lambda *a, **k: None})()
         ticks = iter((15.0, 20.0, 25.0))
-        monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: next(ticks))
+        monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: next(ticks))
         config = {"fan_channels": {"3": {
             "mode": "curve", "source": "gpu", "points": [[40, 40], [80, 100]],
             "max_up_step_percent": 20,
@@ -610,7 +610,7 @@ def test_matching_readback_commits_engine_memory_without_a_write(monkeypatch):
     writes = []
     daemon = _daemon_for_write_tests(writes, lambda pwm: {"value": 102})
     daemon._write_health = lambda **kwargs: None
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 10)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 10)
     daemon.aplicar_ventilador_persistente_si_corresponde({"gpu_temp": 40}, {
         "fan_curve": {"enabled": True, "points": [[40, 40], [60, 70], [80, 100]]},
     })
@@ -633,7 +633,7 @@ def test_unchanged_verified_duty_carries_response_delay_memory(monkeypatch):
     daemon._write_health = lambda **kwargs: None
     daemon.activity_service = type("Activity", (), {"record": lambda *a, **k: None})()
     ticks = iter((15, 19, 20))
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: next(ticks))
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: next(ticks))
     config = {"fan_channels": {"3": {
         "mode": "curve", "source": "gpu", "points": [[40, 40], [80, 100]],
         "response_delay_seconds": 5, "max_up_step_percent": 20,

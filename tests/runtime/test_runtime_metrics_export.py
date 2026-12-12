@@ -105,7 +105,7 @@ def test_csv_export_is_deterministic_and_formula_safe(configuration, tmp_path):
 def test_repository_csv_export_captures_one_sample_when_history_is_empty(
     configuration, tmp_path, monkeypatch
 ):
-    from bc250cc.infrastructure.sistema_repository import SistemaRepository
+    from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 
     repository = SistemaRepository.__new__(SistemaRepository)
     repository.configuracion = configuration

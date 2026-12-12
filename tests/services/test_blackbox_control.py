@@ -119,7 +119,7 @@ def test_starting_under_systemd_hands_the_recorder_to_the_user_manager(box, monk
     command = next(call for call in calls if call[0] == "systemd-run")
     assert command[:3] == ["systemd-run", "--user", f"--unit={blackbox_control.UNIT}"]
     assert any(part.startswith("--setenv=PYTHONPATH=") for part in command)
-    assert command[-1] in {"black-box", "bc250cc.infrastructure.blackbox"}
+    assert command[-1] in {"black-box", "bc250cc.infrastructure.telemetry.blackbox"}
 
 
 def test_a_systemd_failure_is_reported_with_its_reason(box, monkeypatch):
@@ -232,13 +232,13 @@ def test_a_recording_with_no_process_to_find_says_how_to_stop_it(box, monkeypatc
 # ----------------------------------------------- recorders of any release, any way started
 
 @pytest.mark.parametrize("argv, expected", [
-    (["python3", "-m", "frontends.cli", "black-box"], True),
+    (["python3", "-m", "apps.cli.cli", "black-box"], True),
     (["/usr/bin/python3", "/usr/bin/bc250-control-center-cli", "black-box"], True),
     (["/usr/bin/bc250-control-center-cli", "black-box"], True),
-    (["/usr/bin/python3", "-m", "bc250cc.infrastructure.blackbox"], True),
+    (["/usr/bin/python3", "-m", "bc250cc.infrastructure.telemetry.blackbox"], True),
     (["tail", "-f", "/home/u/.local/state/bc250-control-center/black-box/current.log"], False),
     (["vim", "black-box"], False),
-    (["python3", "-m", "frontends.desktop.main"], False),
+    (["python3", "-m", "apps.desktop.main"], False),
     ([], False),
 ])
 def test_a_recorder_is_told_by_its_command_line(argv, expected):
@@ -255,7 +255,7 @@ def _fake_proc(tmp_path, entries):
 
 def test_a_recorder_from_an_older_release_without_a_pid_file_is_found(tmp_path):
     proc = _fake_proc(tmp_path, {
-        4242: ["python3", "-m", "frontends.cli", "black-box"],
+        4242: ["python3", "-m", "apps.cli.cli", "black-box"],
         4343: ["/usr/bin/bc250-control-center-cli", "black-box"],
         4444: ["tail", "-f", "/x/black-box/current.log"],
     })
@@ -300,7 +300,7 @@ def test_an_old_file_with_no_recorder_is_not_recording(box, monkeypatch):
 def test_the_recorder_that_is_started_is_this_code_not_the_installed_cli():
     """An installed 1.21.3 recorder wrote no pid file, so the window could not see it."""
     command = blackbox_control.recorder_command()
-    assert command[:2] == [sys.executable, "-m"] and command[2] == "bc250cc.infrastructure.blackbox"
+    assert command[:2] == [sys.executable, "-m"] and command[2] == "bc250cc.infrastructure.telemetry.blackbox"
 
 
 def test_a_missing_load_reading_is_a_dash():
@@ -360,7 +360,7 @@ def test_without_systemd_starting_with_the_session_is_a_notice(box, tmp_path, mo
 
 def test_the_unit_names_the_recorder_and_where_this_code_lives(box):
     text = blackbox_control._unit_text()
-    assert "black-box" in text or "bc250cc.infrastructure.blackbox" in text
+    assert "black-box" in text or "bc250cc.infrastructure.telemetry.blackbox" in text
     assert 'Environment="PYTHONPATH=' in text
 
 

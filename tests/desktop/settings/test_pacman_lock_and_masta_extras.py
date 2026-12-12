@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.desktop.components import (
+from apps.desktop.components import (
     dashboard_widgets,  # noqa: F401 - import order of the mixins
     preparation_pages,
 )
@@ -26,7 +26,7 @@ def lock(monkeypatch):
 
 
 def _page(qtbot):
-    from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+    from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
     page = AdditionalSettingsPage()
     qtbot.addWidget(page)
@@ -63,7 +63,7 @@ def test_a_system_without_pacman_shows_no_row(qtbot, lock):
 
 
 def test_opening_compatibility_while_locked_says_so(qtbot, lock, monkeypatch):
-    from frontends.desktop.pages import additional_settings
+    from apps.desktop.pages import additional_settings
 
     shown = []
     monkeypatch.setattr(additional_settings, "show_toast", lambda _anchor, title, message, tone: shown.append((title, tone)))
@@ -92,7 +92,7 @@ def test_check_again_is_answered_in_place_and_release_goes_to_the_terminal(qtbot
 
 def test_the_new_kernel_switches_are_offered_as_rows():
     from bc250cc.infrastructure import system_setup
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
     rows = {option for option, *_ in PreparationSidebar.KERNEL_OPTION_ROWS}
     for option in (system_setup.CH7218_QUIRK_OPTION, system_setup.CH7218_VRR_OPTION,
@@ -107,7 +107,7 @@ def test_the_helper_accepts_exactly_the_same_switches():
     import sys
     from pathlib import Path
 
-    lib = Path("privileged/lib")
+    lib = Path("platform/provisioners/legacy")
     sys.path.insert(0, str(lib))
     try:
         spec = importlib.util.spec_from_file_location("kernel_args_under_test", lib / "system_setup_kernel_args.py")
@@ -115,7 +115,7 @@ def test_the_helper_accepts_exactly_the_same_switches():
         spec.loader.exec_module(module)
     finally:
         sys.path.remove(str(lib))
-    from bc250cc.infrastructure.system_setup import KERNEL_OPTIONS
+    from bc250cc.infrastructure.ipc.system_setup import KERNEL_OPTIONS
 
     assert set(module.ARGUMENTS) == set(KERNEL_OPTIONS)
     assert module.KERNEL_PARAMETERS["amdgpu.bc250_ch7218_quirk=1"] == "bc250_ch7218_quirk"
@@ -147,7 +147,7 @@ def test_the_apps_5_1_output_and_tv_control_step_aside_for_mastag_packages(tmp_p
 
 
 def test_the_bc250_kernel_preset_stages_upstreams_cyan_settings(qtbot, monkeypatch):
-    from frontends.desktop.pages import gpu_governor_view as view_module
+    from apps.desktop.pages import gpu_governor_view as view_module
 
     monkeypatch.setattr(view_module, "_running_bc250_kernel", lambda: True)
     view = view_module.GpuGovernorView()

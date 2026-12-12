@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from frontends.desktop.core.gamepad import (
+from apps.desktop.core.gamepad import (
     ACTION_ACCEPT,
     ACTION_CONTEXT_X,
     ACTION_CONTEXT_Y,
@@ -201,7 +201,7 @@ def test_evdev_poll_failure_disconnects_and_releases_held_axis(monkeypatch):
     backend._device = device
     backend._axis_actions = {"left_x": ACTION_RIGHT}
     monkeypatch.setattr(
-        "frontends.desktop.core.gamepad.select.select",
+        "apps.desktop.core.gamepad.select.select",
         lambda *_args: ([device.fd], [], []),
     )
 
@@ -218,11 +218,11 @@ def test_joystick_eof_disconnects_and_releases_held_axis(monkeypatch):
     backend._axis_actions = {"left_x": ACTION_RIGHT}
     closed = []
     monkeypatch.setattr(
-        "frontends.desktop.core.gamepad.select.select",
+        "apps.desktop.core.gamepad.select.select",
         lambda *_args: ([11], [], []),
     )
-    monkeypatch.setattr("frontends.desktop.core.gamepad.os.read", lambda *_args: b"")
-    monkeypatch.setattr("frontends.desktop.core.gamepad.os.close", closed.append)
+    monkeypatch.setattr("apps.desktop.core.gamepad.os.read", lambda *_args: b"")
+    monkeypatch.setattr("apps.desktop.core.gamepad.os.close", closed.append)
 
     events = backend.poll(0)
 
@@ -324,7 +324,7 @@ def test_paint_and_style_events_cost_the_filter_nothing(qtbot, monkeypatch):
 
 def test_menu_opens_settings_and_view_folds_the_sidebar():
     """Menu (☰) is where a game keeps its options; View (⧉) folds the rail."""
-    from frontends.desktop.core.gamepad import (
+    from apps.desktop.core.gamepad import (
         ACTION_OPEN_SETTINGS,
         ACTION_TOGGLE_SIDEBAR,
     )
@@ -345,7 +345,7 @@ def test_menu_opens_settings_and_view_folds_the_sidebar():
 def test_menu_pressed_inside_settings_closes_them(qtbot):
     from PyQt6.QtWidgets import QDialog
 
-    from frontends.desktop.core.gamepad import ACTION_OPEN_SETTINGS
+    from apps.desktop.core.gamepad import ACTION_OPEN_SETTINGS
 
     host, _combo, _button, navigation = _navigation_host(qtbot)
     opened = []
@@ -368,7 +368,7 @@ def test_menu_pressed_inside_settings_closes_them(qtbot):
 
 def test_steam_hidden_controllers_are_not_read():
     """Steam hides the physical pad from what it launches and feeds a virtual one."""
-    from frontends.desktop.core.gamepad import steam_allows_device
+    from apps.desktop.core.gamepad import steam_allows_device
 
     steam = {"SDL_GAMECONTROLLER_IGNORE_DEVICES": "0x045e/0x0b12,0x28DE/0x1205"}
     assert not steam_allows_device(0x045E, 0x0B12, steam)
@@ -382,7 +382,7 @@ def test_steam_hidden_controllers_are_not_read():
 
 def test_the_bumpers_walk_the_modules_and_never_open_settings():
     """R1 past Firmware wraps to the Dashboard instead of opening a modal."""
-    from frontends.desktop.app import ControlCenterWindow
+    from apps.desktop.app import ControlCenterWindow
 
     keys = ("dashboard", "cpu", "gpu", "firmware", "settings")
     hidden = {"gpu"}
@@ -411,7 +411,7 @@ def _js_node(root, name, key, abs_bits):
 
 def test_a_virtual_absolute_mouse_js_node_is_not_a_controller(tmp_path):
     """OpenLinkHub's five-button virtual mouse got a js node from joydev."""
-    from frontends.desktop.core.gamepad import _joystick_is_gamepad
+    from apps.desktop.core.gamepad import _joystick_is_gamepad
 
     # BTN_LEFT..BTN_EXTRA (0x110-0x114), ABS_X + ABS_Y.
     _js_node(tmp_path, "js0", "1f0000 0 0 0 0", "3")

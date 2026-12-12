@@ -2,7 +2,7 @@ from bc250cc.application.gpu.diagnostics import (
     compact_diagnostic_path,
     present_gpu_diagnostics,
 )
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def _state(**updates):

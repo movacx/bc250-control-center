@@ -167,7 +167,7 @@ def test_no_class_defines_the_same_method_twice():
 def test_no_module_level_function_is_written_without_a_caller():
     """The checks above only walk class bodies.
 
-    That is why ``frontends/quick_access/backend/mapper.py`` survived: a
+    That is why ``apps/quick_access/backend/mapper.py`` survived: a
     22-line package from before the real Decky plugin existed, whose README
     stated an intention ("must not maintain duplicate hardware policy tables")
     that the shared contract now implements, imported by nothing but its own

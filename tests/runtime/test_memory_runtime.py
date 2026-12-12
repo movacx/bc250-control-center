@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from bc250cc.infrastructure.memory_runtime import (
+from bc250cc.infrastructure.memory.memory_runtime import (
     GIB,
     kernel_argument,
     parse_memtotal_bytes,
@@ -78,7 +78,7 @@ def test_memory_runtime_reports_live_and_boot_ttm_without_mutating(tmp_path: Pat
 def test_the_memory_report_names_the_compressor_in_use():
     from types import SimpleNamespace
 
-    from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+    from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
     combo = SimpleNamespace(currentText=lambda: "—")
     fake = SimpleNamespace(

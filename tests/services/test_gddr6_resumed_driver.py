@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-HELPER = Path(__file__).resolve().parents[2] / "privileged/helpers/bc250-gddr6-temp-helper"
+HELPER = Path(__file__).resolve().parents[2] / "platform/provisioners/legacy/bc250-gddr6-temp-helper"
 
 
 @pytest.fixture

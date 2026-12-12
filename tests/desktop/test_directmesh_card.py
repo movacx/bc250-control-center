@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from PyQt6.QtWidgets import QApplication
 
 from bc250cc.infrastructure import dependencias_repository as repo_module
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
 _APP = QApplication.instance() or QApplication([])
 
@@ -101,7 +101,7 @@ def test_the_gfx1013_row_opens_while_it_needs_a_launch_option():
 def test_the_arch_route_offers_its_own_launch_option_like_bazzite():
     """Arch/Fedora's patched RADV: installed but not in this session, the row
     opens with the per-game option and Bazzite's tip; active, it needs neither."""
-    from bc250cc.infrastructure.radv_async_compute import RADV_ASYNC_LAUNCH_OPTION
+    from bc250cc.infrastructure.gpu.stack.radv_async_compute import RADV_ASYNC_LAUNCH_OPTION
 
     sidebar = PreparationSidebar(standalone=True)
     details = sidebar.compatibility_browser._rows[id(sidebar.gfx_card)].details

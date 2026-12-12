@@ -8,7 +8,7 @@ import tarfile
 import pytest
 
 from bc250cc.infrastructure import steamos_real_toolkit as toolkit
-from bc250cc.infrastructure.steamos_real_toolkit_recovery import (
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_recovery import (
     REVERT_ALL_STEPS,
     REVERT_FLAG_BODY,
 )
@@ -277,7 +277,7 @@ def test_status_predicate_reports_an_absent_component_as_a_successful_check():
 
 
 def test_downloaded_python_failure_uses_isolated_host_python_without_replacing_it(tmp_path):
-    from bc250cc.infrastructure.steamos_real_toolkit import adapt_build_python
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import adapt_build_python
 
     deps = tmp_path / 'deps'
     (deps / 'usr/bin').mkdir(parents=True)

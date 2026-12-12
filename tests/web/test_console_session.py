@@ -7,10 +7,10 @@ import time
 
 import pytest
 
-from frontends.web.console_session import ConsoleSession
+from apps.web.console_session import ConsoleSession
 
 #: The real protocol and pty, with a harmless program where the hardware action would run.
-STANDIN = "import subprocess; from frontends.web import console_worker; console_worker.preload=lambda: None; "
+STANDIN = "import subprocess; from apps.web import console_worker; console_worker.preload=lambda: None; "
 
 
 def wait_for(predicate, seconds=12):
@@ -25,7 +25,7 @@ def wait_for(predicate, seconds=12):
 
 def test_tty_streams_prompts_without_echoing_input_and_closes_with_its_action(tmp_path, monkeypatch):
     """Use the real protocol/pty, but a harmless stand-in for hardware services."""
-    from frontends.tui.console import Console
+    from apps.tui.console import Console
     standin = tmp_path / "action-child"
     standin.write_text(f"#!{sys.executable}\n" + '''import sys
 print("BC250 Linux password: ", end="", flush=True)
@@ -75,14 +75,14 @@ raise SystemExit(0 if value == "dummy-secret" else 1)
 
 
 def test_no_program_an_action_runs_can_offer_a_shell():
-    from frontends.web.action_worker import SIN_PROGRAMAS_INTERACTIVOS as entorno
+    from apps.web.action_worker import SIN_PROGRAMAS_INTERACTIVOS as entorno
     assert entorno["LESSSECURE"] == "1" and entorno["PAGER"] == "cat"
     assert all(entorno[name] == "/bin/false" for name in ("EDITOR", "VISUAL", "SUDO_EDITOR", "SYSTEMD_EDITOR"))
 
 
 @pytest.mark.parametrize("stop_exit", [None, 42])
 def test_memory_helper_streams_samples_and_only_clean_interrupts_count_as_a_normal_stop(tmp_path, monkeypatch, stop_exit):
-    from frontends.tui.console import Console
+    from apps.tui.console import Console
     child = tmp_path / "memory-child"
     handler = "" if stop_exit is None else f"import signal,sys;signal.signal(signal.SIGINT,lambda *_:sys.exit({stop_exit}))\n"
     child.write_text(f"#!{sys.executable}\nimport json,time\n" + handler + "print(json.dumps({'chips':[{'chip':0,'temperature_c':52.5}],'average_c':52.5}),flush=True)\ntime.sleep(30)\n")
@@ -105,7 +105,7 @@ def test_memory_helper_streams_samples_and_only_clean_interrupts_count_as_a_norm
 
 def test_an_action_runs_in_a_child_of_its_own_and_its_result_comes_back(capfd):
     """The worker keeps its imports warm: each action is a fork, so nothing it changes reaches the next one."""
-    from frontends.web import action_worker, console_worker
+    from apps.web import action_worker, console_worker
 
     def fake(raw):
         os.environ["BC250_TEST_LEAK"] = "1"
@@ -122,7 +122,7 @@ def test_an_action_runs_in_a_child_of_its_own_and_its_result_comes_back(capfd):
 
 
 def _log_session():
-    from frontends.tui.console import Console
+    from apps.tui.console import Console
     session = ConsoleSession.__new__(ConsoleSession)
     session.job_console = Console('Build', 24, 100)
     session._job_id, session._active, session._started = 19, False, '14:32'
@@ -131,7 +131,7 @@ def _log_session():
 
 
 def test_paged_log_reassembles_every_retained_line_without_overlap():
-    from frontends.web.console_session import VIEW_ROWS
+    from apps.web.console_session import VIEW_ROWS
     session = _log_session()
     lines = [f'output {i:04d}' for i in range(1200)]
     session.job_console._feed(('\r\n'.join(lines)).encode())

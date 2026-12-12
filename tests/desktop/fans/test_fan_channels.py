@@ -6,7 +6,7 @@ import pytest
 
 from bc250cc.application.fan.channels import FanChannelsService
 from bc250cc.domain.fan import channels as model
-from bc250cc.infrastructure.system_fan_control import (
+from bc250cc.infrastructure.fan.system_fan_control import (
     build_system_fan_policy,
     downgrade_policy_to_v1,
     normalized_policy_digest,

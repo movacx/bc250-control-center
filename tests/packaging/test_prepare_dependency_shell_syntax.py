@@ -2,9 +2,9 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
-import bc250cc.infrastructure.dependencias_repository as dependencies_module
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from bc250cc.infrastructure.governor_conflicts import CYAN_GOVERNOR
+import bc250cc.infrastructure.distros.common.dependencies_repository as dependencies_module
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import CYAN_GOVERNOR
 
 
 def _bash_syntax(command: str):
@@ -28,7 +28,7 @@ def test_cyan_verification_can_be_followed_by_another_top_level_command():
 
 
 def test_prepare_everything_generated_command_is_valid_bash(tmp_path, monkeypatch):
-    scripts_root = Path("packaging/common/os-scripts").resolve()
+    scripts_root = Path("platform/distros").resolve()
 
     class FakeOsRepository:
         info = SimpleNamespace(family="fedora", label="Fedora test")
@@ -84,7 +84,7 @@ def test_prepare_everything_generated_command_is_valid_bash(tmp_path, monkeypatc
 
 
 def test_install_cyan_generated_command_is_valid_bash(tmp_path, monkeypatch):
-    scripts_root = Path("packaging/common/os-scripts").resolve()
+    scripts_root = Path("platform/distros").resolve()
 
     class FakeOsRepository:
         info = SimpleNamespace(family="fedora", label="Fedora test")

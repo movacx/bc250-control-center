@@ -1,10 +1,10 @@
 import json
 from types import SimpleNamespace
 
-import bc250cc.infrastructure.cpu_runtime_snapshot as runtime
+import bc250cc.infrastructure.cpu.cpu_runtime_snapshot as runtime
 from bc250cc.domain.cpu.active_tuning import resolve_active_cpu_tuning
-from bc250cc.infrastructure.cpu_oc_config import estimated_vid
-from frontends.desktop.core.cpu_refresh_presenter import present_cpu_tuning
+from bc250cc.infrastructure.cpu.cpu_oc_config import estimated_vid
+from apps.desktop.core.cpu_refresh_presenter import present_cpu_tuning
 
 BOOT_ID = "12345678-1234-1234-1234-123456789abc"
 

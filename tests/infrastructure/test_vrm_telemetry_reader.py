@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from bc250cc.infrastructure.vrm_telemetry_reader import (
+from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
     leer_memoria_telemetria,
     leer_telemetria_vrm,
 )

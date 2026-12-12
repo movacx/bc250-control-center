@@ -16,12 +16,12 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure import vrm_telemetry_reader as reader
-from bc250cc.infrastructure.apu_telemetry_service import (
+from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
     MARKER,
     apu_telemetry_state,
     apu_telemetry_supported,
 )
-from bc250cc.infrastructure.vrm_telemetry_reader import (
+from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
     kernel_vrm_driver_present,
     leer_telemetria_vrm,
     sondear_telemetria_vrm,
@@ -263,7 +263,7 @@ def test_the_kernel_driver_wins_over_the_daemons_republished_copy(tmp_path):
     import json
     import time
 
-    from bc250cc.infrastructure.vrm_telemetry_reader import leer_telemetria_vrm
+    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_telemetria_vrm
 
     _driver(tmp_path / "hwmon")
     snapshot = tmp_path / "apu_telemetry.json"
@@ -279,7 +279,7 @@ def test_a_driver_that_lost_its_currents_is_not_replaced_by_the_daemons_zeros(tm
     import json
     import time
 
-    from bc250cc.infrastructure.vrm_telemetry_reader import leer_telemetria_vrm
+    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_telemetria_vrm
 
     _driver(tmp_path / "hwmon", attributes={"curr1_input": None, "curr2_input": None,
                                              "power1_input": None, "power2_input": None})
@@ -295,7 +295,7 @@ def test_a_hwmon_copy_without_the_driver_is_not_shown(tmp_path):
     import json
     import time
 
-    from bc250cc.infrastructure.vrm_telemetry_reader import leer_telemetria_vrm
+    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_telemetria_vrm
 
     (tmp_path / "hwmon").mkdir()
     snapshot = tmp_path / "apu_telemetry.json"

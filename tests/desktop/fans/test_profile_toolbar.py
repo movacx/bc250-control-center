@@ -6,7 +6,7 @@ it was only in More › Delete.
 
 from __future__ import annotations
 
-from frontends.desktop.pages.fans import FansPage
+from apps.desktop.pages.fans import FansPage
 
 
 class _Controller:

@@ -50,7 +50,7 @@ def test_a_missing_command_reads_as_blank(monkeypatch):
 
 def test_system_setup_helper_reports_the_reasons(monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.system_setup.inventory",
+        "bc250cc.infrastructure.ipc.system_setup.inventory",
         lambda: {"helper_available": True, "reason": "", "memory": {"supported": False, "reason": "immutable", "policies": ["preserve"], "zram": "active"}, "ttm": {"supported": False, "managed": False, "reason": "locked"}, "vram": {"supported": True, "reason": ""}},
     )
     text = diag._system_setup_helper()
@@ -121,12 +121,12 @@ def test_the_kernel_log_falls_back_to_polkit_only_when_closed(monkeypatch):
 def test_raw_helper_run_reports_exit_code_and_stderr(monkeypatch, tmp_path):
     helper = tmp_path / "helper"
     helper.write_text("x")
-    monkeypatch.setattr("bc250cc.infrastructure.system_setup.HELPER", helper)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.system_setup.HELPER", helper)
     done = diag.subprocess.CompletedProcess([], 3, stdout="not json", stderr="boom")
     monkeypatch.setattr(diag.subprocess, "run", lambda *a, **k: done)
     text = "\n".join(diag._raw_helper_run())
     assert "exit code: 3" in text and "boom" in text and "not valid JSON" in text
-    monkeypatch.setattr("bc250cc.infrastructure.system_setup.HELPER", tmp_path / "none")
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.system_setup.HELPER", tmp_path / "none")
     assert "missing" in "\n".join(diag._raw_helper_run())
 
 

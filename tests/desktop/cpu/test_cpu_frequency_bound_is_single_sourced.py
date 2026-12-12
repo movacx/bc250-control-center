@@ -16,13 +16,13 @@ import re
 import pytest
 
 from bc250cc.domain.cpu import FREQUENCY_RANGE
-from bc250cc.infrastructure.quick_access_policy import CPU_QAM_FREQUENCIES
+from bc250cc.infrastructure.steam.quick_access_policy import CPU_QAM_FREQUENCIES
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
 HELPERS = (
-    "privileged/helpers/bc250-cpu-smu-helper",
-    "privileged/helpers/bc250-quick-access-helper",
-    "privileged/helpers/bc250-steamos-game-helper",
+    "platform/provisioners/cpu-oc/bc250-cpu-smu-helper",
+    "platform/provisioners/legacy/bc250-quick-access-helper",
+    "platform/provisioners/steamos/bc250-steamos-game-helper",
 )
 # Any literal comparison of a frequency against a lower and an upper bound.
 BOUND_PATTERNS = (
@@ -74,7 +74,7 @@ def test_no_cpu_message_quotes_a_stale_bound(helper):
 
 
 def test_the_desktop_page_does_not_keep_its_own_copy():
-    from frontends.desktop.pages.cpu_smu import CPU_FREQUENCY_RANGE
+    from apps.desktop.pages.cpu_smu import CPU_FREQUENCY_RANGE
 
     assert CPU_FREQUENCY_RANGE is FREQUENCY_RANGE
 

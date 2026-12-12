@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from bc250cc.infrastructure import sistema_repository as sistema_repository_module
-from bc250cc.infrastructure.sistema_repository import SistemaRepository
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 
 
 def _hwmon(root: Path, index: int, name: str, sensors: list[tuple[str, int]]) -> tuple[str, Path]:

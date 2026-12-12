@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QAbstractAnimation
 
-from frontends.desktop.components.dashboard_widgets import DashboardFooter
+from apps.desktop.components.dashboard_widgets import DashboardFooter
 
 
 def test_the_glow_runs_while_shown_and_stops_with_the_switch(qtbot):
@@ -36,7 +36,7 @@ def test_the_glow_runs_while_shown_and_stops_with_the_switch(qtbot):
 
 
 def test_the_glow_is_on_unless_settings_switch_it_off(monkeypatch):
-    from frontends.desktop.core import preferences
+    from apps.desktop.core import preferences
 
     class Stored:
         def __init__(self, value=None):
@@ -52,8 +52,8 @@ def test_the_glow_is_on_unless_settings_switch_it_off(monkeypatch):
 
 
 def test_an_error_window_glows_like_the_dashboard_and_stops_once_pressed(qtbot, monkeypatch):
-    from frontends.desktop.components import widgets
-    from frontends.desktop.components.outline_glow import OutlineGlow
+    from apps.desktop.components import widgets
+    from apps.desktop.components.outline_glow import OutlineGlow
 
     monkeypatch.setattr(widgets, "report_glow_enabled", lambda: True)
     button = widgets.ReportButton("Report this problem")
@@ -70,7 +70,7 @@ def test_an_error_window_glows_like_the_dashboard_and_stops_once_pressed(qtbot, 
 
 
 def test_the_settings_switch_also_quiets_error_windows(qtbot, monkeypatch):
-    from frontends.desktop.components import widgets
+    from apps.desktop.components import widgets
 
     monkeypatch.setattr(widgets, "report_glow_enabled", lambda: False)
     button = widgets.ReportButton("Report this problem")

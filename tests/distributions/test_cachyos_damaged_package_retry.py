@@ -6,11 +6,11 @@ import os
 import subprocess
 from pathlib import Path
 
-from bc250cc.infrastructure.cachyos_bc250_kernel import (
+from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
     build_cachyos_bc250_kernel_command,
 )
 from bc250cc.shared import error_catalog
-from frontends.desktop.core.error_diagnostics import diagnose_error
+from apps.desktop.core.error_diagnostics import diagnose_error
 
 DAMAGED = (
     ":: File {cache}/linux-cachyos-bc250-7.3.4-1.425-x86_64.pkg.tar.zst is corrupted "

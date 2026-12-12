@@ -82,7 +82,7 @@ def test_the_list_marks_a_missing_folder_and_leaves_out_a_hidden_one(tmp_path, m
 
 
 def test_a_missing_game_offers_only_to_come_off_the_list():
-    from frontends.desktop.components import dashboard_widgets
+    from apps.desktop.components import dashboard_widgets
 
     rows = {}
 

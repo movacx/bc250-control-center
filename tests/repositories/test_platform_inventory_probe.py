@@ -1,4 +1,4 @@
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 
 class FailingPlatformRepository(DependenciasRepository):
@@ -11,7 +11,7 @@ class FailingPlatformRepository(DependenciasRepository):
 
 def test_steamos_platform_probe_contains_protected_session_failures(monkeypatch, tmp_path):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.steamos_cu_backend_status",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.steamos_cu_backend_status",
         lambda: (_ for _ in ()).throw(PermissionError("protected")),
     )
     repo = FailingPlatformRepository()
@@ -33,7 +33,7 @@ def test_platform_probe_uses_one_consistent_game_mode_snapshot(monkeypatch, tmp_
     compat = tmp_path / "bc250-cu-live-manager-bc250.sh"
     compat.write_text("#!/bin/sh\n", encoding="utf-8")
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.steamos_cu_backend_status",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.steamos_cu_backend_status",
         lambda: (True, "verified"),
     )
     repo = FailingPlatformRepository()
@@ -57,11 +57,11 @@ def test_platform_probe_uses_one_consistent_game_mode_snapshot(monkeypatch, tmp_
 
 def test_non_steamos_platform_probe_does_not_touch_steamos_checks(monkeypatch, tmp_path):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.steamos_cu_backend_status",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.steamos_cu_backend_status",
         lambda: (_ for _ in ()).throw(AssertionError("must not run")),
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.dependencias_repository.generic_cu_backend_status",
+        "bc250cc.infrastructure.distros.common.dependencies_repository.generic_cu_backend_status",
         lambda: (True, "verified generic backend"),
     )
 

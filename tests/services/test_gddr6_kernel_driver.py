@@ -21,10 +21,10 @@ from pathlib import Path
 
 import pytest
 
-from frontends.desktop.core.gddr6_monitor import KERNEL_SOURCE, Gddr6Reading
+from apps.desktop.core.gddr6_monitor import KERNEL_SOURCE, Gddr6Reading
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged/helpers"
+HELPERS = ROOT / "platform/provisioners/legacy"
 LABELS = ["VRAM Hotspot", "VRAM Average", *(f"VRAM Chip {chip}" for chip in range(8))]
 
 

@@ -1,5 +1,5 @@
 from bc250cc.application.gpu.runtime import present_gpu_runtime
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def _present(**updates):

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QApplication, QLabel
 
-from frontends.desktop.components.dashboard_widgets import (
+from apps.desktop.components.dashboard_widgets import (
     PreparationSidebar,
     game_matrix_rows,
 )
@@ -445,13 +445,13 @@ def _on_form(form, values: dict) -> dict:
 
 
 def _settings(**overrides) -> dict:
-    from bc250cc.infrastructure.helixsr import helixsr_defaults
+    from bc250cc.infrastructure.gpu.stack.helixsr import helixsr_defaults
 
     return {**helixsr_defaults(), **overrides}
 
 
 def test_the_settings_form_shows_saves_and_restores():
-    from bc250cc.infrastructure.helixsr import helixsr_defaults
+    from bc250cc.infrastructure.gpu.stack.helixsr import helixsr_defaults
 
     sidebar = _sidebar()
     form = sidebar.helixsr_settings
@@ -480,7 +480,7 @@ def test_the_settings_form_shows_saves_and_restores():
 
 def test_saved_settings_can_reach_the_games_again_without_a_change():
     """A game open at the save, or one an update gave its own helixsr.ini back."""
-    from bc250cc.infrastructure.helixsr import helixsr_defaults
+    from bc250cc.infrastructure.gpu.stack.helixsr import helixsr_defaults
 
     sidebar = _sidebar()
     form = sidebar.helixsr_settings
@@ -503,7 +503,7 @@ def test_saved_settings_can_reach_the_games_again_without_a_change():
 
 
 def test_a_form_being_edited_is_not_overwritten_by_a_refresh():
-    from bc250cc.infrastructure.helixsr import helixsr_defaults
+    from bc250cc.infrastructure.gpu.stack.helixsr import helixsr_defaults
 
     sidebar = _sidebar()
     form = sidebar.helixsr_settings
@@ -709,7 +709,7 @@ def test_an_older_client_build_picked_on_purpose_is_not_offered_as_an_update():
 
 def test_settings_a_release_does_not_read_stay_on_the_form_but_off():
     """Int8 is read from 1.9, FastOutput from 2.0: earlier releases skip them."""
-    from bc250cc.infrastructure.helixsr import helixsr_defaults
+    from bc250cc.infrastructure.gpu.stack.helixsr import helixsr_defaults
 
     sidebar = _sidebar()
     form = sidebar.helixsr_settings

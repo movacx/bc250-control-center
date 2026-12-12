@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from bc250cc.infrastructure.steamos_real_toolkit import REPOSITORY
-from bc250cc.infrastructure.steamos_real_toolkit_state import probe_real_toolkit
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import REPOSITORY
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_state import probe_real_toolkit
 
 REVISION = '0123456789abcdef0123456789abcdef01234567'
 
@@ -132,7 +132,7 @@ def test_dual_audio_observes_the_actual_user_configuration_paths(tmp_path):
     # A SteamOS update removes the two system files and keeps these.
     assert not probe_real_toolkit(root=tmp_path, home=home, kernel='current')['components']['dual-audio']
     _write(tmp_path, 'etc/alsa/conf.d/61-bc250-a52.conf', 'fixture')
-    _write(tmp_path, 'usr/local/share/wireplumber/scripts/90-bc250-audio-mode.lua', 'fixture')
+    _write(tmp_path, 'usr/local/share/wireplumber/tools/90-bc250-audio-mode.lua', 'fixture')
     assert probe_real_toolkit(root=tmp_path, home=home, kernel='current')['components']['dual-audio']
 
 
@@ -146,7 +146,7 @@ def test_a_removed_acpi_fix_is_not_installed_because_its_archive_was_kept(tmp_pa
 
 @pytest.mark.parametrize('assignment', ['export VK_DRIVER_FILES="/{icd}"', ' VK_DRIVER_FILES = /{icd}'])
 def test_probe_and_conflict_guard_recognize_the_same_assignment_forms(tmp_path, assignment):
-    from bc250cc.infrastructure.steamos_graphics_ownership import graphics_conflicts
+    from bc250cc.infrastructure.distros.steamos.steamos_graphics_ownership import graphics_conflicts
 
     icd, _ = _graphics(tmp_path)
     _write(tmp_path, 'etc/environment', assignment.format(icd=icd) + '\n')
@@ -237,7 +237,7 @@ def test_build_change_reports_only_previously_installed_missing_components(tmp_p
     _write(tmp_path, 'etc/os-release', 'ID=steamos\nBUILD_ID="new-build"\n')
     _write(tmp_path, 'var/lib/bc250-acpi-fix/acpi_override.cpio', 'fixture')
     _write(tmp_path, 'etc/systemd/system/bc250-acpi-heal.service', 'fixture')
-    monkeypatch.setattr('bc250cc.infrastructure.steamos_real_toolkit_state.read_install_record', lambda _: {
+    monkeypatch.setattr('bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_state.read_install_record', lambda _: {
         'amdgpu': {'build': 'old-build', 'action': 'combined-install'},
         'radv': {'build': 'new-build', 'action': 'combined-install'},
         'acpi': {'build': 'old-build', 'action': 'acpi-install'},

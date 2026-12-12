@@ -11,15 +11,15 @@ import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QComboBox
 
-from bc250cc.infrastructure.cu_repository import CURepository
-from bc250cc.infrastructure.gpu_live_clock import read_hwmon_clock_mhz
-from frontends.desktop.components.buttons import WrappingButton
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-from frontends.desktop.core.compute_units_presenter import present_compute_units_state
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.i18n import localize_widget_tree, tr
-from frontends.desktop.pages.dashboard import DashboardPage
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from bc250cc.infrastructure.compute_units.cu_repository import CURepository
+from bc250cc.infrastructure.gpu.gpu_live_clock import read_hwmon_clock_mhz
+from apps.desktop.components.buttons import WrappingButton
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.core.compute_units_presenter import present_compute_units_state
+from apps.desktop.core.state import DashboardState
+from apps.desktop.i18n import localize_widget_tree, tr
+from apps.desktop.pages.dashboard import DashboardPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -83,7 +83,7 @@ def test_saved_table_does_not_imply_enabled_boot_persistence():
 
 
 def test_desktop_cu_uses_one_fixed_polkit_entrypoint(monkeypatch):
-    import bc250cc.infrastructure.cu_repository as module
+    import bc250cc.infrastructure.compute_units.cu_repository as module
 
     helper = SimpleNamespace(lstat=lambda: SimpleNamespace(st_uid=0, st_mode=stat.S_IFREG | 0o755))
     monkeypatch.setattr(module, "DESKTOP_CU_HELPER", helper)
@@ -101,14 +101,14 @@ def test_desktop_cu_uses_one_fixed_polkit_entrypoint(monkeypatch):
 
 @pytest.mark.parametrize("payload", ([None], ["status"], [["status"], ["bash", "-c", "id"]]))
 def test_cu_executor_validates_whole_batch_before_execution(monkeypatch, payload):
-    module = runpy.run_path(str(ROOT / "privileged/helpers/bc250-steamos-game-helper"))
+    module = runpy.run_path(str(ROOT / "platform/provisioners/steamos/bc250-steamos-game-helper"))
     action = module["action_cu"]
     monkeypatch.setitem(action.__globals__, "staged_cu_runtime", lambda: pytest.fail("must reject before accessing backend"))
     assert action(["batch", json.dumps(payload)]) == 2
 
 
 def test_cu_batch_emits_only_final_verification_on_stdout(monkeypatch, capsys):
-    module = runpy.run_path(str(ROOT / "privileged/helpers/bc250-steamos-game-helper"))
+    module = runpy.run_path(str(ROOT / "platform/provisioners/steamos/bc250-steamos-game-helper"))
     action = module["action_cu"]
     monkeypatch.setitem(action.__globals__, "staged_cu_runtime", lambda: (Path("/fake/backend"), None))
     monkeypatch.setitem(action.__globals__, "validate_staged_cu_backend", lambda *_: "")
@@ -198,7 +198,7 @@ def test_gpu_configuration_footer_matches_untouched_telemetry_footer(qtbot):
 def test_cu_authorization_is_cached_only_for_the_fixed_helper():
     import xml.etree.ElementTree as ET
 
-    policy = ET.parse(ROOT / "privileged/policies/io.github.movacx.bc250-control-center.policy")
+    policy = ET.parse(ROOT / "platform/polkit/io.github.movacx.bc250-control-center.policy")
     action = policy.find(".//action[@id='io.github.movacx.bc250-control-center.compute-units']")
     assert action.findtext("defaults/allow_active") == "auth_admin_keep"
     assert action.findtext("defaults/allow_inactive") == "no"
@@ -206,7 +206,7 @@ def test_cu_authorization_is_cached_only_for_the_fixed_helper():
 
 
 def test_cu_desktop_entrypoint_rejects_untrusted_executor(tmp_path, monkeypatch):
-    module = runpy.run_path(str(ROOT / "privileged/helpers/bc250-cu-helper"))
+    module = runpy.run_path(str(ROOT / "platform/provisioners/legacy/bc250-cu-helper"))
     target = tmp_path / "user-owned-helper"
     target.write_text("raise RuntimeError('must never execute')")
     target.chmod(0o777)

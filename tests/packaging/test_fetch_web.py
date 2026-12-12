@@ -20,8 +20,8 @@ def load(path):
     return module
 
 
-fetch_web = load("scripts/lib/fetch_web.py")
-packer = load("scripts/development/empaquetar_web.py")
+fetch_web = load("tools/lib/fetch_web.py")
+packer = load("tools/development/empaquetar_web.py")
 
 
 def archive(*members):
@@ -41,10 +41,10 @@ GOOD = archive(("webApp.js", tarfile.REGTYPE), ("index.html", tarfile.REGTYPE), 
 
 @pytest.fixture
 def copy(tmp_path):
-    (tmp_path / "frontends/web").mkdir(parents=True)
+    (tmp_path / "apps/web").mkdir(parents=True)
 
     def pin(data=GOOD, url=fetch_web.PREFIX + "web-builds/web.tar.gz"):
-        (tmp_path / "frontends/web/web-build.json").write_text(
+        (tmp_path / "apps/web/web-build.json").write_text(
             json.dumps({"url": url, "sha256": hashlib.sha256(data).hexdigest()}), encoding="utf-8")
         return tmp_path
 
@@ -62,7 +62,7 @@ def never(*_a, **_k):
 def test_a_clone_gets_the_pinned_build_once(copy):
     root = copy()
     assert fetch_web.fetch(root, serve(GOOD)) is True
-    assert (root / "frontends/web/dist/a/b.xml").read_bytes() == b"x"
+    assert (root / "apps/web/dist/a/b.xml").read_bytes() == b"x"
     assert fetch_web.fetch(root, never) is False
 
 
@@ -72,8 +72,8 @@ def test_a_new_pin_replaces_a_downloaded_build_but_never_one_built_here(copy):
     newer = archive(("webApp.js", tarfile.REGTYPE), ("index.html", tarfile.REGTYPE))
     copy(newer)
     assert fetch_web.fetch(root, serve(newer)) is True
-    assert not (root / "frontends/web/dist/a").exists()
-    (root / "frontends/web/dist" / fetch_web.MARKER).unlink()
+    assert not (root / "apps/web/dist/a").exists()
+    (root / "apps/web/dist" / fetch_web.MARKER).unlink()
     copy(GOOD)
     assert fetch_web.fetch(root, never) is False
 
@@ -82,7 +82,7 @@ def test_a_different_file_is_refused_and_nothing_changes(copy):
     root = copy()
     with pytest.raises(fetch_web.WebBuildError, match="checksum"):
         fetch_web.fetch(root, serve(GOOD + b"!"))
-    assert not (root / "frontends/web/dist").exists()
+    assert not (root / "apps/web/dist").exists()
 
 
 @pytest.mark.parametrize("member", [("../out", tarfile.REGTYPE), ("/out", tarfile.REGTYPE), ("link", tarfile.SYMTYPE)])
@@ -91,7 +91,7 @@ def test_an_archive_cannot_write_outside(copy, member):
     root = copy(data)
     with pytest.raises(fetch_web.WebBuildError, match="unexpected"):
         fetch_web.fetch(root, serve(data))
-    assert [path.name for path in (root / "frontends/web").iterdir()] == ["web-build.json"]
+    assert [path.name for path in (root / "apps/web").iterdir()] == ["web-build.json"]
 
 
 def test_only_the_projects_own_releases(copy):
@@ -116,4 +116,4 @@ def test_this_copy_names_a_valid_build():
 
 
 def test_the_built_files_are_not_in_git():
-    assert "!frontends/web/dist/" not in (ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "!apps/web/dist/" not in (ROOT / ".gitignore").read_text(encoding="utf-8")
