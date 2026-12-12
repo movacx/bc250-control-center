@@ -4,6 +4,7 @@ import logging
 import os
 import shlex
 import time
+from collections.abc import MutableMapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -98,6 +99,52 @@ def _is_steamos_gamemode_session() -> bool:
 SCALE_SETTLE_MS = 250
 
 
+class _LazyPagesMapping(MutableMapping):
+    """Instantiates non-dashboard pages on first access instead of at startup."""
+
+    def __init__(self, initial: dict[str, QWidget], factories: dict[str, object], *, on_create=None) -> None:
+        self._loaded: dict[str, QWidget] = dict(initial)
+        self._factories = dict(factories)
+        self._order = tuple(dict.fromkeys((*initial.keys(), *factories.keys())))
+        self._on_create = on_create
+
+    def loaded_values(self) -> tuple[QWidget, ...]:
+        return tuple(self._loaded.values())
+
+    def loaded_keys(self) -> tuple[str, ...]:
+        return tuple(self._loaded.keys())
+
+    def __getitem__(self, key: str) -> QWidget:
+        if key in self._loaded:
+            return self._loaded[key]
+        factory = self._factories.get(key)
+        if factory is None:
+            raise KeyError(key)
+        page = factory()
+        self._loaded[key] = page
+        if self._on_create is not None:
+            self._on_create(key, page)
+        return page
+
+    def __setitem__(self, key: str, value: QWidget) -> None:
+        self._loaded[key] = value
+        if key not in self._order:
+            self._order = (*self._order, key)
+
+    def __delitem__(self, key: str) -> None:
+        self._loaded.pop(key, None)
+        self._factories.pop(key, None)
+
+    def __iter__(self):
+        return iter(self._order)
+
+    def __len__(self) -> int:
+        return len(self._order)
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._loaded or key in self._factories
+
+
 class ControlCenterWindow(QMainWindow):
     """Definitive BC250 interface backed by the application controller."""
 
@@ -111,6 +158,59 @@ class ControlCenterWindow(QMainWindow):
     # enough that a wedged backend cannot hold the window open.
     BACKGROUND_WAIT_MS = 4000
     BACKGROUND_DRAIN_MS = 3000
+
+    @property
+    def cpu_page(self):
+        return self.pages["cpu"]
+
+    @property
+    def gpu_page(self):
+        return self.pages["gpu"]
+
+    @property
+    def extras_page(self):
+        return self.pages["extras"]
+
+    @property
+    def cu_page(self):
+        return self.pages["cu"]
+
+    @property
+    def fans_page(self):
+        return self.pages["fans"]
+
+    @property
+    def processes_page(self):
+        return self.pages["processes"]
+
+    @property
+    def performance_page(self):
+        return self.pages["performance"]
+
+    @property
+    def blackbox_page(self):
+        return self.pages["black_box"]
+
+    @property
+    def remote_page(self):
+        return self.pages["remote"]
+
+    @property
+    def firmware_page(self):
+        return self.pages["firmware"]
+
+    def _on_lazy_page_created(self, _key: str, page: QWidget) -> None:
+        if hasattr(self, "stack"):
+            self.stack.addWidget(page)
+        apply_layout_density(page, self._density_mode() == "compact")
+        setter = getattr(page, "set_detailed_diagnostics", None)
+        if callable(setter) and hasattr(self, "preferences"):
+            setter(self.preferences.bool_value("settings/detailed_diagnostics", False))
+        if current_language() != "en":
+            localize_widget_tree(page)
+            retranslate_dynamic_copy = getattr(page, "retranslate_dynamic_copy", None)
+            if callable(retranslate_dynamic_copy):
+                retranslate_dynamic_copy()
 
     def __init__(self, controller, *, settings_service=None, activity_service=None):
         super().__init__()
@@ -205,66 +305,90 @@ class ControlCenterWindow(QMainWindow):
         sidebar_layout.addWidget(self.sidebar)
         layout.addWidget(self.sidebar_host)
 
-        # Import modules only after the selected palette is configured. Their
-        # existing functional widgets therefore keep the correct initial colors.
-        from .pages.additional_settings import AdditionalSettingsPage
-        from .pages.blackbox import BlackBoxPage
-        from .pages.compute_units import ComputeUnitsPage
-        from .pages.cpu_smu import CpuSmuPage
+        # Import only Dashboard at startup; all other pages are imported & built
+        # on first navigation so unused Qt trees/charts consume zero RAM.
         from .pages.dashboard import DashboardPage
-        from .pages.fans import FansPage
-        from .pages.firmware import FirmwarePage
-        from .pages.gpu_governor import GpuGovernorPage
-        from .pages.performance import PerformancePage
-        from .pages.processes import ProcessesPage
-        from .pages.remote_access import RemoteAccessPage
 
         self.stack = QStackedWidget()
         self.stack.setMinimumSize(0, 0)
         self.stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.dashboard = DashboardPage(controller)
-        self.cpu_page = CpuSmuPage(
-            controller,
-            activity_service=activity_service,
-            settings_service=settings_service,
-        )
-        self.gpu_page = GpuGovernorPage(controller, settings_service=settings_service)
-        self.cu_page = ComputeUnitsPage(controller, activity_service=activity_service)
-        self.extras_page = AdditionalSettingsPage(
-            state_feed=lambda active: self.dashboard.feed_state(active)
-        )
-        self.fans_page = FansPage(
-            controller,
-            activity_service=activity_service,
-            settings_service=settings_service,
-        )
-        self.fans_page.settings_requested.connect(self._open_settings_dialog)
-        self.processes_page = ProcessesPage(
-            controller,
-            activity_service=activity_service,
-        )
-        self.performance_page = PerformancePage(controller)
-        self.blackbox_page = BlackBoxPage(controller)
-        self.remote_page = RemoteAccessPage()
-        self.remote_page.hardware = controller
-        self.firmware_page = FirmwarePage(controller)
+        self.stack.addWidget(self.dashboard)
         self.settings_dialog: SettingsDialog | None = None
         self.current_page_key = "dashboard"
         self._gamepad_navigation_history: list[str] = []
         self._gamepad_suppress_history = False
-        self.pages = {
-            "dashboard": self.dashboard,
-            "cpu": self.cpu_page,
-            "gpu": self.gpu_page,
-            "extras": self.extras_page,
-            "cu": self.cu_page,
-            "performance": self.performance_page,
-            "fans": self.fans_page,
-            "processes": self.processes_page,
-            "black_box": self.blackbox_page,
-            "remote": self.remote_page,
-            "firmware": self.firmware_page,
-        }
+
+        def _make_cpu():
+            from .pages.cpu_smu import CpuSmuPage
+            page = CpuSmuPage(controller, activity_service=activity_service, settings_service=settings_service)
+            page.prepare_dependencies_requested.connect(lambda: self._dashboard_action("prepare_dependencies"))
+            return page
+
+        def _make_gpu():
+            from .pages.gpu_governor import GpuGovernorPage
+            page = GpuGovernorPage(controller, settings_service=settings_service)
+            if hasattr(self, "workflow_watch"):
+                page.operation_busy_changed.connect(lambda busy: None if busy else self._tools_changed())
+            return page
+
+        def _make_extras():
+            from .pages.additional_settings import AdditionalSettingsPage
+            page = AdditionalSettingsPage(state_feed=lambda active: self.dashboard.feed_state(active))
+            self.dashboard.state_applied.connect(page.apply_state)
+            page.dependency_action_requested.connect(self._dashboard_dependency_action)
+            page.driver_support_requested.connect(self._dashboard_driver_support)
+            page.panel.tab_selected.connect(self._preparation_tab_opened)
+            return page
+
+        def _make_cu():
+            from .pages.compute_units import ComputeUnitsPage
+            return ComputeUnitsPage(controller, activity_service=activity_service)
+
+        def _make_performance():
+            from .pages.performance import PerformancePage
+            return PerformancePage(controller)
+
+        def _make_fans():
+            from .pages.fans import FansPage
+            page = FansPage(controller, activity_service=activity_service, settings_service=settings_service)
+            page.settings_requested.connect(self._open_settings_dialog)
+            return page
+
+        def _make_processes():
+            from .pages.processes import ProcessesPage
+            return ProcessesPage(controller, activity_service=activity_service)
+
+        def _make_blackbox():
+            from .pages.blackbox import BlackBoxPage
+            return BlackBoxPage(controller)
+
+        def _make_remote():
+            from .pages.remote_access import RemoteAccessPage
+            page = RemoteAccessPage()
+            page.hardware = controller
+            return page
+
+        def _make_firmware():
+            from .pages.firmware import FirmwarePage
+            return FirmwarePage(controller)
+
+        self.pages = _LazyPagesMapping(
+            {"dashboard": self.dashboard},
+            {
+                "cpu": _make_cpu,
+                "gpu": _make_gpu,
+                "extras": _make_extras,
+                "cu": _make_cu,
+                "performance": _make_performance,
+                "fans": _make_fans,
+                "processes": _make_processes,
+                "black_box": _make_blackbox,
+                "remote": _make_remote,
+                "firmware": _make_firmware,
+            },
+            on_create=self._on_lazy_page_created,
+        )
         self.dashboard.module_requested.connect(self.navigate)
         self.dashboard.action_requested.connect(self._dashboard_action)
         self.dashboard.dependency_action_requested.connect(
@@ -274,19 +398,6 @@ class ControlCenterWindow(QMainWindow):
             self._dashboard_driver_support
         )
         self.dashboard.update_requested.connect(self.open_update_dialog)
-        self.cpu_page.prepare_dependencies_requested.connect(
-            lambda: self._dashboard_action("prepare_dependencies")
-        )
-        self.dashboard.state_applied.connect(self.extras_page.apply_state)
-        self.extras_page.dependency_action_requested.connect(
-            self._dashboard_dependency_action
-        )
-        self.extras_page.driver_support_requested.connect(
-            self._dashboard_driver_support
-        )
-        self.extras_page.panel.tab_selected.connect(self._preparation_tab_opened)
-        for page in self.pages.values():
-            self.stack.addWidget(page)
         layout.addWidget(self.stack, 1)
 
         self._build_console(shell_layout)
@@ -295,11 +406,10 @@ class ControlCenterWindow(QMainWindow):
         # the next poll through two caches.
         self.workflow_watch = WorkflowCompletionWatcher(self)
         self.workflow_watch.finished.connect(self._workflow_finished)
-        # Actions that run here (a game's files, a launch option, settings)
-        # end when the page goes idle: read the tools again then.
-        self.gpu_page.operation_busy_changed.connect(
-            lambda busy: None if busy else self._tools_changed()
-        )
+        if "gpu" in self.pages.loaded_keys():
+            self.gpu_page.operation_busy_changed.connect(
+                lambda busy: None if busy else self._tools_changed()
+            )
         # Back from OptiScaler Client, Steam or a file manager: what they
         # changed shows at once instead of on the next poll.
         app = QApplication.instance()
@@ -334,7 +444,8 @@ class ControlCenterWindow(QMainWindow):
             self.preferences.bool_value("settings/gddr6_manual_override", False)
         )
         self._set_vrm_manual(self.preferences.bool_value("settings/vrm_manual", False))
-        self._retranslate_interface()
+        if current_language() != "en":
+            self._retranslate_interface()
         self._restore_start_page()
         self._migrate_backend_preferences_async()
         self._set_gamepad_navigation_enabled(self._gamepad_navigation_enabled)
@@ -1100,7 +1211,7 @@ class ControlCenterWindow(QMainWindow):
         if hasattr(self, "sidebar"):
             self.sidebar.apply_appearance()
         if hasattr(self, "pages"):
-            for page in self.pages.values():
+            for page in self.pages.loaded_values():
                 apply = getattr(page, "apply_appearance", None)
                 if callable(apply):
                     apply()
@@ -1131,7 +1242,7 @@ class ControlCenterWindow(QMainWindow):
     def _set_detailed_diagnostics(self, enabled: bool) -> None:
         enabled = bool(enabled)
         self.settings.setValue("settings/detailed_diagnostics", "true" if enabled else "false")
-        for page in getattr(self, "pages", {}).values():
+        for page in self.pages.loaded_values() if hasattr(self, "pages") else ():
             setter = getattr(page, "set_detailed_diagnostics", None)
             if callable(setter):
                 setter(enabled)
@@ -1176,7 +1287,7 @@ class ControlCenterWindow(QMainWindow):
         # widget-tree pass.  A small number also render live formatted values
         # (for example fan duty presets and curve summaries); let those pages
         # rebuild their display-only copy after the language has changed.
-        for page in getattr(self, "pages", {}).values():
+        for page in self.pages.loaded_values() if hasattr(self, "pages") else ():
             # The top-level walk already includes every page in the stack.
             # Only detached pages need another tree pass.
             window = getattr(page, "window", None)
@@ -1748,7 +1859,8 @@ class ControlCenterWindow(QMainWindow):
 
         # A USB drive being erased or written must not be abandoned halfway:
         # it would be neither what it was nor a working update kit.
-        firmware_page = getattr(self, "firmware_page", None)
+        loaded = self.pages.loaded_keys() if hasattr(self, "pages") else ()
+        firmware_page = self.pages["firmware"] if "firmware" in loaded else None
         if firmware_page is not None:
             blocker = firmware_page.close_blocker()
             if blocker:
@@ -1761,7 +1873,7 @@ class ControlCenterWindow(QMainWindow):
 
         # Committed to closing: a recorder that keeps sampling would keep a
         # backend read in flight and make the wait below run to its deadline.
-        performance_page = getattr(self, "performance_page", None)
+        performance_page = self.pages["performance"] if "performance" in loaded else None
         if performance_page is not None:
             performance_page.stop_recording()
 

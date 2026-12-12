@@ -11,11 +11,13 @@ import functools
 import importlib.util
 import inspect
 import json
+import mmap
 import os
 import pathlib
 import re
 import socket
 import stat
+import struct
 import subprocess
 import sys
 import threading
@@ -714,6 +716,13 @@ def summarize_gpu_resets(lines) -> dict:
 
 def read_gpu_resets() -> dict | None:
     """This boot's GPU hangs (the plugin runs as root), or ``None`` when the log is unreadable."""
+    fast = Plugin._try_bc250d("gpu-resets", timeout=2.0)
+    if isinstance(fast, dict) and fast.get("ok") is True and fast.get("gpu_resets") == 0:
+        return {
+            "full_resets": 0, "ring_timeouts": 0, "ring_resets_failed": 0,
+            "vram_lost": False, "last_at": None, "last_process": None,
+            "last_ring": None, "label": "None this boot",
+        }
     for argv in (
         ["journalctl", "-k", "-b", "0", "-o", "short-iso", "--no-pager", "-q"],
         ["dmesg", "--time-format", "iso"],
@@ -1045,8 +1054,9 @@ class Plugin:
     def _try_bc250d(cls, *args: str, timeout: float = 10.0) -> dict | None:
         """Fast persistent Unix-socket RPC to `bc250d`; returns None if unavailable."""
         if not args or args[0] not in {
-            "gpu-profile", "gpu-safe-point", "gpu-range", "fan-channel", "fan-system",
-            "fan-resume", "cu-mode", "cu-table", "gddr6-sensors", "qam-sensors", "cpu-telemetry",
+            "ping", "gpu-profile", "gpu-safe-point", "gpu-range", "gpu-fixed", "gpu-resets",
+            "fan-channel", "fan-system", "fan-resume", "cu-mode", "cu-table",
+            "gddr6-sensors", "qam-sensors", "cpu-telemetry",
         }:
             return None
         line = " ".join(args) + "\n"
@@ -1163,6 +1173,9 @@ class Plugin:
 
     def _run(self, *args: str, timeout: int = 190) -> dict:
         action = args[0] if args else ""
+        fast = self._try_bc250d(*args, timeout=min(float(timeout), 10.0))
+        if fast is not None:
+            return fast
         if not self._trusted_helper():
             return _failure(
                 "QUICK_ACCESS_COMPONENT_MISSING",
@@ -1171,9 +1184,6 @@ class Plugin:
         code, disagreement = self._contract_problem()
         if disagreement:
             return _failure(code, disagreement)
-        fast = self._try_bc250d(*args, timeout=min(float(timeout), 10.0))
-        if fast is not None:
-            return fast
         try:
             result = subprocess.run(
                 [str(HELPER), *args], text=True, capture_output=True,
@@ -1218,6 +1228,14 @@ class Plugin:
         return result
 
     def _run_verified(self, *args: str, timeout: int = 190) -> dict:
+        action = args[0] if args else ""
+        if action in {
+            "gpu-profile", "gpu-safe-point", "gpu-range", "gpu-fixed",
+            "fan-channel", "fan-system", "fan-resume", "cu-mode", "cu-table",
+        }:
+            ping = self._try_bc250d("ping", timeout=1.0)
+            if isinstance(ping, dict) and ping.get("ok") is True:
+                return self._run(*args, timeout=timeout)
         status = self._verified_status()
         if status.get("ok") is False:
             return status
@@ -1295,6 +1313,38 @@ class Plugin:
                 result["gpu_dbus_diagnosis"] = diagnose({"error_code": "QUICK_ACCESS_GPU_DBUS"})
         return result
 
+    @classmethod
+    def _read_shm_fresh(cls, max_age_ms: float = 2500.0) -> tuple | None:
+        """Zero-copy Seqlock read from /run/bc250d/telemetry.shm (~5 us)."""
+        hdr_struct = struct.Struct("<IIQQII")
+        seq_struct = struct.Struct("<Q")
+        pay_struct = struct.Struct("<16i4iI16i16i4i10i15i2i4Ii4I8i")
+        mm = getattr(cls, "_shm_mm", None)
+        if mm is None:
+            try:
+                fd = os.open("/run/bc250d/telemetry.shm", os.O_RDONLY | os.O_CLOEXEC)
+                mm = mmap.mmap(fd, 4096, mmap.MAP_SHARED, mmap.PROT_READ)
+                cls._shm_fd = fd
+                cls._shm_mm = mm
+            except OSError:
+                return None
+        try:
+            for _ in range(16):
+                magic, version, seq1, updated_ms, _dur, flags = hdr_struct.unpack_from(mm, 0)
+                if magic != 0x4243_5431 or version != 1:
+                    return None
+                if seq1 & 1:
+                    continue
+                raw = pay_struct.unpack_from(mm, hdr_struct.size)
+                (seq2,) = seq_struct.unpack_from(mm, 8)
+                if seq1 == seq2:
+                    if abs(time.time() * 1000.0 - float(updated_ms)) > max_age_ms:
+                        return None
+                    return (raw, flags)
+        except OSError:
+            return None
+        return None
+
     async def cpu_telemetry(self) -> dict:
         """Read CPU clocks during a long tuning action without queuing.
 
@@ -1303,6 +1353,19 @@ class Plugin:
         remain outside both operation locks so the Decky panel stays alive
         while bc250-detect is running.
         """
+        shm = self._read_shm_fresh()
+        if shm is not None:
+            raw, _flags = shm
+            unavail = -2147483648
+            freq, temp_mc, volt = raw[16], raw[17], raw[18]
+            return {
+                "ok": True,
+                "protocol": HELPER_PROTOCOL,
+                "source": "bc250d-shm",
+                "cpu_frequency_mhz": None if freq == unavail else freq,
+                "cpu_temperature_c": None if temp_mc == unavail else round(temp_mc / 1000.0, 1),
+                "cpu_voltage_mv": None if volt == unavail else volt,
+            }
         result = await asyncio.to_thread(self._run, "cpu-telemetry", timeout=5)
         if result.get("ok") is False:
             return result
@@ -1356,6 +1419,56 @@ class Plugin:
         for the whole duration — this is the fix for that, mirroring the
         same reasoning cpu_telemetry() already uses for CPU clocks.
         """
+        shm = self._read_shm_fresh()
+        if shm is not None:
+            raw, flags = shm
+            unavail = -2147483648
+            oi = lambda v: None if v == unavail else v
+            ot = lambda v: None if v == unavail else round(v / 1000.0, 1)
+            ot10 = lambda v: None if v == unavail else round(v / 10.0, 1)
+            core_count = raw[20]
+            core_mhz = [oi(v) for v in raw[21:21 + min(core_count, 16)]]
+            core_usage = [ot10(v) for v in raw[37:37 + min(core_count, 16)]]
+            snap = {
+                "ok": True,
+                "protocol": HELPER_PROTOCOL,
+                "source": "bc250d-shm",
+                "gpu_core_mhz": oi(raw[0]),
+                "gpu_memory_clock_mhz": oi(raw[1]),
+                "gpu_soc_clock_mhz": oi(raw[2]),
+                "gpu_fabric_clock_mhz": oi(raw[3]),
+                "gpu_voltage_mv": oi(raw[4]),
+                "gpu_busy_percent": oi(raw[5]),
+                "gpu_temperature_c": ot(raw[6]),
+                "gpu_vram_used_mib": oi(raw[11]),
+                "gpu_vram_total_mib": oi(raw[12]),
+                "gpu_gtt_used_mib": oi(raw[13]),
+                "gpu_gtt_total_mib": oi(raw[14]),
+                "cpu_frequency_mhz": oi(raw[16]),
+                "cpu_temperature_c": ot(raw[17]),
+                "cpu_voltage_mv": oi(raw[18]),
+                "cpu_usage_percent": ot10(raw[19]),
+                "cpu_core_mhz": core_mhz,
+                "cpu_core_usage_percent": core_usage,
+                "board_temperature_c": ot(raw[53]),
+                "vrm_mos_temperature_c": ot(raw[54]),
+                "nvme_temperature_c": ot(raw[55]),
+                "nvme_hotspot_temperature_c": ot(raw[56]),
+                "vrm_available": bool(flags & (1 << 4)),
+                "vrm_source": "bc250d-shm" if (flags & (1 << 4)) else None,
+                "vrm_input_voltage_v": None if raw[57] == unavail else round(raw[57] / 1000.0, 3),
+                "vrm_total_power_w": None if raw[58] == unavail else round(raw[58] / 1000.0, 2),
+                "vrm_cpu_temperature_c": ot(raw[59]),
+                "vrm_cpu_voltage_v": None if raw[60] == unavail else round(raw[60] / 1000.0, 3),
+                "vrm_cpu_current_a": None if raw[61] == unavail else round(raw[61] / 1000.0, 2),
+                "vrm_cpu_power_w": None if raw[62] == unavail else round(raw[62] / 1000.0, 2),
+                "vrm_gpu_temperature_c": ot(raw[63]),
+                "vrm_gpu_voltage_v": None if raw[64] == unavail else round(raw[64] / 1000.0, 3),
+                "vrm_gpu_current_a": None if raw[65] == unavail else round(raw[65] / 1000.0, 2),
+                "vrm_gpu_power_w": None if raw[66] == unavail else round(raw[66] / 1000.0, 2),
+                "ace_busy_percent": ot10(raw[88]),
+            }
+            return snap
         result = await asyncio.to_thread(self._run, "qam-sensors", timeout=10)
         if result.get("ok") is False:
             return result

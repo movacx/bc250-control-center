@@ -11,14 +11,26 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use crate::telemetry::{I32_UNAVAILABLE, TelemetryPayload, U32_UNAVAILABLE};
 
 pub struct HardwareCollector {
+    is_bc250: bool,
     amdgpu_dev: Option<PathBuf>,
     amdgpu_hwmon: Option<PathBuf>,
     cpu_hwmon: Option<PathBuf>,
     nct_hwmon: Option<PathBuf>,
+    nct_board_temp_path: Option<PathBuf>,
+    nct_vrm_temp_path: Option<PathBuf>,
+    nct_pwm_paths: [Option<PathBuf>; 5],
+    nct_pwm_enable_paths: [Option<PathBuf>; 5],
+    nct_fan_input_paths: [Option<PathBuf>; 5],
     nvme_hwmon: Option<PathBuf>,
     vrm_hwmon: Option<PathBuf>,
+    cpu_freq_paths: Vec<PathBuf>,
+    has_cpufreq: Option<bool>,
+    cpufreq_check_ticks: u32,
     prev_cpu_times: HashMap<usize, (u64, u64)>,
     prev_fdinfo_ns: HashMap<String, u64>,
+    cur_fdinfo_ns: HashMap<String, u64>,
+    prev_compute_ns: HashMap<String, u64>,
+    cur_compute_ns: HashMap<String, u64>,
     prev_fdinfo_at: Option<Instant>,
     cached_drm_paths: Vec<(String, PathBuf)>,
     last_drm_scan: Option<Instant>,
@@ -26,15 +38,30 @@ pub struct HardwareCollector {
 
 impl HardwareCollector {
     pub fn new() -> Self {
+        let cpu_freq_paths = (0..16usize)
+            .map(|idx| PathBuf::from(format!("/sys/devices/system/cpu/cpu{idx}/cpufreq/scaling_cur_freq")))
+            .collect();
         let mut collector = Self {
+            is_bc250: is_bc250_dmi(),
             amdgpu_dev: None,
             amdgpu_hwmon: None,
             cpu_hwmon: None,
             nct_hwmon: None,
+            nct_board_temp_path: None,
+            nct_vrm_temp_path: None,
+            nct_pwm_paths: [None, None, None, None, None],
+            nct_pwm_enable_paths: [None, None, None, None, None],
+            nct_fan_input_paths: [None, None, None, None, None],
             nvme_hwmon: None,
             vrm_hwmon: None,
+            cpu_freq_paths,
+            has_cpufreq: None,
+            cpufreq_check_ticks: 0,
             prev_cpu_times: HashMap::new(),
             prev_fdinfo_ns: HashMap::new(),
+            cur_fdinfo_ns: HashMap::new(),
+            prev_compute_ns: HashMap::new(),
+            cur_compute_ns: HashMap::new(),
             prev_fdinfo_at: None,
             cached_drm_paths: Vec::new(),
             last_drm_scan: None,
@@ -48,6 +75,11 @@ impl HardwareCollector {
         self.amdgpu_hwmon = None;
         self.cpu_hwmon = None;
         self.nct_hwmon = None;
+        self.nct_board_temp_path = None;
+        self.nct_vrm_temp_path = None;
+        self.nct_pwm_paths = [None, None, None, None, None];
+        self.nct_pwm_enable_paths = [None, None, None, None, None];
+        self.nct_fan_input_paths = [None, None, None, None, None];
         self.nvme_hwmon = None;
         self.vrm_hwmon = None;
 
@@ -64,6 +96,26 @@ impl HardwareCollector {
                     n if (n.starts_with("nct668") || n.starts_with("nct67") || n.starts_with("nct"))
                         && self.nct_hwmon.is_none() =>
                     {
+                        for idx in 1..=12 {
+                            let lbl = read_trimmed(&dir.join(format!("temp{idx}_label")));
+                            if lbl.is_empty() {
+                                continue;
+                            }
+                            let lower = lbl.to_ascii_lowercase();
+                            let input_path = dir.join(format!("temp{idx}_input"));
+                            if (lower.contains("system") || lower.contains("board") || lower == "temp1")
+                                && self.nct_board_temp_path.is_none()
+                            {
+                                self.nct_board_temp_path = Some(input_path);
+                            } else if lower.contains("vrm") && self.nct_vrm_temp_path.is_none() {
+                                self.nct_vrm_temp_path = Some(input_path);
+                            }
+                        }
+                        for ch in 1..=5usize {
+                            self.nct_pwm_paths[ch - 1] = Some(dir.join(format!("pwm{ch}")));
+                            self.nct_pwm_enable_paths[ch - 1] = Some(dir.join(format!("pwm{ch}_enable")));
+                            self.nct_fan_input_paths[ch - 1] = Some(dir.join(format!("fan{ch}_input")));
+                        }
                         self.nct_hwmon = Some(dir);
                     }
                     _ => {}
@@ -74,7 +126,7 @@ impl HardwareCollector {
 
     pub fn sample(&mut self, flags: &mut u32) -> TelemetryPayload {
         let mut p = TelemetryPayload::default();
-        if self.amdgpu_dev.is_some() || is_bc250_dmi() {
+        if self.amdgpu_dev.is_some() || self.is_bc250 {
             *flags |= 1 << 0; // bc250_present
         }
 
@@ -128,29 +180,22 @@ impl HardwareCollector {
         }
         self.sample_cpu_stat_and_freqs(&mut p);
 
-        // NCT6687 board/VRM MOS + Fans 1..5
-        if let Some(hw) = &self.nct_hwmon {
-            for idx in 1..=12 {
-                let lbl = read_trimmed(&hw.join(format!("temp{idx}_label")));
-                if lbl.is_empty() {
-                    continue;
-                }
-                let val = read_i32(&hw.join(format!("temp{idx}_input")));
-                if let Some(t) = val {
-                    let lower = lbl.to_ascii_lowercase();
-                    if lower.contains("system") || lower.contains("board") || lower == "temp1" {
-                        if p.board_temp_millic == I32_UNAVAILABLE {
-                            p.board_temp_millic = t;
-                        }
-                    } else if lower.contains("vrm") && p.vrm_mos_temp_millic == I32_UNAVAILABLE {
-                        p.vrm_mos_temp_millic = t;
-                    }
-                }
+        // NCT6687 board/VRM MOS + Fans 1..5 (cached paths from rediscover_hwmon)
+        if let Some(path) = &self.nct_board_temp_path {
+            if let Some(t) = read_i32(path) {
+                p.board_temp_millic = t;
             }
-            for ch in 1..=5usize {
-                p.fan_pwm_duty[ch - 1] = read_i32(&hw.join(format!("pwm{ch}"))).unwrap_or(I32_UNAVAILABLE);
-                p.fan_pwm_enable[ch - 1] = read_i32(&hw.join(format!("pwm{ch}_enable"))).unwrap_or(I32_UNAVAILABLE);
-                p.fan_rpm[ch - 1] = read_i32(&hw.join(format!("fan{ch}_input"))).unwrap_or(I32_UNAVAILABLE);
+        }
+        if let Some(path) = &self.nct_vrm_temp_path {
+            if let Some(t) = read_i32(path) {
+                p.vrm_mos_temp_millic = t;
+            }
+        }
+        if self.nct_hwmon.is_some() {
+            for ch in 0..5usize {
+                p.fan_pwm_duty[ch] = self.nct_pwm_paths[ch].as_ref().and_then(|x| read_i32(x)).unwrap_or(I32_UNAVAILABLE);
+                p.fan_pwm_enable[ch] = self.nct_pwm_enable_paths[ch].as_ref().and_then(|x| read_i32(x)).unwrap_or(I32_UNAVAILABLE);
+                p.fan_rpm[ch] = self.nct_fan_input_paths[ch].as_ref().and_then(|x| read_i32(x)).unwrap_or(I32_UNAVAILABLE);
             }
         }
 
@@ -189,12 +234,19 @@ impl HardwareCollector {
                 let mut parts = line.split_whitespace();
                 let Some(tag) = parts.next() else { continue };
                 let Ok(idx) = tag[3..].parse::<usize>() else { continue };
-                let fields: Vec<u64> = parts.take(10).filter_map(|s| s.parse::<u64>().ok()).collect();
-                if fields.len() < 4 {
+                let mut fields = [0u64; 10];
+                let mut fcount = 0usize;
+                for s in parts.take(10) {
+                    if let Ok(v) = s.parse::<u64>() {
+                        fields[fcount] = v;
+                        fcount += 1;
+                    }
+                }
+                if fcount < 4 {
                     continue;
                 }
-                let idle = fields[3] + fields.get(4).copied().unwrap_or(0);
-                let total: u64 = fields.iter().sum();
+                let idle = fields[3] + if fcount > 4 { fields[4] } else { 0 };
+                let total: u64 = fields[..fcount].iter().sum();
                 if let Some(&(prev_idle, prev_total)) = self.prev_cpu_times.get(&idx) {
                     let dt = total.saturating_sub(prev_total);
                     let di = idle.saturating_sub(prev_idle);
@@ -218,16 +270,21 @@ impl HardwareCollector {
             }
         }
 
-        // Core frequencies: cpufreq first, else /proc/cpuinfo
+        // Core frequencies: cpufreq first (cached presence check every 60 ticks), else /proc/cpuinfo
         let mut freq_sum = 0i64;
         let mut freq_cnt = 0i64;
-        for idx in 0..16usize {
-            let path = PathBuf::from(format!("/sys/devices/system/cpu/cpu{idx}/cpufreq/scaling_cur_freq"));
-            if let Some(khz) = read_i32(&path) {
-                let mhz = khz / 1000;
-                p.cpu_core_mhz[idx] = mhz;
-                freq_sum += mhz as i64;
-                freq_cnt += 1;
+        self.cpufreq_check_ticks = self.cpufreq_check_ticks.wrapping_add(1);
+        if self.has_cpufreq.is_none() || self.cpufreq_check_ticks % 60 == 0 {
+            self.has_cpufreq = Some(self.cpu_freq_paths.first().map(|p| p.exists()).unwrap_or(false));
+        }
+        if self.has_cpufreq == Some(true) {
+            for (idx, path) in self.cpu_freq_paths.iter().enumerate() {
+                if let Some(khz) = read_i32(path) {
+                    let mhz = khz / 1000;
+                    p.cpu_core_mhz[idx] = mhz;
+                    freq_sum += mhz as i64;
+                    freq_cnt += 1;
+                }
             }
         }
         if freq_cnt == 0 {
@@ -292,12 +349,12 @@ impl HardwareCollector {
             self.cached_drm_paths = discover_drm_fdinfo_paths();
             self.last_drm_scan = Some(now);
         }
-        let mut current: HashMap<String, u64> = HashMap::new();
-        let mut compute_delta_ns = 0u64;
+        self.cur_fdinfo_ns.clear();
+        self.cur_compute_ns.clear();
         for (client_key, path) in &self.cached_drm_paths {
             let Ok(text) = fs::read_to_string(path) else { continue };
             let mut driver_ok = false;
-            let mut cid = client_key.clone();
+            let mut cid: &str = client_key.as_str();
             let mut eng_ns = 0u64;
             let mut comp_ns = 0u64;
             for line in text.lines() {
@@ -306,7 +363,7 @@ impl HardwareCollector {
                 } else if let Some(v) = line.strip_prefix("drm-client-id:") {
                     let s = v.trim();
                     if !s.is_empty() {
-                        cid = s.to_string();
+                        cid = s;
                     }
                 } else if line.starts_with("drm-engine-") && !line.starts_with("drm-engine-capacity-") {
                     if let Some((name, rest)) = line.split_once(':') {
@@ -322,12 +379,15 @@ impl HardwareCollector {
                 }
             }
             if driver_ok {
-                let prev = current.get(&cid).copied().unwrap_or(0);
+                let prev = self.cur_fdinfo_ns.get(cid).copied().unwrap_or(0);
                 if eng_ns > prev {
-                    current.insert(cid.clone(), eng_ns);
+                    self.cur_fdinfo_ns.insert(cid.to_string(), eng_ns);
                 }
                 if comp_ns > 0 {
-                    compute_delta_ns = compute_delta_ns.max(comp_ns);
+                    let cprev = self.cur_compute_ns.get(cid).copied().unwrap_or(0);
+                    if comp_ns > cprev {
+                        self.cur_compute_ns.insert(cid.to_string(), comp_ns);
+                    }
                 }
             }
         }
@@ -335,21 +395,33 @@ impl HardwareCollector {
             let dt_ns = now.duration_since(prev_at).as_nanos() as f64;
             if dt_ns > 0.0 {
                 let mut total_delta = 0u64;
-                for (k, v) in &current {
+                for (k, v) in &self.cur_fdinfo_ns {
                     if let Some(old) = self.prev_fdinfo_ns.get(k) {
                         if *v > *old {
                             total_delta += *v - *old;
                         }
                     }
                 }
-                if p.gpu_busy_percent == I32_UNAVAILABLE && !current.is_empty() {
+                if p.gpu_busy_percent == I32_UNAVAILABLE && !self.cur_fdinfo_ns.is_empty() {
                     let pct = ((total_delta as f64 / dt_ns) * 100.0).round().clamp(0.0, 100.0) as i32;
                     p.gpu_busy_percent = pct;
                 }
+                let mut comp_delta = 0u64;
+                for (k, v) in &self.cur_compute_ns {
+                    if let Some(old) = self.prev_compute_ns.get(k) {
+                        if *v > *old {
+                            comp_delta += *v - *old;
+                        }
+                    }
+                }
+                if !self.cur_compute_ns.is_empty() {
+                    let ace_x10 = ((comp_delta as f64 / dt_ns) * 1000.0).round().clamp(0.0, 1000.0) as i32;
+                    p.ace_busy_x10 = ace_x10;
+                }
             }
         }
-        let _ = compute_delta_ns;
-        self.prev_fdinfo_ns = current;
+        std::mem::swap(&mut self.prev_fdinfo_ns, &mut self.cur_fdinfo_ns);
+        std::mem::swap(&mut self.prev_compute_ns, &mut self.cur_compute_ns);
         self.prev_fdinfo_at = Some(now);
     }
 }

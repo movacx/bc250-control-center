@@ -9,11 +9,9 @@ from typing import Iterable
 from ..core.error_diagnostics import DIAGNOSTIC_SOURCES
 from ..core.temperature_unit import localize_temperature_text
 from .catalog import EXTRA_TRANSLATIONS
-from .cpu_catalog import CPU_TRANSLATIONS
 from .dialog_catalog import DIALOG_TRANSLATIONS
 from .locale_catalog import COMPLETE_LOCALES, load_locale_catalog, locale_fallback_chain
 from .memory_catalog import MEMORY_TRANSLATIONS
-from .polish_catalog import polish_translation
 from .system_setup_catalog import SYSTEM_SETUP_TRANSLATIONS
 
 logger = logging.getLogger(__name__)
@@ -173,10 +171,7 @@ def current_language() -> str:
 
 
 def _entry(en: str, es: str, pt: str, ru: str, uk: str, de: str) -> tuple[str, dict[str, str]]:
-    return en, {
-        "en": en, "es": es, "pt": pt, "ru": ru, "uk": uk, "de": de,
-        "pl": polish_translation(en),
-    }
+    return en, {"en": en, "es": es, "pt": pt, "ru": ru, "uk": uk, "de": de}
 
 
 # Exact translations cover Settings, About, repositories, history, daemon controls,
@@ -648,10 +643,9 @@ _EXACT.update(dict([
 _EXACT.update(EXTRA_TRANSLATIONS)
 _EXACT.update(MEMORY_TRANSLATIONS)
 _EXACT.update(SYSTEM_SETUP_TRANSLATIONS)
-_EXACT.update(CPU_TRANSLATIONS)
 _EXACT.update(DIALOG_TRANSLATIONS)
 
-@lru_cache(maxsize=len(COMPLETE_LOCALES))
+@lru_cache(maxsize=2)
 def _reverse_locale_catalog(language: str) -> dict[str, str]:
     """Build reverse indexes lazily so startup does not parse every locale."""
     reverse: dict[str, str] = {}
@@ -660,7 +654,7 @@ def _reverse_locale_catalog(language: str) -> dict[str, str]:
     return reverse
 
 
-@lru_cache(maxsize=16384)
+@lru_cache(maxsize=1024)
 def _canonical_source_cached(source: str, lang: str) -> str:
     if lang == "en" or not source:
         return source
@@ -751,6 +745,13 @@ def _interface_translations() -> dict:
 
 
 @lru_cache(maxsize=1)
+def _cpu_translations() -> dict:
+    from .cpu_catalog import CPU_TRANSLATIONS
+
+    return CPU_TRANSLATIONS
+
+
+@lru_cache(maxsize=1)
 def _base_translations() -> dict:
     from .backend_catalog import BASE_TRANSLATIONS
 
@@ -791,7 +792,7 @@ def _short_count_form(count: int, unit: str, language: str) -> str:
     return _localized_count_label(count, unit, language)
 
 
-@lru_cache(maxsize=32768)
+@lru_cache(maxsize=4096)
 def _tr_cached(source: str, lang: str) -> str:
     # Check the requested/regional catalog first, but do not let the English
     # disk fallback mask a newer reviewed exact translation.  This ordering is
@@ -819,7 +820,9 @@ def _tr_cached(source: str, lang: str) -> str:
     # unexpectedly show the English source string.
     exact = _EXACT.get(source)
     if exact is None and lang != "en":
-        exact = _interface_translations().get(source)
+        exact = _cpu_translations().get(source)
+        if exact is None:
+            exact = _interface_translations().get(source)
     if exact:
         for candidate in locale_fallback_chain(lang):
             translated = exact.get(candidate)
@@ -834,6 +837,8 @@ def _tr_cached(source: str, lang: str) -> str:
     if legacy != source:
         return legacy
     if lang == "pl":
+        from .polish_catalog import polish_translation
+
         return polish_translation(source)
     return source
 
@@ -861,10 +866,17 @@ def shipped_name(name: object, source: str, aliases: Iterable[str] = ()) -> str:
     if not text:
         return source
     folded = text.casefold()
+    from .shipped_names_index import SHIPPED_NAME_FORMS
+
     for candidate in (source, *aliases):
-        if folded == candidate.casefold() or any(
-            tr(candidate, language).casefold() == folded for language in COMPLETE_LOCALES
-        ):
+        if folded == candidate.casefold():
+            return source
+        precomputed = SHIPPED_NAME_FORMS.get(candidate)
+        if precomputed is not None:
+            if folded in precomputed:
+                return source
+            continue
+        if any(tr(candidate, language).casefold() == folded for language in COMPLETE_LOCALES):
             return source
     return text
 

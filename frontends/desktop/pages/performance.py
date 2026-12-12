@@ -1530,10 +1530,13 @@ class PerformancePage(QWidget):
         self._refresher.set_active(False)
 
     def set_updates_active(self, active: bool) -> None:
-        """Start drawing; leaving the page no longer stops the sampling."""
+        """Draw and sample at 1s while visible; throttle background sampling to 5s."""
         if active:
+            self.timer.setInterval(1_000)
             self.start_recording()
             self._render_latest()
+        elif self._recording:
+            self.timer.setInterval(5_000)
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)

@@ -253,9 +253,9 @@ def leer_telemetria_vrm(
     result = _empty_result()
     if path == DEFAULT_TELEMETRY_PATH and hwmon_root == HWMON_ROOT:
         try:
-            from bc250cc.infrastructure.native_daemon import NativeShmReader
+            from bc250cc.infrastructure.native_daemon import get_shm_reader
 
-            shm = NativeShmReader().read_snapshot()
+            shm = get_shm_reader().read_snapshot()
             if shm and (time.time() * 1000 - shm.get("updated_unix_ms", 0)) <= max_age * 1000:
                 if shm.get("vrm_available"):
                     result.update({

@@ -786,9 +786,9 @@ class CURepository:
     def _ejecutar_tabla_cu(self, masks, *, save_boot=False):
         if not save_boot and len(masks) == 4:
             try:
-                from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+                from bc250cc.infrastructure.native_daemon import get_daemon_client
 
-                fast = NativeDaemonClient().request(
+                fast = get_daemon_client().request(
                     "cu-table",
                     arg0=masks[0], arg1=masks[1], arg2=masks[2], arg3=masks[3],
                 )

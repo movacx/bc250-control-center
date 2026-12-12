@@ -162,6 +162,25 @@ class GPURepository:
                 else CYAN_GOVERNOR
             )
         spec = GOVERNOR_SPECS[preference]
+        if preference == CYAN_GOVERNOR:
+            try:
+                from bc250cc.infrastructure.native_daemon import get_shm_reader
+
+                shm = get_shm_reader().read_snapshot()
+                if shm and abs(time.time() * 1000.0 - float(shm.get("updated_unix_ms") or 0)) <= 2500.0:
+                    if shm.get("cyan_active"):
+                        rng = shm.get("gpu_range") or [None, None]
+                        return {
+                            "service_active": "active",
+                            "service_sub": "running",
+                            "dbus_ok": bool(shm.get("gpu_dbus_responsive")),
+                            "current_min": rng[0],
+                            "current_max": rng[1],
+                            "sclk_actual": shm.get("gpu_core_mhz"),
+                            "governor_backend": preference,
+                        }
+            except Exception:
+                pass
         gpu = self._gpu_device_path()
         sclk = self._parse_dpm_actual(
             self._leer_texto(gpu / "pp_dpm_sclk") if gpu else None
@@ -312,9 +331,9 @@ class GPURepository:
         if game_helper():
             self._ejecutar_steamos_game_helper("governor-restart", service, timeout=45)
             return
-        from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+        from bc250cc.infrastructure.native_daemon import get_daemon_client
 
-        resp = NativeDaemonClient(timeout=15.0).request("service", action="restart", unit=str(service))
+        resp = get_daemon_client(timeout=15.0).request("service", action="restart", unit=str(service))
         if resp and resp.get("ok"):
             return
         helper = Path("/usr/libexec/bc250-control-center/bc250-service-helper")

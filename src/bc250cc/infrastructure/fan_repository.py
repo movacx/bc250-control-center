@@ -434,10 +434,10 @@ class FanRepository:
                     python_present=bool(self._command_path('python3')),
                 ))
         try:
-            from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+            from bc250cc.infrastructure.native_daemon import get_daemon_client
 
             pct = max(20, min(100, round(valor * 100 / 255)))
-            fast = NativeDaemonClient().request("fan-channel", channel=pwm, target=pct)
+            fast = get_daemon_client().request("fan-channel", channel=pwm, target=pct)
             if isinstance(fast, dict) and fast.get("ok") is True:
                 return self._resultado_pwm_con_lectura(pwm, valor, f"OK PWM {pwm} {valor} (bc250d)")
         except Exception:
@@ -471,9 +471,9 @@ class FanRepository:
             else:
                 output = None
                 try:
-                    from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+                    from bc250cc.infrastructure.native_daemon import get_daemon_client
 
-                    fast = NativeDaemonClient().request("fan-channel", channel=pwm, target="automatic")
+                    fast = get_daemon_client().request("fan-channel", channel=pwm, target="automatic")
                     if isinstance(fast, dict) and fast.get("ok") is True:
                         output = f'OK PWM {pwm} AUTO (bc250d)'
                 except Exception:

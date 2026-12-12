@@ -866,12 +866,13 @@ class ProcessInventory:
         records: list[ProcessRecord] = []
         seen: dict[tuple[int, float], _Previous] = {}
         claimed_clients: set[str] = set()
-        own = self._own_ancestors()
+        own = getattr(self, "_cached_own_ancestors", None)
+        if own is None:
+            own = self._own_ancestors()
+            self._cached_own_ancestors = own
         flatpak = flatpak_instances(self._runtime_dir)
         oomd = False
-        attrs = ["pid", "ppid", "name", "cmdline", "memory_info", "uids", "create_time",
-                 "cpu_times", "num_threads", "status"]
-        for process in psutil.process_iter(attrs):
+        for process in psutil.process_iter(["pid", "name", "uids"]):
             info = process.info
             try:
                 name = str(info.get("name") or "")
@@ -881,6 +882,8 @@ class ProcessInventory:
                 if uids is None or uids.real != self._uid or info["pid"] in own:
                     continue
                 pid = int(info["pid"])
+                details = process.as_dict(["ppid", "cmdline", "memory_info", "create_time", "cpu_times", "num_threads", "status"])
+                info.update(details)
                 cmdline = list(info.get("cmdline") or [])
                 program = program_name(name, cmdline)
                 created = float(info.get("create_time") or 0.0)

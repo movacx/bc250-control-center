@@ -6,17 +6,17 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::io::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bc250d::telemetry::{I32_UNAVAILABLE, SHM_PATH, SOCKET_PATH};
 use bc250d::hardware::dbus_cyan::SystemBusClient;
-use bc250d::hardware::fan_policy::maybe_tick_fan_policy;
+use bc250d::hardware::fan_policy::FanPolicyRunner;
 use bc250d::hardware::sensors::{now_unix_ms, HardwareCollector};
 use bc250d::router::CommandRouter;
 use bc250d::shm::TelemetryShm;
-use bc250d::sys::{geteuid, peer_credentials, set_mode};
+use bc250d::sys::{geteuid, peer_credentials, poll, set_mode, PollFd, POLLIN};
 
 static RUNNING: AtomicBool = AtomicBool::new(true);
 
@@ -73,6 +73,22 @@ fn main() {
     );
     let router = Arc::new(CommandRouter::new(Arc::clone(&shm)));
 
+    // Dedicated fan-policy thread (never blocks the 500 ms telemetry SHM publisher)
+    let shm_fan = Arc::clone(&shm);
+    std::thread::spawn(move || {
+        let mut runner = FanPolicyRunner::new();
+        let opt_c = |mc: i32| if mc == I32_UNAVAILABLE { None } else { Some(mc as f64 / 1000.0) };
+        while RUNNING.load(Ordering::Relaxed) {
+            let (p, _flags, _ts) = shm_fan.cached();
+            runner.tick(
+                opt_c(p.cpu_temp_millic),
+                opt_c(p.gpu_temp_millic),
+                opt_c(p.board_temp_millic),
+            );
+            std::thread::sleep(Duration::from_secs(2));
+        }
+    });
+
     // Telemetry sampler thread (writes zero-copy SHM every 500 ms)
     let shm_bg = Arc::clone(&shm);
     std::thread::spawn(move || {
@@ -83,23 +99,26 @@ fn main() {
         let mut cached_allowed: Option<(i32, i32)> = None;
         let mut cached_perf: i32 = -1;
         let mut cyan_active = false;
-        let mut last_fan_duties: [Option<u8>; 5] = [None; 5];
 
         while RUNNING.load(Ordering::Relaxed) {
             let t0 = Instant::now();
             let mut flags = 0u32;
             let mut payload = collector.sample(&mut flags);
 
-            // Refresh Cyan D-Bus bounds every 4 ticks (2s) over persistent bus socket
+            // Refresh Cyan D-Bus bounds every 4 ticks (2s) over persistent bus socket;
+            // Allowed only on transition or every 60 ticks (30s).
             if tick % 4 == 0 {
+                let was_active = cyan_active;
                 if let Ok((min_r, max_r)) = bus.cyan_current_range() {
                     cached_range = Some((min_r as i32, max_r as i32));
                     cyan_active = true;
                 } else {
                     cyan_active = false;
                 }
-                if let Ok((min_a, max_a)) = bus.cyan_allowed_range() {
-                    cached_allowed = Some((min_a as i32, max_a as i32));
+                if (!was_active && cyan_active) || tick % 60 == 0 {
+                    if let Ok((min_a, max_a)) = bus.cyan_allowed_range() {
+                        cached_allowed = Some((min_a as i32, max_a as i32));
+                    }
                 }
                 if let Ok(perf) = bus.cyan_performance_enabled() {
                     cached_perf = if perf { 1 } else { 0 };
@@ -117,19 +136,9 @@ fn main() {
                 payload.gpu_allowed_max_mhz = mx;
             }
             payload.gpu_perf_enabled = cached_perf;
-            let _ = I32_UNAVAILABLE;
 
             let dur_us = t0.elapsed().as_micros().min(u32::MAX as u128) as u32;
             shm_bg.publish(payload, flags, now_unix_ms(), dur_us);
-            if tick % 4 == 0 {
-                let opt_c = |mc: i32| if mc == I32_UNAVAILABLE { None } else { Some(mc as f64 / 1000.0) };
-                maybe_tick_fan_policy(
-                    opt_c(payload.cpu_temp_millic),
-                    opt_c(payload.gpu_temp_millic),
-                    opt_c(payload.board_temp_millic),
-                    &mut last_fan_duties,
-                );
-            }
             tick = tick.wrapping_add(1);
             std::thread::sleep(Duration::from_millis(500));
         }
@@ -143,16 +152,32 @@ fn main() {
     });
     // Allow unprivileged Desktop/Web/TUI/CLI clients to connect; SO_PEERCRED + Polkit gates writes.
     let _ = set_mode(sock_path, 0o666);
-    let _ = listener.set_nonblocking(true);
+    let active_clients = Arc::new(AtomicUsize::new(0));
+    let listen_fd = listener.as_raw_fd();
 
     while RUNNING.load(Ordering::Relaxed) {
+        let mut pfd = PollFd {
+            fd: listen_fd,
+            events: POLLIN,
+            revents: 0,
+        };
+        let ready = unsafe { poll(&mut pfd as *mut PollFd, 1, 250) };
+        if ready <= 0 || (pfd.revents & POLLIN) == 0 {
+            continue;
+        }
         match listener.accept() {
             Ok((stream, _addr)) => {
+                if active_clients.load(Ordering::Relaxed) >= 32 {
+                    drop(stream);
+                    continue;
+                }
                 let r = Arc::clone(&router);
-                std::thread::spawn(move || handle_client(stream, r));
-            }
-            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                std::thread::sleep(Duration::from_millis(10));
+                let clients = Arc::clone(&active_clients);
+                clients.fetch_add(1, Ordering::Relaxed);
+                std::thread::spawn(move || {
+                    handle_client(stream, r);
+                    clients.fetch_sub(1, Ordering::Relaxed);
+                });
             }
             Err(_) => break,
         }

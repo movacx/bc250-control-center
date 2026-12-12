@@ -111,6 +111,21 @@ impl SystemBusClient {
         })
     }
 
+    pub fn cyan_set_fixed(&self, freq: u32) -> Result<(), String> {
+        self.with_conn(|c| {
+            let body = freq.to_le_bytes();
+            c.call_method(
+                CYAN_BUS,
+                CYAN_PERF_PATH,
+                CYAN_PERF_IFACE,
+                "SetFixedFrequency",
+                "u",
+                &body,
+            )?;
+            Ok(())
+        })
+    }
+
     pub fn cyan_performance_enabled(&self) -> Result<bool, String> {
         self.cyan_get_bool(CYAN_PERF_PATH, CYAN_PERF_IFACE, "Enabled")
     }

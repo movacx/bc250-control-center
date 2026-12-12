@@ -18,7 +18,7 @@ REGIONAL_BASE = {
 }
 
 
-@lru_cache(maxsize=len(COMPLETE_LOCALES))
+@lru_cache(maxsize=4)
 def load_locale_catalog(language: str) -> dict[str, str]:
     """Load one immutable-on-disk catalog through a bounded process cache."""
     if language not in COMPLETE_LOCALES:

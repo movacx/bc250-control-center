@@ -43,8 +43,12 @@ def _compact_cache_size(value):
     return raw
 
 
-def _cpu_cache_summary(cpu_root=Path('/sys/devices/system/cpu')):
-    cpu_root = Path(cpu_root)
+from functools import lru_cache
+
+
+@lru_cache(maxsize=2)
+def _cpu_cache_summary_cached(cpu_root_str: str) -> str:
+    cpu_root = Path(cpu_root_str)
     try:
         indexes = sorted(cpu_root.glob('cpu[0-9]*/cache/index*'))
     except OSError:
@@ -70,6 +74,10 @@ def _cpu_cache_summary(cpu_root=Path('/sys/devices/system/cpu')):
         quantity = f'{count}×' if count > 1 else ''
         entries.append(f'L{level}{suffix} {quantity}{size}')
     return ' · '.join(entries)
+
+
+def _cpu_cache_summary(cpu_root=Path('/sys/devices/system/cpu')):
+    return _cpu_cache_summary_cached(str(cpu_root))
 
 
 def _bounded_float(value, *, minimum=0.0, maximum=None):

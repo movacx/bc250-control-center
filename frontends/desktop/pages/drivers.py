@@ -128,7 +128,7 @@ class DriversPage(QWidget):
             self._show_error,
         )
         self.auto_refresh_timer = QTimer(self)
-        self.auto_refresh_timer.setInterval(2_000)
+        self.auto_refresh_timer.setInterval(30_000)
         self.auto_refresh_timer.timeout.connect(self.refresh)
 
     @staticmethod

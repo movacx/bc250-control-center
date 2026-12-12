@@ -29,6 +29,7 @@ pub struct CommandRouter {
     gpu_write_lock: Mutex<()>,
     fan_write_lock: Mutex<()>,
     cu_write_lock: Mutex<()>,
+    resets_cache: Mutex<Option<(Instant, u32)>>,
 }
 
 impl CommandRouter {
@@ -41,6 +42,7 @@ impl CommandRouter {
             gpu_write_lock: Mutex::new(()),
             fan_write_lock: Mutex::new(()),
             cu_write_lock: Mutex::new(()),
+            resets_cache: Mutex::new(None),
         }
     }
 
@@ -58,6 +60,8 @@ impl CommandRouter {
             "gpu-profile" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_profile(&req)),
             "gpu-safe-point" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_safe_point(&req)),
             "gpu-range" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_range(&req)),
+            "gpu-fixed" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_fixed(&req)),
+            "gpu-resets" => self.handle_gpu_resets(),
             "fan-channel" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_channel(&req)),
             "fan-system" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_system(&req)),
             "fan-resume" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_resume()),
@@ -177,6 +181,70 @@ impl CommandRouter {
             return json_err("QUICK_ACCESS_INVALID_REQUEST", "Invalid min/max GPU frequency.");
         };
         self.apply_cyan_range(min_mhz, max_mhz)
+    }
+
+    fn handle_gpu_fixed(&self, req: &Request) -> String {
+        let raw = req.args.get("freq").or_else(|| req.args.get("frequency")).or_else(|| req.args.get("arg0")).map(String::as_str).unwrap_or("");
+        let Ok(freq) = raw.parse::<u32>() else {
+            return json_err("QUICK_ACCESS_INVALID_REQUEST", "Invalid fixed GPU frequency.");
+        };
+        let _guard = self.gpu_write_lock.lock();
+        let allowed = match self.bus.cyan_allowed_range() {
+            Ok(r) => r,
+            Err(e) => return json_err("QUICK_ACCESS_GPU_DBUS", &format!("Cyan D-Bus not ready: {e}")),
+        };
+        if !(allowed.0..=allowed.1).contains(&freq) {
+            return json_err(
+                "QUICK_ACCESS_GPU_ALLOWED",
+                &format!("Requested {freq} MHz outside Cyan allowed {}-{} MHz.", allowed.0, allowed.1),
+            );
+        }
+        if let Err(e) = self.bus.cyan_set_fixed(freq) {
+            return json_err("QUICK_ACCESS_GPU_DBUS", &format!("Cyan SetFixedFrequency failed: {e}"));
+        }
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut observed = (0u32, 0u32);
+        while Instant::now() < deadline {
+            if let Ok(cur) = self.bus.cyan_current_range() {
+                observed = cur;
+                if cur.1 == freq {
+                    let perf = self.bus.cyan_performance_enabled().unwrap_or(true);
+                    return format!(
+                        "{{\"ok\":true,\"protocol\":21,\"gpu_range\":[{},{}],\"gpu_performance_enabled\":{perf}}}",
+                        cur.0, cur.1
+                    );
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        json_err(
+            "QUICK_ACCESS_GPU_VERIFY",
+            &format!("Cyan reported {observed:?}, expected fixed {freq} MHz."),
+        )
+    }
+
+    fn handle_gpu_resets(&self) -> String {
+        if let Ok(guard) = self.resets_cache.lock() {
+            if let Some((at, count)) = *guard {
+                if at.elapsed() < Duration::from_secs(15) {
+                    return format!("{{\"ok\":true,\"gpu_resets\":{count}}}");
+                }
+            }
+        }
+        let mut count = 0u32;
+        if let Ok(out) = std::process::Command::new("/usr/bin/journalctl")
+            .args(["-k", "-b", "0", "--no-pager", "-q", "-g", "GPU reset|ring .* timeout"])
+            .output()
+        {
+            if out.status.success() {
+                let text = String::from_utf8_lossy(&out.stdout);
+                count = text.lines().filter(|l| l.contains("amdgpu")).count() as u32;
+            }
+        }
+        if let Ok(mut guard) = self.resets_cache.lock() {
+            *guard = Some((Instant::now(), count));
+        }
+        format!("{{\"ok\":true,\"gpu_resets\":{count}}}")
     }
 
     fn apply_cyan_range(&self, min_mhz: u32, max_mhz: u32) -> String {
@@ -381,6 +449,16 @@ impl CommandRouter {
         let unit = req.args.get("unit").or_else(|| req.args.get("arg1")).map(String::as_str).unwrap_or("");
         if !ALLOWED_ACTIONS.contains(&action) || !ALLOWED_UNITS.contains(&unit) {
             return json_err("BC250-SERVICE-003", "Unsupported service action or unit.");
+        }
+        if matches!(action, "start" | "restart")
+            && matches!(unit, "cyan-skillfish-governor-smu.service" | "oberon-governor.service")
+        {
+            let _ = std::process::Command::new("/usr/bin/udevadm")
+                .args(["trigger", "--subsystem-match=drm", "--action=change"])
+                .status();
+            let _ = std::process::Command::new("/usr/bin/udevadm")
+                .args(["settle", "--timeout=3"])
+                .status();
         }
         match std::process::Command::new("/usr/bin/systemctl").args([action, unit]).output() {
             Ok(out) if out.status.success() => format!(

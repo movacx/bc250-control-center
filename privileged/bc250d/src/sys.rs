@@ -17,6 +17,15 @@ pub const LOCK_EX: i32 = 2;
 pub const LOCK_NB: i32 = 4;
 pub const LOCK_UN: i32 = 8;
 pub const MNT_DETACH: i32 = 2;
+pub const POLLIN: i16 = 1;
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PollFd {
+    pub fd: i32,
+    pub events: i16,
+    pub revents: i16,
+}
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
@@ -53,6 +62,7 @@ extern "C" {
     pub fn kill(pid: i32, sig: i32) -> i32;
     pub fn ioctl(fd: i32, request: usize, ...) -> i32;
     pub fn umount2(target: *const core::ffi::c_char, flags: i32) -> i32;
+    pub fn poll(fds: *mut PollFd, nfds: usize, timeout: i32) -> i32;
 }
 
 pub const MAP_FAILED: *mut core::ffi::c_void = !0usize as *mut core::ffi::c_void;

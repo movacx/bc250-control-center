@@ -325,7 +325,8 @@ class Handler:
                 return [localize(v, key) for v in value]
             return tr(value, language) if isinstance(value, str) and key in display_fields else value
 
-        payload = localize(payload)
+        if language != "en":
+            payload = localize(payload)
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str).encode()
         extra = dict(extra or {})
         # Session answers carry the CSRF token beside nothing a page can choose, so compressing them leaks nothing.

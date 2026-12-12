@@ -1027,7 +1027,56 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             return None
         return 100.0 * ocupado_total / transcurrido_total, hilos
 
-    def _muestra_cpu_tiempo_real(self):
+    @staticmethod
+    def _fresh_shm(max_age_ms: float = 2500.0):
+        try:
+            from bc250cc.infrastructure.native_daemon import get_shm_reader
+
+            snap = get_shm_reader().read_snapshot()
+            if not snap:
+                return None
+            ts = snap.get("updated_unix_ms")
+            if isinstance(ts, (int, float)) and abs(time.time() * 1000.0 - float(ts)) <= max_age_ms:
+                return snap
+        except Exception:
+            pass
+        return None
+
+    def _muestra_cpu_tiempo_real(self, shm=None):
+        physical_cores, logical_cores = self._topologia_cpu()
+        if shm and shm.get('cpu_usage_percent') is not None:
+            cpu_total = float(shm['cpu_usage_percent'])
+            cpu_hilos = [float(v) for v in (shm.get('cpu_core_usage_percent') or []) if v is not None]
+            raw_freqs = [float(v) for v in (shm.get('cpu_core_mhz') or []) if v is not None]
+            cpu_freq_mhz = shm.get('cpu_frequency_mhz')
+            if cpu_freq_mhz is None and raw_freqs:
+                cpu_freq_mhz = sum(raw_freqs) / len(raw_freqs)
+            per_core = list(cpu_hilos)
+            if physical_cores and len(cpu_hilos) > physical_cores:
+                threads_per_core = max(1, len(cpu_hilos) // physical_cores)
+                per_core = [
+                    sum(cpu_hilos[offset : offset + threads_per_core]) / threads_per_core
+                    for offset in range(0, len(cpu_hilos), threads_per_core)
+                ][:physical_cores]
+                per_core_frequency = [
+                    sum(raw_freqs[offset : offset + threads_per_core]) / max(1, len(raw_freqs[offset : offset + threads_per_core]))
+                    for offset in range(0, len(raw_freqs), threads_per_core)
+                ][:physical_cores] if raw_freqs else []
+            else:
+                per_core_frequency = raw_freqs
+            temp_c = shm.get('cpu_temperature_c')
+            if temp_c is None:
+                temp_c = self.temperatura_cpu()
+            return {
+                'usage_percent': bounded_percent(cpu_total),
+                'per_core_percent': [bounded_percent(value) for value in per_core],
+                'per_core_frequency_mhz': per_core_frequency,
+                'frequency_mhz': float(cpu_freq_mhz) if cpu_freq_mhz is not None else None,
+                'temperature_c': temp_c,
+                'logical_cores': logical_cores or len(cpu_hilos),
+                'physical_cores': physical_cores,
+                'load_average': list(os.getloadavg()) if hasattr(os, 'getloadavg') else [],
+            }
         propio = self._uso_cpu_propio()
         if propio is None:
             # The first sample has no interval of its own yet.
@@ -1053,7 +1102,6 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             if actuales
             else getattr(psutil.cpu_freq(), 'current', None)
         )
-        physical_cores, logical_cores = self._topologia_cpu()
         # Present physical-core usage in the UI.  On SMT systems psutil's
         # per-cpu values are logical threads; average each thread group so
         # the BC-250 summary reports its eight actual cores, not 1–8 threads.
@@ -1100,7 +1148,24 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
         }
 
     @staticmethod
-    def _muestra_memoria_tiempo_real():
+    def _muestra_memoria_tiempo_real(shm=None):
+        if shm and shm.get('memory_ram_total_bytes'):
+            total = int(shm['memory_ram_total_bytes'])
+            avail = int(shm.get('memory_ram_available_bytes') or 0)
+            used = max(0, total - avail)
+            swap_total = int(shm.get('memory_swap_total_bytes') or 0)
+            swap_free = int(shm.get('memory_swap_free_bytes') or 0)
+            swap_used = max(0, swap_total - swap_free)
+            return {
+                'usage_percent': round(100.0 * used / total, 1) if total > 0 else 0.0,
+                'used': used,
+                'available': avail,
+                'total': total,
+                'swap_percent': round(100.0 * swap_used / swap_total, 1) if swap_total > 0 else 0.0,
+                'swap_used': swap_used,
+                'swap_total': swap_total,
+                **read_memory_runtime_state(),
+            }
         memoria = psutil.virtual_memory()
         swap = psutil.swap_memory()
         return {
@@ -1180,8 +1245,38 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             'bytes_sent': int(getattr(contador, 'bytes_sent', 0) or 0),
         }
 
-    def _muestra_gpu_potencia_tiempo_real(self):
+    def _muestra_gpu_potencia_tiempo_real(self, shm=None):
         gpu = self._gpu_device_path()
+        potencia = self.lectura_potencia()
+        if shm and shm.get('gpu_core_mhz') is not None:
+            vram_u = shm.get('gpu_vram_used_mib')
+            vram_t = shm.get('gpu_vram_total_mib')
+            gtt_u = shm.get('gpu_gtt_used_mib')
+            gtt_t = shm.get('gpu_gtt_total_mib')
+            gpu_busy = shm.get('gpu_busy_percent')
+            technical = self._gpu_technical_metrics(gpu, shm=shm)
+            return (
+                {
+                    'usage_percent': None if gpu_busy is None else bounded_percent(gpu_busy),
+                    'frequency_mhz': shm.get('gpu_core_mhz'),
+                    'temperature_c': shm.get('gpu_temperature_c'),
+                    'voltage_mv': shm.get('gpu_voltage_mv'),
+                    'power_w': potencia.get('gpu_w'),
+                    'vram_used': int(vram_u) * 1048576 if vram_u is not None else None,
+                    'vram_total': int(vram_t) * 1048576 if vram_t is not None else None,
+                    'compute_busy_percent': shm.get('ace_busy_percent'),
+                    'compute_process': '',
+                    **technical,
+                },
+                {
+                    'value_w': potencia.get('value_w'),
+                    'gpu_w': potencia.get('gpu_w'),
+                    'scope': potencia.get('scope'),
+                    'label': potencia.get('label'),
+                    'source': potencia.get('source'),
+                    'is_total': bool(potencia.get('is_total')),
+                },
+            )
         gpu_busy = self._gpu_busy_percent(gpu) if gpu else self._gpu_busy_percent(None)
         from bc250cc.infrastructure.gpu_live_clock import read_hwmon_clock_mhz
 
@@ -1215,19 +1310,40 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             },
         )
 
-    def _gpu_technical_metrics(self, gpu):
+    def _gpu_technical_metrics(self, gpu, shm=None):
         """Read compact, passive GPU diagnostics from the selected DRM device."""
         if not gpu:
             return {
-                'memory_frequency_mhz': None,
-                'soc_frequency_mhz': None,
-                'fabric_frequency_mhz': None,
+                'memory_frequency_mhz': shm.get('gpu_memory_clock_mhz') if shm else None,
+                'soc_frequency_mhz': shm.get('gpu_soc_clock_mhz') if shm else None,
+                'fabric_frequency_mhz': shm.get('gpu_fabric_clock_mhz') if shm else None,
                 'pcie_link': '',
                 'vbios_version': '',
-                'gtt_used': None,
-                'gtt_total': None,
+                'gtt_used': int(shm['gpu_gtt_used_mib']) * 1048576 if shm and shm.get('gpu_gtt_used_mib') is not None else None,
+                'gtt_total': int(shm['gpu_gtt_total_mib']) * 1048576 if shm and shm.get('gpu_gtt_total_mib') is not None else None,
                 'dpm_force_level': '',
                 'dpm_state': '',
+            }
+        vbios_cache = getattr(self, '_vbios_cache', None)
+        if vbios_cache is None:
+            vbios_cache = {}
+            self._vbios_cache = vbios_cache
+        gpu_key = str(gpu)
+        if gpu_key not in vbios_cache:
+            vbios_cache[gpu_key] = (self._leer_texto(gpu / 'vbios_version') or '').strip()
+        if shm:
+            gtt_u = shm.get('gpu_gtt_used_mib')
+            gtt_t = shm.get('gpu_gtt_total_mib')
+            return {
+                'memory_frequency_mhz': shm.get('gpu_memory_clock_mhz'),
+                'soc_frequency_mhz': shm.get('gpu_soc_clock_mhz'),
+                'fabric_frequency_mhz': shm.get('gpu_fabric_clock_mhz'),
+                'pcie_link': self._enlace_pcie(gpu),
+                'vbios_version': vbios_cache[gpu_key],
+                'gtt_used': int(gtt_u) * 1048576 if gtt_u is not None else None,
+                'gtt_total': int(gtt_t) * 1048576 if gtt_t is not None else None,
+                'dpm_force_level': self._leer_texto(gpu / 'power_dpm_force_performance_level') or '',
+                'dpm_state': self._leer_texto(gpu / 'power_dpm_state') or '',
             }
         return {
             'memory_frequency_mhz': self._parse_dpm_actual(
@@ -1247,7 +1363,7 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             # the slot allows, and nothing else on screen would show it.
             'pcie_link': self._enlace_pcie(gpu),
             # The first thing any support thread asks for.
-            'vbios_version': (self._leer_texto(gpu / 'vbios_version') or '').strip(),
+            'vbios_version': vbios_cache[gpu_key],
             'gtt_used': self._leer_entero(gpu / 'mem_info_gtt_used'),
             'gtt_total': self._leer_entero(gpu / 'mem_info_gtt_total'),
             'dpm_force_level': self._leer_texto(
@@ -1278,11 +1394,12 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             anterior = self._metricas_rt_time
             intervalo = max(0.001, ahora - anterior) if anterior is not None else 0.0
 
-            cpu = self._muestra_cpu_tiempo_real()
-            memoria = self._muestra_memoria_tiempo_real()
+            shm = self._fresh_shm()
+            cpu = self._muestra_cpu_tiempo_real(shm=shm)
+            memoria = self._muestra_memoria_tiempo_real(shm=shm)
             disco = self._muestra_disco_tiempo_real(intervalo)
             red = self._muestra_red_tiempo_real(intervalo)
-            gpu, potencia = self._muestra_gpu_potencia_tiempo_real()
+            gpu, potencia = self._muestra_gpu_potencia_tiempo_real(shm=shm)
             sensors = self.temperaturas_auxiliares()
 
             self._metricas_rt_time = ahora

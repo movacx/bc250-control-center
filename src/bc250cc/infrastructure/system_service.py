@@ -259,9 +259,9 @@ class SistemaService:
 
     def limpiar_cache(self):
         """Run the fixed privileged cache workflow and report its real result."""
-        from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+        from bc250cc.infrastructure.native_daemon import get_daemon_client
 
-        resp = NativeDaemonClient(timeout=10.0).request("drop-caches")
+        resp = get_daemon_client(timeout=10.0).request("drop-caches")
         if resp and resp.get("ok"):
             return {'returncode': 0, 'output': 'Page cache, dentries and inodes dropped.'}
         helper = Path("/usr/libexec/bc250-control-center/bc250-maintenance-helper")
@@ -297,37 +297,45 @@ class SistemaService:
             raise RuntimeError(describe_failure(result.returncode, output, ''))
         return {'returncode': result.returncode, 'output': output}
 
-    def detectar_juego_activo(self):
+    def _scan_user_processes(self):
+        salida = []
+        for p in psutil.process_iter(['pid', 'name', 'cmdline', 'memory_info', 'uids']):
+            try:
+                uids = p.info.get('uids')
+                if uids and uids.real != self.uid:
+                    continue
+                salida.append((
+                    p,
+                    p.info.get('name') or '',
+                    ' '.join(p.info.get('cmdline') or []),
+                    p.info['memory_info'].rss if p.info.get('memory_info') else 0,
+                ))
+            except (psutil.Error, OSError, ValueError):
+                logger.debug("Skipping memory candidate %s because its metadata became unavailable", getattr(p, "pid", "?"), exc_info=True)
+        return salida
+
+    def detectar_juego_activo(self, _snapshot=None):
         patrones = [
             'steam_app_', 'proton', 'wine', 'gamescope', 'lutris', 'heroic', 'legendary',
             'furmark', 'vkmark', 'unigine', 'benchmark', 'mangohud'
         ]
         candidatos = []
-        for p in psutil.process_iter(['pid', 'name', 'cmdline', 'memory_info', 'cpu_percent', 'uids']):
-            try:
-                uids = p.info.get('uids')
-                if uids and uids.real != self.uid:
-                    continue
-                nombre = p.info.get('name') or ''
-                comando = ' '.join(p.info.get('cmdline') or [])
-                texto = f'{nombre} {comando}'.lower()
-                if self._es_critico(nombre, comando):
-                    continue
-                if any(patron in texto for patron in patrones):
-                    memoria = p.info['memory_info'].rss if p.info.get('memory_info') else 0
-                    candidatos.append({
-                        'pid': p.pid,
-                        'nombre': nombre,
-                        'memoria': memoria,
-                        'memoria_mb': round(memoria / 1024 / 1024, 1),
-                        'comando': comando[:240],
-                    })
-            except (psutil.Error, OSError, ValueError):
-                logger.debug("Skipping memory candidate %s because its metadata became unavailable", getattr(p, "pid", "?"), exc_info=True)
+        for p, nombre, comando, memoria in (_snapshot if _snapshot is not None else self._scan_user_processes()):
+            if self._es_critico(nombre, comando):
+                continue
+            texto = f'{nombre} {comando}'.lower()
+            if any(patron in texto for patron in patrones):
+                candidatos.append({
+                    'pid': p.pid,
+                    'nombre': nombre,
+                    'memoria': memoria,
+                    'memoria_mb': round(memoria / 1024 / 1024, 1),
+                    'comando': comando[:240],
+                })
         candidatos.sort(key=lambda x: x['memoria'], reverse=True)
         return candidatos[:8]
 
-    def evaluar_presion_memoria(self):
+    def evaluar_presion_memoria(self, _snapshot=None):
         if self.settings_service is None:
             raise RuntimeError("SistemaService requires a settings service for memory policy")
         config = self.settings_service.read_local_config()
@@ -341,7 +349,7 @@ class SistemaService:
             nivel = 'critical'
         elif memoria.percent >= warning or swap.percent >= swap_warning:
             nivel = 'warning'
-        juegos = self.detectar_juego_activo()
+        juegos = self.detectar_juego_activo(_snapshot=_snapshot)
         return {
             'nivel': nivel,
             'ram_percent': memoria.percent,
@@ -355,25 +363,20 @@ class SistemaService:
             }
         }
 
-    def candidatos_cierre_memoria(self, limite=10):
+    def candidatos_cierre_memoria(self, limite=10, _snapshot=None):
         patrones_candidatos = [
             'firefox', 'chrome', 'chromium', 'brave', 'edge', 'vivaldi', 'opera',
             'discord', 'telegram', 'spotify', 'steamwebhelper', 'electron',
             'discover', 'packagekit', 'baloo', 'tracker', 'indexer'
         ]
+        snapshot = _snapshot if _snapshot is not None else self._scan_user_processes()
         salida = []
-        juegos = self.detectar_juego_activo()
+        juegos = self.detectar_juego_activo(_snapshot=snapshot)
         juegos_pid = {j['pid'] for j in juegos}
-        for p in psutil.process_iter(['pid', 'name', 'cmdline', 'memory_info', 'uids']):
+        for p, nombre, comando, memoria in snapshot:
             try:
                 if p.pid in juegos_pid or p.pid == self.pid_actual:
                     continue
-                uids = p.info.get('uids')
-                if uids and uids.real != self.uid:
-                    continue
-                nombre = p.info.get('name') or ''
-                comando = ' '.join(p.info.get('cmdline') or [])
-                memoria = p.info['memory_info'].rss if p.info.get('memory_info') else 0
                 if memoria < 80 * 1024 * 1024:
                     continue
                 if self._es_critico(nombre, comando):
@@ -399,8 +402,9 @@ class SistemaService:
             raise RuntimeError("SistemaService requires a settings service for memory protection")
         config = self.settings_service.read_local_config()
         proteccion = config.get('proteccion_memoria', {}) or {}
-        estado = self.evaluar_presion_memoria()
-        candidatos = self.candidatos_cierre_memoria() if estado['nivel'] in ('warning', 'critical') else []
+        snapshot = self._scan_user_processes()
+        estado = self.evaluar_presion_memoria(_snapshot=snapshot)
+        candidatos = self.candidatos_cierre_memoria(_snapshot=snapshot) if estado['nivel'] in ('warning', 'critical') else []
         accion = 'ninguna'
         cerrados = []
         puede_cerrar = bool(

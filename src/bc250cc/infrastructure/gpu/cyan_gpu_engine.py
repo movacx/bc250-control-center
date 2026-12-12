@@ -302,9 +302,9 @@ class CyanGpuEngine:
 
         # Fast-path via persistent bc250d socket (0 busctl spawns) when running.
         try:
-            from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+            from bc250cc.infrastructure.native_daemon import get_daemon_client
 
-            fast = NativeDaemonClient().request("gpu-range", min=minimum, max=maximum)
+            fast = get_daemon_client().request("gpu-range", min=minimum, max=maximum)
             if isinstance(fast, dict) and fast.get("ok") is True and fast.get("gpu_range") == [minimum, maximum]:
                 (
                     observed_frequency,
@@ -314,10 +314,13 @@ class CyanGpuEngine:
                     thermal_throttling,
                     thermal_recovery,
                     verification,
-                ) = self._hardware_summary(maximum, fixed=False)
+                ) = self._hardware_summary(maximum, fixed=False, timeout=0.0)
                 return CyanApplyResult(
-                    range_min=minimum,
-                    range_max=maximum,
+                    mode="adaptive-range",
+                    requested_min=minimum,
+                    requested_max=maximum,
+                    current_min=minimum,
+                    current_max=maximum,
                     allowed_min=allowed[0],
                     allowed_max=allowed[1],
                     performance_enabled=bool(fast.get("gpu_performance_enabled", False)),
@@ -327,7 +330,7 @@ class CyanGpuEngine:
                     observed_temperature=observed_temperature,
                     thermal_throttling=thermal_throttling,
                     thermal_recovery=thermal_recovery,
-                    verification=verification,
+                    hardware_verification=verification,
                 )
         except Exception:
             pass
@@ -381,6 +384,41 @@ class CyanGpuEngine:
                 f"GPU frequency {frequency} MHz is outside Cyan's active "
                 f"{allowed[0]}-{allowed[1]} MHz range."
             )
+
+        try:
+            from bc250cc.infrastructure.native_daemon import get_daemon_client
+
+            fast = get_daemon_client().request("gpu-fixed", freq=frequency)
+            if isinstance(fast, dict) and fast.get("ok") is True:
+                rng = fast.get("gpu_range") or [frequency, frequency]
+                (
+                    observed_frequency,
+                    observed_voltage,
+                    observed_busy,
+                    observed_temperature,
+                    thermal_throttling,
+                    thermal_recovery,
+                    verification,
+                ) = self._hardware_summary(frequency, fixed=True, timeout=0.0)
+                return CyanApplyResult(
+                    mode="fixed-frequency",
+                    requested_min=int(rng[0]),
+                    requested_max=frequency,
+                    current_min=int(rng[0]),
+                    current_max=int(rng[1]),
+                    allowed_min=allowed[0],
+                    allowed_max=allowed[1],
+                    performance_enabled=bool(fast.get("gpu_performance_enabled", True)),
+                    observed_frequency=observed_frequency,
+                    observed_voltage=observed_voltage,
+                    observed_busy=observed_busy,
+                    observed_temperature=observed_temperature,
+                    thermal_throttling=thermal_throttling,
+                    thermal_recovery=thermal_recovery,
+                    hardware_verification=verification,
+                )
+        except Exception:
+            pass
 
         self._call("SetFixedFrequency", "u", frequency)
         current = self._wait_range(lambda value: int(value[1]) == frequency)

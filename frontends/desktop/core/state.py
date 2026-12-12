@@ -161,6 +161,9 @@ def _format_binary_bytes(value: int) -> str:
     return f"{mib:.0f} MB"
 
 
+_PUMP_CMD_COOLDOWN_UNTIL = 0.0
+
+
 def _pump_fan_from_sensors_command() -> tuple[int, str]:
     """Fallback reader for environments where hwmon access is incomplete.
 
@@ -168,13 +171,19 @@ def _pump_fan_from_sensors_command() -> tuple[int, str]:
     so this helper keeps Dashboard refresh passive and does not use
     sudo or pkexec.
     """
+    global _PUMP_CMD_COOLDOWN_UNTIL
+    now = time.monotonic()
+    if now < _PUMP_CMD_COOLDOWN_UNTIL:
+        return 0, ""
     try:
         result = run_passive_probe(["sensors"], timeout=3)
         output = (result.stdout or "") + "\n" + (result.stderr or "")
     except (OSError, subprocess.SubprocessError) as exc:
         logger.debug("Passive pump sensor fallback failed: %s", exc)
+        _PUMP_CMD_COOLDOWN_UNTIL = now + 60.0
         return 0, ""
     if not output:
+        _PUMP_CMD_COOLDOWN_UNTIL = now + 60.0
         return 0, ""
     for line in output.splitlines():
         lowered = line.lower().strip()
@@ -183,6 +192,7 @@ def _pump_fan_from_sensors_command() -> tuple[int, str]:
         match = re.search(r"(\d+)\s*RPM", line, re.IGNORECASE)
         if match:
             return _integer(match.group(1), 0), "Pump Fan J4003"
+    _PUMP_CMD_COOLDOWN_UNTIL = now + 60.0
     return 0, ""
 
 

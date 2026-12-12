@@ -49,43 +49,87 @@ pub fn legacy_fan_service_active() -> bool {
         .unwrap_or(false)
 }
 
-pub fn maybe_tick_fan_policy(cpu_c: Option<f64>, gpu_c: Option<f64>, board_c: Option<f64>, last_duties: &mut [Option<u8>; 5]) {
-    if Path::new(EXTERNAL_PATH).exists()
-        || Path::new(OVERRIDE_PATH).exists()
-        || legacy_fan_service_active()
-    {
-        return;
+#[derive(Default)]
+pub struct FanPolicyRunner {
+    last_mtime: Option<SystemTime>,
+    cached_rules: [Option<ChannelRule>; 5],
+    last_duties: [Option<u8>; 5],
+}
+
+#[derive(Clone)]
+enum ChannelRule {
+    Fixed(u8),
+    Curve(Vec<(i32, i32)>),
+}
+
+impl FanPolicyRunner {
+    pub fn new() -> Self {
+        Self::default()
     }
-    let Ok(text) = fs::read_to_string(POLICY_PATH) else {
-        return;
-    };
-    let Some(temp) = model_temp_from_telemetry(cpu_c, gpu_c, board_c) else {
-        return;
-    };
-    // Simple schema 1/2 fixed or curve support for channel 1..5 if present
-    for ch in 1..=5usize {
-        let key = format!("\"{ch}\":");
-        let Some(pos) = text.find(&key) else { continue };
-        let slice = &text[pos..text.len().min(pos + 600)];
-        let end = slice.find('}').unwrap_or(slice.len());
-        let obj = &slice[..end];
-        if obj.contains("\"fixed\"") {
-            if let Some(pct) = extract_int(obj, "\"percent\":") {
-                let duty = ((pct.clamp(20, 100) * 255 + 50) / 100) as u8;
-                if last_duties[ch - 1] != Some(duty) && apply_pwm_channel(ch as u8, Some(duty)).is_ok() {
-                    last_duties[ch - 1] = Some(duty);
+
+    pub fn tick(&mut self, cpu_c: Option<f64>, gpu_c: Option<f64>, board_c: Option<f64>) {
+        if Path::new(EXTERNAL_PATH).exists()
+            || Path::new(OVERRIDE_PATH).exists()
+            || legacy_fan_service_active()
+        {
+            return;
+        }
+        let Ok(meta) = fs::metadata(POLICY_PATH) else {
+            self.last_mtime = None;
+            return;
+        };
+        let mtime = meta.modified().ok();
+        if mtime != self.last_mtime || mtime.is_none() {
+            if let Ok(text) = fs::read_to_string(POLICY_PATH) {
+                self.cached_rules = [None, None, None, None, None];
+                for ch in 1..=5usize {
+                    let key = format!("\"{ch}\":");
+                    let Some(pos) = text.find(&key) else { continue };
+                    let slice = &text[pos..text.len().min(pos + 600)];
+                    let end = slice.find('}').unwrap_or(slice.len());
+                    let obj = &slice[..end];
+                    if obj.contains("\"fixed\"") {
+                        if let Some(pct) = extract_int(obj, "\"percent\":") {
+                            let duty = ((pct.clamp(20, 100) * 255 + 50) / 100) as u8;
+                            self.cached_rules[ch - 1] = Some(ChannelRule::Fixed(duty));
+                        }
+                    } else if obj.contains("\"curve\"") {
+                        let pts = parse_points(obj);
+                        if !pts.is_empty() {
+                            self.cached_rules[ch - 1] = Some(ChannelRule::Curve(pts));
+                        }
+                    }
                 }
+                self.last_mtime = mtime;
             }
-        } else if obj.contains("\"curve\"") {
-            let pts = parse_points(obj);
-            if let Some(pct) = interpolate_curve(&pts, temp) {
-                let duty = ((pct.max(20) as i32 * 255 + 50) / 100) as u8;
-                if last_duties[ch - 1] != Some(duty) && apply_pwm_channel(ch as u8, Some(duty)).is_ok() {
-                    last_duties[ch - 1] = Some(duty);
+        }
+        let Some(temp) = model_temp_from_telemetry(cpu_c, gpu_c, board_c) else {
+            return;
+        };
+        for ch in 1..=5usize {
+            let duty_opt = match &self.cached_rules[ch - 1] {
+                Some(ChannelRule::Fixed(d)) => Some(*d),
+                Some(ChannelRule::Curve(pts)) => interpolate_curve(pts, temp)
+                    .map(|pct| ((pct.max(20) as i32 * 255 + 50) / 100) as u8),
+                None => None,
+            };
+            if let Some(duty) = duty_opt {
+                if self.last_duties[ch - 1] != Some(duty) && apply_pwm_channel(ch as u8, Some(duty)).is_ok() {
+                    self.last_duties[ch - 1] = Some(duty);
                 }
             }
         }
     }
+}
+
+pub fn maybe_tick_fan_policy(cpu_c: Option<f64>, gpu_c: Option<f64>, board_c: Option<f64>, last_duties: &mut [Option<u8>; 5]) {
+    let mut runner = FanPolicyRunner {
+        last_mtime: None,
+        cached_rules: [None, None, None, None, None],
+        last_duties: *last_duties,
+    };
+    runner.tick(cpu_c, gpu_c, board_c);
+    *last_duties = runner.last_duties;
 }
 
 fn extract_int(text: &str, key: &str) -> Option<i32> {

@@ -234,3 +234,28 @@ class NativeDaemonClient:
                     if attempt == 1:
                         return None
         return None
+
+
+_SINGLETON_LOCK = threading.Lock()
+_SHM_READERS: dict[str, NativeShmReader] = {}
+_DAEMON_CLIENTS: dict[str, NativeDaemonClient] = {}
+
+
+def get_shm_reader(path: str = SHM_PATH) -> NativeShmReader:
+    """Return a shared thread-safe NativeShmReader instance for ``path``."""
+    with _SINGLETON_LOCK:
+        reader = _SHM_READERS.get(path)
+        if reader is None:
+            reader = NativeShmReader(path=path)
+            _SHM_READERS[path] = reader
+        return reader
+
+
+def get_daemon_client(socket_path: str = SOCKET_PATH, timeout: float = 5.0) -> NativeDaemonClient:
+    """Return a shared thread-safe persistent NativeDaemonClient for ``socket_path``."""
+    with _SINGLETON_LOCK:
+        client = _DAEMON_CLIENTS.get(socket_path)
+        if client is None:
+            client = NativeDaemonClient(socket_path=socket_path, timeout=timeout)
+            _DAEMON_CLIENTS[socket_path] = client
+        return client
