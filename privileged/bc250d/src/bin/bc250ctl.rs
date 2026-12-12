@@ -6,8 +6,8 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 
-use bc250d::model::telemetry::{I32_UNAVAILABLE, SHM_PATH, SOCKET_PATH};
-use bc250d::service::telemetry_shm::read_shm_snapshot;
+use bc250d::telemetry::{I32_UNAVAILABLE, SHM_PATH, SOCKET_PATH};
+use bc250d::shm::read_shm_snapshot;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

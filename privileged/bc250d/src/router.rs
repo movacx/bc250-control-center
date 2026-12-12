@@ -8,14 +8,14 @@ use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::model::protocol::{json_err, json_escape, parse_request_line, Request};
-use crate::model::telemetry::I32_UNAVAILABLE;
-use crate::repository::cu_mmio::{apply_cu_masks, canonical_cu_masks, read_cu_live_state_json};
-use crate::repository::dbus_cyan::SystemBusClient;
-use crate::repository::hardware::is_bc250_dmi;
-use crate::repository::smu::{apply_pwm_channel, SmuBroker};
-use crate::service::telemetry_shm::TelemetryShm;
-use crate::sys::linux::UCred;
+use crate::protocol::{json_err, json_escape, parse_request_line, Request};
+use crate::telemetry::I32_UNAVAILABLE;
+use crate::hardware::cu::{apply_cu_masks, canonical_cu_masks, read_cu_live_state_json};
+use crate::hardware::dbus_cyan::SystemBusClient;
+use crate::hardware::sensors::is_bc250_dmi;
+use crate::hardware::smu::{apply_pwm_channel, SmuBroker};
+use crate::shm::TelemetryShm;
+use crate::sys::UCred;
 
 const POLKIT_ACTION_GPU: &str = "io.github.movacx.bc250-control-center.governor-config";
 const POLKIT_ACTION_FAN: &str = "io.github.movacx.bc250-control-center.fan-pwm";

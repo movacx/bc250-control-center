@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use crate::model::telemetry::{I32_UNAVAILABLE, TelemetryPayload, U32_UNAVAILABLE};
+use crate::telemetry::{I32_UNAVAILABLE, TelemetryPayload, U32_UNAVAILABLE};
 
 pub struct HardwareCollector {
     amdgpu_dev: Option<PathBuf>,

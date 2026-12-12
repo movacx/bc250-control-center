@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use crate::sys::linux::{flock, pread_u32, pwrite_u32, LOCK_NB, LOCK_SH, LOCK_UN};
+use crate::sys::{flock, pread_u32, pwrite_u32, LOCK_NB, LOCK_SH, LOCK_UN};
 
 const SMN_PCI_CONFIG: &str = "/sys/bus/pci/devices/0000:00:00.0/config";
 const SMN_INDEX_OFF: i64 = 0xB8;
@@ -96,7 +96,7 @@ impl SmuBroker {
                         .map(|s| s.trim() == "bc250_memory")
                         .unwrap_or(false)
                     {
-                        let mut out = [crate::model::telemetry::I32_UNAVAILABLE; 8];
+                        let mut out = [crate::telemetry::I32_UNAVAILABLE; 8];
                         let mut any = false;
                         for idx in 1..=8usize {
                             if let Ok(raw) = fs::read_to_string(dir.join(format!("temp{idx}_input"))) {
@@ -155,7 +155,7 @@ impl SmuBroker {
             ((w1 >> 16) & 0xFF) as u8,
             ((w1 >> 24) & 0xFF) as u8,
         ];
-        let mut out = [crate::model::telemetry::I32_UNAVAILABLE; 8];
+        let mut out = [crate::telemetry::I32_UNAVAILABLE; 8];
         for (i, &b) in bytes.iter().enumerate() {
             if b != 0xFF && b != 0xFE {
                 out[i] = (b as i32) * 1000;

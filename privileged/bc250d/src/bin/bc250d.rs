@@ -10,12 +10,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use bc250d::model::telemetry::{I32_UNAVAILABLE, SHM_PATH, SOCKET_PATH};
-use bc250d::repository::dbus_cyan::SystemBusClient;
-use bc250d::repository::hardware::{now_unix_ms, HardwareCollector};
-use bc250d::service::command_router::CommandRouter;
-use bc250d::service::telemetry_shm::TelemetryShm;
-use bc250d::sys::linux::{geteuid, peer_credentials, set_mode};
+use bc250d::telemetry::{I32_UNAVAILABLE, SHM_PATH, SOCKET_PATH};
+use bc250d::hardware::dbus_cyan::SystemBusClient;
+use bc250d::hardware::sensors::{now_unix_ms, HardwareCollector};
+use bc250d::router::CommandRouter;
+use bc250d::shm::TelemetryShm;
+use bc250d::sys::{geteuid, peer_credentials, set_mode};
 
 static RUNNING: AtomicBool = AtomicBool::new(true);
 

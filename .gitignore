@@ -76,4 +76,4 @@ integrations/settings/
 
 # Cloudflare wrangler local state
 .wrangler/
-native/bc250d/target/
+privileged/bc250d/target/

@@ -8,11 +8,11 @@ use std::ptr;
 use std::sync::atomic::{fence, Ordering};
 use std::sync::Mutex;
 
-use crate::model::telemetry::{
+use crate::telemetry::{
     SHM_PATH, TELEMETRY_MAGIC, TELEMETRY_SHM_SIZE, TELEMETRY_VERSION, TelemetryPage,
     TelemetryPayload,
 };
-use crate::sys::linux::{ftruncate, mmap, munmap, set_mode, MAP_FAILED, MAP_SHARED, PROT_READ, PROT_WRITE};
+use crate::sys::{ftruncate, mmap, munmap, set_mode, MAP_FAILED, MAP_SHARED, PROT_READ, PROT_WRITE};
 
 pub struct TelemetryShm {
     _file: File,

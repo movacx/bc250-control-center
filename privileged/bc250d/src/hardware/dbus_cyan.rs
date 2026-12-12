@@ -169,7 +169,7 @@ impl BusConn {
         let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
 
         // SASL EXTERNAL authentication
-        let uid = unsafe { crate::sys::linux::getuid() };
+        let uid = unsafe { crate::sys::getuid() };
         let hex_uid: String = uid
             .to_string()
             .as_bytes()
