@@ -1638,7 +1638,7 @@ class ControlCenterWindow(QMainWindow):
         "vram_sensor": ("https://github.com/Hexxeh/bc250-memory-dkms", "bc250-memory"),
         "vrm_sensor": ("https://github.com/Hexxeh/bc250-vrm-dkms", "bc250-vrm"),
         "apu_telemetry": ("https://github.com/onlinermm/BC250-Telemetry", "BC250-Telemetry"),
-        "real_sleep": ("https://github.com/superkeka/bc250-sleep", "bc250-sleep"),
+        "real_sleep": ("https://github.com/movacx/bc250-native-sleep", "bc250-native-sleep"),
     }
     REAL_SLEEP_INSTALL = accessory_rows.REAL_SLEEP_INSTALL
     REAL_SLEEP_POWER_OFF = accessory_rows.REAL_SLEEP_POWER_OFF

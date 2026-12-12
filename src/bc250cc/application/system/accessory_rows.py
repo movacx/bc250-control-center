@@ -53,20 +53,20 @@ CONFIGURE = {
 
 #: What installing it does to the board, said before anything runs.
 REAL_SLEEP_DETAIL = (
-    "Author: superkeka. Makes Steam's Sleep and the system's Suspend really work on the BC-250, in memory (S3) "
-    "or on disk (hibernation), and wake the board up again. Beta, untested: its author has only tried it on "
-    "SteamOS. If you try it and something fails, tell us in Settings › Support › Report a problem."
+    "Author: movacx (bc250-native-sleep). Makes Steam's Sleep and the system's Suspend really work on the BC-250 "
+    "across supported distributions (ACPI S3 in ~12-15 s, or hibernation where supported), and wakes the board up again."
 )
-REAL_SLEEP_TAG = "Beta, untested"
+REAL_SLEEP_TAG = "System"
 REAL_SLEEP_INSTALL = (
-    "It changes the boot and, on BIOS P3.00, one BIOS option, which is put back when you remove it. "
+    "It builds and installs bc250-native-sleep, configures the boot ACPI table and bc250_pm module, and on BIOS P3.00 "
+    "adjusts one BIOS option, which is put back when you remove it. "
     "If the board does not wake up, unplug it for 30 seconds. Only a USB device in a blue port wakes it."
 )
 REAL_SLEEP_POWER_OFF = (
-    "Power off changes too: a gamepad or a USB device can then turn the computer on. "
+    "Power off changes too if enabled: a gamepad or a USB device can then turn the computer on. "
     "Its row lets you go back to the normal power off."
 )
-REAL_SLEEP_REMOVE = "Suspend goes back to how the system had it, and the BIOS option returns to its earlier value."
+REAL_SLEEP_REMOVE = "Suspend and hibernate go back to how the system had them, and the BIOS option returns to its earlier value."
 
 
 def removal_text(accessory: str) -> str:

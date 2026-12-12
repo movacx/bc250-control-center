@@ -187,7 +187,7 @@ def real_sleep(service, info: dict) -> Choice | None:
     if state in ("installed", "broken"):
         actions.append(Action(tr("Remove"), manage("remove"), tr(accessory_rows.REAL_SLEEP_REMOVE), True))
     status, tone = words[state]
-    return component(f"Sleep · bc250-sleep · {tr(accessory_rows.REAL_SLEEP_TAG)}", tr(status), tone, " ".join(filter(None, (tr(SLEEP_DETAIL), tr(note)))),
+    return component(f"Sleep · bc250-native-sleep · {tr(accessory_rows.REAL_SLEEP_TAG)}", tr(status), tone, " ".join(filter(None, (tr(SLEEP_DETAIL), tr(note)))),
                      actions, risk=tr(accessory_rows.REAL_SLEEP_INSTALL), undo=tr(accessory_rows.REAL_SLEEP_REMOVE),
                      blocked=tr(reason))
 

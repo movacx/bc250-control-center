@@ -25,7 +25,7 @@ PROYECTOS = {
     "Power delivery readings (I2C mod)": "https://github.com/onlinermm/BC250-Telemetry",
     "Power delivery readings (kernel driver)": "https://github.com/Hexxeh/bc250-vrm-dkms",
     "VRAM temperature (kernel driver)": "https://github.com/Hexxeh/bc250-memory-dkms",
-    "Sleep · bc250-sleep": "https://github.com/superkeka/bc250-sleep",
+    "Sleep · bc250-native-sleep": "https://github.com/movacx/bc250-native-sleep",
     "DirectMesh": "https://github.com/DryhoppedIPA/DirectMesh",
     "BC-250 FSR4 V3": "https://github.com/daniel-h-0/bc250-fsr4-fork/blob/v4/docs/optiscaler-client.md",
     "FSR4 INT8": "https://github.com/daniel-h-0/bc250-fsr4-fork/blob/v4/docs/optiscaler-client.md",

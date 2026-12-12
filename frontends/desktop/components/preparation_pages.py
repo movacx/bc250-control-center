@@ -1000,9 +1000,9 @@ class PreparationPagesMixin:
         )
 
     def _build_real_sleep_card(self) -> None:
-        """superkeka's bc250-sleep: the system's own Suspend starts to work."""
+        """movacx's bc250-native-sleep: native ACPI S3 and hibernation support."""
         self.real_sleep_card = PreparationInfoCard(
-            "Sleep · bc250-sleep",
+            "Sleep · bc250-native-sleep",
             accessory_rows.REAL_SLEEP_DETAIL,
             scope_text=accessory_rows.REAL_SLEEP_TAG,
             status_text="Checking",
