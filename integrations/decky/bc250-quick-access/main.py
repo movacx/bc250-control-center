@@ -14,9 +14,11 @@ import json
 import os
 import pathlib
 import re
+import socket
 import stat
 import subprocess
 import sys
+import threading
 import time
 
 import decky
@@ -1033,6 +1035,59 @@ class Plugin:
             and bool(metadata.st_mode & stat.S_IXUSR)
         )
 
+    _CONTRACT_CACHE: tuple[tuple[int, int, int, int], tuple[str, str]] | None = None
+    _BC250D_SOCK_PATH = "/run/bc250d.sock"
+    _bc250d_lock = threading.Lock()
+    _bc250d_sock: socket.socket | None = None
+    _bc250d_rfile = None
+
+    @classmethod
+    def _try_bc250d(cls, *args: str, timeout: float = 10.0) -> dict | None:
+        """Fast persistent Unix-socket RPC to `bc250d`; returns None if unavailable."""
+        if not args or args[0] not in {
+            "gpu-profile", "gpu-safe-point", "fan-channel", "fan-system",
+            "cu-mode", "qam-sensors", "cpu-telemetry",
+        }:
+            return None
+        line = " ".join(args) + "\n"
+        encoded = line.encode("utf-8")
+        with cls._bc250d_lock:
+            for attempt in range(2):
+                if cls._bc250d_sock is None:
+                    try:
+                        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                        s.settimeout(timeout)
+                        s.connect(cls._BC250D_SOCK_PATH)
+                        cls._bc250d_sock = s
+                        cls._bc250d_rfile = s.makefile("r", encoding="utf-8")
+                    except OSError:
+                        cls._bc250d_sock = None
+                        cls._bc250d_rfile = None
+                        return None
+                try:
+                    cls._bc250d_sock.sendall(encoded)
+                    reply = cls._bc250d_rfile.readline()
+                    if not reply:
+                        raise OSError("EOF")
+                    data = json.loads(reply)
+                    return data if isinstance(data, dict) else None
+                except (OSError, ValueError):
+                    try:
+                        if cls._bc250d_rfile is not None:
+                            cls._bc250d_rfile.close()
+                    except OSError:
+                        pass
+                    try:
+                        if cls._bc250d_sock is not None:
+                            cls._bc250d_sock.close()
+                    except OSError:
+                        pass
+                    cls._bc250d_rfile = None
+                    cls._bc250d_sock = None
+                    if attempt == 1:
+                        return None
+        return None
+
     @staticmethod
     def _contract_disagreement() -> str:
         """The contract problem's sentence; empty when everything agrees."""
@@ -1065,6 +1120,10 @@ class Plugin:
             return ("QUICK_ACCESS_COMPONENT_MISSING",
                     "BC250 shared contract is not a protected root-owned file. "
                     "Reinstall BC250 Control Center from Desktop Mode.")
+        sig = (metadata.st_dev, metadata.st_ino, metadata.st_mtime_ns, metadata.st_size)
+        cached = Plugin._CONTRACT_CACHE
+        if cached is not None and cached[0] == sig:
+            return cached[1]
         try:
             # ``-B`` is not implied here; avoid leaving a root-owned cache in
             # /usr/libexec.
@@ -1099,6 +1158,7 @@ class Plugin:
             return ("QUICK_ACCESS_PROTOCOL_MISMATCH",
                     "BC250 Quick Access disagrees with this system about the "
                     "VRAM presets. Reinstall both from Desktop Mode.")
+        Plugin._CONTRACT_CACHE = (sig, ("", ""))
         return "", ""
 
     def _run(self, *args: str, timeout: int = 190) -> dict:
@@ -1111,6 +1171,9 @@ class Plugin:
         code, disagreement = self._contract_problem()
         if disagreement:
             return _failure(code, disagreement)
+        fast = self._try_bc250d(*args, timeout=min(float(timeout), 10.0))
+        if fast is not None:
+            return fast
         try:
             result = subprocess.run(
                 [str(HELPER), *args], text=True, capture_output=True,

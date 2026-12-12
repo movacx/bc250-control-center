@@ -101,6 +101,7 @@ _CANDIDATES = (
 
 _START_LOCK = threading.Lock()
 _DEFAULT_READY_STATE: PolkitAgentState | None = None
+_CACHED_AGENT_PID: int | None = None
 
 
 def _graphical_session(environment: Mapping[str, str]) -> bool:
@@ -115,7 +116,19 @@ def _desktop_name(environment: Mapping[str, str]) -> str:
 
 
 def _agent_running(proc_root: Path = Path("/proc"), uid: int | None = None) -> bool:
+    global _CACHED_AGENT_PID
     owner = os.getuid() if uid is None else int(uid)
+    default_proc = proc_root == Path("/proc") and uid is None
+    if default_proc and _CACHED_AGENT_PID is not None:
+        try:
+            command = (proc_root / str(_CACHED_AGENT_PID) / "cmdline").read_bytes().replace(b"\0", b" ").decode(
+                "utf-8", errors="ignore"
+            ).casefold()
+            executable = command.split(" ", 1)[0].rsplit("/", 1)[-1]
+            if any(marker in command for marker in _AGENT_MARKERS) or executable in {"gnome-shell", "cinnamon"}:
+                return True
+        except OSError:
+            _CACHED_AGENT_PID = None
     try:
         processes = tuple(proc_root.glob("[0-9]*"))
     except OSError:
@@ -131,11 +144,10 @@ def _agent_running(proc_root: Path = Path("/proc"), uid: int | None = None) -> b
             ).casefold()
         except (OSError, StopIteration, ValueError, IndexError):
             continue
-        if any(marker in command for marker in _AGENT_MARKERS):
-            return True
-        # GNOME Shell and Cinnamon provide their Polkit agent internally.
         executable = command.split(" ", 1)[0].rsplit("/", 1)[-1]
-        if executable in {"gnome-shell", "cinnamon"}:
+        if any(marker in command for marker in _AGENT_MARKERS) or executable in {"gnome-shell", "cinnamon"}:
+            if default_proc and process.name.isdigit():
+                _CACHED_AGENT_PID = int(process.name)
             return True
     return False
 
