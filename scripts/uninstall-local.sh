@@ -453,6 +453,9 @@ remove_managed_privileged_file "$APP_DIR/privileged/helpers/bc250-service-helper
 remove_managed_privileged_file "$APP_DIR/privileged/helpers/bc250-maintenance-helper" "$SYSTEM_MAINTENANCE_HELPER"
 remove_managed_privileged_file "$APP_DIR/packaging/common/bc250-package-maintenance" "/usr/libexec/bc250-control-center/bc250-package-maintenance"
 remove_managed_privileged_file "$APP_DIR/privileged/helpers/bc250-quick-access-helper" "$SYSTEM_QUICK_ACCESS_HELPER"
+remove_path "/etc/systemd/system/bc250d.service"
+remove_path "/usr/libexec/bc250-control-center/bc250d"
+remove_path "/usr/local/bin/bc250ctl"
 remove_decky_profile_exports
 gpu_lab_source="$APP_DIR/scripts/system/bc250-gpu-voltage-lab.sh"
 telemetry_overlay_source="$APP_DIR/scripts/system/prepare-steamos-telemetry-oc-overlay.py"

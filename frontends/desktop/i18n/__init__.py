@@ -8,7 +8,6 @@ from typing import Iterable
 
 from ..core.error_diagnostics import DIAGNOSTIC_SOURCES
 from ..core.temperature_unit import localize_temperature_text
-from .backend_catalog import BASE_TRANSLATIONS
 from .catalog import EXTRA_TRANSLATIONS
 from .cpu_catalog import CPU_TRANSLATIONS
 from .dialog_catalog import DIALOG_TRANSLATIONS
@@ -746,13 +745,21 @@ Po przygotowaniu obsługi PWM demon może również stosować zapisaną krzywą 
 # replaced it, and nothing had called it since — so every status sentence was
 # already being translated as a whole phrase, which is the only way that
 # produces correct grammar.
+@lru_cache(maxsize=1)
+def _base_translations() -> dict:
+    from .backend_catalog import BASE_TRANSLATIONS
+
+    return BASE_TRANSLATIONS
+
+
 def _legacy_exact(source: str, language: str) -> str:
     """Resolve legacy catalog entries exactly; never translate substrings."""
-    target_catalog = BASE_TRANSLATIONS.get(language, {})
+    base = _base_translations()
+    target_catalog = base.get(language, {})
     direct = target_catalog.get(source)
     if isinstance(direct, str) and direct:
         return direct
-    english_catalog = BASE_TRANSLATIONS.get("en", {})
+    english_catalog = base.get("en", {})
     for legacy_source, english_text in english_catalog.items():
         if english_text == source:
             translated = target_catalog.get(legacy_source)

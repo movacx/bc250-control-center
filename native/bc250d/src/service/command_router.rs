@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use crate::model::protocol::{json_err, json_escape, parse_request_line, Request};
 use crate::model::telemetry::I32_UNAVAILABLE;
-use crate::repository::cu_mmio::{apply_cu_masks, canonical_cu_masks};
+use crate::repository::cu_mmio::{apply_cu_masks, canonical_cu_masks, read_cu_live_state_json};
 use crate::repository::dbus_cyan::SystemBusClient;
 use crate::repository::hardware::is_bc250_dmi;
 use crate::repository::smu::{apply_pwm_channel, SmuBroker};
@@ -53,12 +53,16 @@ impl CommandRouter {
             "ping" => "{\"ok\":true,\"daemon\":\"bc250d\",\"version\":\"0.1.0\"}".to_string(),
             "qam-sensors" => self.handle_qam_sensors(),
             "cpu-telemetry" => self.handle_cpu_telemetry(),
+            "cu-status" => self.handle_cu_status(),
+            "gddr6-sensors" => self.handle_gddr6_sensors(),
             "gpu-profile" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_profile(&req)),
             "gpu-safe-point" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_safe_point(&req)),
             "gpu-range" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_range(&req)),
             "fan-channel" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_channel(&req)),
             "fan-system" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_system(&req)),
+            "fan-resume" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_resume()),
             "cu-mode" => self.with_auth(peer, POLKIT_ACTION_CU, || self.handle_cu_mode(&req)),
+            "cu-table" => self.with_auth(peer, POLKIT_ACTION_CU, || self.handle_cu_table(&req)),
             "smu-read" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_smu_read(&req)),
             other => json_err("QUICK_ACCESS_INVALID_REQUEST", &format!("Unsupported operation: {other}")),
         }
@@ -250,6 +254,95 @@ impl CommandRouter {
             }
         }
         format!("{{\"ok\":true,\"protocol\":21,\"system_fan_preset\":{}}}", json_escape(preset))
+    }
+
+    fn handle_cu_status(&self) -> String {
+        if let Some(raw) = read_cu_live_state_json() {
+            return raw.trim().to_string();
+        }
+        let (p, _flags, _ts) = self.shm.cached();
+        if p.cu_active != I32_UNAVAILABLE {
+            return format!(
+                "{{\"ok\":true,\"active_cus\":{},\"total_cus\":{},\"masks\":[{},{},{},{}]}}",
+                p.cu_active, p.cu_total, p.cu_masks[0], p.cu_masks[1], p.cu_masks[2], p.cu_masks[3]
+            );
+        }
+        json_err("BC250-CU-001", "CU live state snapshot unavailable.")
+    }
+
+    fn handle_gddr6_sensors(&self) -> String {
+        match self.smu.read_gddr6_temps() {
+            Ok(chips_mc) => {
+                let mut valid_vals = Vec::new();
+                let mut chips_json = Vec::with_capacity(8);
+                let mut hotspot_c: Option<f64> = None;
+                let mut hotspot_chip: Option<usize> = None;
+                for (idx, &mc) in chips_mc.iter().enumerate() {
+                    if mc != I32_UNAVAILABLE {
+                        let c = mc as f64 / 1000.0;
+                        valid_vals.push(c);
+                        if hotspot_c.map(|h| c > h).unwrap_or(true) {
+                            hotspot_c = Some(c);
+                            hotspot_chip = Some(idx);
+                        }
+                        chips_json.push(format!("{{\"chip\":{idx},\"temperature_c\":{c:.1}}}"));
+                    }
+                }
+                let avg = if valid_vals.is_empty() {
+                    "null".to_string()
+                } else {
+                    format!("{:.1}", valid_vals.iter().sum::<f64>() / valid_vals.len() as f64)
+                };
+                let hot = hotspot_c.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".to_string());
+                let hot_idx = hotspot_chip.map(|i| i.to_string()).unwrap_or_else(|| "null".to_string());
+                format!(
+                    "{{\"ok\":true,\"protocol\":21,\"gddr6_available\":{},\"gddr6_chips\":[{}],\"gddr6_average_c\":{avg},\"gddr6_hotspot_c\":{hot},\"gddr6_hotspot_chip\":{hot_idx}}}",
+                    !valid_vals.is_empty(),
+                    chips_json.join(",")
+                )
+            }
+            Err(e) => {
+                let reason = if e.starts_with("GDDR6_PATCH_INACTIVE") {
+                    "GDDR6_PATCH_INACTIVE"
+                } else {
+                    "GDDR6_UNAVAILABLE"
+                };
+                format!(
+                    "{{\"ok\":true,\"protocol\":21,\"gddr6_available\":false,\"gddr6_reason\":{},\"error\":{}}}",
+                    json_escape(reason),
+                    json_escape(&e)
+                )
+            }
+        }
+    }
+
+    fn handle_fan_resume(&self) -> String {
+        let _guard = self.fan_write_lock.lock();
+        let _ = fs::remove_file("/run/bc250-control-center/fan-override.json");
+        let _ = std::process::Command::new("/usr/bin/systemctl")
+            .args(["restart", "bc250-fan-control.service"])
+            .status();
+        "{\"ok\":true,\"protocol\":21,\"system_fan_override\":false}".to_string()
+    }
+
+    fn handle_cu_table(&self, req: &Request) -> String {
+        let _guard = self.cu_write_lock.lock();
+        let mut masks = [0u32; 4];
+        for i in 0..4 {
+            let key = format!("arg{i}");
+            let raw = req.args.get(&key).map(String::as_str).unwrap_or("");
+            let Ok(v) = raw.parse::<u32>() else {
+                return json_err("QUICK_ACCESS_INVALID_REQUEST", "cu-table requires 4 integer row masks (0..31).");
+            };
+            masks[i] = v;
+        }
+        match apply_cu_masks(masks) {
+            Ok(active) => format!(
+                "{{\"ok\":true,\"protocol\":21,\"cu_active_cus\":{active},\"cu_masks\":[{},{},{},{}]}}",
+                masks[0], masks[1], masks[2], masks[3]
+            ),
+            Err(e) => json_err("BC250-CU-001", &e),
+        }
     }
 
     fn handle_cu_mode(&self, req: &Request) -> String {

@@ -784,6 +784,22 @@ class CURepository:
 
 
     def _ejecutar_tabla_cu(self, masks, *, save_boot=False):
+        if not save_boot and len(masks) == 4:
+            try:
+                from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+
+                fast = NativeDaemonClient().request(
+                    "cu-table",
+                    arg0=masks[0], arg1=masks[1], arg2=masks[2], arg3=masks[3],
+                )
+                if isinstance(fast, dict) and fast.get("ok") is True:
+                    estado = self._estado_cu_base()
+                    estado["masks"] = list(masks)
+                    estado["active_cus"] = fast.get("cu_active_cus", sum(int(m).bit_count() * 2 for m in masks))
+                    estado["source"] = "bc250d"
+                    return estado
+            except Exception:
+                pass
         # Removals are intentionally applied first so a partial failure cannot
         # leave a board at an unexpectedly larger CU topology.
         operations = plan_cu_mask_operations(masks, save_boot=save_boot)

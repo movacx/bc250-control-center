@@ -782,6 +782,12 @@ install_privileged_pwm_components() {
     "${elevate[@]}" install -Dm755 "$openrc_service_helper_source" "$SYSTEM_OPENRC_SERVICE_HELPER"
     "${elevate[@]}" install -Dm755 "$service_helper_source" "$SYSTEM_SERVICE_HELPER"
     "${elevate[@]}" install -Dm755 "$maintenance_helper_source" "$SYSTEM_MAINTENANCE_HELPER"
+    if command -v cargo >/dev/null 2>&1 && [[ -f "$ROOT_DIR/native/bc250d/Cargo.toml" ]]; then
+      cargo build --release --manifest-path "$ROOT_DIR/native/bc250d/Cargo.toml"
+      "${elevate[@]}" install -Dm755 "$ROOT_DIR/native/bc250d/target/release/bc250d" /usr/libexec/bc250-control-center/bc250d
+      "${elevate[@]}" install -Dm755 "$ROOT_DIR/native/bc250d/target/release/bc250ctl" /usr/local/bin/bc250ctl
+      "${elevate[@]}" install -Dm644 "$ROOT_DIR/packaging/common/bc250d.service" /etc/systemd/system/bc250d.service
+    fi
     "${elevate[@]}" install -Dm755 "$package_maintenance_source" "$package_maintenance_target"
     "${elevate[@]}" install -Dm755 "$gpu_lab_source" "$SYSTEM_GPU_LAB_SCRIPT"
     "${elevate[@]}" install -Dm755 "$steamos_amdgpu_overlay_source" "$SYSTEM_STEAMOS_AMDGPU_OVERLAY"

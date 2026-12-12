@@ -433,6 +433,15 @@ class FanRepository:
                     pkexec_present=bool(self._command_path('pkexec')),
                     python_present=bool(self._command_path('python3')),
                 ))
+        try:
+            from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+
+            pct = max(20, min(100, round(valor * 100 / 255)))
+            fast = NativeDaemonClient().request("fan-channel", channel=pwm, target=pct)
+            if isinstance(fast, dict) and fast.get("ok") is True:
+                return self._resultado_pwm_con_lectura(pwm, valor, f"OK PWM {pwm} {valor} (bc250d)")
+        except Exception:
+            pass
         output = self._escribir_pwm_con_helper(pwm, valor)
         return self._resultado_pwm_con_lectura(pwm, valor, output)
 
@@ -460,7 +469,17 @@ class FanRepository:
                 self._write_pwm_attribute(enable, '2\n')
                 output = f'OK PWM {pwm} AUTO'
             else:
-                output = self._escribir_pwm_auto_con_helper(pwm)
+                output = None
+                try:
+                    from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+
+                    fast = NativeDaemonClient().request("fan-channel", channel=pwm, target="automatic")
+                    if isinstance(fast, dict) and fast.get("ok") is True:
+                        output = f'OK PWM {pwm} AUTO (bc250d)'
+                except Exception:
+                    output = None
+                if output is None:
+                    output = self._escribir_pwm_auto_con_helper(pwm)
 
         confirmed = self._wait_for_pwm_state(pwm, enable=2)
         self.estado_herramientas_cache = None

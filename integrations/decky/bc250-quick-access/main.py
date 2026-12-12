@@ -1045,8 +1045,8 @@ class Plugin:
     def _try_bc250d(cls, *args: str, timeout: float = 10.0) -> dict | None:
         """Fast persistent Unix-socket RPC to `bc250d`; returns None if unavailable."""
         if not args or args[0] not in {
-            "gpu-profile", "gpu-safe-point", "fan-channel", "fan-system",
-            "cu-mode", "qam-sensors", "cpu-telemetry",
+            "gpu-profile", "gpu-safe-point", "gpu-range", "fan-channel", "fan-system",
+            "fan-resume", "cu-mode", "cu-table", "gddr6-sensors", "qam-sensors", "cpu-telemetry",
         }:
             return None
         line = " ".join(args) + "\n"

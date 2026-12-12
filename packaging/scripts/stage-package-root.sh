@@ -100,6 +100,12 @@ install -m644 \
 install -m644 \
   "$ROOT_DIR/packaging/common/bc250-control-centerd.service" \
   "$DESTDIR/usr/lib/systemd/user/bc250-control-centerd.service"
+if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT_DIR/native/bc250d/Cargo.toml" ]; then
+  cargo build --release --manifest-path "$ROOT_DIR/native/bc250d/Cargo.toml"
+  install -Dm755 "$ROOT_DIR/native/bc250d/target/release/bc250d" "$DESTDIR/usr/libexec/bc250-control-center/bc250d"
+  install -Dm755 "$ROOT_DIR/native/bc250d/target/release/bc250ctl" "$DESTDIR/usr/bin/bc250ctl"
+  install -Dm644 "$ROOT_DIR/packaging/common/bc250d.service" "$DESTDIR/usr/lib/systemd/system/bc250d.service"
+fi
 install -m644 \
   "$ROOT_DIR/privileged/policies/io.github.movacx.bc250-control-center.policy" \
   "$DESTDIR/usr/share/polkit-1/actions/io.github.movacx.bc250-control-center.policy"

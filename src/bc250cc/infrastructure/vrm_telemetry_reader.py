@@ -251,6 +251,30 @@ def leer_telemetria_vrm(
     expected, silent "not detected", not an error.
     """
     result = _empty_result()
+    if path == DEFAULT_TELEMETRY_PATH and hwmon_root == HWMON_ROOT:
+        try:
+            from bc250cc.infrastructure.native_daemon import NativeShmReader
+
+            shm = NativeShmReader().read_snapshot()
+            if shm and (time.time() * 1000 - shm.get("updated_unix_ms", 0)) <= max_age * 1000:
+                if shm.get("vrm_available"):
+                    result.update({
+                        "vrm_available": True,
+                        "vrm_source": "bc250d-shm",
+                        "vrm_input_voltage_v": shm.get("vrm_input_voltage_v"),
+                        "vrm_total_power_w": shm.get("vrm_total_power_w"),
+                        "vrm_cpu_temperature_c": shm.get("vrm_cpu_temperature_c"),
+                        "vrm_cpu_voltage_v": shm.get("vrm_cpu_voltage_v"),
+                        "vrm_cpu_current_a": shm.get("vrm_cpu_current_a"),
+                        "vrm_cpu_power_w": shm.get("vrm_cpu_power_w"),
+                        "vrm_gpu_temperature_c": shm.get("vrm_gpu_temperature_c"),
+                        "vrm_gpu_voltage_v": shm.get("vrm_gpu_voltage_v"),
+                        "vrm_gpu_current_a": shm.get("vrm_gpu_current_a"),
+                        "vrm_gpu_power_w": shm.get("vrm_gpu_power_w"),
+                    })
+                    return result
+        except Exception:
+            pass
     payload = _fresh_snapshot(path, max_age)
     hardware = payload.get("hardware") if isinstance(payload, dict) else None
     # The kernel driver whenever it has a device: BC250-Telemetry 0.4 only

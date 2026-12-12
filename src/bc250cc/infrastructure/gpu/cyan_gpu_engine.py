@@ -300,6 +300,38 @@ class CyanGpuEngine:
             )
         minimum, maximum = self._require_bounds(minimum, maximum, allowed)
 
+        # Fast-path via persistent bc250d socket (0 busctl spawns) when running.
+        try:
+            from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+
+            fast = NativeDaemonClient().request("gpu-range", min=minimum, max=maximum)
+            if isinstance(fast, dict) and fast.get("ok") is True and fast.get("gpu_range") == [minimum, maximum]:
+                (
+                    observed_frequency,
+                    observed_voltage,
+                    observed_busy,
+                    observed_temperature,
+                    thermal_throttling,
+                    thermal_recovery,
+                    verification,
+                ) = self._hardware_summary(maximum, fixed=False)
+                return CyanApplyResult(
+                    range_min=minimum,
+                    range_max=maximum,
+                    allowed_min=allowed[0],
+                    allowed_max=allowed[1],
+                    performance_enabled=bool(fast.get("gpu_performance_enabled", False)),
+                    observed_frequency=observed_frequency,
+                    observed_voltage=observed_voltage,
+                    observed_busy=observed_busy,
+                    observed_temperature=observed_temperature,
+                    thermal_throttling=thermal_throttling,
+                    thermal_recovery=thermal_recovery,
+                    verification=verification,
+                )
+        except Exception:
+            pass
+
         # SetRange also exits PerformanceMode and TestMode. Equal bounds alone
         # do not prove the governor is already running adaptively.
         self._call("SetRange", "uu", minimum, maximum)
