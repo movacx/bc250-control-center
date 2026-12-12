@@ -895,6 +895,10 @@ install_privileged_pwm_components() {
     fi
     if [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
       "${elevate[@]}" systemctl daemon-reload
+      if [[ -f /etc/systemd/system/bc250d.service ]]; then
+        "${elevate[@]}" systemctl enable bc250d.service >/dev/null 2>&1 || true
+        "${elevate[@]}" systemctl restart bc250d.service >/dev/null 2>&1 || true
+      fi
     fi
   )
   privileged_status=$?

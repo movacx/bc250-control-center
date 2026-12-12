@@ -11,7 +11,6 @@ from ..core.temperature_unit import localize_temperature_text
 from .catalog import EXTRA_TRANSLATIONS
 from .cpu_catalog import CPU_TRANSLATIONS
 from .dialog_catalog import DIALOG_TRANSLATIONS
-from .interface_catalog import INTERFACE_TRANSLATIONS
 from .locale_catalog import COMPLETE_LOCALES, load_locale_catalog, locale_fallback_chain
 from .memory_catalog import MEMORY_TRANSLATIONS
 from .polish_catalog import polish_translation
@@ -647,7 +646,6 @@ _EXACT.update(dict([
 
 
 _EXACT.update(EXTRA_TRANSLATIONS)
-_EXACT.update(INTERFACE_TRANSLATIONS)
 _EXACT.update(MEMORY_TRANSLATIONS)
 _EXACT.update(SYSTEM_SETUP_TRANSLATIONS)
 _EXACT.update(CPU_TRANSLATIONS)
@@ -746,6 +744,13 @@ Po przygotowaniu obsługi PWM demon może również stosować zapisaną krzywą 
 # already being translated as a whole phrase, which is the only way that
 # produces correct grammar.
 @lru_cache(maxsize=1)
+def _interface_translations() -> dict:
+    from .interface_catalog import INTERFACE_TRANSLATIONS
+
+    return INTERFACE_TRANSLATIONS
+
+
+@lru_cache(maxsize=1)
 def _base_translations() -> dict:
     from .backend_catalog import BASE_TRANSLATIONS
 
@@ -813,6 +818,8 @@ def _tr_cached(source: str, lang: str) -> str:
     # regional fallback chain so es-419 (and other regional locales) does not
     # unexpectedly show the English source string.
     exact = _EXACT.get(source)
+    if exact is None and lang != "en":
+        exact = _interface_translations().get(source)
     if exact:
         for candidate in locale_fallback_chain(lang):
             translated = exact.get(candidate)

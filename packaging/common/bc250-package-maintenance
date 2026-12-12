@@ -61,6 +61,10 @@ case "${1:-}" in
     rm -rf -- /usr/share/bc250-control-center/mvc
     if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
       systemctl daemon-reload >/dev/null 2>&1 || true
+      if systemctl cat bc250d.service >/dev/null 2>&1; then
+        systemctl enable bc250d.service >/dev/null 2>&1 || true
+        systemctl restart bc250d.service >/dev/null 2>&1 || true
+      fi
     fi
     # The account installing this may use the hardware helpers without its
     # password, unless it turned that off. Never a reason to fail an install.
@@ -79,6 +83,9 @@ case "${1:-}" in
     repair_permissions
     ;;
   pre-remove)
+    if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+      systemctl disable --now bc250d.service >/dev/null 2>&1 || true
+    fi
     helper=/usr/libexec/bc250-control-center/bc250-system-setup-helper
     if [[ -x "$helper" ]]; then
       "$helper" uninstall-check

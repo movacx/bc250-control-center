@@ -26,6 +26,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from bc250cc.infrastructure.native_daemon import NativeShmReader
+
 #: Kinds a reading can be. The view colours and filters by them.
 TEMPERATURE = "temperature"
 CLOCK = "clock"
@@ -284,6 +286,24 @@ class SensorInventory:
         self._cpu_times = _CpuTimes(stat_path)
         self._cpu_name = ""
         self._slow: dict[str, tuple[float, float | None]] = {}  # channel -> when it was read, its value
+        use_shm = (
+            hwmon_root == Path("/sys/class/hwmon")
+            and cpu_root == Path("/sys/devices/system/cpu")
+            and stat_path == Path("/proc/stat")
+            and cpuinfo_path == Path("/proc/cpuinfo")
+        )
+        self._shm_reader = NativeShmReader() if use_shm else None
+
+    def _fresh_shm(self) -> Mapping[str, object] | None:
+        if self._shm_reader is None:
+            return None
+        snap = self._shm_reader.read_snapshot()
+        if not snap:
+            return None
+        updated_ms = snap.get("updated_unix_ms")
+        if not isinstance(updated_ms, (int, float)) or abs(time.time() * 1000.0 - float(updated_ms)) > 2500.0:
+            return None
+        return snap
 
     # --------------------------------------------------------------- discovery
 
@@ -321,9 +341,10 @@ class SensorInventory:
         """
         self._rescan_if_due()
         sample = _mapping(realtime)
+        shm = self._fresh_shm()
         readings: list[SensorReading] = []
-        readings += self._cpu_readings(_mapping(sample.get("cpu")))
-        readings += self._gpu_readings(_mapping(sample.get("gpu")))
+        readings += self._cpu_readings(_mapping(sample.get("cpu")), shm)
+        readings += self._gpu_readings(_mapping(sample.get("gpu")), shm)
         readings += self._gddr6_readings(gddr6_chips)
         readings += self._vrm_readings(_mapping(sample.get("sensors")))
         readings += self._memory_readings(_mapping(sample.get("memory")))
@@ -386,14 +407,38 @@ class SensorInventory:
                     clocks[current] = number
         return clocks
 
-    def _cpu_readings(self, cpu: Mapping[str, object]) -> list[SensorReading]:
+    def _cpu_readings(self, cpu: Mapping[str, object], shm: Mapping[str, object] | None = None) -> list[SensorReading]:
         device = self.cpu_name
         readings = list(self._hwmon(GROUP_CPU, device))
-        threads = self._cpu_times.sample()
-        topology = self._topology or [[number] for number in sorted(threads)]
-        clocks = self._thread_clocks(members[0] for members in topology)
+        shm_usages = shm.get("cpu_core_usage_percent") if shm else None
+        shm_clocks = shm.get("cpu_core_mhz") if shm else None
+        topology = self._topology
+        if not topology and isinstance(shm_usages, list) and shm_usages:
+            threads = {idx: float(val) for idx, val in enumerate(shm_usages) if val is not None}
+            topology = [[number] for number in sorted(threads)]
+        elif isinstance(shm_usages, list) and topology and max(m[0] for m in topology) < len(shm_usages):
+            threads = {
+                number: float(shm_usages[number])
+                for members in topology
+                for number in members
+                if number < len(shm_usages) and shm_usages[number] is not None
+            }
+        else:
+            threads = self._cpu_times.sample()
+            topology = topology or [[number] for number in sorted(threads)]
+        if isinstance(shm_clocks, list) and topology and max(m[0] for m in topology) < len(shm_clocks):
+            clocks = {
+                members[0]: float(shm_clocks[members[0]])
+                for members in topology
+                if shm_clocks[members[0]] is not None
+            }
+        else:
+            clocks = self._thread_clocks(members[0] for members in topology)
+        cpu_usage = _finite(cpu.get("usage_percent"))
+        if cpu_usage is None and shm:
+            cpu_usage = _finite(shm.get("cpu_usage_percent"))
         readings.append(
-            SensorReading("cpu/usage", GROUP_CPU, device, "CPU usage", USAGE, "%", _finite(cpu.get("usage_percent")))
+            SensorReading("cpu/usage", GROUP_CPU, device, "CPU usage", USAGE, "%", cpu_usage)
         )
         for core, members in enumerate(topology):
             readings.append(
@@ -421,23 +466,32 @@ class SensorInventory:
                 )
         return readings
 
-    def _gpu_readings(self, gpu: Mapping[str, object]) -> list[SensorReading]:
+    def _gpu_readings(self, gpu: Mapping[str, object], shm: Mapping[str, object] | None = None) -> list[SensorReading]:
         device = GPU_DEVICE
+        gpu_usage = _finite(gpu.get("usage_percent"))
+        if gpu_usage is None and shm:
+            gpu_usage = _finite(shm.get("gpu_busy_percent"))
+        ace_usage = _finite(gpu.get("compute_busy_percent"))
+        if ace_usage is None and shm:
+            ace_usage = _finite(shm.get("ace_busy_percent"))
         readings = [
-            SensorReading("gpu/usage", GROUP_GPU, device, "GPU usage", USAGE, "%", _finite(gpu.get("usage_percent"))),
+            SensorReading("gpu/usage", GROUP_GPU, device, "GPU usage", USAGE, "%", gpu_usage),
             # Time on the compute (ACE) rings, from amdgpu's per-client
             # counters: above zero only while a game really uses async compute.
             SensorReading(
                 "gpu/compute", GROUP_GPU, device, "Async compute (ACE)", USAGE, "%",
-                _finite(gpu.get("compute_busy_percent")),
+                ace_usage,
             ),
         ]
-        for key, label, field in (
-            ("gpu/mclk", "Memory clock", "memory_frequency_mhz"),
-            ("gpu/socclk", "SoC clock", "soc_frequency_mhz"),
-            ("gpu/fclk", "Fabric clock", "fabric_frequency_mhz"),
+        for key, label, field, shm_field in (
+            ("gpu/mclk", "Memory clock", "memory_frequency_mhz", "gpu_memory_clock_mhz"),
+            ("gpu/socclk", "SoC clock", "soc_frequency_mhz", "gpu_soc_clock_mhz"),
+            ("gpu/fclk", "Fabric clock", "fabric_frequency_mhz", "gpu_fabric_clock_mhz"),
         ):
-            readings.append(SensorReading(key, GROUP_GPU, device, label, CLOCK, "MHz", _finite(gpu.get(field))))
+            val = _finite(gpu.get(field))
+            if val is None and shm:
+                val = _finite(shm.get(shm_field))
+            readings.append(SensorReading(key, GROUP_GPU, device, label, CLOCK, "MHz", val))
         readings += list(self._hwmon(GROUP_GPU, device))
         for key, label, used, total in (
             ("gpu/vram", "VRAM used", "vram_used", "vram_total"),

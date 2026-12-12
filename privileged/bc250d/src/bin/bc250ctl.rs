@@ -29,6 +29,9 @@ fn main() {
         return;
     }
 
+    if args[0] == "cyan-preflight" {
+        std::process::exit(bc250d::hardware::cyan_preflight::run_cyan_preflight());
+    }
     if args[0] == "telemetry" {
         match read_shm_snapshot(Path::new(SHM_PATH)) {
             Ok((p, flags, ts, dur_us)) => {

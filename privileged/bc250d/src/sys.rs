@@ -16,6 +16,7 @@ pub const LOCK_SH: i32 = 1;
 pub const LOCK_EX: i32 = 2;
 pub const LOCK_NB: i32 = 4;
 pub const LOCK_UN: i32 = 8;
+pub const MNT_DETACH: i32 = 2;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
@@ -51,6 +52,7 @@ extern "C" {
     pub fn getuid() -> u32;
     pub fn kill(pid: i32, sig: i32) -> i32;
     pub fn ioctl(fd: i32, request: usize, ...) -> i32;
+    pub fn umount2(target: *const core::ffi::c_char, flags: i32) -> i32;
 }
 
 pub const MAP_FAILED: *mut core::ffi::c_void = !0usize as *mut core::ffi::c_void;

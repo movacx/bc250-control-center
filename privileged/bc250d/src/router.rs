@@ -63,6 +63,8 @@ impl CommandRouter {
             "fan-resume" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_resume()),
             "cu-mode" => self.with_auth(peer, POLKIT_ACTION_CU, || self.handle_cu_mode(&req)),
             "cu-table" => self.with_auth(peer, POLKIT_ACTION_CU, || self.handle_cu_table(&req)),
+            "service" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_service(&req)),
+            "drop-caches" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_drop_caches()),
             "smu-read" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_smu_read(&req)),
             other => json_err("QUICK_ACCESS_INVALID_REQUEST", &format!("Unsupported operation: {other}")),
         }
@@ -361,6 +363,41 @@ impl CommandRouter {
                 masks[0], masks[1], masks[2], masks[3]
             ),
             Err(e) => json_err("BC250-CU-001", &e),
+        }
+    }
+
+    fn handle_service(&self, req: &Request) -> String {
+        const ALLOWED_UNITS: &[&str] = &[
+            "cyan-skillfish-governor-smu.service",
+            "oberon-governor.service",
+            "bc250-fan-control.service",
+            "bc250-cu-live-manager.service",
+            "bc250-smu-oc.service",
+            "bc250-memory.service",
+            "bc250d.service",
+        ];
+        const ALLOWED_ACTIONS: &[&str] = &["start", "stop", "restart", "enable", "disable"];
+        let action = req.args.get("action").or_else(|| req.args.get("arg0")).map(String::as_str).unwrap_or("");
+        let unit = req.args.get("unit").or_else(|| req.args.get("arg1")).map(String::as_str).unwrap_or("");
+        if !ALLOWED_ACTIONS.contains(&action) || !ALLOWED_UNITS.contains(&unit) {
+            return json_err("BC250-SERVICE-003", "Unsupported service action or unit.");
+        }
+        match std::process::Command::new("/usr/bin/systemctl").args([action, unit]).output() {
+            Ok(out) if out.status.success() => format!(
+                "{{\"ok\":true,\"action\":{},\"unit\":{}}}",
+                json_escape(action),
+                json_escape(unit)
+            ),
+            Ok(out) => json_err("BC250-SERVICE-003", String::from_utf8_lossy(&out.stderr).trim()),
+            Err(e) => json_err("BC250-SERVICE-003", &format!("systemctl exec failed: {e}")),
+        }
+    }
+
+    fn handle_drop_caches(&self) -> String {
+        let _ = std::process::Command::new("/usr/bin/sync").status();
+        match fs::write("/proc/sys/vm/drop_caches", "3\n") {
+            Ok(()) => "{\"ok\":true,\"dropped\":true}".to_string(),
+            Err(e) => json_err("BC250-CMD-001", &format!("drop_caches failed: {e}")),
         }
     }
 

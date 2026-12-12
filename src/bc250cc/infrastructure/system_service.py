@@ -259,6 +259,11 @@ class SistemaService:
 
     def limpiar_cache(self):
         """Run the fixed privileged cache workflow and report its real result."""
+        from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+
+        resp = NativeDaemonClient(timeout=10.0).request("drop-caches")
+        if resp and resp.get("ok"):
+            return {'returncode': 0, 'output': 'Page cache, dentries and inodes dropped.'}
         helper = Path("/usr/libexec/bc250-control-center/bc250-maintenance-helper")
         try:
             metadata = helper.stat(follow_symlinks=False)

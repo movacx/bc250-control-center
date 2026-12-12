@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use bc250d::telemetry::{I32_UNAVAILABLE, SHM_PATH, SOCKET_PATH};
 use bc250d::hardware::dbus_cyan::SystemBusClient;
+use bc250d::hardware::fan_policy::maybe_tick_fan_policy;
 use bc250d::hardware::sensors::{now_unix_ms, HardwareCollector};
 use bc250d::router::CommandRouter;
 use bc250d::shm::TelemetryShm;
@@ -82,6 +83,7 @@ fn main() {
         let mut cached_allowed: Option<(i32, i32)> = None;
         let mut cached_perf: i32 = -1;
         let mut cyan_active = false;
+        let mut last_fan_duties: [Option<u8>; 5] = [None; 5];
 
         while RUNNING.load(Ordering::Relaxed) {
             let t0 = Instant::now();
@@ -119,6 +121,15 @@ fn main() {
 
             let dur_us = t0.elapsed().as_micros().min(u32::MAX as u128) as u32;
             shm_bg.publish(payload, flags, now_unix_ms(), dur_us);
+            if tick % 4 == 0 {
+                let opt_c = |mc: i32| if mc == I32_UNAVAILABLE { None } else { Some(mc as f64 / 1000.0) };
+                maybe_tick_fan_policy(
+                    opt_c(payload.cpu_temp_millic),
+                    opt_c(payload.gpu_temp_millic),
+                    opt_c(payload.board_temp_millic),
+                    &mut last_fan_duties,
+                );
+            }
             tick = tick.wrapping_add(1);
             std::thread::sleep(Duration::from_millis(500));
         }

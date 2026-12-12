@@ -312,6 +312,11 @@ class GPURepository:
         if game_helper():
             self._ejecutar_steamos_game_helper("governor-restart", service, timeout=45)
             return
+        from bc250cc.infrastructure.native_daemon import NativeDaemonClient
+
+        resp = NativeDaemonClient(timeout=15.0).request("service", action="restart", unit=str(service))
+        if resp and resp.get("ok"):
+            return
         helper = Path("/usr/libexec/bc250-control-center/bc250-service-helper")
         try:
             metadata = helper.stat(follow_symlinks=False)
