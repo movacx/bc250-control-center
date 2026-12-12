@@ -38,12 +38,12 @@ def _sensor(root, celsius):
     (device / "temp1_input").write_text(f"{int(celsius * 1000)}\n")
 
 
-@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro"])
-def test_an_arch_based_bc250_can_install_it(board, family):
+@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu"])
+def test_supported_bc250_distributions_can_install_it(board, family):
     assert vram_sensor.inventory(family)["state"] == "not-installed"
 
 
-@pytest.mark.parametrize("family", ["fedora", "bazzite", "ubuntu", "debian", "steamos"])
+@pytest.mark.parametrize("family", ["bazzite", "steamos", "alpine", "gentoo"])
 def test_other_distributions_are_told_it_is_not_for_them(board, family):
     assert vram_sensor.inventory(family)["state"] == "unsupported"
 
@@ -119,18 +119,47 @@ def test_the_makefile_uses_the_compiler_the_kernel_was_built_with(tmp_path, clan
     assert chosen == ("LLVM=1" if flag else "")
 
 
-@pytest.mark.parametrize("family", ["fedora", "ubuntu"])
+@pytest.mark.parametrize("family", ["bazzite", "steamos", "alpine"])
 def test_other_families_get_a_plain_answer(family):
-    with pytest.raises(RuntimeError, match="Arch"):
+    with pytest.raises(RuntimeError, match="Fedora, Debian, Ubuntu"):
         vram_sensor.install_command(family)
 
 
+@pytest.mark.parametrize("family", ["manjaro", "fedora", "debian", "ubuntu"])
 @pytest.mark.parametrize("action", ["install", "remove"])
-def test_the_scripts_parse(tmp_path, action):
-    script = (vram_sensor.install_command if action == "install" else vram_sensor.remove_command)("manjaro")
+def test_the_scripts_parse(tmp_path, family, action):
+    script = (vram_sensor.install_command if action == "install" else vram_sensor.remove_command)(family)
     path = tmp_path / "script.sh"
     path.write_text(script)
     subprocess.run(["bash", "-n", str(path)], check=True)
+
+
+def test_fedora_debian_and_ubuntu_install_their_own_dkms_and_header_packages():
+    fedora = vram_sensor.install_command("fedora")
+    assert "sudo dnf install -y" in fedora
+    assert "kernel-devel-$bc250_kernel" in fedora
+    assert "elfutils-libelf-devel" in fedora
+    assert "pacman" not in fedora
+
+    for family in ("debian", "ubuntu"):
+        apt_script = vram_sensor.install_command(family)
+        assert "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y" in apt_script
+        assert "linux-headers-$bc250_kernel" in apt_script
+        assert "build-essential" in apt_script
+        assert "pacman" not in apt_script
+
+
+def test_derivatives_map_into_supported_dkms_families(board):
+    from bc250cc.platform.packages.strategies.detector import detect_os_info
+
+    for raw in (
+        {"ID": "nobara", "ID_LIKE": "fedora"},
+        {"ID": "linuxmint", "ID_LIKE": "ubuntu debian"},
+        {"ID": "pop", "ID_LIKE": "ubuntu debian"},
+        {"ID": "devuan", "ID_LIKE": "debian"},
+    ):
+        info = detect_os_info(raw)
+        assert vram_sensor.inventory(info.family)["state"] == "not-installed"
 
 
 def test_removing_takes_the_build_and_the_source_away():

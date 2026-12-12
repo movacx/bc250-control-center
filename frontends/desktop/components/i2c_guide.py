@@ -68,13 +68,13 @@ TABS = (
 #: The unsupported, built-in and silent cases reuse the cards' own notes.
 DRIVER_STATES = {
     "vrm": {
-        "unsupported": "Builds on Arch-based systems (Arch, CachyOS, Manjaro) on a BC-250.",
+        "unsupported": "Builds with DKMS on Arch, CachyOS, Manjaro, Fedora, Debian, Ubuntu and their derivatives on a BC-250.",
         "managed-elsewhere": "Your kernel already includes this driver (MastaG's BC-250 kernels do), so there is nothing to build.",
         "installed": "Installed, but the regulator does not answer through the fan chip. Run sudo dmesg | grep bc250_vrm to see why.",
         "update-available": "This copy was built by an earlier version of Control Center. Press Update to build it again with the current fixes.",
     },
     "vram": {
-        "unsupported": "Needs an Arch-based system (Arch, CachyOS, Manjaro) on a BC-250 with BIOS P3.00: the driver patches the SMU at addresses reviewed for that BIOS only.",
+        "unsupported": "Needs Arch, CachyOS, Manjaro, Fedora, Debian, Ubuntu (or a derivative) on a BC-250 with BIOS P3.00: the driver patches the SMU at addresses reviewed for that BIOS only.",
         "managed-elsewhere": "Your kernel already includes this driver (MastaG's BC-250 kernels do), so there is nothing to build.",
         "installed": "Installed, but this BIOS keeps the SMU locked, so the driver waits. Press Monitor live on the dashboard once after each power-on: Control Center patches the SMU and the driver reads from then on.",
         "update-available": "This copy was built by an earlier version of Control Center. Press Update to build it again with the current fixes.",

@@ -27,14 +27,16 @@ def board(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_an_arch_based_bc250_can_install_it_on_any_bios(board):
+@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu"])
+def test_supported_bc250_distributions_can_install_it_on_any_bios(board, family):
     # No SMU patch here: unlike bc250-memory, the BIOS does not matter.
-    assert vrm_sensor.inventory("manjaro")["state"] == "not-installed"
+    assert vrm_sensor.inventory(family)["state"] == "not-installed"
     assert not vrm_sensor.DRIVER.bios
 
 
-def test_other_distributions_cannot(board):
-    assert vrm_sensor.inventory("bazzite")["state"] == "unsupported"
+@pytest.mark.parametrize("family", ["bazzite", "steamos", "alpine", "gentoo"])
+def test_other_distributions_cannot(board, family):
+    assert vrm_sensor.inventory(family)["state"] == "unsupported"
 
 
 def test_mastags_kernel_is_left_alone(board, monkeypatch):
@@ -288,3 +290,13 @@ def test_external_execstart_override_is_rejected_before_stopping_any_service(boa
                             capture_output=True, text=True)
     assert result.returncode == 68
     assert all(marker not in result.stdout for marker in ('SUDO_RAN', 'UPDATE_RAN', 'DRIVER_RAN'))
+
+
+@pytest.mark.parametrize("family", ["fedora", "debian", "ubuntu"])
+@pytest.mark.parametrize("action", ["install", "remove"])
+def test_fedora_debian_and_ubuntu_vrm_scripts_parse_and_avoid_pacman(tmp_path, family, action):
+    script = (vrm_sensor.install_command if action == "install" else vrm_sensor.remove_command)(family)
+    assert "pacman" not in script
+    path = tmp_path / f"{family}-{action}.sh"
+    path.write_text(script)
+    subprocess.run(["bash", "-n", str(path)], check=True)

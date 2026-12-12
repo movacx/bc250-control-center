@@ -171,7 +171,7 @@ def install_command(family: str) -> str:
         "if systemctl is-active --quiet apu-telemetry.service 2>/dev/null; then bc250_restore_telemetry=1; fi",
         f"if grep -qxF {marker} {unit} 2>/dev/null; then",
         f"  if [ ! -x {binary} ] || ! grep -qxF {revision} {unit} || ! grep -qxF {start} {unit}; then",
-        "    sudo pacman -S --needed --noconfirm git base-devel",
+        f"    {_dkms.telemetry_build_deps_command(family)}",
         "    (",
         update,
         "    )",

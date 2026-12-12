@@ -1,25 +1,30 @@
-"""Hexxeh's BC-250 kernel drivers, built with DKMS on Arch-based systems.
+"""Hexxeh's BC-250 kernel drivers, built with DKMS across supported Linux families.
 
 bc250-vrm (power delivery) and bc250-memory (VRAM temperature) ship the same
 way: a few C files, a dkms.conf and a Makefile that always builds with clang.
 This builds either one from a pinned, checksummed revision, with a Makefile
-that uses the compiler each kernel was built with, so Arch's and Manjaro's
-GCC kernels work as well as CachyOS's clang ones. MastaG's BC-250 kernels
-already carry both drivers; the installer then builds nothing.
+that uses the compiler each kernel was built with, so GCC kernels on Arch,
+Manjaro, Fedora, Debian and Ubuntu work as well as clang kernels like CachyOS.
+MastaG's BC-250 kernels already carry both drivers; the installer then builds
+nothing.
 """
 
 from __future__ import annotations
 
 import hashlib
 import shlex
+import shutil
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ._shared import command_output, shell_header
 
-#: Distribution families that build them: Arch and what is built on it.
-FAMILIES = frozenset({"arch", "cachyos", "manjaro", "endeavouros", "garuda"})
+#: Distribution families that build them: Arch, Fedora, Debian/Ubuntu and derivatives.
+ARCH_FAMILIES = frozenset({"arch", "cachyos", "manjaro", "endeavouros", "garuda"})
+DEBIAN_FAMILIES = frozenset({"debian", "ubuntu"})
+FEDORA_FAMILIES = frozenset({"fedora"})
+FAMILIES = ARCH_FAMILIES | DEBIAN_FAMILIES | FEDORA_FAMILIES
 BOARD_NAME = "AMD BC-250"
 
 #: Left in the installed source: which Control Center build it is. A copy
@@ -119,9 +124,19 @@ def hwmon_reading(root: Path, name: str, attribute: str, divisor: int) -> float 
     return None
 
 
+def _modinfo_executable() -> str:
+    resolved = shutil.which("modinfo")
+    if resolved:
+        return resolved
+    for candidate in ("/usr/sbin/modinfo", "/sbin/modinfo"):
+        if Path(candidate).is_file():
+            return candidate
+    return "modinfo"
+
+
 def module_file(module: str) -> str:
     """Where the kernel would load the driver from, or ``""`` when it has none."""
-    return command_output(["modinfo", "-F", "filename", module])
+    return command_output([_modinfo_executable(), "-F", "filename", module])
 
 
 def built_into_kernel(filename: str) -> bool:
@@ -168,12 +183,101 @@ def _write(path: str, content: str) -> str:
     return f"printf '%s' {shlex.quote(content)} > {path}"
 
 
+def telemetry_build_deps_command(family: str) -> str:
+    """Install git and C++ build tools needed to update the telemetry daemon."""
+    normalized = str(family or "").strip().lower()
+    if normalized in ARCH_FAMILIES:
+        return "sudo pacman -S --needed --noconfirm git base-devel"
+    if normalized in FEDORA_FAMILIES:
+        return "sudo dnf install -y git gcc-c++"
+    if normalized in DEBIAN_FAMILIES:
+        return "sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git g++"
+    raise RuntimeError(
+        f"Unsupported distribution family for DKMS telemetry build dependencies: {family or 'unknown'}"
+    )
+
+
+def _package_setup_lines(family: str) -> list[str]:
+    if family in ARCH_FAMILIES:
+        return [
+            # The headers package is the running kernel's own, whatever its name
+            # (linux, linux-cachyos, linux612...).
+            'bc250_owner="$(pacman -Qqo "/usr/lib/modules/$bc250_kernel/vmlinuz" 2>/dev/null || true)"',
+            '[ -n "$bc250_owner" ] || { echo "ERROR: no package owns the running kernel $bc250_kernel, so its headers '
+            'cannot be installed. Boot a kernel from your distribution and press Install again."; exit 66; }',
+            # Never let this install move the headers past the kernel: with --needed
+            # pacman still upgrades them to the repository's newer version, and the
+            # DKMS hook then drops every module built for the running kernel
+            # (2026-11-21: linux 7.3.4 with linux-headers 7.3.5). Checked before
+            # anything is installed; the Compatibility row repairs it.
+            'bc250_packages=(dkms git base-devel)',
+            'if [ ! -e "/usr/lib/modules/$bc250_kernel/build/Makefile" ]; then',
+            '  bc250_kver="$(pacman -Q "$bc250_owner" | awk \'{print $2}\')"',
+            '  bc250_repo="$(LC_ALL=C pacman -Si "${bc250_owner}-headers" 2>/dev/null | awk -F\': \' \'/^Version/{print $2; exit}\' || true)"',
+            '  if [ "$bc250_repo" != "$bc250_kver" ]; then',
+            '    echo "ERROR: the running kernel ($bc250_owner $bc250_kver) has no headers, and the repository only has '
+            '${bc250_repo:-none}. Nothing was installed. Open Additional settings › Compatibility › Kernel headers and '
+            'press Repair: it updates the kernel and its headers together."',
+            '    exit 67',
+            '  fi',
+            '  bc250_packages+=("${bc250_owner}-headers")',
+            'fi',
+            # A clang-built kernel (CachyOS) has to build its modules with clang.
+            "if grep -qi clang /proc/version; then bc250_packages+=(clang llvm lld); fi",
+            'echo "Installing ${bc250_packages[*]}..."',
+            'sudo pacman -S --needed --noconfirm "${bc250_packages[@]}"',
+            '[ -d "/usr/lib/modules/$bc250_kernel/build" ] || { echo "ERROR: the headers installed are for another '
+            'version of $bc250_owner than the running $bc250_kernel. Update the system (sudo pacman -Syu), restart '
+            'into the new kernel and press Install again."; exit 67; }',
+        ]
+    if family in FEDORA_FAMILIES:
+        return [
+            'bc250_packages=(dkms git gcc make elfutils-libelf-devel)',
+            'if [ ! -e "/usr/lib/modules/$bc250_kernel/build/Makefile" ] && [ ! -e "/lib/modules/$bc250_kernel/build/Makefile" ]; then',
+            '  bc250_packages+=("kernel-devel-$bc250_kernel")',
+            'fi',
+            "if grep -qi clang /proc/version; then bc250_packages+=(clang llvm lld); fi",
+            'echo "Installing ${bc250_packages[*]}..."',
+            'if ! sudo dnf install -y "${bc250_packages[@]}"; then',
+            '  echo "ERROR: could not install ${bc250_packages[*]}. If kernel-devel-$bc250_kernel is missing or no longer '
+            'in the repositories, open Additional settings › Compatibility › Kernel headers and press Repair '
+            '(or update the kernel and restart), then press Install again."',
+            '  exit 67',
+            'fi',
+            '[ -d "/usr/lib/modules/$bc250_kernel/build" ] || [ -d "/lib/modules/$bc250_kernel/build" ] || { '
+            'echo "ERROR: the headers for $bc250_kernel are still missing after package installation. '
+            'Open Additional settings › Compatibility › Kernel headers and press Repair, restart if a newer kernel '
+            'was installed, and press Install again."; exit 67; }',
+        ]
+    return [
+        'bc250_packages=(dkms git build-essential bc libelf-dev)',
+        'sudo apt-get update',
+        'if [ ! -e "/usr/lib/modules/$bc250_kernel/build/Makefile" ] && [ ! -e "/lib/modules/$bc250_kernel/build/Makefile" ]; then',
+        '  if ! apt-cache show "linux-headers-$bc250_kernel" >/dev/null 2>&1; then',
+        '    echo "ERROR: the running kernel ($bc250_kernel) has no headers installed and linux-headers-$bc250_kernel '
+        'is not in the repositories. Nothing was installed. Open Additional settings › Compatibility › Kernel headers '
+        'and press Repair: it installs the current kernel with its headers."',
+        '    exit 67',
+        '  fi',
+        '  bc250_packages+=("linux-headers-$bc250_kernel")',
+        'fi',
+        "if grep -qi clang /proc/version; then bc250_packages+=(clang llvm lld); fi",
+        'echo "Installing ${bc250_packages[*]}..."',
+        'sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${bc250_packages[@]}"',
+        '[ -d "/usr/lib/modules/$bc250_kernel/build" ] || [ -d "/lib/modules/$bc250_kernel/build" ] || { '
+        'echo "ERROR: the headers for $bc250_kernel are still missing after package installation. '
+        'Open Additional settings › Compatibility › Kernel headers and press Repair, restart if a newer kernel '
+        'was installed, and press Install again."; exit 67; }',
+    ]
+
+
 def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_version_path: Path,
                     hwmon_root: Path) -> str:
     family = str(family or "").strip().lower()
     if family not in FAMILIES:
         raise RuntimeError(
-            f"{driver.title} is built with DKMS on Arch, CachyOS, Manjaro and other Arch-based systems only."
+            f"{driver.title} is built with DKMS on Arch, CachyOS, Manjaro, Fedora, Debian, Ubuntu "
+            "and their derivatives only."
         )
     directory = driver.source_directory
     attribute, divisor, unit = driver.reading
@@ -199,6 +303,7 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         ]
     commands += list(driver.preflight)
     commands += [
+        'export PATH="$PATH:/usr/sbin:/sbin"',
         'bc250_kernel="$(uname -r)"',
         # MastaG's kernels carry the driver already: building a second copy
         # would only shadow it.
@@ -208,35 +313,7 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         f"  sudo modprobe {driver.module} || true",
         "  exit 0",
         "fi",
-        # The headers package is the running kernel's own, whatever its name
-        # (linux, linux-cachyos, linux612...).
-        'bc250_owner="$(pacman -Qqo "/usr/lib/modules/$bc250_kernel/vmlinuz" 2>/dev/null || true)"',
-        '[ -n "$bc250_owner" ] || { echo "ERROR: no package owns the running kernel $bc250_kernel, so its headers '
-        'cannot be installed. Boot a kernel from your distribution and press Install again."; exit 66; }',
-        # Never let this install move the headers past the kernel: with --needed
-        # pacman still upgrades them to the repository's newer version, and the
-        # DKMS hook then drops every module built for the running kernel
-        # (2026-11-21: linux 7.3.4 with linux-headers 7.3.5). Checked before
-        # anything is installed; the Compatibility row repairs it.
-        'bc250_packages=(dkms git base-devel)',
-        'if [ ! -e "/usr/lib/modules/$bc250_kernel/build/Makefile" ]; then',
-        '  bc250_kver="$(pacman -Q "$bc250_owner" | awk \'{print $2}\')"',
-        '  bc250_repo="$(LC_ALL=C pacman -Si "${bc250_owner}-headers" 2>/dev/null | awk -F\': \' \'/^Version/{print $2; exit}\' || true)"',
-        '  if [ "$bc250_repo" != "$bc250_kver" ]; then',
-        '    echo "ERROR: the running kernel ($bc250_owner $bc250_kver) has no headers, and the repository only has '
-        '${bc250_repo:-none}. Nothing was installed. Open Additional settings › Compatibility › Kernel headers and '
-        'press Repair: it updates the kernel and its headers together."',
-        '    exit 67',
-        '  fi',
-        '  bc250_packages+=("${bc250_owner}-headers")',
-        'fi',
-        # A clang-built kernel (CachyOS) has to build its modules with clang.
-        "if grep -qi clang /proc/version; then bc250_packages+=(clang llvm lld); fi",
-        'echo "Installing ${bc250_packages[*]}..."',
-        'sudo pacman -S --needed --noconfirm "${bc250_packages[@]}"',
-        '[ -d "/usr/lib/modules/$bc250_kernel/build" ] || { echo "ERROR: the headers installed are for another '
-        'version of $bc250_owner than the running $bc250_kernel. Update the system (sudo pacman -Syu), restart '
-        'into the new kernel and press Install again."; exit 67; }',
+        *_package_setup_lines(family),
         'bc250_stage="$(mktemp -d /tmp/bc250-driver.XXXXXX)"',
         "trap 'rm -rf -- \"$bc250_stage\"' EXIT",
         'bc250_src="$bc250_stage/src"',
@@ -289,6 +366,7 @@ def remove_command(driver: Driver, family: str, *, after: Iterable[str] = ()) ->
         raise RuntimeError(f"{driver.title} was not installed by Control Center on this distribution.")
     commands = shell_header(f"{driver.title} · remove {driver.package}")
     commands += [
+        'export PATH="$PATH:/usr/sbin:/sbin"',
         f"sudo modprobe -r {driver.module} 2>/dev/null || true",
         f"if dkms status {driver.package}/{driver.version} 2>/dev/null | grep -q .; then "
         f"sudo dkms remove {driver.package}/{driver.version} --all; fi",
