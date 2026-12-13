@@ -33,7 +33,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged" / "helpers"
+HELPERS = ROOT / "platform" / "provisioners"
 
 sys.path.insert(0, str(ROOT / "sdk"))
 from bc250cc.shared.error_catalog import (  # noqa: E402

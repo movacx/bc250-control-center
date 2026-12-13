@@ -170,7 +170,7 @@ class SteamosDependenciesMixin:
         }
 
     def _steamos_cu_backend_prepare_command(self, spec):
-        patcher = Path(__file__).resolve().parents[3] / 'scripts' / 'system' / 'prepare-steamos-cu-backend.py'
+        patcher = Path(__file__).resolve().parents[5] / 'tools' / 'system' / 'prepare-steamos-cu-backend.py'
         return cu_backend_prepare_command(spec, patcher)
 
     def _steamos_umr_database_path(self):
@@ -181,12 +181,12 @@ class SteamosDependenciesMixin:
 
 
     def _steamos_cu_env_shell(self):
-        repair = Path(__file__).resolve().parents[3] / 'scripts' / 'system' / 'repair-steamos-umr-database.py'
+        repair = Path(__file__).resolve().parents[5] / 'tools' / 'system' / 'repair-steamos-umr-database.py'
         return cu_env_shell(self._steamos_umr_database_path(), repair)
 
 
     def _steamos_umr_database_repair_command(self, check_only=False):
-        repair = Path(__file__).resolve().parents[3] / 'scripts' / 'system' / 'repair-steamos-umr-database.py'
+        repair = Path(__file__).resolve().parents[5] / 'tools' / 'system' / 'repair-steamos-umr-database.py'
         return database_repair_command(
             self._steamos_umr_database_path(), repair, check_only=check_only
         )
@@ -253,7 +253,7 @@ class SteamosDependenciesMixin:
         user_audio_root = destination / STEAMOS_FIX_SUBDIRECTORY
         q_user_audio = shlex.quote(str(user_audio_root))
         q_protected_audio = shlex.quote(str(STEAMOS_AMDGPU_AUDIO_FIX_ROOT))
-        index_repair = Path(__file__).resolve().parents[3] / 'scripts' / 'system' / 'repair-steamos-kernel-index.py'
+        index_repair = Path(__file__).resolve().parents[5] / 'tools' / 'system' / 'repair-steamos-kernel-index.py'
         install_artifacts_command = '; '.join((
             'set -Eeuo pipefail; '
             f'for artifact in amdgpu.ko.zst amdgpu.gfx1013.attestation; do '

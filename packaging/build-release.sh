@@ -16,7 +16,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-ROOT_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd -P)"
+ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 OUTPUT_DIR="$(realpath -m -- "${1:-$ROOT_DIR/dist/$VERSION}")"
 DEBIAN_IMAGE="${BC250_DEBIAN_IMAGE:-docker.io/library/debian:trixie}"
@@ -65,7 +65,7 @@ exec podman run --rm --network=none \\
 EOF
   chmod 755 "$shim/dpkg-deb"
   local status=0
-  PATH="$shim:$PATH" bash "$SCRIPT_DIR/build-deb.sh" "$OUTPUT_DIR" || status=$?
+  PATH="$shim:$PATH" bash "$SCRIPT_DIR/deb/build-deb.sh" "$OUTPUT_DIR" || status=$?
   rm -rf -- "$shim"
   return "$status"
 }
@@ -74,7 +74,7 @@ step "Source archive (.tar.gz)" bash "$SCRIPT_DIR/build-tarball.sh" "$OUTPUT_DIR
 step "Arch / CachyOS / Manjaro (.pkg.tar.zst)" bash "$SCRIPT_DIR/build-local-pkg.sh" "$OUTPUT_DIR"
 
 if command -v rpmbuild >/dev/null; then
-  step "Fedora / Nobara / Bazzite (.rpm)" bash "$SCRIPT_DIR/build-rpm.sh" "$OUTPUT_DIR"
+  step "Fedora / Nobara / Bazzite (.rpm)" bash "$SCRIPT_DIR/rpm/build-rpm.sh" "$OUTPUT_DIR"
 else
   echo
   echo "[SKIP] .rpm: rpmbuild is not installed (Arch: sudo pacman -S rpm-tools)." >&2
@@ -82,7 +82,7 @@ else
 fi
 
 if command -v dpkg-deb >/dev/null; then
-  step "Ubuntu / Debian (.deb)" bash "$SCRIPT_DIR/build-deb.sh" "$OUTPUT_DIR"
+  step "Ubuntu / Debian (.deb)" bash "$SCRIPT_DIR/deb/build-deb.sh" "$OUTPUT_DIR"
 elif command -v podman >/dev/null && podman image exists "$DEBIAN_IMAGE" 2>/dev/null; then
   step "Ubuntu / Debian (.deb, dpkg-deb in $DEBIAN_IMAGE)" deb_with_container
 else

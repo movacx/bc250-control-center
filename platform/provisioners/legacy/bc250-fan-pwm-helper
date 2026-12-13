@@ -99,6 +99,7 @@ CONTROL_MIN_REWRITE_SECONDS = 5.0
 FAN_ENGINE_NAME = 'bc250_fan_engine.py'
 FAN_ENGINE_PATHS = (
     Path('/usr/libexec/bc250-control-center/lib') / FAN_ENGINE_NAME,
+    Path(__file__).resolve().with_name(FAN_ENGINE_NAME),
     Path(__file__).resolve().parent.parent / 'lib' / FAN_ENGINE_NAME,
 )
 REQUIRED_ENGINE_REVISION = 1

@@ -26,7 +26,7 @@ def run(tmp_path, *args, extra_env=None):
     env["XDG_DATA_HOME"] = str(tmp_path / "data")
     env["XDG_STATE_HOME"] = str(tmp_path / "state")
     env["XDG_CACHE_HOME"] = str(tmp_path / "cache")
-    return subprocess.run(["bash", str(ROOT / "scripts" / "install-tui.sh"), *args], cwd="/tmp", env=env, input="", preexec_fn=lambda: os.umask(0o077),
+    return subprocess.run(["bash", str(ROOT / "tools" / "install-tui.sh"), *args], cwd="/tmp", env=env, input="", preexec_fn=lambda: os.umask(0o077),
                           text=True, capture_output=True, timeout=180, check=False)
 
 

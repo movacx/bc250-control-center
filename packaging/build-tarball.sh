@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-ROOT_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd -P)"
+ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 OUTPUT_DIR="${1:-$ROOT_DIR/dist}"
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 if [[ -n "${BC250_VERSION:-}" && "$BC250_VERSION" != "$VERSION" ]]; then
@@ -31,11 +31,11 @@ tar --create --file - --format=gnu \
   "${RELEASE_SOURCE_EXCLUDES[@]}" \
   --exclude '.git' --exclude '.pytest_cache' --exclude '__pycache__' \
   --exclude '*.pyc' --exclude '*.pyo' --exclude './dist' --exclude 'node_modules' \
-  --exclude 'apps/web/app/build' --exclude 'apps/web/app/*/build' --exclude '.gradle' --exclude '.kotlin' --exclude 'local.properties' \
+  --exclude 'apps/web/app/build' --exclude 'apps/web/app/*/build' --exclude 'daemon/target' --exclude '.gradle' --exclude '.kotlin' --exclude 'local.properties' \
   --transform "s,^,bc250-control-center-$VERSION/," \
   -C "$ROOT_DIR" \
   VERSION README.md LICENSE SECURITY.md pyproject.toml requirements-web.txt run.sh docs/THIRD_PARTY_NOTICES.md \
-  assets integrations src frontends privileged scripts packaging -C "$stage" BUILD_REVISION \
+  assets apps sdk platform daemon tools packaging -C "$stage" BUILD_REVISION \
   | gzip -n -9 > "$temporary"
 mv -- "$temporary" "$target"
 rm -rf -- "$stage"

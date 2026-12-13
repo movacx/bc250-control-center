@@ -10,8 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GENERATOR = ROOT / "tools" / "development" / "generate_fan_engine.py"
-ARTEFACT = ROOT / "privileged" / "lib" / "bc250_fan_engine.py"
-HELPER = ROOT / "privileged" / "helpers" / "bc250-fan-pwm-helper"
+ARTEFACT = ROOT / "platform" / "provisioners" / "legacy" / "bc250_fan_engine.py"
+HELPER = ROOT / "platform" / "provisioners" / "legacy" / "bc250-fan-pwm-helper"
 
 
 def test_the_committed_engine_is_what_the_generator_writes():

@@ -44,7 +44,7 @@ from apps.desktop.pages.cpu_control_view import (
     CpuControlView,
 )
 
-HELPER = Path(__file__).resolve().parents[3] / "privileged" / "helpers" / "bc250-core-unlock-helper"
+HELPER = Path(__file__).resolve().parents[3] / "platform" / "provisioners" / "core-unlock" / "bc250-core-unlock-helper"
 GIT = Path("/usr/bin/git")
 PERSISTENT_URL = "https://github.com/movacx/core_unlock_bc250_boot_service"
 

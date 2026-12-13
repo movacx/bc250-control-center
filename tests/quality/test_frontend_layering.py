@@ -46,7 +46,7 @@ LEGACY = frozenset({
 def _importers() -> set[str]:
     return {
         path.relative_to(ROOT).as_posix()
-        for path in (ROOT / "frontends").rglob("*.py")
+        for path in (ROOT / "apps").rglob("*.py")
         if IMPORT.search(path.read_text(encoding="utf-8"))
     }
 

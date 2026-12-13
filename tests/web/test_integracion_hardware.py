@@ -10,7 +10,7 @@ from apps.tui.i18n import tr
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid, all_actions
 from apps.web.modulos import gpu, panel, rendimiento, unidades
-from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
 @pytest.fixture

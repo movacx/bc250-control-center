@@ -516,7 +516,7 @@ fi
 # The desktop and the terminal work without it: only the web page is missing then.
 python3 "$ROOT_DIR/tools/lib/fetch_web.py" \
   || echo "Warning: the web interface was not installed; run this again when there is a connection." >&2
-for component in src frontends privileged packaging assets; do
+for component in sdk apps platform packaging assets; do
   cp -a "$ROOT_DIR/$component" "$APP_STAGE/"
 done
 # The web interface ships built (apps/web/dist); its Kotlin sources are development only.
@@ -568,7 +568,7 @@ bash "$ROOT_DIR/packaging/build-revision.sh" "$ROOT_DIR" > "$APP_STAGE/BUILD_REV
 bash "$ROOT_DIR/packaging/build-revision.sh" "$ROOT_DIR" --type > "$APP_STAGE/BUILD_TYPE"
 install -m644 "$ROOT_DIR/requirements-web.txt" "$APP_STAGE/requirements-web.txt"
 PYTHONPYCACHEPREFIX="$APP_STAGE/pycache" python3 -m compileall -q \
-  "$APP_STAGE/src" "$APP_STAGE/frontends" "$APP_STAGE/privileged"
+  "$APP_STAGE/sdk" "$APP_STAGE/apps" "$APP_STAGE/platform"
 rm -rf -- "$APP_STAGE/pycache"
 # Same normalisation as stage-package-root.sh: one file left 0600 in the
 # source tree (editors create them) made a root install under /usr/local
@@ -764,9 +764,11 @@ install_privileged_pwm_components() {
     # by the group, causing every hardened helper to reject its own imports.
     "${elevate[@]}" install -d -m0755 /usr/libexec/bc250-control-center /usr/libexec/bc250-control-center/lib
     "${elevate[@]}" install -Dm755 "$system_setup_helper_source" /usr/libexec/bc250-control-center/bc250-system-setup-helper
-    for setup_module in system_setup_web_firewall.py system_setup_quick_auth.py system_setup_mdns.py system_setup_common.py system_setup_memory.py system_setup_acpi.py system_setup_telemetry.py system_setup_kernel_args.py system_setup_ttm.py system_setup_vram.py acpi_payload.py bc250_contract.py bc250_fan_engine.py; do
-      "${elevate[@]}" install -Dm644 "$ROOT_DIR/platform/provisioners/legacy/$setup_module" "/usr/libexec/bc250-control-center/lib/$setup_module"
+    for setup_module in system_setup_web_firewall.py system_setup_quick_auth.py system_setup_mdns.py system_setup_common.py system_setup_memory.py system_setup_acpi.py system_setup_telemetry.py system_setup_kernel_args.py system_setup_ttm.py system_setup_vram.py acpi_payload.py; do
+      "${elevate[@]}" install -Dm644 "$ROOT_DIR/platform/provisioners/system/$setup_module" "/usr/libexec/bc250-control-center/lib/$setup_module"
     done
+    "${elevate[@]}" install -Dm644 "$ROOT_DIR/sdk/contract/bc250_contract.py" "/usr/libexec/bc250-control-center/lib/bc250_contract.py"
+    "${elevate[@]}" install -Dm644 "$ROOT_DIR/platform/provisioners/legacy/bc250_fan_engine.py" "/usr/libexec/bc250-control-center/lib/bc250_fan_engine.py"
     "${elevate[@]}" install -Dm755 "$helper_source" "$SYSTEM_PRIV_HELPER"
     "${elevate[@]}" install -Dm755 "$cu_helper_source" "$cu_helper_target"
     "${elevate[@]}" install -Dm755 "$steamos_helper_source" "$SYSTEM_STEAMOS_GAME_HELPER"

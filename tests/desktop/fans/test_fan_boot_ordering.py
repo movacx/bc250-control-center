@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-HELPER = ROOT / "privileged" / "helpers" / "bc250-fan-pwm-helper"
+HELPER = ROOT / "platform" / "provisioners" / "legacy" / "bc250-fan-pwm-helper"
 COMMON_INSTALLER = ROOT / "platform" / "distros" / "common" / "install-fan-persistence.sh"
 SYSTEM_UNITS = Path("/usr/lib/systemd/system")
 

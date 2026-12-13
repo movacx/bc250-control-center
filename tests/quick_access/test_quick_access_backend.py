@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-BACKEND = ROOT / "integrations" / "decky" / "bc250-quick-access" / "main.py"
+BACKEND = ROOT / "apps" / "decky" / "main.py"
 
 
 def _backend_module(monkeypatch):

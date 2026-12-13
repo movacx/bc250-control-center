@@ -480,9 +480,9 @@ class DependenciasRepository(SteamosDependenciesMixin):
 
     @staticmethod
     def _local_updater_path():
-        project_root = Path(__file__).resolve().parents[3]
+        project_root = Path(__file__).resolve().parents[5]
         candidates = (
-            project_root / 'scripts' / 'maintenance' / 'update-local.sh',
+            project_root / 'tools' / 'maintenance' / 'update-local.sh',
             Path.home() / '.local/share/bc250-control-center/tools/maintenance/update-local.sh',
             Path('/usr/local/share/bc250-control-center/tools/maintenance/update-local.sh'),
             Path('/usr/share/bc250-control-center/tools/maintenance/update-local.sh'),
@@ -510,9 +510,9 @@ class DependenciasRepository(SteamosDependenciesMixin):
     @staticmethod
     def _quick_access_installer_path():
         """Locate the explicit optional Decky-plugin installer in this build."""
-        project_root = Path(__file__).resolve().parents[2]
+        project_root = Path(__file__).resolve().parents[5]
         candidates = (
-            project_root / 'scripts' / 'install-decky-quick-access.sh',
+            project_root / 'tools' / 'install-decky-quick-access.sh',
             Path.home() / '.local/share/bc250-control-center/tools/install-decky-quick-access.sh',
             Path('/usr/local/share/bc250-control-center/tools/install-decky-quick-access.sh'),
             Path('/usr/share/bc250-control-center/tools/install-decky-quick-access.sh'),

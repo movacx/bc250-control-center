@@ -20,7 +20,7 @@ from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "platform/provisioners/legacy"))
+sys.path.insert(0, str(ROOT / "platform/provisioners/system"))
 import system_setup_kernel_args as kernel  # noqa: E402
 from system_setup_common import Host  # noqa: E402
 

@@ -8,7 +8,7 @@ from apps.tui.runtime import Context
 from apps.web.actions import Invalid, all_actions
 from apps.web.data import Live
 from apps.web.modulos import panel
-from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
 class PruebasPanel(unittest.TestCase):

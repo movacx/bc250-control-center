@@ -21,9 +21,9 @@ import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "integrations" / "decky" / "bc250-quick-access"
+PLUGIN = ROOT / "apps" / "decky"
 BACKEND = PLUGIN / "main.py"
-HELPER = ROOT / "privileged" / "helpers" / "bc250-quick-access-helper"
+HELPER = ROOT / "platform" / "provisioners" / "legacy" / "bc250-quick-access-helper"
 PANEL = PLUGIN / "src" / "index.tsx"
 BUNDLE = PLUGIN / "dist" / "index.js"
 DESKTOP_RULES = ROOT / "apps" / "desktop" / "core" / "error_diagnostics.py"

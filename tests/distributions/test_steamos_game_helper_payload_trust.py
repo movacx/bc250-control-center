@@ -6,7 +6,7 @@ import runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPER = ROOT / "privileged" / "helpers" / "bc250-steamos-game-helper"
+HELPER = ROOT / "platform" / "provisioners" / "steamos" / "bc250-steamos-game-helper"
 
 
 def _helper_module():

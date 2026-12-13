@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged" / "helpers"
+HELPERS = ROOT / "platform" / "provisioners"
 POLICY = ROOT / "platform" / "polkit" / "io.github.movacx.bc250-control-center.policy"
 
 

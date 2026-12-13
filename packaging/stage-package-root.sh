@@ -8,7 +8,7 @@ if [[ $# -ne 1 ]]; then
 fi
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-ROOT_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd -P)"
+ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 DESTDIR="$(realpath -m -- "$1")"
 
 if [[ "$DESTDIR" == / || -z "$DESTDIR" ]]; then
@@ -103,23 +103,24 @@ install -m644 \
   "$ROOT_DIR/platform/polkit/io.github.movacx.bc250-control-center.policy" \
   "$DESTDIR/usr/share/polkit-1/actions/io.github.movacx.bc250-control-center.policy"
 
-for helper in \
-  bc250-system-setup-helper \
-  bc250-cu-helper \
-  bc250-fan-pwm-helper \
-  bc250-cyan-overlay-preflight \
-  bc250-steamos-game-helper \
-  bc250-governor-config-helper \
-  bc250-quick-access-helper \
-  bc250-core-unlock-helper \
-  bc250-cpu-smu-helper \
-  bc250-gddr6-temp-helper \
-  bc250-gddr6-temp-reader \
-  bc250-openrc-service-helper \
-  bc250-service-helper \
-  bc250-maintenance-helper; do
+for helper_pair in \
+  "system/bc250-system-setup-helper" \
+  "legacy/bc250-cu-helper" \
+  "legacy/bc250-fan-pwm-helper" \
+  "legacy/bc250-cyan-overlay-preflight" \
+  "steamos/bc250-steamos-game-helper" \
+  "governor-config/bc250-governor-config-helper" \
+  "legacy/bc250-quick-access-helper" \
+  "core-unlock/bc250-core-unlock-helper" \
+  "cpu-oc/bc250-cpu-smu-helper" \
+  "legacy/bc250-gddr6-temp-helper" \
+  "legacy/bc250-gddr6-temp-reader" \
+  "openrc/bc250-openrc-service-helper" \
+  "legacy/bc250-service-helper" \
+  "legacy/bc250-maintenance-helper"; do
+  helper="${helper_pair##*/}"
   install -m755 \
-    "$ROOT_DIR/platform/provisioners/legacy/$helper" \
+    "$ROOT_DIR/platform/provisioners/$helper_pair" \
     "$DESTDIR/usr/libexec/bc250-control-center/$helper"
 done
 # The preflight helper is useless unless systemd runs it before Cyan starts.
@@ -132,9 +133,11 @@ install -Dm644 \
   "$ROOT_DIR/platform/systemd/system/91-bc250-control-center-overlay-preflight.conf" \
   "$DESTDIR/usr/lib/systemd/system/cyan-skillfish-governor-smu.service.d/91-bc250-control-center-overlay-preflight.conf"
 
-for setup_module in system_setup_web_firewall.py system_setup_quick_auth.py system_setup_mdns.py system_setup_common.py system_setup_memory.py system_setup_acpi.py system_setup_telemetry.py system_setup_kernel_args.py system_setup_ttm.py system_setup_vram.py acpi_payload.py bc250_contract.py bc250_fan_engine.py; do
-  install -m644 "$ROOT_DIR/platform/provisioners/legacy/$setup_module" "$DESTDIR/usr/libexec/bc250-control-center/lib/$setup_module"
+for setup_module in system_setup_web_firewall.py system_setup_quick_auth.py system_setup_mdns.py system_setup_common.py system_setup_memory.py system_setup_acpi.py system_setup_telemetry.py system_setup_kernel_args.py system_setup_ttm.py system_setup_vram.py acpi_payload.py; do
+  install -m644 "$ROOT_DIR/platform/provisioners/system/$setup_module" "$DESTDIR/usr/libexec/bc250-control-center/lib/$setup_module"
 done
+install -m644 "$ROOT_DIR/sdk/contract/bc250_contract.py" "$DESTDIR/usr/libexec/bc250-control-center/lib/bc250_contract.py"
+install -m644 "$ROOT_DIR/platform/provisioners/legacy/bc250_fan_engine.py" "$DESTDIR/usr/libexec/bc250-control-center/lib/bc250_fan_engine.py"
 install -m644 \
   "$ROOT_DIR/platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip" \
   "$DESTDIR/usr/libexec/bc250-control-center/lib/bc250_smu_oc_vendor.zip"
@@ -166,12 +169,12 @@ install -D -m644 "$ROOT_DIR/assets/icons/bc250-control-center.png" \
 
 python3 -m compileall -q \
   "$DESTDIR/usr/share/bc250-control-center/sdk" \
-  "$DESTDIR/usr/share/bc250-control-center/frontends" \
-  "$DESTDIR/usr/share/bc250-control-center/privileged"
-find "$DESTDIR/usr/share/bc250-control-center/sdk" "$DESTDIR/usr/share/bc250-control-center/frontends" \
-  "$DESTDIR/usr/share/bc250-control-center/privileged" -type d -name __pycache__ -prune -exec rm -rf -- {} +
-find "$DESTDIR/usr/share/bc250-control-center/sdk" "$DESTDIR/usr/share/bc250-control-center/frontends" \
-  "$DESTDIR/usr/share/bc250-control-center/privileged" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
+  "$DESTDIR/usr/share/bc250-control-center/apps" \
+  "$DESTDIR/usr/share/bc250-control-center/platform"
+find "$DESTDIR/usr/share/bc250-control-center/sdk" "$DESTDIR/usr/share/bc250-control-center/apps" \
+  "$DESTDIR/usr/share/bc250-control-center/platform" -type d -name __pycache__ -prune -exec rm -rf -- {} +
+find "$DESTDIR/usr/share/bc250-control-center/sdk" "$DESTDIR/usr/share/bc250-control-center/apps" \
+  "$DESTDIR/usr/share/bc250-control-center/platform" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 # Include the archive root and intermediate system directories. A build under
 # umask 0002 must never ship group-writable ancestors of protected helpers.

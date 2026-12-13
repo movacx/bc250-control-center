@@ -19,7 +19,7 @@ from apps.tui.screen import Screen
 def _load_repair_module():
     spec = importlib.util.spec_from_file_location(
         "repair_steamos_kernel_index",
-        Path(__file__).resolve().parents[2] / "scripts" / "system" / "repair-steamos-kernel-index.py",
+        Path(__file__).resolve().parents[2] / "tools" / "system" / "repair-steamos-kernel-index.py",
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

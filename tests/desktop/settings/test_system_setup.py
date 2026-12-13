@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-LIB = Path(__file__).resolve().parents[3] / "platform/provisioners/legacy"
+LIB = Path(__file__).resolve().parents[3] / "platform/provisioners/system"
 sys.path.insert(0, str(LIB))
 import system_setup_acpi as acpi  # noqa: E402
 import system_setup_kernel_args as kernel_args  # noqa: E402

@@ -42,11 +42,11 @@ class BaseOSRepository:
         if configured:
             candidates.append(
                 Path(configured).expanduser().resolve()
-                / "packaging" / "common" / "os-scripts"
+                / "platform" / "distros"
             )
         candidates.append(
             Path(__file__).resolve().parents[5]
-            / "packaging" / "common" / "os-scripts"
+            / "platform" / "distros"
         )
         candidates.append(Path(__file__).resolve().parent / "scripts")
         for candidate in candidates:

@@ -8,7 +8,7 @@ from bc250cc.infrastructure.cpu.core_unlock_trust import (
 from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 
 ROOT = Path(__file__).resolve().parents[3]
-HELPER = ROOT / "privileged" / "helpers" / "bc250-core-unlock-helper"
+HELPER = ROOT / "platform" / "provisioners" / "core-unlock" / "bc250-core-unlock-helper"
 
 
 def test_packaged_helper_and_unprivileged_ui_share_exact_trust_anchors():

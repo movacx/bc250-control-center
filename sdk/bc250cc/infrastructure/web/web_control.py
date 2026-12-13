@@ -34,7 +34,7 @@ UNIT_MARKER = "# Managed by BC250 Control Center"
 DEFAULT_PORT = 8250
 #: No 0/O/1/I/L: the key is read off a screen and typed with a thumb.
 _ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-APP_ROOT = Path(__file__).resolve().parents[3]
+APP_ROOT = Path(__file__).resolve().parents[4]
 
 
 def settings_path() -> Path:
@@ -196,7 +196,7 @@ def _command() -> list[str]:
 
 
 def _environment() -> dict[str, str]:
-    return {"PYTHONPATH": f"{APP_ROOT / 'src'}:{APP_ROOT}"}
+    return {"PYTHONPATH": f"{APP_ROOT / 'sdk'}:{APP_ROOT}"}
 
 
 def autostart_state() -> dict:

@@ -1483,8 +1483,8 @@ class GPURepository:
 
     def abrir_laboratorio_voltaje_gpu(self):
         script = (
-            Path(__file__).resolve().parents[3]
-            / "scripts"
+            Path(__file__).resolve().parents[4]
+            / "tools"
             / "system"
             / "bc250-gpu-voltage-lab.sh"
         )

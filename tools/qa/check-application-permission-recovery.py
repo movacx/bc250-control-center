@@ -14,7 +14,7 @@ app = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else repo
 for name in ("helper_permissions.py", "terminal_repository.py"):
     relative = Path("sdk/bc250cc/infrastructure") / name
     assert (app / relative).read_bytes() == (repo / relative).read_bytes(), f"Stale installed application: {name}"
-sys.path.insert(0, str(app / "src"))
+sys.path.insert(0, str(app / "sdk"))
 from bc250cc.infrastructure.terminal.terminal_repository import (  # noqa: E402
     TerminalLaunchResult,
     TerminalRepository,

@@ -25,7 +25,7 @@ from apps.desktop.pages import cpu_smu
 from apps.desktop.pages.cpu_control_view import CoreUnlockState, CpuControlView
 from apps.desktop.pages.cpu_smu import CpuSmuPage
 
-HELPER = Path(__file__).resolve().parents[3] / "privileged" / "helpers" / "bc250-core-unlock-helper"
+HELPER = Path(__file__).resolve().parents[3] / "platform" / "provisioners" / "core-unlock" / "bc250-core-unlock-helper"
 
 
 # ------------------------------------------------------------------ helper

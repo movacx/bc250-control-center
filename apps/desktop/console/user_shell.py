@@ -73,12 +73,12 @@ def shell_environment(
     """The inherited environment, minus what the launcher put there."""
     env = dict(os.environ if environment is None else environment)
     root = application_root or Path(__file__).resolve().parents[3]
-    own_source = str(root / "src")
+    own_sources = {str(root / "sdk"), str(root), str(root / "src")}
     for name in _LAUNCHER_PATH_VARIABLES:
         value = env.get(name)
         if value is None:
             continue
-        kept = [part for part in value.split(os.pathsep) if part and part != own_source]
+        kept = [part for part in value.split(os.pathsep) if part and part not in own_sources]
         if kept:
             env[name] = os.pathsep.join(kept)
         else:

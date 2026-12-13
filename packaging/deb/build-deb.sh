@@ -25,7 +25,7 @@ command -v dpkg-deb >/dev/null || { echo "dpkg-deb is required" >&2; exit 69; }
 mkdir -p -- "$OUTPUT_DIR"
 work="$(mktemp -d /tmp/bc250-deb-package.XXXXXX)"
 trap 'rm -rf -- "$work"' EXIT
-bash "$SCRIPT_DIR/stage-package-root.sh" "$work/root"
+bash "$ROOT_DIR/packaging/stage-package-root.sh" "$work/root"
 rm -rf -- "$work/root/usr/share/libalpm"
 install -d -m755 "$work/root/DEBIAN"
 cat > "$work/root/DEBIAN/control" <<EOF

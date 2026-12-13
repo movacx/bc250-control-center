@@ -8,7 +8,7 @@ from bc250cc.application.fan.calibration import CalibrationResult
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid, all_actions
 from apps.web.modulos import ventiladores
-from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
 def ejemplo():

@@ -58,7 +58,7 @@ def recorder_command() -> list[str]:
 
 def _environment() -> dict[str, str]:
     """The environment the recorder needs when this code is not installed system-wide."""
-    package_parent = str(Path(blackbox.__file__).resolve().parents[2])
+    package_parent = str(Path(blackbox.__file__).resolve().parents[3])
     existing = os.environ.get("PYTHONPATH", "")
     if package_parent in existing.split(":"):
         return {"PYTHONPATH": existing}

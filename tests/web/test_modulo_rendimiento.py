@@ -7,7 +7,7 @@ from apps.desktop.core.performance_views import views_for
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid
 from apps.web.modulos import rendimiento
-from scripts.qa.web.servicio_ejemplo import (
+from tools.qa.web.servicio_ejemplo import (
     ConfiguracionEjemplo,
     InventarioSensoresEjemplo,
     ServicioEjemplo,

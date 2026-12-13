@@ -37,7 +37,7 @@ RADV_ASYNC_UPSTREAM = "https://github.com/tri3gubki-ops/bc250-async-compute-bazz
 RADV_ASYNC_REVIEWED_COMMIT = "56bf06b986f4639c32a669e9cdd31cdf7fba44b6"
 #: Must match MESA_VERSION in the shell script.
 RADV_ASYNC_MESA_VERSION = "26.2.3"
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "system" / "bc250-async-compute-radv.sh"
+SCRIPT = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-async-compute-radv.sh"
 PREFIX_ROOT = Path("/opt/bc250cc-radv")
 CONF_DIR = Path("/etc/bc250cc-radv")
 GFX1013_RUN_DIR = Path("/run/bc250cc-gfx1013")

@@ -27,8 +27,8 @@ sys.path.insert(0, str(ROOT / "sdk"))
 
 from bc250cc.shared import contract  # noqa: E402
 
-PLUGIN = ROOT / "integrations" / "decky" / "bc250-quick-access"
-INSTALLED_CONTRACT = ROOT / "privileged" / "lib" / "bc250_contract.py"
+PLUGIN = ROOT / "apps" / "decky"
+INSTALLED_CONTRACT = ROOT / "sdk" / "contract" / "bc250_contract.py"
 
 #: Per release: contract revision, helper protocol, CPU ladder (first, last,
 #: count), CU modes and VRAM presets, as that release's plugin checks them.

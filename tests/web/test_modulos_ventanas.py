@@ -19,7 +19,7 @@ from apps.web.modulos import (
     temporales,
     tv,
 )
-from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 from tests.web.test_web_server import Client, web  # noqa: F401 - el servidor de las demás pruebas
 
 

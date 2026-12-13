@@ -38,13 +38,13 @@ sys.path.insert(0, str(ROOT / "sdk"))
 from bc250cc.shared import contract  # noqa: E402
 
 GENERATOR = ROOT / "tools" / "development" / "generate_contract.py"
-PYTHON_ARTEFACT = ROOT / "privileged" / "lib" / "bc250_contract.py"
+PYTHON_ARTEFACT = ROOT / "sdk" / "contract" / "bc250_contract.py"
 PANEL_ARTEFACT = (
-    ROOT / "integrations" / "decky" / "bc250-quick-access"
+    ROOT / "apps" / "decky"
     / "src" / "generated" / "error_catalog.json"
 )
-HELPERS = ROOT / "privileged" / "helpers"
-DECKY_BACKEND = ROOT / "integrations" / "decky" / "bc250-quick-access" / "main.py"
+HELPERS = ROOT / "platform" / "provisioners"
+DECKY_BACKEND = ROOT / "apps" / "decky" / "main.py"
 
 
 def _generated() -> dict[Path, str]:
@@ -229,7 +229,7 @@ def test_the_helper_and_the_contract_agree_about_oberon():
 def test_the_plugins_copy_of_the_profile_table_is_the_canonical_one():
     canonical = ROOT / "sdk" / "bc250cc" / "domain" / "gpu" / "profiles.py"
     vendored = (
-        ROOT / "integrations" / "decky" / "bc250-quick-access"
+        ROOT / "apps" / "decky"
         / "bc250cc" / "domain" / "gpu" / "profiles.py"
     )
     assert vendored.read_text(encoding="utf-8") == canonical.read_text(encoding="utf-8")
@@ -271,7 +271,7 @@ def test_the_plugin_reports_the_version_it_was_built_with():
 
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     package = _json.loads(
-        (ROOT / "integrations" / "decky" / "bc250-quick-access" / "package.json")
+        (ROOT / "apps" / "decky" / "package.json")
         .read_text(encoding="utf-8")
     )
     assert package["version"] == version

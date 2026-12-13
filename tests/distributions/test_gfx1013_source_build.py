@@ -25,7 +25,7 @@ from bc250cc.infrastructure.gpu.stack.gfx1013_source import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "system" / "bc250-gfx1013-source.sh"
+SCRIPT = ROOT / "tools" / "system" / "bc250-gfx1013-source.sh"
 KVER = os.uname().release
 
 
@@ -416,7 +416,7 @@ def test_a_leftover_kernel_cannot_fail_the_install_but_the_running_one_must_rebu
     its modules and its ESP folder, after the whole 15-minute build."""
     import subprocess
 
-    script = (Path(__file__).resolve().parents[2] / "scripts" / "system" / "bc250-gfx1013-source.sh").read_text()
+    script = (Path(__file__).resolve().parents[2] / "tools" / "system" / "bc250-gfx1013-source.sh").read_text()
     body = "other_kernels() {" + script.split("other_kernels() {", 1)[1].split("\n}\n\nregenerate_initramfs() {", 1)[0]
     body += "\n}\n\nregenerate_initramfs() {" + script.split("regenerate_initramfs() {", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
     modules = tmp_path / "modules"

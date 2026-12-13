@@ -24,7 +24,7 @@ from apps.web.modulos import (
     ventiladores,
 )
 from apps.web.modulos.ajustes_adicionales_compat import Action, Fila
-from scripts.qa.web.servicio_ejemplo import (
+from tools.qa.web.servicio_ejemplo import (
     PROCESOS,
     ConfiguracionEjemplo,
     ServicioEjemplo,

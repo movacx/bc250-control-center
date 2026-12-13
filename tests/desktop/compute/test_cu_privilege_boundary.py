@@ -70,7 +70,7 @@ def test_graphical_table_and_menu_fail_before_privilege(tmp_path):
 
 def test_passwordless_game_helper_never_executes_resource_tools_cu_script():
     helper = (
-        ROOT / "privileged" / "helpers" / "bc250-steamos-game-helper"
+        ROOT / "platform" / "provisioners" / "steamos" / "bc250-steamos-game-helper"
     ).read_text(encoding="utf-8")
     section = helper[helper.index("def cu_status"):helper.index("def cu_table_commands")]
     assert "run_cu_capture" not in section

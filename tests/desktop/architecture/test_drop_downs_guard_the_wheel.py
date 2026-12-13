@@ -15,7 +15,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-FRONTEND = Path(__file__).resolve().parents[3] / "frontends"
+FRONTEND = Path(__file__).resolve().parents[3] / "apps"
 #: The one place allowed to name the base class as a constructor: its own subclass.
 GUARD = FRONTEND / "desktop" / "components" / "wheel_guard.py"
 

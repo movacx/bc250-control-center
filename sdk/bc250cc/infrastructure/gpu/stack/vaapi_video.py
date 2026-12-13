@@ -89,9 +89,9 @@ KEEP_FILE = Path("/etc/atomic-update.conf.d/bc250-control-center-vaapi.conf")
 MARKER = "# Managed by BC250 Control Center: VA-API video driver"
 #: The freshly built copy, inside the install workflow's private stage.
 BUILT = '"$bc250_stage/out"'
-PROBE = Path(__file__).resolve().parents[3] / "scripts" / "system" / "bc250-vaapi-probe.py"
-FLATPAK_SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "system" / "bc250-vaapi-flatpak.py"
-PROBE32_SOURCE = Path(__file__).resolve().parents[3] / "scripts" / "system" / "bc250-vaapi-probe.c"
+PROBE = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-vaapi-probe.py"
+FLATPAK_SCRIPT = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-vaapi-flatpak.py"
+PROBE32_SOURCE = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-vaapi-probe.c"
 #: Where a 32-bit userland exists to load a 32-bit driver: Valve's image, and Arch with [multilib].
 MULTILIB_FAMILIES = frozenset({"steamos", "arch", "manjaro", "cachyos"})
 LIB32_PACKAGES = (

@@ -14,7 +14,7 @@ def recovery_preflight() -> str:
     very path whose permissions prevent trusting it. Healthy systems never ask
     for authorization here. Existing helper validation still runs afterwards.
     """
-    maintenance = Path(__file__).resolve().parents[3] / "packaging/bc250-package-maintenance"
+    maintenance = Path(__file__).resolve().parents[4] / "packaging/bc250-package-maintenance"
     prefix, separator, _ = maintenance.read_text(encoding="utf-8").partition('\ncase "${1:-}" in')
     if (not separator or "\nBC250_PERMISSION_REPAIR_PROTOCOL=1\n" not in prefix
             or "repair_permissions() {" not in prefix or "\ncase " in prefix):

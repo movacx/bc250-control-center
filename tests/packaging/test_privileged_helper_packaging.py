@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PRIVILEGED = ROOT / "privileged" / "helpers"
+PRIVILEGED = ROOT / "platform" / "provisioners"
 
 
 def _text(path: Path) -> str:
@@ -113,7 +113,7 @@ def test_local_installer_makes_the_staged_application_world_readable():
 
 
 def _run_cyan_dropin_removal(dropin: Path) -> subprocess.CompletedProcess:
-    uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
     function = uninstaller[uninstaller.index("remove_managed_cyan_dropin() {"):]
     function = function[:function.index("\n}\n") + 3]
     script = (
@@ -147,7 +147,7 @@ def test_local_uninstall_removes_the_cyan_dropin_it_installed(tmp_path):
 
 
 def _run_decky_export_removal(exports: Path, helper: Path) -> subprocess.CompletedProcess:
-    uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
     function = uninstaller[uninstaller.index("remove_decky_profile_exports() {"):]
     function = function[:function.index("\n}\n") + 3]
     script = (
@@ -226,7 +226,7 @@ def test_install_source_preflight_runs_with_busybox_find(tmp_path):
 
 def test_local_install_and_uninstall_manage_headless_cli_and_isolated_prefixes():
     installer = _text(ROOT / "tools" / "install-local.sh")
-    uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
 
     assert 'tools/entrypoints/bc250-control-center-cli" "$BIN_DIR/bc250-control-center-cli"' in installer
     assert 'remove_path "$BIN_DIR/bc250-control-center-cli"' in uninstaller
@@ -683,7 +683,7 @@ def test_cyan_frequency_overlay_preflight_is_staged_before_service_start():
 
 def test_game_mode_voltage_transaction_has_one_authoritative_dbus_deadline():
     helper = _text(PRIVILEGED / "bc250-steamos-game-helper")
-    script = _text(ROOT / "scripts" / "system" / "bc250-gpu-voltage-lab.sh")
+    script = _text(ROOT / "tools" / "system" / "bc250-gpu-voltage-lab.sh")
 
     assert 'BC250_CYAN_DBUS_WAIT_ATTEMPTS:-240' in script
     assert 'if restart_governor_preserving_range; then' in script
@@ -892,7 +892,7 @@ def test_cpu_smu_helper_uses_root_owned_audited_vendor_payload():
     import zipfile
 
     helper_path = PRIVILEGED / "bc250-cpu-smu-helper"
-    vendor_path = ROOT / "privileged" / "lib" / "bc250_smu_oc_vendor.zip"
+    vendor_path = ROOT / "platform" / "provisioners" / "cpu-oc" / "bc250_smu_oc_vendor.zip"
     assert helper_path.is_file()
     assert vendor_path.is_file()
 
@@ -924,7 +924,7 @@ def test_cpu_smu_helper_uses_root_owned_audited_vendor_payload():
 
 def test_local_installer_stages_cpu_smu_helper_and_vendor_as_root_owned_files():
     installer = _text(ROOT / "tools" / "install-local.sh")
-    uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
 
     assert "SYSTEM_CPU_SMU_HELPER" in installer
     assert "SYSTEM_CPU_SMU_VENDOR" in installer
@@ -938,7 +938,7 @@ def test_local_installer_stages_cpu_smu_helper_and_vendor_as_root_owned_files():
 
 def test_steamos_amdgpu_overlay_is_packaged_and_uninstalled_with_its_staged_runtime():
     installer = _text(ROOT / "tools" / "install-local.sh")
-    uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
 
     assert "SYSTEM_STEAMOS_AMDGPU_OVERLAY" in installer
     assert 'install -Dm755 "$steamos_amdgpu_overlay_source" "$SYSTEM_STEAMOS_AMDGPU_OVERLAY"' in installer
@@ -949,7 +949,7 @@ def test_steamos_amdgpu_overlay_is_packaged_and_uninstalled_with_its_staged_runt
 
 def test_uninstaller_removes_every_local_privileged_helper_and_reloads_a_removed_cyan_dropin():
     installer = _text(ROOT / "tools" / "install-local.sh")
-    uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
 
     for token in (
         "SYSTEM_OPENRC_SERVICE_HELPER",
@@ -1015,7 +1015,7 @@ def test_cpu_smu_helper_publishes_only_public_non_authorizing_qam_state(tmp_path
 
 
 def test_uninstaller_disables_service_that_depends_on_cpu_helper_before_removal():
-    uninstaller = _text(ROOT / "scripts" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
     assert "disable_managed_cpu_service" in uninstaller
     assert 'grep -Fq "$SYSTEM_CPU_SMU_HELPER apply-config"' in uninstaller
     assert "disable --now bc250-smu-oc.service" in uninstaller
@@ -1329,7 +1329,7 @@ def test_cpu_private_runtime_does_not_hide_public_cu_snapshot_directory(tmp_path
 
 
 def test_decky_installer_updates_cpu_detector_and_vendor_in_same_transaction():
-    installer = _text(ROOT / "scripts" / "install-decky-quick-access.sh")
+    installer = _text(ROOT / "tools" / "install-decky-quick-access.sh")
     assert "CPU_HELPER_SOURCE" in installer
     assert "CPU_VENDOR_SOURCE" in installer
     assert 'sudo install -Dm755 "$CPU_HELPER_SOURCE" "$CPU_HELPER_DEST"' in installer

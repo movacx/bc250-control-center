@@ -5,7 +5,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
-LIB = pathlib.Path(__file__).resolve().parents[2] / "privileged" / "lib"
+LIB = pathlib.Path(__file__).resolve().parents[2] / "platform" / "provisioners" / "system"
 sys.path.insert(0, str(LIB))
 
 import system_setup_common as common  # noqa: E402

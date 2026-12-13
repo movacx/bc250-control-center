@@ -25,7 +25,7 @@ from pathlib import Path
 from .gfx1013_compute_policy import GFX1013_REVIEWED_COMMIT, GFX1013_UPSTREAM
 from bc250cc.infrastructure.distros.common.source_checkout import clone_or_update_commit
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "system" / "bc250-gfx1013-source.sh"
+SCRIPT = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-gfx1013-source.sh"
 LIB_DIR = Path("/usr/lib/bc250cc-gfx1013")
 CONF_DIR = Path("/etc/bc250cc-gfx1013")
 STATE_DIR = Path("/var/lib/bc250cc-gfx1013")

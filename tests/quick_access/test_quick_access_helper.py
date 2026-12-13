@@ -43,7 +43,7 @@ def helper_module():
     # run has no /usr/libexec, so point it at the copy in the tree — the real
     # loader's root-ownership checks are covered by
     # tests/packaging/test_one_contract_for_every_process.py.
-    contract_source = Path(__file__).resolve().parents[2] / "privileged" / "lib" / "bc250_contract.py"
+    contract_source = Path(__file__).resolve().parents[2] / "sdk" / "contract" / "bc250_contract.py"
     contract_loader = SourceFileLoader("bc250_contract_test", str(contract_source))
     contract_spec = importlib.util.spec_from_loader(contract_loader.name, contract_loader)
     assert contract_spec and contract_spec.loader

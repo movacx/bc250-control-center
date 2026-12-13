@@ -3,7 +3,7 @@ minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = [".", "sdk"]
 addopts = """
--ra --strict-config --strict-markers
+-ra --strict-config --strict-markers --import-mode=importlib
 --cov=bc250cc.domain.fan.persistence
 --cov=bc250cc.infrastructure.gpu.governor_conflicts
 --cov=bc250cc.infrastructure.gpu.governor_toml

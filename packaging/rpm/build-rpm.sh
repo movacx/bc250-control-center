@@ -24,7 +24,7 @@ mkdir -p -- "$OUTPUT_DIR"
 work="$(mktemp -d /tmp/bc250-rpm-package.XXXXXX)"
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/top"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
-bash "$SCRIPT_DIR/stage-package-root.sh" "$work/payload"
+bash "$ROOT_DIR/packaging/stage-package-root.sh" "$work/payload"
 # libalpm hooks are meaningful only to pacman.  Shipping one in an RPM leaves
 # an inert Arch-specific file on Fedora/Bazzite and makes package ownership
 # needlessly broader.

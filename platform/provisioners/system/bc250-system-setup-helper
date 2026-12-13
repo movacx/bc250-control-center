@@ -33,7 +33,11 @@ def main():
     if not readonly and os.geteuid() != 0:
         parser.error("Administrator authorization is required")
     here = Path(__file__).resolve().parent
-    lib = here / "lib" if (here / "lib").is_dir() else here.parent / "lib"
+    lib = (
+        here / "lib"
+        if (here / "lib").is_dir()
+        else (here if (here / "system_setup_common.py").is_file() else here.parent / "lib")
+    )
     if os.geteuid() == 0:
         for path in [lib, *lib.parents, *lib.glob("system_setup_*.py"), lib / "acpi_payload.py"]:
             info = path.stat(follow_symlinks=False)

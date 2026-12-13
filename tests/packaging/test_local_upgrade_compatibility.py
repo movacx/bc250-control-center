@@ -58,7 +58,7 @@ def test_upgrade_from_118_removes_mvc_but_preserves_user_state(tmp_path: Path):
     removed = _run(app / "tools/uninstall-local.sh", "--yes", "--keep-privileged", env=env)
     assert removed.returncode == 0, removed.stdout + removed.stderr
     assert not (home / ".local/bin/bc250-control-center").exists()
-    assert not (app / "src").exists()
+    assert not (app / "sdk").exists()
     assert (app / "Data/history/metrics.csv").is_file()
     assert (app / "ResourceTools/tool").is_dir()
     assert (config / "config.json").is_file()

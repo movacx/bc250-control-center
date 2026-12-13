@@ -55,13 +55,45 @@ LIBRARIES = (
 _MAX_BYTES = 8 * 1024 * 1024
 
 
+_PROVISIONER_HELPER_DIRS = {
+    "bc250-system-setup-helper": "system",
+    "bc250-core-unlock-helper": "core-unlock",
+    "bc250-cpu-smu-helper": "cpu-oc",
+    "bc250-governor-config-helper": "governor-config",
+    "bc250-openrc-service-helper": "openrc",
+    "bc250-steamos-game-helper": "steamos",
+}
+_PROVISIONER_LIB_PATHS = {
+    "bc250_contract.py": Path("sdk/contract/bc250_contract.py"),
+    "governor_toml.py": Path("platform/provisioners/governor-config/governor_toml.py"),
+    "bc250_smu_oc_vendor.zip": Path("platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip"),
+    "bc250_fan_engine.py": Path("platform/provisioners/legacy/bc250_fan_engine.py"),
+}
+
+
 def _pairs(project_root: Path, installed_root: Path) -> list[tuple[Path, Path]]:
-    source = project_root / "privileged"
-    return [
-        (source / "helpers" / name, installed_root / name) for name in HELPERS
-    ] + [
-        (source / "lib" / name, installed_root / "lib" / name) for name in LIBRARIES
+    legacy_source = project_root / "privileged"
+    if legacy_source.is_dir():
+        return [
+            (legacy_source / "helpers" / name, installed_root / name) for name in HELPERS
+        ] + [
+            (legacy_source / "lib" / name, installed_root / "lib" / name) for name in LIBRARIES
+        ]
+    prov = project_root / "platform" / "provisioners"
+    helper_pairs = [
+        (prov / _PROVISIONER_HELPER_DIRS.get(name, "legacy") / name, installed_root / name)
+        for name in HELPERS
     ]
+    lib_pairs = [
+        (
+            project_root / _PROVISIONER_LIB_PATHS[name]
+            if name in _PROVISIONER_LIB_PATHS
+            else prov / "system" / name,
+            installed_root / "lib" / name,
+        )
+        for name in LIBRARIES
+    ]
+    return helper_pairs + lib_pairs
 
 
 def _read(path: Path) -> bytes | None:
@@ -112,7 +144,7 @@ def privileged_install_state(
     installed_root: Path = INSTALLED_ROOT,
 ) -> dict:
     """``current``, ``outdated`` (with the names that differ) or ``unknown``."""
-    root = project_root if project_root is not None else Path(__file__).resolve().parents[3]
+    root = project_root if project_root is not None else Path(__file__).resolve().parents[4]
     outdated: list[str] = []
     compared = 0
     for source, installed in _pairs(root, installed_root):

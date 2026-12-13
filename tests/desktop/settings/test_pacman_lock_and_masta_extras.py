@@ -107,7 +107,7 @@ def test_the_helper_accepts_exactly_the_same_switches():
     import sys
     from pathlib import Path
 
-    lib = Path("platform/provisioners/legacy")
+    lib = Path("platform/provisioners/system")
     sys.path.insert(0, str(lib))
     try:
         spec = importlib.util.spec_from_file_location("kernel_args_under_test", lib / "system_setup_kernel_args.py")

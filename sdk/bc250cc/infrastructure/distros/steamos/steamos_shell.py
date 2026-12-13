@@ -18,7 +18,7 @@ def steamos_writable_root_wrapper() -> Path:
 
     # The repository and both installers keep ``src`` and ``packaging`` under
     # the same application root.
-    candidates.append(Path(__file__).resolve().parents[3] / relative)
+    candidates.append(Path(__file__).resolve().parents[5] / relative)
     candidates.extend(
         root / relative
         for root in (

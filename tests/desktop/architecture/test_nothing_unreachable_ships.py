@@ -22,7 +22,7 @@ import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-FRONTEND = ROOT / "frontends"
+FRONTEND = ROOT / "apps"
 
 # Qt calls these; nothing in our own code has to.
 QT_OVERRIDES = frozenset({

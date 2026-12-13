@@ -279,7 +279,7 @@ def pkexec_prefix(executor: str, *, prepare_agent: bool = True) -> list[str]:
 
             raise ActionNeeded("Terminal authorization is unavailable. Run this action from the terminal interface, "
                                "with sudo installed.")
-        return [sys.executable, "-I", str(Path(__file__).with_name("terminal_sudo.py")), "--"]
+        return [sys.executable, "-I", str(Path(__file__).resolve().parents[1] / "terminal" / "terminal_sudo.py"), "--"]
     if prepare_agent:
         ensure_graphical_polkit_agent()
     return [value, "--disable-internal-agent"]

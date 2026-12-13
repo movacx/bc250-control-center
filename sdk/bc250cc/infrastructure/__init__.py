@@ -173,7 +173,18 @@ _SUBMODULE_PACKAGES = {
 }
 
 
+
+_RENAMED_ALIASES = {
+    "sistema_repository": "bc250cc.infrastructure.persistence.system_repository",
+    "historial_repository": "bc250cc.infrastructure.persistence.history_repository",
+    "dependencias_repository": "bc250cc.infrastructure.distros.common.dependencies_repository",
+    "dependencias_constants": "bc250cc.infrastructure.distros.common.dependencies_constants",
+    "dependencias_steamos": "bc250cc.infrastructure.distros.steamos.dependencies_steamos",
+}
+
 def __getattr__(name: str):
+    if name in _RENAMED_ALIASES:
+        return _importlib.import_module(_RENAMED_ALIASES[name])
     pkg = _SUBMODULE_PACKAGES.get(name)
     if pkg is not None:
         return _importlib.import_module(f"{pkg}.{name}")

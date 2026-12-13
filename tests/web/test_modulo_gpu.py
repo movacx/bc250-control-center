@@ -9,7 +9,7 @@ from bc250cc.domain.gpu.oberon import OBERON_DESKTOP_PROFILES
 from apps.tui.i18n import tr
 from apps.web.actions import Invalid, all_actions
 from apps.web.modulos import gpu
-from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
 class PruebasGpu(unittest.TestCase):

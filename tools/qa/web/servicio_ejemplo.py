@@ -11,7 +11,7 @@ from copy import deepcopy
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
-sys.path[:0] = [str(RAIZ / "src"), str(RAIZ)]
+sys.path[:0] = [str(RAIZ / "sdk"), str(RAIZ)]
 
 from bc250cc.infrastructure.telemetry.process_inventory import ProcessRecord  # noqa: E402
 from tests.tui.fakes import FANS, GPU_STATE, METRICS  # noqa: E402

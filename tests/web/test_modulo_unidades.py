@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from apps.tui.i18n import tr
 from apps.web.actions import Invalid, all_actions
 from apps.web.modulos import unidades
-from scripts.qa.web.servicio_ejemplo import CU, ConfiguracionEjemplo, ServicioEjemplo
+from tools.qa.web.servicio_ejemplo import CU, ConfiguracionEjemplo, ServicioEjemplo
 
 
 class PruebasUnidades(unittest.TestCase):

@@ -27,7 +27,7 @@ from bc250cc.infrastructure.gpu.stack.radv_async_compute import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "system" / "bc250-async-compute-radv.sh"
+SCRIPT = ROOT / "tools" / "system" / "bc250-async-compute-radv.sh"
 
 
 @pytest.mark.parametrize(

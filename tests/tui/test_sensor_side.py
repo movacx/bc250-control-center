@@ -13,7 +13,7 @@ from apps.desktop.core.performance_model import PerformanceRecorder
 from apps.tui.layout import side_widths
 from apps.tui.pages import build_pages
 from apps.tui.screen import Screen
-from scripts.qa.tui.render import Window
+from tools.qa.tui.render import Window
 from tests.tui.fakes import make_context
 
 

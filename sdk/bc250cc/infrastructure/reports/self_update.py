@@ -294,7 +294,7 @@ def plan_update(
 ) -> UpdatePlan:
     """The one way this installation gets ``release``."""
     atomic = Path("/run/ostree-booted").exists() if atomic is None else atomic
-    root = project_root if project_root is not None else Path(__file__).resolve().parents[3]
+    root = project_root if project_root is not None else Path(__file__).resolve().parents[4]
     family = str(os_family or "").lower()
 
     if (root / ".git").exists():
@@ -622,7 +622,7 @@ def _source_installer(install_root: Path | None) -> str:
     previous in-place updater (update-local.sh) passed the prefix; this does
     the same, with sudo where the installed folder is not the user's.
     """
-    root = (install_root if install_root is not None else Path(__file__).resolve().parents[3]).resolve()
+    root = (install_root if install_root is not None else Path(__file__).resolve().parents[4]).resolve()
     if root.name != PACKAGE_NAME or root.parent.name != "share":
         return "bash tools/install-local.sh"
     prefix = shlex.quote(str(root.parent.parent))

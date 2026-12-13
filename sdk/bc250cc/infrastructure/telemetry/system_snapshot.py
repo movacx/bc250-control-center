@@ -177,7 +177,7 @@ def _session() -> str:
 
 def system_snapshot(project_root: Path | None = None) -> list[tuple[str, str]]:
     """``(label, value)`` rows; labels are English catalogue keys."""
-    root = project_root if project_root is not None else Path(__file__).resolve().parents[3]
+    root = project_root if project_root is not None else Path(__file__).resolve().parents[4]
     release = _os_release()
     bios = " · ".join(filter(None, (
         _read("/sys/class/dmi/id/bios_version"),

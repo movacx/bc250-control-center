@@ -180,11 +180,11 @@ def test_temporary_cpu_oc_limits_match_upstream_bc250_smu_oc(tmp_path):
 def test_steamos_helper_binds_detection_to_same_repository_config():
     game_helper = (
         Path(__file__).resolve().parents[3]
-        / "privileged" / "helpers" / "bc250-steamos-game-helper"
+        / "platform" / "provisioners" / "steamos" / "bc250-steamos-game-helper"
     ).read_text(encoding="utf-8")
     cpu_helper = (
         Path(__file__).resolve().parents[3]
-        / "privileged" / "helpers" / "bc250-cpu-smu-helper"
+        / "platform" / "provisioners" / "cpu-oc" / "bc250-cpu-smu-helper"
     ).read_text(encoding="utf-8")
 
     assert "Frequency must be between 3100 and 4200 MHz." in game_helper

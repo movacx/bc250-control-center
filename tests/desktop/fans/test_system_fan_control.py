@@ -30,8 +30,8 @@ from bc250cc.infrastructure.fan.system_fan_control import (
 )
 
 ROOT = Path(__file__).resolve().parents[3]
-HELPER = ROOT / "privileged" / "helpers" / "bc250-fan-pwm-helper"
-OPENRC_HELPER = ROOT / "privileged" / "helpers" / "bc250-openrc-service-helper"
+HELPER = ROOT / "platform" / "provisioners" / "legacy" / "bc250-fan-pwm-helper"
+OPENRC_HELPER = ROOT / "platform" / "provisioners" / "openrc" / "bc250-openrc-service-helper"
 
 CURVE_CONFIG = {
     "fan_curve": {

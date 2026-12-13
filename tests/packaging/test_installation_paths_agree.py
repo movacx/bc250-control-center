@@ -21,7 +21,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 INSTALL_LOCAL = ROOT / "tools" / "install-local.sh"
-UNINSTALL_LOCAL = ROOT / "scripts" / "uninstall-local.sh"
+UNINSTALL_LOCAL = ROOT / "tools" / "uninstall-local.sh"
 STAGE_PACKAGE = ROOT / "packaging" / "stage-package-root.sh"
 DROPIN = ROOT / "packaging" / "common" / "91-bc250-control-center-overlay-preflight.conf"
 PREFLIGHT = "/usr/libexec/bc250-control-center/bc250-cyan-overlay-preflight"
@@ -98,7 +98,7 @@ def test_every_helper_the_package_ships_is_one_that_exists():
     }
     present = {
         path.name
-        for path in (ROOT / "privileged" / "helpers").iterdir()
+        for path in (ROOT / "platform" / "provisioners").rglob("bc250-*")
         if path.is_file() and path.name != "README.md"
     }
     assert named <= present, sorted(named - present)
@@ -110,7 +110,7 @@ def test_the_package_ships_every_helper_that_exists():
     text = _text(STAGE_PACKAGE)
     present = {
         path.name
-        for path in (ROOT / "privileged" / "helpers").iterdir()
+        for path in (ROOT / "platform" / "provisioners").rglob("bc250-*")
         if path.is_file() and path.name != "README.md"
     }
     missing = sorted(name for name in present if name not in text)
@@ -129,7 +129,7 @@ def test_the_local_installer_installs_every_helper_that_exists():
     text = _text(INSTALL_LOCAL)
     present = {
         path.name
-        for path in (ROOT / "privileged" / "helpers").iterdir()
+        for path in (ROOT / "platform" / "provisioners").rglob("bc250-*")
         if path.is_file() and path.name != "README.md"
     }
     missing = sorted(name for name in present if name not in text)
@@ -141,7 +141,7 @@ def test_whatever_the_local_installer_places_the_uninstaller_removes():
     uninstall = _text(UNINSTALL_LOCAL)
     present = {
         path.name
-        for path in (ROOT / "privileged" / "helpers").iterdir()
+        for path in (ROOT / "platform" / "provisioners").rglob("bc250-*")
         if path.is_file() and path.name != "README.md"
     }
     orphans = sorted(
@@ -157,7 +157,7 @@ def test_the_openrc_governor_service_runs_the_same_preflight_as_systemd():
     Cyan bind mount it exists to clear kept racing the governor start — the
     same class of gap this file was written for, one layer down.
     """
-    helper = ROOT / "privileged" / "helpers" / "bc250-openrc-service-helper"
+    helper = ROOT / "platform" / "provisioners" / "openrc" / "bc250-openrc-service-helper"
     if not helper.is_file():  # pragma: no cover - packaging layouts
         pytest.skip("the OpenRC helper is not present in this checkout")
     text = helper.read_text(encoding="utf-8")
