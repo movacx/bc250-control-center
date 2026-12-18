@@ -19,8 +19,7 @@ mutation tests use fakes and assert the command/arguments and authorization;
 they do not claim to apply voltages, flash firmware or reboot host hardware.
 Containers do not certify a distro kernel or an actual immutable deployment.
 
-Latest recorded results: [2026-10-31 evidence](evidence-2026-10-31.json) and
-[review report](../../../docs/TUI_REVIEW_2026-10-31.md).
+See the [2026-10-31 recorded results](evidence-2026-10-31.json).
 
 Run `python3 tools/qa/tui/run-matrix.py --list` to inspect profiles. Use
 `--allow-network --pull` to prepare official base images and execute all profiles;

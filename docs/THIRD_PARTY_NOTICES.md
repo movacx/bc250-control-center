@@ -29,7 +29,7 @@ as `bc250d-LICENSE`.
 
 | Component | Version | License | Location in this repository |
 |---|---|---|---|
-| [BC-250 dynamic UMA scanout patch](https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch) | Commit `d087f068baf80fddea9e7a7041b41f1556966b0a` | GPL-2.0-only kernel patch | `platform/kernel-patches/dynamic-uma/` (original patch and license notice) |
+| [BC-250 dynamic UMA scanout patch](https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch) | Commit `d087f068baf80fddea9e7a7041b41f1556966b0a` | GPL-2.0-only kernel patch, MIT build and DKMS scripts | `platform/kernel-patches/dynamic-uma/` (original patch, scripts and license notice) |
 | [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc) | Commit `17294cb`, with two audited local patches (see below) | MIT | `platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip` (contains `LICENSE`, `UPSTREAM_COMMIT` and `BC250CC_PATCHES`) |
 | [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix) | Release `v1.1.1` early CPIO, SHA-256 checked | MIT | `platform/provisioners/system/acpi_payload.py` (license in the file header) |
 | [BC250-Telemetry](https://github.com/onlinermm/BC250-Telemetry) photos | The four photos of `hardware.md`, resized and without camera metadata | MIT | `assets/telemetry-i2c/` (license in `LICENSE`) |
@@ -106,7 +106,7 @@ All BIOS files are downloaded from one pinned commit per source, verified agains
 minimum 11.1.2, below 12), with its upstream dependencies
 [jaraco.functools](https://github.com/jaraco/jaraco.functools) (MIT) and
 [more-itertools](https://github.com/more-itertools/more-itertools) (MIT).
-Installed in a user-owned environment from `requirements-web.txt` when web
+Installed in a user-owned environment from [`apps/web/requirements-web.txt`](../apps/web/requirements-web.txt) when web
 access is first enabled (or reused from a supported system runtime); their code
 is not vendored or embedded in the frontend assets. Cheroot provides the bounded
 WSGI HTTP/TLS server. Upstream packages retain their own license notices.

@@ -640,6 +640,9 @@ class SistemaService:
     def gestionar_gfx1013_source(self, action):
         return self.repo.gestionar_gfx1013_source(action)
 
+    def gestionar_dynamic_uma(self, action, package=''):
+        return self.repo.gestionar_dynamic_uma(action, package)
+
     def gestionar_kernel_debian(self, action):
         return self.repo.gestionar_kernel_debian(action)
 

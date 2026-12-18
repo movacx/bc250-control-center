@@ -2490,6 +2490,36 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             error_parent=dialog_parent,
         )
 
+    def _manage_dynamic_uma(self, action: str, *, dialog_parent: QWidget | None) -> None:
+        parent = dialog_parent or self
+        package = ""
+        if action == "install_local":
+            package, _filter = QFileDialog.getOpenFileName(
+                parent, tr("Select the BC250 kmod you built"), str(Path.home()), "RPM (*.rpm)"
+            )
+            if not package:
+                return
+        if action != "status":
+            descriptions = {
+                "build": "Use the original UMA build script for the running kernel. On rpm-ostree systems it creates a local kmod RPM.",
+                "install": "Install the UMA module using DKMS or the local kmod previously built on this rpm-ostree system. Follow the terminal instructions for initramfs and reboot.",
+                "install_local": "Stage a local UMA kmod built for the running kernel on an rpm-ostree deployment.",
+                "remove": "Remove the UMA module installed with DKMS or rpm-ostree. Follow the terminal instructions to return to the distribution driver.",
+            }
+            confirmation = ConfirmDialog(
+                "Dynamic UMA (512 MiB)", tr(descriptions[action]),
+                confirm_text="Continue", tone="orange", parent=parent,
+            )
+            if confirmation.exec() != QDialog.DialogCode.Accepted:
+                return
+        self._run_backend_action(
+            lambda: self.controller.gestionar_dynamic_uma(action, package),
+            lambda _result: None,
+            "Could not open the dynamic UMA workflow",
+            controls=(),
+            error_parent=parent,
+        )
+
     def _manage_gfx1013_source(
         self, action: str, *, dialog_parent: QWidget | None
     ) -> None:

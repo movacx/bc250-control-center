@@ -3170,7 +3170,7 @@ class SettingsPage(QWidget):
 
         repository = RecoveryRepository()
         group = SettingsGroup("Recovery before system updates")
-        snapshots = QComboBox()
+        snapshots = GuardedComboBox()
         snapshots.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         snapshots.setMinimumContentsLength(15)
         compare = self._small_button("Compare with current system", lambda: compare_selected())

@@ -270,11 +270,14 @@ class _ComponentRow(QFrame):
         self.state.setStyleSheet(f"QLabel {{ color:{_tone_color(tone)}; }}")
         buttons = _card_buttons(card)
         self._target = _primary(buttons)
+        has_more = any(button is not self._target for button in buttons) or self._has_details()
         if self._target is None:
             self.action.hide()
         else:
             self.action.show()
-            self.action.setText(self._target.text())
+            label = self._target.text()
+            points_to_more = has_more and self._target.property("pointsToMore")
+            self.action.setText(f"{label} ->" if points_to_more else label)
             self.action.setEnabled(self._target.isEnabled())
             self.action.setToolTip(self._target.toolTip())
             # Filled when it is the next step: not for a tool already working.
@@ -287,9 +290,8 @@ class _ComponentRow(QFrame):
                 self.action.setProperty("primary", accent)
                 self.action.style().unpolish(self.action)
                 self.action.style().polish(self.action)
-        others = [button for button in buttons if button is not self._target]
         self.more.setText(tr("More") + "  ⌄")
-        self.more.setVisible(bool(others) or self._has_details())
+        self.more.setVisible(has_more)
         self._reflow()
 
 

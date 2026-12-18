@@ -42,6 +42,7 @@ from bc250cc.application.system.workflow_console import (
     set_translator,
 )
 from bc250cc.shared.errors import BoundaryError
+from bc250cc.shared.version import version_file
 from cheroot.ssl.builtin import BuiltinSSLAdapter
 from cheroot.wsgi import Server as WsgiServer
 
@@ -67,7 +68,7 @@ web_access.require_supported_version()
 mimetypes.add_type("application/wasm", ".wasm")
 logger = logging.getLogger(__name__)
 DIST = Path(__file__).resolve().parent / "dist"
-VERSION_FILE = Path(__file__).resolve().parents[2] / "VERSION"
+VERSION_FILE = version_file(Path(__file__).resolve().parents[2])
 COOKIE = "bc250_session"
 SESSION_SECONDS = 8 * 3600
 SESSION_COOKIE_SECONDS = web_devices.MAX_SESSION_SECONDS

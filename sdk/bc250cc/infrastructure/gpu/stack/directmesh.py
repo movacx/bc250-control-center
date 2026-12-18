@@ -19,6 +19,8 @@ The rules this module follows:
 * **Never the withdrawn ones.** ``directmesh-v1.4.1`` hung the GPU on a
   BC-250 and was withdrawn the same day; it is never offered even though
   GitHub still lists it as a pre-release.
+* **Fedora and Nobara on the host.** The verified installer's package list
+  also supplies the DNF prerequisite check.
 * **Bazzite in a container.** The installer refuses immutable hosts and says
   to run it in a container of the same Fedora release. That is what is done
   here (distrobox, or toolbox), and it is marked experimental: the driver is
@@ -35,6 +37,7 @@ import os
 import re
 import shlex
 import sys
+import tempfile
 from pathlib import Path
 
 DIRECTMESH_REPOSITORY = "https://github.com/lonewolf0622/Mesh-Shaders-for-Rdna-1-"
@@ -60,6 +63,7 @@ _TAG = re.compile(r"directmesh-v(\d{1,4}(?:\.\d{1,4}){1,3})")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 _HOST_IDS = frozenset({"arch", "cachyos", "cachy", "manjaro", "endeavouros"})
+_FEDORA_HOST_IDS = frozenset({"fedora", "nobara"})
 _CONTAINER_IDS = frozenset({"bazzite"})
 
 
@@ -107,9 +111,16 @@ def _read_json(path: Path, default):
 
 def _write_json(path: Path, value) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(json.dumps(value, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    handle = tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.", delete=False
+    )
+    try:
+        with handle:
+            json.dump(value, handle, indent=1, sort_keys=True)
+            handle.write("\n")
+        os.replace(handle.name, path)
+    finally:
+        Path(handle.name).unlink(missing_ok=True)
 
 
 # --- releases -------------------------------------------------------------------------------------
@@ -136,8 +147,11 @@ def _published_release(entry: object) -> dict | None:
     version = _version(tag)
     if version is None or version < DIRECTMESH_OLDEST or tag in DIRECTMESH_WITHDRAWN:
         return None
+    assets = entry.get("assets")
+    if not isinstance(assets, list):
+        return None
     installers = [
-        asset for asset in entry.get("assets") or ()
+        asset for asset in assets
         if isinstance(asset, dict) and asset.get("name") == DIRECTMESH_INSTALLER
     ]
     if len(installers) != 1:
@@ -190,7 +204,7 @@ def directmesh_release(tag: str | None = None) -> dict:
     """The release with ``tag``, by default the one the user picked."""
     wanted = tag if tag is not None else _read_json(_selection_path(), {}).get("tag")
     releases = {release["tag"]: release for release in directmesh_releases()}
-    if wanted in releases:
+    if isinstance(wanted, str) and wanted in releases:
         return releases[wanted]
     if DIRECTMESH_TAG in releases:
         return releases[DIRECTMESH_TAG]
@@ -230,7 +244,13 @@ def _newer_release(installed_tag: str) -> dict | None:
 # --- platform and state ---------------------------------------------------------------------------
 
 
-def directmesh_platform(*, family: str, distro_id: str, version_id: str = "") -> tuple[str, str]:
+def _is_fedora_host(family: str, distro_id: str) -> bool:
+    return (family or "").strip().lower() == "fedora" or (distro_id or "").strip().lower() in _FEDORA_HOST_IDS
+
+
+def directmesh_platform(
+    *, family: str, distro_id: str, version_id: str = "", immutable: bool = False
+) -> tuple[str, str]:
     """``(platform, reason)``: "host", "container" or "" with why not."""
     family = str(family or "").strip().lower()
     distro_id = str(distro_id or "").strip().lower()
@@ -238,11 +258,11 @@ def directmesh_platform(*, family: str, distro_id: str, version_id: str = "") ->
         if not str(version_id or "").strip().isdigit():
             return "", "The Fedora release of this Bazzite could not be read."
         return "container", ""
-    if family == "arch" or distro_id in _HOST_IDS:
-        return "host", ""
     if family == "steamos" or distro_id == "steamos":
         return "", "DirectMesh's installer does not support SteamOS."
-    return "", "Offered on Arch, CachyOS, Manjaro and Bazzite."
+    if not immutable and (family == "arch" or distro_id in _HOST_IDS or _is_fedora_host(family, distro_id)):
+        return "host", ""
+    return "", "Unsupported"
 
 
 def _i686_icd() -> str:
@@ -273,8 +293,8 @@ def _icd_valid() -> bool:
     except (OSError, ValueError):
         return False
     icd = manifest.get("ICD") if isinstance(manifest, dict) else None
-    library = str(icd.get("library_path") or "") if isinstance(icd, dict) else ""
-    if not library:
+    library = icd.get("library_path") if isinstance(icd, dict) else None
+    if not isinstance(library, str) or not library.strip():
         return False
     path = Path(library)
     if not path.is_absolute():
@@ -282,10 +302,12 @@ def _icd_valid() -> bool:
     return path.is_file()
 
 
-def directmesh_state(*, family: str, distro_id: str, version_id: str = "") -> dict:
+def directmesh_state(
+    *, family: str, distro_id: str, version_id: str = "", immutable: bool = False
+) -> dict:
     """Everything the Compatibility card shows. Reads files only."""
     platform, reason = directmesh_platform(
-        family=family, distro_id=distro_id, version_id=version_id
+        family=family, distro_id=distro_id, version_id=version_id, immutable=immutable
     )
     installed = _icd_valid()
     record = _read_json(_installed_path(), {}) if installed else {}
@@ -300,6 +322,7 @@ def directmesh_state(*, family: str, distro_id: str, version_id: str = "") -> di
     return {
         "supported": bool(platform),
         "platform": platform,
+        "host_scope": "Fedora / Nobara" if _is_fedora_host(family, distro_id) else "Arch family",
         "experimental": platform == "container",
         "reason": reason,
         "installed": installed,
@@ -362,6 +385,25 @@ if test -n "$bc250_wanted"; then
     echo "Installing DirectMesh's build packages first: $bc250_absent"
     sudo pacman -S --needed $bc250_absent
   fi
+fi"""
+
+_FEDORA_PACKAGES = _PACKAGE_LIST + r"""
+command -v rpm >/dev/null || { echo "ERROR: rpm is required to check DirectMesh's build packages."; exit 69; }
+bc250_wanted="$(bc250_packages PKG_FED)" ||
+  { echo "ERROR: Could not read the Fedora requirements from this DirectMesh installer."; exit 69; }
+read -r -a bc250_required <<< "$bc250_wanted"
+if ! command -v vulkaninfo >/dev/null; then bc250_required+=(vulkan-tools); fi
+bc250_missing=()
+for bc250_package in "${bc250_required[@]}"; do
+  if ! rpm -q --quiet --whatprovides "$bc250_package"; then bc250_missing+=("$bc250_package"); fi
+done
+if (( ${#bc250_missing[@]} )); then
+  printf "DirectMesh needs these build or verification packages: %s\n" "${bc250_missing[*]}"
+  command -v dnf >/dev/null && command -v sudo >/dev/null ||
+    { echo "ERROR: dnf and sudo are required to install the missing packages."; exit 69; }
+  sudo dnf install "${bc250_missing[@]}"
+else
+  echo "DirectMesh's Fedora build and verification packages are present."
 fi"""
 
 _CONTAINER_PACKAGES = _PACKAGE_LIST + r"""
@@ -504,10 +546,12 @@ def _build_progress_runner() -> str:
 }'''
 
 
-def build_directmesh_install_command(*, family: str, distro_id: str, version_id: str = "") -> str:
+def build_directmesh_install_command(
+    *, family: str, distro_id: str, version_id: str = "", immutable: bool = False
+) -> str:
     """Download and verify the picked release's installer, then run it."""
     platform, reason = directmesh_platform(
-        family=family, distro_id=distro_id, version_id=version_id
+        family=family, distro_id=distro_id, version_id=version_id, immutable=immutable
     )
     if not platform:
         raise RuntimeError(reason)
@@ -526,18 +570,29 @@ def build_directmesh_install_command(*, family: str, distro_id: str, version_id:
         f"DIRECTMESH_PREFIX={shlex.quote(prefix)}",
     ))
     if platform == "container":
+        host_probe = '''command -v vulkaninfo >/dev/null || { echo "ERROR: vulkaninfo is required on the Bazzite host."; exit 69; }'''
         run = _container_lines(str(version_id).strip(), environment)
     else:
-        run = f'{_HOST_PACKAGES}\nbc250_run_with_build_progress env {environment} bash "$bc250_installer"'
+        host_probe = '''if [[ -e /run/ostree-booted ]]; then
+  echo "ERROR: The native DirectMesh installer requires a writable Linux installation."; exit 69
+fi
+if [[ "$(id -u)" == 0 ]]; then
+  echo "ERROR: Run DirectMesh as your normal user. Only package installation uses sudo."; exit 69
+fi'''
+        packages = _FEDORA_PACKAGES if _is_fedora_host(family, distro_id) else _HOST_PACKAGES
+        run = f'''{packages}
+command -v vulkaninfo >/dev/null || {{ echo "ERROR: Install vulkan-tools to verify DirectMesh."; exit 69; }}
+bc250_run_with_build_progress env {environment} bash "$bc250_installer"'''
     source = "reviewed by Control Center" if release.get("reviewed") else "published by GitHub"
     return f'''set -Eeuo pipefail
 echo "== DirectMesh {tag} =="
 echo "Source: {DIRECTMESH_REPOSITORY} (upstream installer, unchanged)"
 test "$(uname -m)" = x86_64 || {{ echo "ERROR: DirectMesh needs an x86_64 system."; exit 64; }}
 {_fetch_check()}
-for required in flock ldd vulkaninfo; do
+for required in flock ldd python3; do
   command -v "$required" >/dev/null || {{ echo "ERROR: $required is required to install and verify DirectMesh."; exit 69; }}
 done
+{host_probe}
 mkdir -p "$HOME/.cache"
 bc250_work="$(mktemp -d "$HOME/.cache/bc250-directmesh.XXXXXX")"
 trap 'rm -rf -- "$bc250_work"' EXIT
@@ -679,7 +734,7 @@ trap 'rm -rf -- "$bc250_work"' EXIT
 bc250_fetch "$bc250_work/releases.json" {shlex.quote(DIRECTMESH_RELEASES_API)}
 mkdir -p {root}
 "$bc250_python" -I - "$bc250_work/releases.json" {root}/releases.json {_RELEASES_LIMIT} {shlex.quote(withdrawn)} <<'BC250_RELEASES'
-import json, os, sys, time
+import json, os, sys, tempfile, time
 source, destination, limit = sys.argv[1], sys.argv[2], int(sys.argv[3])
 withdrawn = set(sys.argv[4].split())
 if os.path.getsize(source) > limit:
@@ -691,19 +746,26 @@ kept = []
 for entry in listed[:200]:
     if not isinstance(entry, dict):
         continue
+    assets = entry.get("assets")
+    if not isinstance(assets, list):
+        continue
     kept.append({{
         "tag_name": str(entry.get("tag_name") or ""),
         "draft": bool(entry.get("draft")),
         "prerelease": bool(entry.get("prerelease")),
         "assets": [
             {{"name": str(a.get("name") or ""), "size": a.get("size"), "digest": str(a.get("digest") or "")}}
-            for a in entry.get("assets") or () if isinstance(a, dict)
+            for a in assets if isinstance(a, dict)
         ],
     }})
-staged = destination + ".tmp"
-with open(staged, "w", encoding="utf-8") as handle:
-    json.dump({{"time": int(time.time()), "releases": kept}}, handle, indent=1)
-os.replace(staged, destination)
+handle = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=os.path.dirname(destination), delete=False)
+try:
+    with handle:
+        json.dump({{"time": int(time.time()), "releases": kept}}, handle, indent=1)
+    os.replace(handle.name, destination)
+finally:
+    if os.path.exists(handle.name):
+        os.unlink(handle.name)
 for entry in kept:
     if entry["draft"]:
         continue

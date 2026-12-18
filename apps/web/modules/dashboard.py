@@ -9,16 +9,6 @@ from bc250cc.application.preparation.gpu_dependency_plan import (
 
 from apps.desktop.core.compatibility_dialogs import DECKY_BOOTSTRAP
 from apps.desktop.core.dashboard_presenter import FAN_OWNER_LABELS
-from apps.desktop.core.developer_note_text import (
-    DISCORD_HANDLE,
-    DISCORD_PROFILE_URL,
-    KOFI_URL,
-    PARAGRAPHS,
-    SIGNATURE,
-    THANKS,
-    TITLE,
-    WHEN,
-)
 from apps.tui.i18n import tr, tr_format
 from apps.tui.pages.dashboard import COMPONENTS, DashboardPage, _safe
 from apps.web.actions import Invalid, choice, flag
@@ -210,15 +200,13 @@ def leer(ctx, live):
             "vrm_repair": regulador_atascado(metricas),
             "links": [{"key": title, "title": title, "url": url} for title, url in ENLACES],
             "repositories": repositorios(),
-            "note": {"title": TITLE, "paragraphs": list(PARAGRAPHS), "when": WHEN, "thanks": THANKS, "signature": SIGNATURE,
-                     "handle": DISCORD_HANDLE, "profile": DISCORD_PROFILE_URL, "kofi": KOFI_URL},
             "error": tr("Read error") if ctx.metrics_error else "", "waiting": not bool(metricas)}
     return traducir_presentacion(resultado)
 
 
 def traducir_presentacion(datos):
     """Traducir solo textos de presentación; las claves de acciones conservan su valor."""
-    campos = {"title", "label", "detail", "message", "value", "when", "thanks", "signature", "paragraphs"}
+    campos = {"title", "label", "detail", "message", "value"}
     resultado = {}
     for clave, valor in datos.items():
         if isinstance(valor, dict):

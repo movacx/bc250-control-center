@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd -P)"
 OUTPUT_DIR="${1:-$ROOT_DIR/dist}"
-VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/packaging/VERSION")"
 DEB_RELEASE="${BC250_DEB_RELEASE:-3}"
 RELEASE_SOURCE_EXCLUDES=(--exclude 'archive' --exclude 'tests')
 : "${RELEASE_SOURCE_EXCLUDES[*]}"

@@ -108,12 +108,12 @@ bash /src/tools/qa/validate-install-source.sh /src
 QT_QPA_PLATFORM=offscreen PYTHONPATH=/src/sdk:/src python3 -c 'from PyQt6.QtWidgets import QApplication; from PyQt6.QtSvg import QSvgRenderer; import psutil; import apps.cli.cli'
 HOME=/tmp/bc250-home PREFIX=/opt/bc250 bash /src/tools/install-local.sh
 BC250_QA_CONTAINER=1 bash /src/tools/qa/check-installed-helpers.sh /src
-test "$(cat /opt/bc250/share/bc250-control-center/VERSION)" = "$(cat /src/VERSION)"
-/opt/bc250/bin/bc250-control-center-cli --version | grep -F "$(cat /src/VERSION)"
+test "$(cat /opt/bc250/share/bc250-control-center/VERSION)" = "$(cat /src/packaging/VERSION)"
+/opt/bc250/bin/bc250-control-center-cli --version | grep -F "$(cat /src/packaging/VERSION)"
 HOME=/tmp/bc250-home /opt/bc250/bin/bc250-control-center-cli --json system > /tmp/system.json
 python3 -c 'import json; data=json.load(open("/tmp/system.json")); assert data["family"]'
 HOME=/tmp/bc250-home /opt/bc250/bin/bc250-control-center-cli --json qualification template --section compute_units > /tmp/qualification.json
-python3 -c 'import json; data=json.load(open("/tmp/qualification.json")); assert data["section"] == "compute_units"; assert data["source_version"] == open("/src/VERSION").read().strip(); assert len(data["checks"]) == 3'
+python3 -c 'import json; data=json.load(open("/tmp/qualification.json")); assert data["section"] == "compute_units"; assert data["source_version"] == open("/src/packaging/VERSION").read().strip(); assert len(data["checks"]) == 3'
 HOME=/tmp/bc250-home /opt/bc250/bin/bc250-control-center-cli --json release-gates > /tmp/release-gates.json
 python3 -c 'import json; data=json.load(open("/tmp/release-gates.json")); assert data["schema"] == 2; assert data["public_release_ready"] is False; assert data["qualification_evidence_can_self_certify"] is False'
 HOME=/tmp/bc250-home PREFIX=/opt/bc250 bash /src/tools/uninstall-local.sh --yes --keep-privileged

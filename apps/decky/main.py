@@ -2182,6 +2182,107 @@ class Plugin:
         result = await self._run_single_operation("cpu-apply-saved", timeout=920)
         return self._record_action("cpu", "saved", result)
 
+    # ---- BC-250 Native Sleep (movacx/bc250-native-sleep) ----
+    _NATIVE_SLEEP_BIN = "/usr/local/bin/bc250-native-sleep"
+
+    def _sleep_env(self) -> dict[str, str]:
+        env = dict(os.environ)
+        orig = env.pop("LD_LIBRARY_PATH_ORIG", None)
+        if orig:
+            env["LD_LIBRARY_PATH"] = orig
+        else:
+            env.pop("LD_LIBRARY_PATH", None)
+        return env
+
+    def _run_native_sleep(self, *args: str, timeout: int = 30) -> tuple[int, str]:
+        try:
+            proc = subprocess.run(
+                [self._NATIVE_SLEEP_BIN, *args],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                env=self._sleep_env(),
+            )
+            return proc.returncode, (proc.stdout + proc.stderr).strip()
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return 1, str(exc)
+
+    async def sleep_status(self) -> dict:
+        if not os.access(self._NATIVE_SLEEP_BIN, os.X_OK):
+            return {
+                "ok": True,
+                "available": False,
+                "installed": False,
+                "problems": [],
+            }
+        code, out = await asyncio.to_thread(self._run_native_sleep, "status", "--json", timeout=20)
+        if code != 0:
+            return {
+                "ok": False,
+                "available": False,
+                "installed": False,
+                "error": out or "bc250-native-sleep status failed",
+                "problems": [out] if out else [],
+            }
+        try:
+            data = json.loads(out)
+        except ValueError as exc:
+            return {
+                "ok": False,
+                "available": False,
+                "installed": False,
+                "error": f"Invalid status JSON: {exc}",
+                "problems": [],
+            }
+        data["ok"] = True
+        data["available"] = True
+        return data
+
+    async def set_sleep_mode(self, mode: str) -> dict:
+        mode = str(mode or "").strip().lower()
+        if mode not in {"s3", "hibernate", "pause"}:
+            return {"ok": False, "error": f"Unsupported sleep mode: {mode}"}
+        code, out = await asyncio.to_thread(self._run_native_sleep, "mode", mode, timeout=20)
+        return {"ok": code == 0, "mode": mode, "error": "" if code == 0 else (out or "Failed to set sleep mode")}
+
+    async def set_sleep_shutdown_mode(self, mode: str) -> dict:
+        mode = str(mode or "").strip().lower()
+        if mode not in {"default", "wake"}:
+            return {"ok": False, "error": f"Unsupported shutdown mode: {mode}"}
+        code, out = await asyncio.to_thread(self._run_native_sleep, "shutdown", mode, timeout=30)
+        return {"ok": code == 0, "shutdown_mode": mode, "error": "" if code == 0 else (out or "Failed to set shutdown mode")}
+
+    async def set_sleep_hibernate_mode(self, mode: str) -> dict:
+        mode = str(mode or "").strip().lower()
+        if mode not in {"platform", "shutdown"}:
+            return {"ok": False, "error": f"Unsupported hibernate disk mode: {mode}"}
+        code, out = await asyncio.to_thread(self._run_native_sleep, "hibernate-mode", mode, timeout=20)
+        return {"ok": code == 0, "hibernate_disk_mode": mode, "error": "" if code == 0 else (out or "Failed to set hibernate disk mode")}
+
+    async def trigger_sleep(self) -> dict:
+        def _do():
+            proc = subprocess.run(["systemctl", "suspend"], capture_output=True, text=True, timeout=30, env=self._sleep_env())
+            return proc.returncode, (proc.stdout + proc.stderr).strip()
+        code, out = await asyncio.to_thread(_do)
+        return {"ok": code == 0, "error": "" if code == 0 else (out or "Suspend failed")}
+
+    async def trigger_hibernate(self) -> dict:
+        def _do():
+            proc = subprocess.run(["systemctl", "hibernate"], capture_output=True, text=True, timeout=30, env=self._sleep_env())
+            return proc.returncode, (proc.stdout + proc.stderr).strip()
+        code, out = await asyncio.to_thread(_do)
+        return {"ok": code == 0, "error": "" if code == 0 else (out or "Hibernate failed")}
+
+    async def trigger_pause(self) -> dict:
+        if not os.access(self._NATIVE_SLEEP_BIN, os.X_OK):
+            return {"ok": False, "error": "bc250-native-sleep is not installed"}
+        subprocess.Popen([self._NATIVE_SLEEP_BIN, "pause"], start_new_session=True, env=self._sleep_env())
+        return {"ok": True}
+
+    async def trigger_wake(self) -> dict:
+        code, out = await asyncio.to_thread(self._run_native_sleep, "wake", timeout=15)
+        return {"ok": code == 0, "error": "" if code == 0 else (out or "Wake failed")}
+
 
 # Every public coroutine is a Decky RPC. Wrapping them here rather than one by
 # one means a new RPC cannot forget its diagnosis.

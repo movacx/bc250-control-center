@@ -60,6 +60,7 @@ _KERNEL_CACHE_SECONDS = 1.0
 SMU_RUN_LOCK = Path("/run/bc250-smu-run.lock")
 #: Least seconds between two reads of the GDDR6 chips through the kernel.
 KERNEL_MEMORY_SECONDS = 15.0
+KERNEL_MEMORY_RETRY_SECONDS = 2.0
 _memory_cache: dict[str, tuple[float, list[dict[str, Any]] | None]] = {}
 _kernel_cache: dict[str, tuple[float, dict[str, Any] | None]] = {}
 _sample_mutex = threading.RLock()
@@ -513,13 +514,15 @@ def _kernel_memory_chips(root: Path) -> list[dict[str, Any]]:
     """
     at, kept = _memory_cache.get(str(root), (0.0, None))
     now = time.monotonic()
-    if kept is not None and now - at < KERNEL_MEMORY_SECONDS:
+    if kept is not None and now - at < (KERNEL_MEMORY_SECONDS if kept else KERNEL_MEMORY_RETRY_SECONDS):
         return [dict(chip) for chip in kept]
     with _smu_sample_lock(SMU_RUN_LOCK) as available:
         if not available:
             return []
         at, kept = _memory_cache.get(str(root), (0.0, None))
-        if kept is not None and time.monotonic() - at < KERNEL_MEMORY_SECONDS:
+        if kept is not None and time.monotonic() - at < (
+            KERNEL_MEMORY_SECONDS if kept else KERNEL_MEMORY_RETRY_SECONDS
+        ):
             return [dict(chip) for chip in kept]
         chips = _read_kernel_memory_chips(root)
         _memory_cache[str(root)] = (time.monotonic(), chips)

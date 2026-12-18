@@ -134,7 +134,7 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
     elif family not in FAMILIES:
         state, reason = "unsupported", "This distribution is not supported by bc250-native-sleep."
     elif any(footprint):
-        if all(footprint) and mode in {"s3", "hibernate"}:
+        if all(footprint) and mode in {"s3", "hibernate", "pause"}:
             state = "installed"
         else:
             state, reason = "broken", "The bc250-native-sleep installation is incomplete or has an unexpected mode."
@@ -149,7 +149,7 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
         "reason": reason,
         "version": VERSION,
         "installable": family in OFFERED,
-        "mode": mode if mode in {"s3", "hibernate"} else "s3",
+        "mode": mode if mode in {"s3", "hibernate", "pause"} else "s3",
         "power_off": "wake" if (root / POWEROFF_DROPIN.lstrip("/")).is_file() else "default",
         "s3_supported": s3_supported,
         "spare_cores_blocked": False,

@@ -99,6 +99,9 @@ def _kept(listed: list) -> list[dict]:
     for entry in listed[:200]:
         if not isinstance(entry, dict):
             continue
+        assets = entry.get("assets")
+        if not isinstance(assets, list):
+            continue
         kept.append({
             "tag_name": str(entry.get("tag_name") or ""),
             "draft": bool(entry.get("draft")),
@@ -106,7 +109,7 @@ def _kept(listed: list) -> list[dict]:
             "assets": [
                 {"name": str(asset.get("name") or ""), "size": asset.get("size"),
                  "digest": str(asset.get("digest") or "")}
-                for asset in entry.get("assets") or () if isinstance(asset, dict)
+                for asset in assets if isinstance(asset, dict)
             ],
         })
     return kept

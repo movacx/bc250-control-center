@@ -269,7 +269,7 @@ def test_the_plugin_reports_the_version_it_was_built_with():
     forever and an upgrade that changed only the panel was undetectable."""
     import json as _json
 
-    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    version = (ROOT / "packaging/VERSION").read_text(encoding="utf-8").strip()
     package = _json.loads(
         (ROOT / "apps" / "decky" / "package.json")
         .read_text(encoding="utf-8")

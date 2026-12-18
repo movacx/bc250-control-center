@@ -29,7 +29,9 @@ def prepare(root: Path, destination: Path) -> Path:
     """Called only when starting/enabling web access and no valid runtime exists."""
     if os.geteuid() == 0:
         raise ActionNeeded('Prepare the web server runtime from the ordinary Linux user session, not as root.')
-    requirements = root / 'requirements-web.txt'
+    requirements = root / 'apps/web/requirements-web.txt'
+    if not requirements.is_file():
+        requirements = root / 'requirements-web.txt'
     if not requirements.is_file():
         raise ActionNeeded('The web server requirements file is missing. Reinstall BC250 Control Center.')
     destination.parent.mkdir(parents=True, exist_ok=True)

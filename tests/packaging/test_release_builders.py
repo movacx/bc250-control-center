@@ -7,7 +7,7 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+VERSION = (ROOT / "packaging/VERSION").read_text(encoding="utf-8").strip()
 
 
 def _run(*argv, env=None, timeout=60):
@@ -143,8 +143,10 @@ def test_source_tarball_is_reproducible_and_excludes_qa_payload(tmp_path):
     with tarfile.open(archive, "r:gz") as bundle:
         names = bundle.getnames()
     assert any(name.endswith("/tools/install/install-local.sh") for name in names)
-    assert any(name.endswith("/VERSION") for name in names)
-    assert any(name.endswith("/requirements-web.txt") for name in names)
+    assert any(name.endswith("/packaging/VERSION") for name in names)
+    assert any(name.endswith("/apps/web/requirements-web.txt") for name in names)
+    assert any(name.endswith("/tools/dev/run.sh") for name in names)
+    assert any(name.endswith("/docs/SECURITY.md") for name in names)
     assert any(name.endswith("/packaging/rpm/build-rpm.sh") for name in names)
     assert any(name.endswith("/packaging/deb/build-deb.sh") for name in names)
     assert any(name.endswith("/sdk/bc250cc/__init__.py") for name in names)
@@ -166,7 +168,7 @@ def test_source_tarball_carries_every_file_its_installers_copy(tmp_path):
     # A 0600 file in the builder's tree broke root installs from the tarball.
     assert not unreadable, unreadable
     if (ROOT / ".git").exists():
-        assert (unpacked / "BUILD_REVISION").read_text().strip() == _run("git", "rev-parse", "HEAD").stdout.strip()
+        assert (unpacked / "packaging/BUILD_REVISION").read_text().strip() == _run("git", "rev-parse", "HEAD").stdout.strip()
         assert _run("bash", unpacked / "packaging/build-revision.sh", unpacked, "--type").stdout.strip() == "release"
 
     for installer in ("tools/install/install-local.sh", "packaging/stage-package-root.sh"):

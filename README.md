@@ -157,6 +157,8 @@ bash tools/uninstall-local.sh
 
 ## Getting started
 
+From a source checkout, start the desktop application with `bash tools/dev/run.sh`.
+
 1. Launch BC250 Control Center. The first-run screen sets the language, the temperature unit (°C or °F) and the appearance, and offers to install the required components.
 2. Optionally take the guided tour, which explains what each module changes on the board.
 3. On the Dashboard, run **Prepare BC250 system**. It shows what will be installed for your distribution and runs it in the built-in terminal.
@@ -318,6 +320,8 @@ To read everything a report attaches before sending it, open **Settings › Diag
 **Settings › About › Support › Known errors** opens an offline handbook with searchable guides and a module selector. Each article uses your detected distribution. It presents the solution as text and copyable commands, with developer notes in a separate tab. Matching error windows link to the relevant article. The handbook never runs commands automatically.
 
 Issues on GitHub are welcome as well. Please include your distribution, kernel version and the terminal output.
+
+See the [security policy](docs/SECURITY.md) for private vulnerability reports.
 
 ## Safety
 

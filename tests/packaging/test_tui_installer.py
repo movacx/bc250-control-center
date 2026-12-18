@@ -213,7 +213,7 @@ def test_tui_over_desktop_keeps_desktop_assets_and_handles_downgrade(tmp_path):
     result = run(tmp_path)
     assert result.returncode == 0, result.stderr
     assert desktop.read_text() == '[Desktop Entry]\nName=existing desktop\n'
-    assert version.read_text() == (ROOT / 'VERSION').read_text()
+    assert version.read_text() == (ROOT / "packaging/VERSION").read_text()
 
 
 def test_the_web_installer_explains_itself_and_refuses_bad_arguments():

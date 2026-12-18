@@ -72,9 +72,9 @@ install -m644 "$ROOT_DIR/docs/THIRD_PARTY_NOTICES.md" "$DESTDIR/usr/share/doc/bc
 install -m644 "$ROOT_DIR/docs/DYNAMIC_UMA_512.md" "$DESTDIR/usr/share/doc/bc250-control-center/DYNAMIC_UMA_512.md"
 install -D -m644 "$ROOT_DIR/packaging/arch/50-bc250-system-setup-uninstall.hook" \
   "$DESTDIR/usr/share/libalpm/hooks/50-bc250-system-setup-uninstall.hook"
-install -m644 "$ROOT_DIR/VERSION" "$DESTDIR/usr/share/bc250-control-center/VERSION"
+install -m644 "$ROOT_DIR/packaging/VERSION" "$DESTDIR/usr/share/bc250-control-center/VERSION"
 bash "$ROOT_DIR/packaging/build-revision.sh" "$ROOT_DIR" > "$DESTDIR/usr/share/bc250-control-center/BUILD_REVISION"
-install -m644 "$ROOT_DIR/requirements-web.txt" "$DESTDIR/usr/share/bc250-control-center/requirements-web.txt"
+install -m644 "$ROOT_DIR/apps/web/requirements-web.txt" "$DESTDIR/usr/share/bc250-control-center/requirements-web.txt"
 for launcher in bc250-control-center bc250-control-center-cli bc250-control-center-tui bc250-control-centerd; do
   install -m755 "$ROOT_DIR/tools/entrypoints/$launcher" "$DESTDIR/usr/bin/$launcher"
 done

@@ -32,12 +32,14 @@ int main(int argc, char **argv)
     VADisplay display = vaGetDisplayDRM(fd);
     if (!display) {
         fprintf(stderr, "libva could not use the render node\n");
+        close(fd);
         return 2;
     }
     int major = 0, minor = 0;
     VAStatus status = vaInitialize(display, &major, &minor);
     if (status != VA_STATUS_SUCCESS) {
         fprintf(stderr, "The driver did not start (libva status %d: %s)\n", status, vaErrorStr(status));
+        close(fd);
         return 1;
     }
     const char *vendor = vaQueryVendorString(display);
@@ -68,10 +70,10 @@ int main(int argc, char **argv)
         }
     }
     free(profiles);
-    vaTerminate(display);
-    close(fd);
 
     printf("driver=\"%s\" h264_encode=%d h264_decode=%d hevc_encode=%d hevc_decode=%d\n",
            vendor ? vendor : "", h264_encode, h264_decode, hevc_encode, hevc_decode);
+    vaTerminate(display);
+    close(fd);
     return h264_encode && h264_decode && hevc_encode && hevc_decode ? 0 : 1;
 }

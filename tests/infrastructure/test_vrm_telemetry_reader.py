@@ -165,7 +165,7 @@ def _memory(**fields):
 def test_an_active_collector_yields_its_eight_readings(tmp_path):
     path = tmp_path / "t.json"
     path.write_text(json.dumps(_memory()))
-    state = leer_memoria_telemetria(path)
+    state = leer_memoria_telemetria(path, hwmon_root=tmp_path / "hwmon")
     assert state["state"] == "active"
     assert [chip["temperature_c"] for chip in state["chips"]] == [36, 34, 44, 36, 36, 42, 42, 38]
     assert state["hotspot_chip"] == 2
@@ -186,7 +186,7 @@ def test_an_active_collector_yields_its_eight_readings(tmp_path):
 def test_the_collector_state_follows_what_it_published(tmp_path, fields, expected):
     path = tmp_path / "t.json"
     path.write_text(json.dumps(_memory(**fields)))
-    state = leer_memoria_telemetria(path)
+    state = leer_memoria_telemetria(path, hwmon_root=tmp_path / "hwmon")
     assert state["state"] == expected
     if expected != "active":
         assert state["chips"] == []
@@ -197,8 +197,9 @@ def test_a_file_the_daemon_stopped_writing_is_not_a_running_collector(tmp_path):
     path.write_text(json.dumps(_memory()))
     old = time.time() - 60
     os.utime(path, (old, old))
-    assert leer_memoria_telemetria(path)["state"] == ""
-    assert leer_memoria_telemetria(tmp_path / "missing.json")["state"] == ""
+    hwmon_root = tmp_path / "hwmon"
+    assert leer_memoria_telemetria(path, hwmon_root=hwmon_root)["state"] == ""
+    assert leer_memoria_telemetria(tmp_path / "missing.json", hwmon_root=hwmon_root)["state"] == ""
 
 
 def _kernel_memory_device(root, temps_mc, name="bc250_memory"):

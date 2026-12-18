@@ -14,7 +14,7 @@ modify the host, publish a release, or invoke hardware helpers.
 
 ## Publishing a release 
 
-1. Bump `VERSION`, the `version` of `apps/decky/package.json`
+1. Bump `packaging/VERSION`, the `version` of `apps/decky/package.json`
    and add a `<release>` to the AppStream metainfo (the builders refuse a mismatch).
 2. Optionally draft the GitHub release `v<version>` with its notes. Leave it as
    a draft: the workflow publishes it once the packages are attached.

@@ -159,7 +159,9 @@ jobs:
       - name: Check that the tag names the version being built
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          version="$(tr -d '[:space:]' < VERSION)"
+          version_file=packaging/VERSION
+          [[ -f "$version_file" ]] || version_file=VERSION
+          version="$(tr -d '[:space:]' < "$version_file")"
           case "$TAG" in
             "v$version") ;;
             *) echo "::error::Tag $TAG does not match VERSION $version (expected v$version)."; exit 1 ;;
@@ -236,7 +238,9 @@ jobs:
       - name: Build and sign the APK
         if: env.SIGN == 'yes'
         run: |
-          version="$(tr -d '[:space:]' < VERSION)"
+          version_file=packaging/VERSION
+          [[ -f "$version_file" ]] || version_file=VERSION
+          version="$(tr -d '[:space:]' < "$version_file")"
           grep -q "versionName = \"$version\"" apps/web/app/androidApp/build.gradle.kts || {
             echo "::error::androidApp versionName is not $version."; exit 1; }
           export BC250_ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"

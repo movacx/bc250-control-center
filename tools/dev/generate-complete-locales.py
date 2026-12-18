@@ -487,7 +487,7 @@ def main() -> int:
                 from opencc import OpenCC
             except ImportError as error:
                 raise RuntimeError(
-                    "zh-TW generation requires opencc-python-reimplemented from requirements-dev.txt"
+                    "zh-TW generation requires opencc-python-reimplemented from tools/dev/requirements-dev.txt"
                 ) from error
             catalog = generated.get("zh-CN")
             if catalog is None:

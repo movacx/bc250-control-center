@@ -92,7 +92,13 @@ def test_selection_rejects_unknown_tags_and_falls_back_to_default():
         ("bazzite", "bazzite", "44", "container"),
         ("bazzite", "bazzite", "", ""),
         ("steamos", "steamos", "3.7", ""),
-        ("fedora", "fedora", "44", ""),
+        ("fedora", "fedora", "45", "host"),
+        ("fedora", "nobara", "45", "host"),
+        ("fedora", "fedora-derivative", "45", "host"),
+        ("bazzite", "silverblue", "45", "container"),
+        ("debian", "debian", "13", ""),
+        ("ubuntu", "linuxmint", "22", ""),
+        ("unsupported", "opensuse-tumbleweed", "", ""),
     ],
 )
 def test_platform(family, distro_id, version_id, platform):
@@ -108,6 +114,16 @@ def test_state_not_installed():
     assert state["supported"] and not state["installed"]
     assert state["launch_option"] == "" and state["newer"] is None
     assert state["selected_tag"] == "directmesh-v1.4"
+
+
+def test_malformed_selection_and_release_assets_leave_valid_releases_available():
+    directmesh._write_json(directmesh._selection_path(), {"tag": []})
+    _save_list(
+        {"tag_name": "directmesh-v1.8", "assets": 123},
+        _release("directmesh-v1.4", digest=REVIEWED),
+    )
+    assert [row["tag"] for row in directmesh.directmesh_releases()] == ["directmesh-v1.4"]
+    assert directmesh.directmesh_release()["tag"] == "directmesh-v1.4"
 
 
 def test_state_installed_reports_launch_option_and_newer_release():
@@ -161,6 +177,60 @@ def test_install_command_on_bazzite_runs_in_a_matching_container():
 def test_install_command_refuses_unsupported_systems():
     with pytest.raises(RuntimeError):
         directmesh.build_directmesh_install_command(family="steamos", distro_id="steamos")
+    with pytest.raises(RuntimeError):
+        directmesh.build_directmesh_install_command(family="fedora", distro_id="fedora", immutable=True)
+
+
+@pytest.mark.parametrize("distro_id", ["fedora", "nobara"])
+@pytest.mark.parametrize("dnf_exit", [0, 1])
+def test_native_fedora_checks_missing_packages_and_honors_dnf_result(distro_id, dnf_exit, tmp_path, monkeypatch):
+    import hashlib
+    import os
+    import shlex
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _install_driver()
+    record = directmesh.directmesh_root() / "installed.json"
+    original_record = record.read_bytes()
+    installer = tmp_path / "installer"
+    installer.write_text('PKG_FED="gcc libxcb-devel\n  libxshmfence-devel"\nprintf "%s\\n" upstream >> "$COMMANDS"\n')
+    digest = hashlib.sha256(installer.read_bytes()).hexdigest()
+    monkeypatch.setattr(directmesh, "directmesh_release", lambda: {"tag": "directmesh-v1.4", "installer_sha256": digest})
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    for name, script in {
+        "curl": 'while [ "$1" != -o ]; do shift; done; cp "$INSTALLER" "$2"',
+        "id": "echo 1000",
+        "rpm": 'test "$4" != libxshmfence-devel',
+        "sudo": 'printf "%s\\n" "$*" >> "$COMMANDS"; exit "$DNF_EXIT"',
+        "ldd": "exit 0",
+        "vulkaninfo": 'echo "meshShader = true"',
+    }.items():
+        executable = fake_bin / name
+        executable.write_text("#!/bin/sh\n" + script)
+        executable.chmod(0o755)
+    commands = tmp_path / "commands"
+    command = directmesh.build_directmesh_install_command(family="fedora", distro_id=distro_id)
+    _bash_syntax(command)
+    command = command.replace("/run/ostree-booted", shlex.quote(str(tmp_path / "ostree-booted")))
+    result = subprocess.run(
+        ["bash", "-c", command],
+        env=os.environ | {
+            "INSTALLER": str(installer),
+            "COMMANDS": str(commands),
+            "DNF_EXIT": str(dnf_exit),
+            "PATH": f"{fake_bin}:{os.environ['PATH']}",
+        },
+        capture_output=True, text=True, timeout=12,
+    )
+    assert result.returncode == dnf_exit, result.stdout + result.stderr
+    if dnf_exit:
+        assert commands.read_text().splitlines() == ["dnf install libxshmfence-devel"]
+        assert record.read_bytes() == original_record
+        return
+    assert commands.read_text().splitlines() == ["dnf install libxshmfence-devel", "upstream"]
+    assert (directmesh.directmesh_root() / "install.sh").read_bytes() == installer.read_bytes()
+    assert directmesh.directmesh_state(family="fedora", distro_id=distro_id)["host_scope"] == "Fedora / Nobara"
 
 
 def test_check_and_uninstall_commands():

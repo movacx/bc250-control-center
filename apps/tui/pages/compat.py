@@ -320,8 +320,7 @@ def directmesh(service, state: dict) -> Choice | None:
     if installed:
         actions.append(Action(tr("Steam launch option"), show=lambda ui: ui.show_text(
             tr("Steam launch option"), str(state.get("launch_option") or ""))))
-        if supported:
-            actions.append(Action(tr("Check mesh shaders"), lambda: run("check"), confirm=False))
+        actions.append(Action(tr("Check mesh shaders"), lambda: run("check"), confirm=False))
         actions.append(Action(tr("Remove"), lambda: run("uninstall"), "", True))
     version_text = str(state.get("installed_version") or "")
     return component("DirectMesh" + (f" {version_text}" if version_text else ""), tr(status), tone, tr(DIRECTMESH_DETAIL),

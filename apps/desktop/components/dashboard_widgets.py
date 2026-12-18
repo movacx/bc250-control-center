@@ -737,7 +737,7 @@ class DashboardMemorySummary(QFrame):
         self.detail.setVisible(bool(detail))
 
     def set_chips(
-        self, chips: Iterable[tuple[int, int | None, float | None]]
+        self, chips: Iterable[tuple[int, int | None, float | None]], *, keep_layout: bool = False
     ) -> None:
         """``chips`` is ``(index, MR3 code, temperature)`` per device."""
         by_index = {
@@ -747,7 +747,7 @@ class DashboardMemorySummary(QFrame):
             code, temperature = by_index.get(index, (None, None))
             cell.set_chip(temperature, code)
         self.cell_host.setVisible(
-            any(temperature is not None for _code, temperature in by_index.values())
+            keep_layout or any(temperature is not None for _code, temperature in by_index.values())
         )
 
 
@@ -874,15 +874,20 @@ class PreparationComponentCard(QFrame):
     def set_capability(self, capability: Mapping[str, object]) -> None:
         available = bool(capability.get("available", True))
         installed = bool(capability.get("installed", False))
+        was_installed = bool(self.property("installed"))
+        sensor_ready = self.key == "board_sensors" and installed
         self.setProperty("installed", installed)
         self.setProperty("available", available)
-        self.checkbox.setEnabled(available and self.key != "runtime")
+        self.checkbox.setEnabled(available and self.key != "runtime" and not sensor_ready)
+        self.checkbox.setToolTip(tr("Installed" if sensor_ready else "Include this component when preparing"))
         self.setCursor(
             Qt.CursorShape.PointingHandCursor
             if self.checkbox.isEnabled()
             else Qt.CursorShape.ArrowCursor
         )
-        if not available:
+        if sensor_ready:
+            self.checkbox.setChecked(True)
+        elif not available or (self.key == "board_sensors" and was_installed):
             self.checkbox.setChecked(False)
         elif self.key == "runtime":
             self.checkbox.setChecked(True)
@@ -3014,6 +3019,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             ("Kernel and graphics", (
                 self.mesa_card, self.gfx_card,
                 *((self.directmesh_card,) if hasattr(self, "directmesh_card") else ()),
+                self.dynamic_uma_card,
                 self.steamos_proton_card, *self.cachyos_cards,
                 *self.real_toolkit_rows.cards_for("graphics"),
                 *self.steamos_alternative_rows.cards_for("graphics"),
@@ -3136,7 +3142,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         return {
             key
             for key, card in self.component_cards.items()
-            if card.checkbox.isChecked()
+            if card.checkbox.isChecked() and not (key == "board_sensors" and card.property("installed"))
         }
 
     def _emit_prepare(self) -> None:

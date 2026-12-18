@@ -27,16 +27,40 @@ revision without changing it:
 bash tools/dev/check-dynamic-uma-patch.sh /path/to/linux
 ```
 
-## Qualification before offering installation
+## Kernel compatibility
 
-- **Bazzite:** compile against the exact deployment source, configuration
-  and symbol versions. Confirm the resolved module and initramfs belong to
-  that deployment. Test Game Mode and Desktop Mode at 512 MiB under
-  sustained load, a fixed UMA profile, an OS update, and recovery to stock.
-- **SteamOS 3.9.8:** verify the exact Valve source and headers first. The
-  reported Neptune `nofrl` kernel is outside the checked kernel baselines.
-  Confirm compatibility with the existing graphics provider and test both
-  boot slots on actual hardware before offering this patch on SteamOS.
+- **Bazzite / Fedora Atomic:** the builder uses the running kernel's build
+  tree. Control Center checks the resulting kmod's package dependency and
+  module version against that kernel before staging it.
+- **Writable distributions:** the original DKMS script builds against the
+  target kernel's headers. This route includes Arch and CachyOS, Fedora
+  Workstation and Nobara, Debian and Ubuntu, and distributions with the
+  same DKMS requirements.
+- **SteamOS:** a read-only deployment can check status. A writable setup
+  needs DKMS and headers. The Neptune kernel still needs compatible source
+  for this patch to apply.
 
-The current Control Center includes the source patch and verification tool.
-No installation path invokes the upstream DKMS or package scripts.
+## Using Control Center
+
+Open **Additional settings → Kernel and graphics → Dynamic UMA (512 MiB)**.
+Start with **Check status** to see the detected distribution, installation
+route, required tools and kernel headers.
+
+- **rpm-ostree:** **Build UMA module** runs the original builder with
+  `--package-rpm` and stores the result under the app's data directory.
+  **Install UMA module** stages the package and configures initramfs
+  regeneration for the same deployment. Restart once to load it.
+  **Install local kmod** accepts an existing package for the running kernel.
+  To recover from a boot or display failure, select the previous deployment
+  from the boot menu.
+- **DKMS:** **Install UMA module** runs the original DKMS installer.
+  **Build UMA module** builds a module for inspection without installing it.
+  After installing or removing through DKMS, follow the terminal's initramfs
+  instructions for your distribution and reboot.
+
+Both build paths require matching headers and compatible kernel source. The
+original scripts select the Linux stable or OpenGamingCollective source and
+check the patch before compiling. The patch source, builder and DKMS files
+are bundled in `platform/kernel-patches/dynamic-uma/` at the upstream
+revision above. Set the 512 MiB UMA mode separately through your firmware
+or memory configuration tools and use **Check status** after reboot.

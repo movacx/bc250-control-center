@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_runtime_version_matches_authoritative_release_file_and_appstream():
-    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    version = (ROOT / "packaging/VERSION").read_text(encoding="utf-8").strip()
     appstream = (
         ROOT / "platform/desktop-entry/io.github.movacx.bc250-control-center.metainfo.xml"
     ).read_text(encoding="utf-8")

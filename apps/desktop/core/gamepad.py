@@ -1951,7 +1951,7 @@ class GamepadNavigationController(QObject):
         self._focus_policy_records[key] = (reference, policy, applied)
         try:
             widget.destroyed.connect(
-                lambda _obj=None, item=key: self._focus_policy_records.pop(item, None)
+                lambda *_: self._focus_policy_records.pop(key, None)
             )
         except (RuntimeError, TypeError):
             self._focus_policy_records.pop(key, None)
@@ -2481,7 +2481,7 @@ class GamepadNavigationController(QObject):
             keypad = GamepadKeypadOverlay(top)
             self._keypads[key] = keypad
             top.destroyed.connect(
-                lambda _obj=None, item=key: self._keypads.pop(item, None)
+                lambda *_: self._keypads.pop(key, None)
             )
         return keypad
 
@@ -2746,7 +2746,7 @@ class GamepadNavigationController(QObject):
             bar = GamepadHintBar(top)
             self._bars[key] = bar
             top.destroyed.connect(
-                lambda _obj=None, item=key: self._bars.pop(item, None)
+                lambda *_: self._bars.pop(key, None)
             )
         try:
             bar.setToolTip(
@@ -2819,7 +2819,7 @@ class GamepadNavigationController(QObject):
             badge.setFixedSize(20, 20)
             self._focus_badges[key] = badge
             top.destroyed.connect(
-                lambda _obj=None, item=key: self._focus_badges.pop(item, None)
+                lambda *_: self._focus_badges.pop(key, None)
             )
         focused = QApplication.focusWidget()
         if focused is None or not self._valid_action_target(focused, top):
@@ -2869,9 +2869,9 @@ class GamepadNavigationController(QObject):
             ring = GamepadFocusRing(top)
             self._focus_rings[key] = ring
             top.destroyed.connect(
-                lambda _obj=None, item=key: (
-                    self._focus_rings.pop(item, None),
-                    self._focus_ring_animations.pop(item, None),
+                lambda *_: (
+                    self._focus_rings.pop(key, None),
+                    self._focus_ring_animations.pop(key, None),
                 )
             )
         try:

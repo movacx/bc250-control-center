@@ -134,7 +134,6 @@ private fun EnlacesPanel(aplicacion: Aplicacion, datos: JsonObject, alDialogo: (
             }, lado = 36.dp, tamano = 20.dp)
         }
         BotonIcono(Res.drawable.support_headset, { aplicacion.irA("settings", "support") }, lado = 36.dp, tamano = 20.dp)
-        BotonIcono(Res.drawable.note_heart, { alDialogo("note") }, lado = 36.dp, tamano = 20.dp)
         val kofi = datos.objetos("links").firstOrNull { enlace -> enlace.texto("key") == "Ko-fi" }
         if (kofi != null) {
             BotonIcono(Res.drawable.panel_kofi_cup, { aplicacion.abrirEnlace(kofi.texto("url")) }, lado = 36.dp, tamano = 20.dp)
@@ -160,10 +159,6 @@ internal fun DialogosPanel(aplicacion: Aplicacion, datos: JsonObject, dialogo: S
                 for (repo in datos.objetos("repositories")) {
                     Boton(repo.texto("title"), { aplicacion.abrirEnlace(repo.texto("url")) }, Modifier.fillMaxWidth())
                 }
-            }
-            dialogo == "note" -> {
-                val nota = datos.objeto("note")
-                NotaDelAutor(aplicacion, nota, alCerrar)
             }
             dialogo == "update" -> {
                 val actualizacion = datos.objeto("update")

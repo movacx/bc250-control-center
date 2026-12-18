@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd -P)"
 OUTPUT_DIR="${1:-$ROOT_DIR/dist}"
-VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/packaging/VERSION")"
 # RPM permits a tilde for pre-release ordering, but an unescaped tilde in
 # Bash's parameter-expansion replacement is expanded to $HOME. Keep it literal.
 RPM_VERSION="${VERSION/-/\~}"

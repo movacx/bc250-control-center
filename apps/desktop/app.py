@@ -644,12 +644,6 @@ class ControlCenterWindow(QMainWindow):
             # been laid out yet has nothing to photograph.
             self._first_run_pending = False
             QTimer.singleShot(140, self.open_welcome)
-        else:
-            # An update, or any start after the first: the developer's note
-            # opens by itself once (a clean install gets it after the tour).
-            dashboard = getattr(self, "dashboard", None)
-            if dashboard is not None:
-                dashboard.present_developer_note_once()
 
     def _apply_gamemode_window_mode(self) -> None:
         if not self._gamemode_session:
@@ -883,7 +877,10 @@ class ControlCenterWindow(QMainWindow):
         components = set(overlay.selected_components())
         if not components:
             return
-        host = ConsoleHost(overlay.console, self)
+        host = ConsoleHost(
+            overlay.console, self,
+            panel_for_launch=lambda: overlay.console if self.welcome is overlay else self.console,
+        )
         host.install()
 
         def restore() -> None:
@@ -902,7 +899,7 @@ class ControlCenterWindow(QMainWindow):
 
         def finished(_result) -> None:
             restore()
-            if overlay is self.welcome and not overlay.preparing:
+            if overlay is self.welcome and overlay.preparation_launch_pending:
                 # The call returned without a terminal ever opening. Say so
                 # where the output would have been, rather than leaving a
                 # button that looks like it did nothing.
@@ -948,7 +945,7 @@ class ControlCenterWindow(QMainWindow):
         if shell is not None:
             shell.setEnabled(True)
         if overlay is not None:
-            if overlay.preparing and self.console is not None:
+            if overlay.console.busy and self.console is not None:
                 # A package manager halfway through outlives the panel that
                 # started it: the docked console adopts the session and the
                 # floating button appears for it like any other workflow.
@@ -966,7 +963,6 @@ class ControlCenterWindow(QMainWindow):
             self.start_tour()
         else:
             self.dashboard.announce_pending_attention()
-            self.dashboard.present_developer_note_once()
 
     # ------------------------------------------------------------ the tour
 
@@ -1112,8 +1108,6 @@ class ControlCenterWindow(QMainWindow):
         self._sync_current_page_layout()
         # The notices held back while the tour pointed at the pages.
         self.dashboard.announce_pending_attention()
-        # Then, once ever, the developer's note.
-        self.dashboard.present_developer_note_once()
 
     def _apply_language(self, language: str, *, persist: bool = True) -> None:
         requested = normalize_language(language)

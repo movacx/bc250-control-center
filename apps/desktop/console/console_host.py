@@ -10,6 +10,7 @@ is still created where Qt requires.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from bc250cc.infrastructure.terminal.terminal_repository import (
     EmbeddedTerminalRequest,
@@ -33,9 +34,12 @@ EMBEDDED_TERMINAL_NAME = "bc250-embedded-console"
 class ConsoleHost(QObject):
     """Offers one console panel to the repository layer."""
 
-    def __init__(self, panel, parent: QObject | None = None) -> None:
+    def __init__(
+        self, panel, parent: QObject | None = None, *, panel_for_launch: Callable[[], object] | None = None
+    ) -> None:
         super().__init__(parent)
         self._panel = panel
+        self._panel_for_launch = panel_for_launch
         self._enabled = True
         self._pending: dict | None = None
 
@@ -59,7 +63,7 @@ class ConsoleHost(QObject):
 
     def launch(self, request: EmbeddedTerminalRequest) -> TerminalLaunchResult | None:
         """Run a workflow in the panel, or decline so a terminal is opened."""
-        if not self._enabled or self._panel is None:
+        if not self._enabled:
             return None
         box: dict = {"request": request, "result": None, "delivered": False}
         if QThread.currentThread() is self.thread():
@@ -86,8 +90,11 @@ class ConsoleHost(QObject):
         request = box.get("request")
         if request is None:
             return
+        panel = self._panel_for_launch() if self._panel_for_launch is not None else self._panel
+        if panel is None:
+            return
         try:
-            started = self._panel.run(
+            started = panel.run(
                 list(request.argv),
                 title=request.title,
                 log_file=request.log_file,
@@ -103,7 +110,7 @@ class ConsoleHost(QObject):
         box["result"] = TerminalLaunchResult(
             terminal=EMBEDDED_TERMINAL_NAME,
             title=request.title,
-            pid=self._panel.session_pid(),
+            pid=panel.session_pid(),
             status_file=request.status_file,
             log_file=request.log_file,
         )

@@ -833,7 +833,12 @@ class DependenciasRepository(SteamosDependenciesMixin):
     def gestionar_directmesh(self, action: str) -> object:
         info = self._os_repository().info
         platform = dict(family=info.family, distro_id=info.distro_id,
-                        version_id=str(read_os_release().get('VERSION_ID', '')).strip())
+                        version_id=str(read_os_release().get('VERSION_ID', '')).strip(),
+                        immutable=bool(getattr(info, 'immutable', False)))
+        state = directmesh_state(**platform)
+        manages_installed = action in {'check', 'uninstall'} and state.get('installed')
+        if not state.get('supported') and not manages_installed:
+            raise RuntimeError(state.get('reason') or 'DirectMesh is unsupported.')
         if action.startswith('select:'):
             result = select_directmesh_release(action.partition(':')[2])
             self.estado_herramientas_cache = None
@@ -841,9 +846,6 @@ class DependenciasRepository(SteamosDependenciesMixin):
         if action.startswith('upgrade:'):
             select_directmesh_release(action.partition(':')[2])
             action = 'install'
-        state = directmesh_state(**platform)
-        if not state.get('supported'):
-            raise RuntimeError(state.get('reason') or 'DirectMesh is unsupported.')
         if action == 'install':
             command = build_directmesh_install_command(**platform)
         elif action == 'releases':
@@ -1074,6 +1076,19 @@ class DependenciasRepository(SteamosDependenciesMixin):
         if os_repository.info.family == 'bazzite':
             policy.update(probe_bazzite_async_compute())
         return policy
+
+    def gestionar_dynamic_uma(self, action: str, package: str = '') -> object:
+        if action not in {'status', 'build', 'install', 'install_local', 'remove'}:
+            raise ValueError('Unsupported dynamic UMA action.')
+        if bool(package) != (action == 'install_local'):
+            raise ValueError('Only the local kmod action accepts a package.')
+        script = Path(__file__).resolve().parents[5] / 'tools/system/bc250-dynamic-uma.sh'
+        if not script.is_file():
+            raise RuntimeError('The dynamic UMA workflow is missing from this installation.')
+        args = ['bash', str(script), action.replace('_', '-')]
+        if package:
+            args.append(str(Path(package).resolve(strict=True)))
+        return self._abrir_terminal(shlex.join(args), 'Dynamic UMA (512 MiB)')
 
     def gestionar_gfx1013_source(self, action: str) -> object:
         """Build, install, switch or remove the independent GFX1013 fix."""
@@ -1427,6 +1442,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
             'os_family': os_info.family,
             'os_label': os_info.label,
             'os_immutable': os_info.immutable,
+            'os_rpm_ostree': Path('/run/ostree-booted').exists() and bool(shutil.which('rpm-ostree')),
             'masta_bc250_stack_supported': masta_bc250_stack_supported(
                 distro_id=os_info.distro_id,
                 family=os_info.family,
@@ -1741,7 +1757,16 @@ class DependenciasRepository(SteamosDependenciesMixin):
         helixsr = {'installed': False, 'installer_available': False}
         if not HARDWARE_ONLY.get():
             helixsr = safe(helixsr_state, helixsr)
-        directmesh = safe(lambda: directmesh_state(family=getattr(getattr(os_repository, 'info', None), 'family', ''), distro_id=getattr(getattr(os_repository, 'info', None), 'distro_id', ''), version_id=str(read_os_release().get('VERSION_ID', '')).strip()), {'supported': False})
+        platform_info = getattr(os_repository, 'info', None)
+        directmesh = safe(
+            lambda: directmesh_state(
+                family=getattr(platform_info, 'family', ''),
+                distro_id=getattr(platform_info, 'distro_id', ''),
+                version_id=str(read_os_release().get('VERSION_ID', '')).strip(),
+                immutable=bool(getattr(platform_info, 'immutable', False)),
+            ),
+            {'supported': False},
+        )
         return {
             **smu,
             'cyan_exists': bool(safe(lambda: (cyan / 'src/gpu_frequency_fix.rs').is_file(), False)),

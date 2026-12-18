@@ -135,6 +135,7 @@ class WelcomeOverlay(QWidget):
         # so picking Light must not repaint the System card as light.
         self._system_mode = str(system_mode)
         self._step = 0
+        self.preparation_launch_pending = False
 
         self._build()
         self._sync_rail()
@@ -609,7 +610,7 @@ class WelcomeOverlay(QWidget):
         self.prepare_button.clicked.connect(self.prepare_requested)
         self.picker.place_action(self.prepare_button)
 
-        # Only for a run that never started: why, right above the terminal.
+        # Keep the overall result visible above the scrolling terminal.
         self.prepare_note = QLabel("", page)
         self.prepare_note.setObjectName("onboardingHint")
         self.prepare_note.setWordWrap(True)
@@ -660,25 +661,33 @@ class WelcomeOverlay(QWidget):
         backend spends working out what to run, and a second press would
         start the whole thing twice.
         """
-        self.prepare_button.setEnabled(False)
-        self.prepare_button.setText(tr("Installing…"))
+        self.preparation_launch_pending = True
+        self._show_preparation_running()
 
     def _preparation_started(self) -> None:
-        self.prepare_note.clear()
-        self.prepare_note.hide()
+        self.preparation_launch_pending = False
         self.show_dependency_face("console")
+        self._show_preparation_running()
+        self._sync_copy()
+
+    def _show_preparation_running(self) -> None:
         self.picker.setEnabled(False)
         self.prepare_button.setEnabled(False)
         self.prepare_button.setText(tr("Installing…"))
-        self._sync_copy()
+        self.prepare_note.setText(tr("Preparation is running. You can continue and follow it in the integrated terminal."))
+        self.prepare_note.show()
 
     def _preparation_finished(self, code: int) -> None:
         # The terminal stays open with its output: success or failure, the
         # last lines are what the user wants to read next. The list unlocks
         # so a failed component can be tried again.
-        del code
+        self.prepare_note.setText(
+            tr("Preparation finished. Check the terminal for warnings or a restart request.")
+            if code == 0
+            else tr_format("Preparation ended with exit code {code}. See the terminal for details.", code=code)
+        )
+        self.prepare_note.show()
         self.picker.setEnabled(True)
-        self.prepare_button.setEnabled(True)
         self._sync_prepare_button()
         self._sync_copy()
         # Ask again what is on the machine, so what the run installed is
@@ -687,6 +696,7 @@ class WelcomeOverlay(QWidget):
 
     def preparation_failed(self, message: str) -> None:
         """Say why the install never started, where the note sits."""
+        self.preparation_launch_pending = False
         self.picker.setEnabled(True)
         self._sync_prepare_button()
         self.prepare_note.setText(message)
@@ -694,7 +704,7 @@ class WelcomeOverlay(QWidget):
 
     @property
     def preparing(self) -> bool:
-        return self.console.busy
+        return self.preparation_launch_pending or self.console.busy
 
     def _build_tour_step(self) -> QWidget:
         page = QWidget()

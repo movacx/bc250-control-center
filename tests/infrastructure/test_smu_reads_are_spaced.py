@@ -3,7 +3,7 @@
 import threading
 
 from bc250cc.infrastructure import vrm_telemetry_reader as reader
-from bc250cc.infrastructure.telemetry.sensor_inventory import SensorInventory
+from bc250cc.infrastructure.telemetry import sensor_inventory
 
 
 def memory_driver(root, value=60000):
@@ -15,9 +15,10 @@ def memory_driver(root, value=60000):
     return device
 
 
-def test_the_sensor_list_reads_the_memory_chips_every_fifteen_seconds(tmp_path):
+def test_the_sensor_list_reads_the_memory_chips_every_fifteen_seconds(tmp_path, monkeypatch):
     device, now = memory_driver(tmp_path), [100.0]
-    inventory = SensorInventory(hwmon_root=tmp_path, clock=lambda: now[0])
+    monkeypatch.setattr(sensor_inventory, "SMU_RUN_LOCK", tmp_path / "smu.lock")
+    inventory = sensor_inventory.SensorInventory(hwmon_root=tmp_path, clock=lambda: now[0])
 
     def chip():
         return next(item.value for item in inventory.read({}) if item.key == "hwmon/bc250_memory/temp3")
@@ -49,6 +50,22 @@ def test_the_dashboard_keeps_its_sample_and_stands_aside_during_a_cpu_run(tmp_pa
         assert reader._kernel_memory_chips(tmp_path) == []
     finally:
         os.close(fd)
+
+
+def test_an_unavailable_memory_sample_is_retried_sooner_than_a_good_one(tmp_path, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(reader.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(reader, "SMU_RUN_LOCK", tmp_path / "smu.lock")
+    device = memory_driver(tmp_path)
+    chip = device / "temp3_input"
+    chip.unlink()
+
+    assert reader._kernel_memory_chips(tmp_path) == []
+    chip.write_text("60000\n")
+    now[0] += reader.KERNEL_MEMORY_RETRY_SECONDS / 2
+    assert reader._kernel_memory_chips(tmp_path) == []
+    now[0] += reader.KERNEL_MEMORY_RETRY_SECONDS
+    assert reader._kernel_memory_chips(tmp_path)[0]["temperature_c"] == 60
 
 
 def test_simultaneous_memory_reads_share_one_kernel_sample(tmp_path, monkeypatch):

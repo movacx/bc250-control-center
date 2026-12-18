@@ -11,7 +11,6 @@ from bc250cc.infrastructure.reports.release_check import (
 )
 from PyQt6.QtCore import QPoint, QRect, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
-    QApplication,
     QGridLayout,
     QLabel,
     QSizePolicy,
@@ -148,6 +147,7 @@ class DashboardPage(QWidget):
 
     #: Relative widths of the processor, graphics and cooling panels.
     MODULE_WEIGHTS = (10, 13, 10)
+    SENSOR_DISPLAY_GRACE_SECONDS = 10.0
 
     module_requested = pyqtSignal(str)
     action_requested = pyqtSignal(str)
@@ -166,7 +166,9 @@ class DashboardPage(QWidget):
         # Settings › Telemetry: show the Power delivery rails whatever the
         # automatic detection decided, for a mod being wired or tested.
         self._vrm_manual = False
-        self._vrm_last_present_at = float("-inf")
+        self._vrm_seen = False
+        self._last_vrm_sample: tuple[float, DashboardState] | None = None
+        self._last_memory_sample = None
         self._updates_active = False
         self._state_cache = state_cache_for(controller)
         self._body_mode = ""
@@ -358,7 +360,6 @@ class DashboardPage(QWidget):
         self.footer.telegram_clicked.connect(self._open_telegram)
         self.footer.report_clicked.connect(self._open_report)
         self.footer.support_clicked.connect(self._open_support)
-        self.footer.note_clicked.connect(self._open_developer_note)
         self.footer.update_clicked.connect(self._badge_clicked)
         self.readiness.set_header_actions(self.footer)
         self.footer.set_report_glow(report_glow_enabled())
@@ -366,7 +367,6 @@ class DashboardPage(QWidget):
         self.telegram_button = self.footer.telegram_button
         self.report_button = self.footer.report_button
         self.support_button = self.footer.support_button
-        self.note_button = self.footer.note_button
         self.update_button = self.footer.update_button
         # The only place this application reaches the network itself, so it is
         # kept off the UI thread and never reports a failure. See
@@ -753,47 +753,6 @@ class DashboardPage(QWidget):
         # The form is a page of Settings (Support), not a window of its own.
         self.action_requested.emit("support")
 
-    def _open_developer_note(self) -> None:
-        """Support is limited while the developer's board is broken."""
-        from ..components.developer_note import DeveloperNoteDialog, mark_note_seen
-
-        mark_note_seen()
-        DeveloperNoteDialog(self).exec()
-
-    def present_developer_note_once(self, delay_ms: int = 1200) -> None:
-        """Open the note by itself, once ever, when nothing else is in front.
-
-        A clean install gets it after the welcome screen and the tour; an
-        update gets it on the first start of the new version. After that it
-        only opens from its button.
-        """
-        from ..components.developer_note import note_seen
-
-        if note_seen():
-            return
-
-        def present() -> None:
-            from ..components.developer_note import DeveloperNoteDialog, mark_note_seen
-
-            window = self.window()
-            presenting = getattr(window, "is_presenting_overlay", None)
-            if (
-                note_seen()
-                or window is None
-                or not window.isVisible()
-                or getattr(window, "_first_run_pending", False)
-                or (callable(presenting) and presenting())
-                or QApplication.activeModalWidget() is not None
-            ):
-                # Something else has the screen; the next chance asks again.
-                return
-            mark_note_seen()
-            dialog = DeveloperNoteDialog(window)
-            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-            dialog.open()
-
-        QTimer.singleShot(delay_ms, present)
-
     def _open_support(self) -> None:
         opened, message = open_external_url(SUPPORT_URL)
         if opened:
@@ -1093,10 +1052,19 @@ class DashboardPage(QWidget):
     def _apply_memory_reading(self, reading) -> None:
         summary = self.memory_summary
         summary.set_live(bool(getattr(reading, "live", False)))
-        chips = [
-            (chip.index, chip.code, chip.temperature_c) for chip in reading.chips
-        ]
-        summary.set_chips(chips)
+        now = time.monotonic()
+        last = self._last_memory_sample
+        reader_available = reading.live or reading.kernel_driver or reading.external_owns_smu
+        if reading.chips:
+            if last is None or last[1] is not reading:
+                self._last_memory_sample = (now, reading)
+        elif not reader_available:
+            self._last_memory_sample = None
+        waiting = not reading.chips and reader_available and last is not None
+        retained = waiting and now - last[0] <= self.SENSOR_DISPLAY_GRACE_SECONDS
+        sample = last[1] if retained else reading
+        chips = [(chip.index, chip.code, chip.temperature_c) for chip in sample.chips]
+        summary.set_chips(chips, keep_layout=waiting)
         # The checkout is the one blocker the user can clear from here, so it
         # is the one that swaps the button rather than greying it out. The
         # others — no board, no helpers, wrong firmware — are stated instead:
@@ -1109,22 +1077,25 @@ class DashboardPage(QWidget):
         # The manual override (Settings) lets a session start while that
         # collector is idle, so the button has to stay on the row then.
         overridden = reading.manual_override and reading.external_state in {"waiting", "stale"}
-        summary.set_external(reading.external_owns_smu and not overridden and not reading.live)
+        external = reading.external_owns_smu or (retained and sample.external_owns_smu)
+        summary.set_external(external and not overridden and not reading.live)
         if chips:
-            summary.set_value(self._format_temperature(_number(reading.average_c)))
+            summary.set_value(self._format_temperature(_number(sample.average_c)))
             hotspot = tr_format(
                 "Hotspot {value}",
-                value=self._format_temperature(_number(reading.hotspot_c)),
+                value=self._format_temperature(_number(sample.hotspot_c)),
             )
-            if reading.source == EXTERNAL_SOURCE:
+            if retained:
+                hotspot = tr("Waiting for sample")
+            elif sample.source == EXTERNAL_SOURCE:
                 hotspot = f"{hotspot} · {tr('Read by BC250-Telemetry')}"
-            elif reading.source == KERNEL_SOURCE:
+            elif sample.source == KERNEL_SOURCE:
                 hotspot = f"{hotspot} · {tr('Read by the kernel driver (bc250_memory)')}"
             summary.set_detail(hotspot)
         else:
             # Read only during a live session: between sessions it is off, not
             # "waiting" for something that will never come on its own.
-            summary.set_value("Waiting for sample" if reading.live else "Off")
+            summary.set_value("Waiting for sample" if reading.live or waiting else "Off")
             summary.set_detail("")
         # Why the button is off, when it is, or why the last session ended.
         # Saying nothing is what made this look broken: a disabled control
@@ -1368,27 +1339,32 @@ class DashboardPage(QWidget):
         available = state.vrm_source == "pmbus"
         now = time.monotonic()
         if available:
-            self._vrm_last_present_at = now
-        present = available or getattr(state, "vrm_driver_present", False) or now - self._vrm_last_present_at <= 5.0
-        stuck = not available and self._vrm_stuck(state.vrm_probe)
+            self._last_vrm_sample = (now, state)
+        detected = available or bool(getattr(state, "vrm_driver_present", False))
+        self._vrm_seen |= detected
+        last = self._last_vrm_sample
+        retained = not available and not self._vrm_manual and last is not None and (
+            now - last[0] <= self.SENSOR_DISPLAY_GRACE_SECONDS
+        )
+        stuck = not (available or retained) and self._vrm_stuck(state.vrm_probe)
         self.vrm_repair_button.setVisible(stuck)
         if not available and self._vrm_manual:
             self.vrm_help_button.setVisible(not stuck)
             self._show_vrm_probe(state.vrm_probe)
             return
-        strip.set_note(
-            tr("The power sensor is stuck. Repair sensor restarts it.") if stuck else ""
-        )
-        self.vrm_help_button.setVisible(not present and not stuck)
-        strip.set_readings_visible(present)
-        if not available:
+        self.vrm_help_button.setVisible(not (detected or retained or stuck))
+        strip.set_readings_visible(self._vrm_seen)
+        if not (available or retained):
+            strip.set_note(tr("The power sensor is stuck. Repair sensor restarts it.") if stuck else "")
             for key in strip.readings:
                 strip[key].set_value(
-                    tr("Unavailable") if present else tr("Not detected"),
-                    self._rail_reading(None, "W") if key in ("cpu_temperature", "gpu_temperature") and present else "",
+                    tr("Unavailable") if self._vrm_seen else tr("Not detected"),
+                    self._rail_reading(None, "W") if key in ("cpu_temperature", "gpu_temperature") and self._vrm_seen else "",
                 )
                 strip[key].set_tone("")
             return
+        if retained:
+            state = last[1]
         # Manual mode may have marked cells; a real reading starts clean.
         for key in strip.readings:
             strip[key].set_tone("")
@@ -1414,7 +1390,7 @@ class DashboardPage(QWidget):
         for key in ("cpu_temperature", "gpu_temperature"):
             strip[key].set_tone("warning" if state.vrm_alerts else "")
         # A note only when the PMIC has something to say.
-        strip.set_note(tr("Attention") if state.vrm_alerts else "")
+        strip.set_note(tr("Waiting for sample") if retained else tr("Attention") if state.vrm_alerts else "")
 
     @staticmethod
     def _vrm_stuck(probe) -> bool:

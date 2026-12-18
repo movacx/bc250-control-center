@@ -17,9 +17,12 @@ def test_supported_server_version_is_checked_before_listening(monkeypatch, versi
             web_runtime.require_supported_version()
 
 
-def test_preparation_installs_into_the_user_venv_not_system_python(tmp_path, monkeypatch):
+@pytest.mark.parametrize("relative_path", ["apps/web/requirements-web.txt", "requirements-web.txt"])
+def test_preparation_installs_into_the_user_venv_not_system_python(tmp_path, monkeypatch, relative_path):
     monkeypatch.setattr(web_runtime.os, 'geteuid', lambda: 1000)
-    (tmp_path / 'requirements-web.txt').write_text('cheroot>=11.1.2,<12\n')
+    requirements = tmp_path / relative_path
+    requirements.parent.mkdir(parents=True, exist_ok=True)
+    requirements.write_text('cheroot>=11.1.2,<12\n')
     destination = tmp_path / 'data/web-runtime'
     calls = []
 
@@ -32,7 +35,7 @@ def test_preparation_installs_into_the_user_venv_not_system_python(tmp_path, mon
     assert calls[0][1:7] == ['-I', '-m', 'venv', '--system-site-packages', '--without-pip', str(destination)]
     pip = calls[1]
     assert pip[pip.index('--python') + 1] == str(destination / 'bin/python')
-    assert pip[pip.index('-r') + 1] == str(tmp_path / 'requirements-web.txt')
+    assert pip[pip.index('-r') + 1] == str(requirements)
     assert '--isolated' in pip and '--no-input' in pip
     assert not {'sudo', '--break-system-packages', '--trusted-host'} & set(pip)
 

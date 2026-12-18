@@ -589,10 +589,10 @@ for decky_runtime in plugin.json package.json main.py dist/index.js \
     "$ROOT_DIR/apps/decky/$decky_runtime" \
     "$APP_STAGE/apps/decky/$decky_runtime"
 done
-install -m644 "$ROOT_DIR/VERSION" "$APP_STAGE/VERSION"
+install -m644 "$ROOT_DIR/packaging/VERSION" "$APP_STAGE/VERSION"
 bash "$ROOT_DIR/packaging/build-revision.sh" "$ROOT_DIR" > "$APP_STAGE/BUILD_REVISION"
 bash "$ROOT_DIR/packaging/build-revision.sh" "$ROOT_DIR" --type > "$APP_STAGE/BUILD_TYPE"
-install -m644 "$ROOT_DIR/requirements-web.txt" "$APP_STAGE/requirements-web.txt"
+install -m644 "$ROOT_DIR/apps/web/requirements-web.txt" "$APP_STAGE/requirements-web.txt"
 PYTHONPYCACHEPREFIX="$APP_STAGE/pycache" python3 -m compileall -q \
   "$APP_STAGE/sdk" "$APP_STAGE/apps" "$APP_STAGE/platform"
 rm -rf -- "$APP_STAGE/pycache"

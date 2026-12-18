@@ -628,7 +628,7 @@ class PreparationRenderMixin:
         if state.get("experimental"):
             scope = tr("Bazzite · container · experimental")
         elif state.get("platform") == "host":
-            scope = tr("Arch family")
+            scope = tr(str(state.get("host_scope") or "Arch family"))
         else:
             scope = tr("Compatibility")
         version = str(state.get("installed_version") or "")
@@ -653,7 +653,7 @@ class PreparationRenderMixin:
         self._directmesh_view = {"installed": installed, "supported": supported,
                                  "installed_tag": str(state.get("installed_tag") or "")}
         self._sync_directmesh_main_action()
-        card.update_action(self.directmesh_check_button, text="Check mesh shaders", enabled=supported and installed)
+        card.update_action(self.directmesh_check_button, text="Check mesh shaders", enabled=installed)
         card.update_action(self.directmesh_remove_button, text="Remove", enabled=installed)
         self.directmesh_check_button.setVisible(installed)
         self.directmesh_remove_button.setVisible(installed)
@@ -1253,6 +1253,10 @@ class PreparationRenderMixin:
             and not (selected == actual and bool(getattr(self, "_gfx_hidden_old_kernel", False)))
         )
         self.cachyos_stack_card.setVisible(show_all or selected == "arch")
+        self.directmesh_card.setVisible(
+            show_all or selected in {"arch", "bazzite", "fedora"}
+            or (selected == actual and selected != "steamos" and self.directmesh_remove_button.isEnabled())
+        )
         self.steamos_proton_card.setVisible(show_all or selected == "steamos")
         self.steamos_proton_card.setEnabled(actual == "steamos" and not preview)
         for rows in (self.real_toolkit_rows, self.steamos_alternative_rows):
@@ -1343,6 +1347,7 @@ class PreparationRenderMixin:
             self.cyan_card,
             self.oberon_card,
             self.gfx_card,
+            self.directmesh_card,
             self.cachyos_stack_card,
             self.steamos_proton_card,
             *self.real_toolkit_rows.all_cards(),
@@ -1368,7 +1373,7 @@ class PreparationRenderMixin:
         tools = dict(_mapping(getattr(state, "preparation_tools", {})))
         # A failed or partial inventory cannot erase the already known platform.
         if not any(tools.get(key) for key in ("os_family", "os_id", "os_label")):
-            for key in ("os_family", "os_id", "os_label", "os_variant", "os_immutable"):
+            for key in ("os_family", "os_id", "os_label", "os_variant", "os_immutable", "os_rpm_ostree"):
                 if key in self._tools:
                     tools[key] = self._tools[key]
         self._tools = tools
@@ -1433,9 +1438,11 @@ class PreparationRenderMixin:
         for key, card in self.component_cards.items():
             capability = _mapping(capabilities.get(key))
             if not capability:
-                capability = {"available": True, "installed": fallback[key]}
+                installed = fallback[key] or (key == "board_sensors" and card.property("installed"))
+                capability = {"available": True, "installed": bool(installed)}
             card.set_capability(capability)
             installed_values.append(bool(capability.get("installed")))
+        self._sync_components()
         all_ready = bool(installed_values) and all(installed_values)
         known = (
             bool(tools)
@@ -1460,6 +1467,7 @@ class PreparationRenderMixin:
         detected = bool(tools.get("os_label") or family)
         self.system_status.setText("Detected" if detected else "Not detected")
         self.system_status.set_tone("green" if detected else "gray")
+        self.dynamic_uma_local_button.setVisible(bool(tools.get("os_rpm_ostree")))
         self._update_memory_controls(tools)
 
         family = str(tools.get("os_family") or "").lower()

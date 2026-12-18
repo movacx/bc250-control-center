@@ -24,7 +24,7 @@ require() {
 require "$PYTHON_BIN"
 require npm
 "$PYTHON_BIN" -c 'import bandit, pytest, pytestqt, ruff' >/dev/null 2>&1 || {
-    printf '%s\n' 'ERROR: pytest, pytest-qt, Ruff and Bandit are required (install requirements-dev.txt).' >&2
+    printf '%s\n' 'ERROR: pytest, pytest-qt, Ruff and Bandit are required (install tools/dev/requirements-dev.txt).' >&2
     exit 2
 }
 

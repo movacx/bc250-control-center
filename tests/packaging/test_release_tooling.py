@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+VERSION = (ROOT / "packaging/VERSION").read_text(encoding="utf-8").strip()
 GALLERY = (ROOT / "assets/gallery/index.html").read_text(encoding="utf-8")
 WORKFLOW = (ROOT / ".github/workflows/deploy-gallery.yml").read_text(encoding="utf-8")
 

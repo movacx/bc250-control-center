@@ -64,7 +64,7 @@ for size in 32 48 64 128 256 512 1024; do
   }
 done
 
-expected_version="$(tr -d '[:space:]' < "$PROJECT_ROOT/VERSION")"
+expected_version="$(tr -d '[:space:]' < "$PROJECT_ROOT/packaging/VERSION")"
 installed_version="$(tr -d '[:space:]' < "$SMOKE_PREFIX/share/bc250-control-center/VERSION")"
 [[ "$installed_version" == "$expected_version" ]] || {
   echo "ERROR: installed VERSION does not match source VERSION" >&2

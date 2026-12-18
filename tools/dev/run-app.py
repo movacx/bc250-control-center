@@ -7,7 +7,7 @@ included (``run.sh`` is bash only):
     python tools/dev/run-app.py
 
 It only puts the checkout on the import path and starts the same entry
-point as ``./run.sh``; nothing is installed or written to the repository.
+point as ``bash tools/dev/run.sh``; nothing is installed or written to the repository.
 The application is built for Linux and the BC250. Where the Linux-only
 modules (fcntl, pwd, termios, ...) are missing they are stubbed, so the pages
 open but hardware readings, the terminal and root actions are unavailable.

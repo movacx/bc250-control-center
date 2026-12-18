@@ -52,8 +52,9 @@ install=bc250-control-center.install
 
 pkgver() {
   cd "$srcdir/bc250-control-center"
-  local version revision commit
-  version="$(tr -d '[:space:]' < VERSION)"
+  local version revision commit version_file=packaging/VERSION
+  [[ -f "$version_file" ]] || version_file=VERSION
+  version="$(tr -d '[:space:]' < "$version_file")"
   revision="$(git rev-list --count HEAD)"
   commit="$(git rev-parse --short=7 HEAD)"
   printf '%s.r%s.g%s\n' "$version" "$revision" "$commit"

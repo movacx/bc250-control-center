@@ -17,7 +17,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
-VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/packaging/VERSION")"
 OUTPUT_DIR="$(realpath -m -- "${1:-$ROOT_DIR/dist/$VERSION}")"
 DEBIAN_IMAGE="${BC250_DEBIAN_IMAGE:-docker.io/library/debian:trixie}"
 

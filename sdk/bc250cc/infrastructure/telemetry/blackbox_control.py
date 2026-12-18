@@ -49,7 +49,7 @@ def recorder_command() -> list[str]:
     """What runs the recorder: this interpreter, on the very code that shows the window.
 
     The installed ``bc250-control-center-cli`` may be an older release than the
-    window that started it (a checkout run with ./run.sh beside an installed
+    window that started it (a checkout run with tools/dev/run.sh beside an installed
     package): its recorder writes no pid file, so the window could not tell
     that it was recording.
     """

@@ -317,7 +317,6 @@ private fun EnlacesPanelMovil(aplicacion: Aplicacion, datos: JsonObject, alDialo
             }
         }
         FilaAbrir(t("Support")) { aplicacion.irA("settings", "support") }
-        FilaAbrir(t("A note from the developer")) { alDialogo("note") }
         if (datos.objeto("update").logico("available")) {
             FilaAbrir(t("New update available")) { alDialogo("update") }
         }

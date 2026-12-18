@@ -71,6 +71,22 @@ def test_repository_upgrade_and_uninstall_platform(monkeypatch):
     assert "'family': 'bazzite'" in command and "'distro_id': 'bazzite'" in command
 
 
+def test_fedora_card_is_enabled_for_its_distro_and_disabled_in_preview():
+    sidebar = PreparationSidebar(standalone=True)
+    sidebar.compatibility_filter.setCurrentIndex(sidebar.compatibility_filter.findData("detected"))
+    sidebar.set_state(SimpleNamespace(preparation_tools={
+        "os_family": "fedora",
+        "os_id": "nobara",
+        "directmesh": {"platform": "host", "host_scope": "Fedora / Nobara", "supported": True},
+    }))
+    assert sidebar.directmesh_card.scope.text() == "Fedora / Nobara"
+    assert sidebar.directmesh_install_button.isEnabled()
+    sidebar.compatibility_filter.setCurrentIndex(sidebar.compatibility_filter.findData("arch"))
+    assert not sidebar.directmesh_install_button.isEnabled()
+    sidebar.compatibility_filter.setCurrentIndex(sidebar.compatibility_filter.findData("detected"))
+    assert sidebar.directmesh_install_button.isEnabled()
+
+
 def test_installed_tools_open_their_activation_details_once():
     """A launch option behind "Show details" is never found: once DirectMesh is
     installed, its row opens by itself, and a row the user closed stays closed."""

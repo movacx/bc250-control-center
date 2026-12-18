@@ -43,8 +43,8 @@ Rebuild after changing its source:
 tools/dev/build-web.sh
 ```
 
-The build requires a JDK; running the server requires Python and
-`requirements-web.txt` only. The built files are not committed: after a build,
+The build requires a JDK. The server runs on Python with the dependencies in
+[`web/requirements-web.txt`](web/requirements-web.txt). The built files are not committed. After a build,
 `tools/dev/package_web.py` writes the archive to upload to the
 `web-builds` release and records it in `web/web-build.json`, which is committed.
 Installers and packages download exactly that archive and verify it. See the [root README](../README.md#web-interface)

@@ -10,10 +10,12 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 
 import pytest
 
+from apps.desktop.core.gddr6_monitor import KERNEL_SOURCE, Gddr6Chip, Gddr6Reading
 from apps.desktop.core.state import DashboardState
 from apps.desktop.pages.dashboard import DashboardPage
 
@@ -117,6 +119,65 @@ def test_a_real_pmbus_reading_wins_over_the_manual_view(page):
     strip = page.vrm_strip
     assert strip["input"].value.text() == "12.20"
     assert "Manual mode" not in strip.note.text()
+
+
+def test_power_band_keeps_its_rows_through_a_missing_sample(page):
+    healthy = replace(DashboardState(), vrm_source="pmbus", vrm_driver_present=True, vrm_input_voltage_v=11.78)
+    page.apply_state(healthy)
+    missing = DashboardState()
+    page.apply_state(missing)
+    assert page.vrm_strip.readings_visible
+    assert page.vrm_strip["input"].value.text() == "11.78"
+    assert page.vrm_strip.note.text() == "Waiting for sample"
+
+    page._last_vrm_sample = (time.monotonic() - 20, healthy)
+    page.apply_state(missing)
+    assert page.vrm_strip.readings_visible
+    assert page.vrm_strip["input"].value.text() == "Unavailable"
+
+    page.apply_state(healthy)
+    assert page.vrm_strip.readings_visible
+    assert page.vrm_strip["input"].value.text() == "11.78"
+
+
+def test_kernel_memory_band_keeps_its_grid_when_a_sample_is_missing(page):
+    healthy = Gddr6Reading(
+        kernel_driver=True, source=KERNEL_SOURCE, external_state="active",
+        chips=(Gddr6Chip(index=0, code=None, temperature_c=58.0),), average_c=58.0, hotspot_c=58.0,
+    )
+    waiting = Gddr6Reading(kernel_driver=True)
+    page._apply_memory_reading(healthy)
+    page._apply_memory_reading(waiting)
+    assert not page.memory_summary.cell_host.isHidden()
+    assert page.memory_summary.detail.text() == "Waiting for sample"
+
+    page._last_memory_sample = (time.monotonic() - 20, healthy)
+    page._apply_memory_reading(waiting)
+    assert not page.memory_summary.cell_host.isHidden()
+    assert page.memory_summary.value.text() == "Waiting for sample"
+
+    page._apply_memory_reading(Gddr6Reading())
+    assert page.memory_summary.cell_host.isHidden()
+
+
+def test_installed_board_sensors_are_checked_without_being_prepared_again(page):
+    sidebar = page.readiness
+    card = sidebar.component_cards["board_sensors"]
+    assert not card.checkbox.isChecked()
+    assert card.checkbox.isEnabled()
+
+    prepared = {"prepare_components": {"board_sensors": {"available": True, "installed": True}}}
+    page.apply_state(replace(DashboardState(), preparation_tools=prepared))
+    assert card.checkbox.isChecked()
+    assert not card.checkbox.isEnabled()
+    assert "board_sensors" not in sidebar.selected_components
+    page.apply_state(DashboardState())
+    assert card.checkbox.isChecked()
+
+    missing = {"prepare_components": {"board_sensors": {"available": True, "installed": False}}}
+    page.apply_state(replace(DashboardState(), preparation_tools=missing))
+    assert not card.checkbox.isChecked()
+    assert card.checkbox.isEnabled()
 
 
 def test_manual_gddr6_on_a_p2_board_names_the_firmware_not_the_collector(qtbot):

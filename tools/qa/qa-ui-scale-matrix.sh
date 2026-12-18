@@ -6,7 +6,7 @@ PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 PYTHON_BIN="${BC250_QA_PYTHON:-python3}"
 
 if ! "$PYTHON_BIN" -c 'import pytest, pytestqt' >/dev/null 2>&1; then
-    printf '%s\n' "ERROR: pytest and pytest-qt are required (install requirements-dev.txt)." >&2
+    printf '%s\n' "ERROR: pytest and pytest-qt are required (install tools/dev/requirements-dev.txt)." >&2
     exit 2
 fi
 

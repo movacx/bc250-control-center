@@ -32,9 +32,10 @@ import {
   FaHdd,
   FaMemory,
   FaMicrochip,
+  FaMoon,
   FaTh,
 } from "react-icons/fa";
-import { LuActivity, LuCpu, LuFan, LuGamepad2, LuGrid3X3, LuLayoutGrid, LuMemoryStick, LuMicrochip, LuSettings, LuSlidersHorizontal, LuTrash2 } from "react-icons/lu";
+import { LuActivity, LuCpu, LuFan, LuGamepad2, LuGrid3X3, LuLayoutGrid, LuMemoryStick, LuMicrochip, LuMoon, LuSettings, LuSlidersHorizontal, LuTrash2 } from "react-icons/lu";
 import { tokens } from "./theme";
 // Generated from sdk/bc250cc/shared/error_catalog.py; rollup inlines it.
 import errorCatalog from "./generated/error_catalog.json";
@@ -295,7 +296,38 @@ const saveGameProfile = callable<[appId: string, name: string, gpu: string | nul
 const removeGameProfile = callable<[appId: string], GameStore>("remove_game_profile");
 const setGameProfilesEnabled = callable<[enabled: boolean], GameStore>("set_game_profiles_enabled");
 const gameStarted = callable<[appId: string, name: string, refresh: boolean], GameEvent>("game_started");
-const gameStopped = callable<[appId: string], GameEvent>("game_stopped");
+const gameStopped = callable<[appId: string, name: string], GameEvent>("game_stopped");
+
+type NativeSleepState = {
+  ok?: boolean;
+  available?: boolean;
+  version?: string;
+  board_bc250?: boolean;
+  bios?: string;
+  installed?: boolean;
+  mode?: "s3" | "hibernate" | "pause";
+  shutdown_mode?: "default" | "wake";
+  hibernate_disk_mode?: "platform" | "shutdown";
+  s3_ready?: boolean;
+  hibernate_ready?: boolean;
+  pause_active?: boolean;
+  bc250_pm_loaded?: boolean;
+  reboot_required?: boolean;
+  unlocked_8_cores?: boolean;
+  cpu_threads_present?: number;
+  cpu_threads_online?: string;
+  problems?: string[];
+  error?: string;
+};
+
+const getSleepStatus = callable<[], NativeSleepState>("sleep_status");
+const setSleepMode = callable<[mode: string], Result>("set_sleep_mode");
+const setSleepShutdownMode = callable<[mode: string], Result>("set_sleep_shutdown_mode");
+const setSleepHibernateMode = callable<[mode: string], Result>("set_sleep_hibernate_mode");
+const triggerSleep = callable<[], Result>("trigger_sleep");
+const triggerHibernate = callable<[], Result>("trigger_hibernate");
+const triggerPause = callable<[], Result>("trigger_pause");
+const triggerWake = callable<[], Result>("trigger_wake");
 
 const fanChannels = [1, 2, 3, 4, 5] as const;
 const PUMP_FLOOR_PERCENT = 30;
@@ -676,7 +708,7 @@ function PadButton({ children, disabled = false, onActivate, style, preferredFoc
   );
 }
 
-function SectionTitle({ kind, title, trailing }: { kind: "gpu" | "cu" | "cpu" | "fan" | "power" | "memory" | "storage" | "settings" | "game"; title: string; trailing?: ReactNode }) {
+function SectionTitle({ kind, title, trailing }: { kind: "gpu" | "cu" | "cpu" | "fan" | "power" | "memory" | "storage" | "sleep" | "settings" | "game"; title: string; trailing?: ReactNode }) {
   const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
   const data = {
     gpu: [<FaMicrochip />, accent.focus, accent.focus_soft],
@@ -686,6 +718,7 @@ function SectionTitle({ kind, title, trailing }: { kind: "gpu" | "cu" | "cpu" | 
     power: [<FaBolt />, accent.focus, accent.focus_soft],
     memory: [<FaMemory />, tokens.colors.green, tokens.colors.green_soft],
     storage: [<FaHdd />, tokens.colors.green, tokens.colors.green_soft],
+    sleep: [<FaMoon />, accent.focus, accent.focus_soft],
     settings: [<FaCog />, accent.focus, accent.focus_soft],
     game: [<FaGamepad />, accent.focus, accent.focus_soft],
   }[kind] as [ReactNode, string, string];
@@ -1657,7 +1690,7 @@ function MemoryTab({ state, busy, execute }: { state: Status; busy: boolean; exe
   </>;
 }
 
-type PanelTab = "board" | "monitor" | "memory" | "settings";
+type PanelTab = "board" | "monitor" | "memory" | "sleep" | "settings";
 type BoardSection = "gpu" | "cu" | "cpu" | "fan";
 
 // Decky unmounts this panel every time Quick Access closes -- a confirmation
@@ -1974,11 +2007,12 @@ function Content() {
     {stale ? <div style={{ alignItems: "center", background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, display: "flex", fontSize: 10, gap: 6, marginBottom: 10, padding: "6px 9px" }}><FaClock />{text.stale}{staleFailure ? <span style={{ fontFamily: "monospace" }}>· {describeFailure(staleFailure).code}</span> : null}</div> : null}
     {feedback ? <Notice failure={feedback} dismiss={() => setFeedback(null)} /> : null}
 
-    <Focusable flow-children="row" style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, display: "grid", gap: 4, gridTemplateColumns: "repeat(4,minmax(0,1fr))", marginBottom: 12, padding: 4 }}>
+    <Focusable flow-children="row" style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, display: "grid", gap: 4, gridTemplateColumns: "repeat(5,minmax(0,1fr))", marginBottom: 12, padding: 4 }}>
       {([
         ["board", text.boardSetup, <LuSlidersHorizontal strokeWidth={NAV_STROKE} />],
         ["monitor", text.monitoring, <LuActivity strokeWidth={NAV_STROKE} />],
         ["memory", text.memoryAndVideo, <LuMemoryStick strokeWidth={NAV_STROKE} />],
+        ["sleep", text.sleepTab, <LuMoon strokeWidth={NAV_STROKE} />],
         ["settings", text.settingsTab, <LuSettings strokeWidth={NAV_STROKE} />],
       ] as [PanelTab, string, ReactNode][]).map(([tab, label, tabIcon]) => {
         const active = activeTab === tab;
@@ -1990,6 +2024,7 @@ function Content() {
 
     {activeTab === "monitor" ? <MonitorTab state={state} cpuRun={cpuOperation ? { target: cpuOperation.target, elapsed: cpuElapsed } : null} /> : null}
     {activeTab === "memory" ? <MemoryTab state={state} busy={busy} execute={execute} /> : null}
+    {activeTab === "sleep" ? <SleepTab /> : null}
     {activeTab === "settings" ? <SettingsTab settings={settings} setSettings={setSettings} state={state} busy={busy} execute={execute} /> : null}
     {activeTab === "board" ? <>
     <GameProfileCard state={state} busy={busy} />
@@ -2254,6 +2289,144 @@ function GameProfileCard({ state, busy }: { state: Status; busy: boolean }) {
       </Focusable>
     </div> : null}
   </section>;
+}
+
+function SleepTab() {
+  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
+  const [sleep, setSleep] = useState<NativeSleepState | null>(null);
+  const [working, setWorking] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setSleep(await getSleepStatus());
+    } catch (error) {
+      setSleep({ available: false, installed: false, error: String(error), problems: [] });
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const act = async (title: string, op: () => Promise<Result>) => {
+    if (working) return;
+    setWorking(true);
+    try {
+      const res = await op();
+      toaster.toast({ title, body: res.ok === false ? failureLine(res) : text.success });
+    } catch (error) {
+      toaster.toast({ title, body: failureLine(failed(error)) });
+    } finally {
+      setWorking(false);
+      await load();
+    }
+  };
+
+  if (!sleep) {
+    return <section style={{ marginBottom: 12 }}>
+      <SectionTitle kind="sleep" title={text.sleepTitle} />
+      <div style={{ color: tokens.colors.subtle, fontSize: 10, padding: "6px 2px" }}>{text.sleepLoading}</div>
+    </section>;
+  }
+
+  if (!sleep.available || !sleep.installed) {
+    return <section style={{ marginBottom: 12 }}>
+      <SectionTitle kind="sleep" title={text.sleepTitle} />
+      <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, padding: "10px 10px" }}>
+        <div style={{ color: tokens.colors.text, fontSize: 11, fontWeight: 650, marginBottom: 4 }}>{text.sleepNotInstalled}</div>
+        <div style={{ color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4 }}>{text.sleepInstallHint}</div>
+      </div>
+    </section>;
+  }
+
+  const mode = sleep.mode ?? "s3";
+  const shutdownMode = sleep.shutdown_mode ?? "default";
+  const diskMode = sleep.hibernate_disk_mode ?? "platform";
+  const modeDesc = mode === "hibernate" ? text.sleepDescS4 : mode === "pause" ? text.sleepDescPause : text.sleepDescS3;
+  const problems = sleep.problems ?? [];
+
+  return <>
+    <section style={{ marginBottom: 12 }}>
+      <SectionTitle kind="sleep" title={text.sleepMode} trailing={sleep.version ? <span style={{ color: tokens.colors.subtle, fontSize: 9 }}>v{sleep.version}</span> : undefined} />
+      <Segmented
+        disabled={working}
+        value={mode}
+        columns={3}
+        onChange={(next) => { if (next !== mode) void act(text.sleepTab, () => setSleepMode(next)); }}
+        options={[
+          { key: "s3", label: text.sleepModeS3 },
+          { key: "hibernate", label: text.sleepModeS4 },
+          { key: "pause", label: text.sleepModePause },
+        ]}
+      />
+      <div style={{ color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }}>{modeDesc}</div>
+      {mode === "s3" && sleep.unlocked_8_cores ? (
+        <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9.5, lineHeight: 1.35, marginBottom: 6, padding: "6px 8px" }}>
+          {text.sleepUnlockedWarn}
+        </div>
+      ) : null}
+    </section>
+
+    <section style={{ marginBottom: 12 }}>
+      <SectionTitle kind="power" title={text.sleepPowerOff} />
+      <Segmented
+        disabled={working}
+        value={shutdownMode}
+        columns={2}
+        onChange={(next) => { if (next !== shutdownMode) void act(text.sleepPowerOff, () => setSleepShutdownMode(next)); }}
+        options={[
+          { key: "default", label: text.sleepShutdownDefault },
+          { key: "wake", label: text.sleepShutdownWake },
+        ]}
+      />
+      <div style={{ color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }}>
+        {shutdownMode === "wake" ? text.sleepShutdownWakeDesc : text.sleepShutdownDefaultDesc}
+      </div>
+    </section>
+
+    <section style={{ marginBottom: 12 }}>
+      <SectionTitle kind="storage" title={text.sleepHibernateDisk} />
+      <Segmented
+        disabled={working}
+        value={diskMode}
+        columns={2}
+        onChange={(next) => { if (next !== diskMode) void act(text.sleepHibernateDisk, () => setSleepHibernateMode(next)); }}
+        options={[
+          { key: "platform", label: text.sleepDiskPlatform },
+          { key: "shutdown", label: text.sleepDiskShutdown },
+        ]}
+      />
+      <div style={{ color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }}>{text.sleepDiskDesc}</div>
+    </section>
+
+    <section style={{ marginBottom: 12 }}>
+      <SectionTitle kind="sleep" title={text.sleepActions} />
+      <ActionRow marginBottom={6}>
+        <Action label={text.sleepNow} primary disabled={working} onActivate={() => void act(text.sleepNow, triggerSleep)} />
+        <Action label={text.sleepHibernateNow} disabled={working || !sleep.hibernate_ready} onActivate={() => void act(text.sleepHibernateNow, triggerHibernate)} />
+      </ActionRow>
+      <ActionRow>
+        <Action
+          label={sleep.pause_active ? text.sleepResumeNow : text.sleepPauseNow}
+          disabled={working}
+          onActivate={() => void act(sleep.pause_active ? text.sleepResumeNow : text.sleepPauseNow, sleep.pause_active ? triggerWake : triggerPause)}
+        />
+      </ActionRow>
+    </section>
+
+    <section style={{ marginBottom: 12 }}>
+      <SectionTitle kind="sleep" title={text.sleepStatus} trailing={sleep.bios ? <span style={{ color: accent.focus, fontSize: 9 }}>BIOS {sleep.bios}</span> : undefined} />
+      <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, overflow: "hidden" }}>
+        <StatusRow label="ACPI S3" value={sleep.s3_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.s3_ready)} />
+        <StatusRow label="S4 (Hibernate)" value={sleep.hibernate_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.hibernate_ready)} />
+        <StatusRow label={text.sleepModule} value={sleep.bc250_pm_loaded ? text.sleepReady : text.sleepOff} active={Boolean(sleep.bc250_pm_loaded)} />
+        <StatusRow label={text.sleepThreads} value={`${sleep.cpu_threads_online || "—"} / ${sleep.cpu_threads_present ?? "—"}`} active={null} />
+      </div>
+      {problems.length ? (
+        <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9, lineHeight: 1.4, marginTop: 6, padding: "6px 8px" }}>
+          {problems.map((p, idx) => <div key={idx}>• {p}</div>)}
+        </div>
+      ) : null}
+    </section>
+  </>;
 }
 
 function SettingsTab({ settings, setSettings, state, busy, execute }: {

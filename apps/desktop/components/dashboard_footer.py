@@ -533,81 +533,6 @@ class _HeartbeatButton(_PaintedMotionButton):
         return moves
 
 
-class _BroadcastButton(_PaintedMotionButton):
-    """The developer's note, a megaphone: it speaks, and sound waves spread out.
-
-    The megaphone gives a small kick back, as when it speaks, and three
-    amber arcs leave its mouth one after another, growing towards the edge
-    and fading, inside the button's outline.
-    """
-
-    COLOR = QColor(245, 184, 61)
-    WASH_ALPHA = 40
-    WAVE_MS = 1100
-    WAVES = 3
-    #: Where the mouth is in the icon (24 px grid): the waves start there.
-    MOUTH = (17.6, 12.0)
-
-    def __init__(self, text: str) -> None:
-        self._wave = 0.0
-        super().__init__(text)
-
-    def _moves(self) -> list:
-        kick = QSequentialAnimationGroup(self)
-        kick.addAnimation(self._together(
-            self._step("_scale", 1.0, 1.1, 90, QEasingCurve.Type.OutQuad),
-            self._step("_angle", 0.0, -7.0, 90, QEasingCurve.Type.OutQuad),
-        ))
-        kick.addAnimation(self._together(
-            self._step("_scale", 1.1, 1.0, 260, QEasingCurve.Type.OutBack),
-            self._step("_angle", -7.0, 0.0, 260, QEasingCurve.Type.OutBack),
-        ))
-        wash = QSequentialAnimationGroup(self)
-        wash.addAnimation(self._step("_wash", 0.0, 1.0, 120, QEasingCurve.Type.OutQuad))
-        wash.addAnimation(self._step("_wash", 1.0, 0.0, self.WAVE_MS - 120))
-        return [
-            self._together(kick, wash, self._step("_wave", 0.0, 1.0, self.WAVE_MS, QEasingCurve.Type.Linear)),
-            self._step("_wave", 0.0, 0.0, 1),
-        ]
-
-    def _reset(self) -> None:
-        super()._reset()
-        self._wave = 0.0
-
-    def paintEvent(self, event) -> None:  # noqa: N802 - Qt API name
-        super().paintEvent(event)
-        if not 0.0 < self._wave < 1.0 or self.underMouse() or self.hasFocus():
-            return
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        radius = 17.0 * (theme.FORMAL_RADIUS_FACTOR if theme.ACTIVE_STYLE == "formal" else 1.0)
-        radius = min(radius * theme.ACTIVE_SCALE / 100, self.height() / 2)
-        outline = QPainterPath()
-        outline.addRoundedRect(QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0), radius, radius)
-        painter.setClipPath(outline)
-        icon_px = float(self.iconSize().width())
-        unit = icon_px / 24.0
-        mouth = QPointF(self.width() / 2 + (self.MOUTH[0] - 12.0) * unit,
-                        self.height() / 2 + (self.MOUTH[1] - 12.0) * unit)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        for index in range(self.WAVES):
-            phase = (self._wave - index * 0.2) / 0.6
-            if not 0.0 < phase < 1.0:
-                continue
-            # Born just past the icon's own waves, gone before the edge.
-            reach = icon_px * (0.3 + 0.3 * phase)
-            colour = QColor(self.COLOR)
-            colour.setAlphaF(math.sin(math.pi * phase) * 0.95)
-            pen = QPen(colour, 2.2)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            painter.setPen(pen)
-            # An arc facing right, opening a little as it travels.
-            span = 70.0 + 20.0 * phase
-            painter.drawArc(QRectF(mouth.x() - reach, mouth.y() - reach, reach * 2, reach * 2),
-                            round(-span / 2 * 16), round(span * 16))
-        painter.end()
-
-
 class _TakingTurnsButton(_PaintedMotionButton):
     """A community link: it moves in its turn, with no colour wash (links,
     not alerts)."""
@@ -670,7 +595,7 @@ class _SupportButton(_PaintedMotionButton):
 
     A ring leaves the headset and fades on its way to the edge while the
     icon nods once, then a rest: someone is listening. The other buttons
-    glow nothing like it: the note rings, Ko-fi beats.
+    glow nothing like it: Ko-fi beats.
     """
 
     COLOR = QColor(46, 196, 166)
@@ -884,7 +809,6 @@ class DashboardFooter(QWidget):
     contact_clicked = pyqtSignal()
     telegram_clicked = pyqtSignal()
     report_clicked = pyqtSignal()
-    note_clicked = pyqtSignal()
     support_clicked = pyqtSignal()
     repositories_clicked = pyqtSignal()
     update_clicked = pyqtSignal()
@@ -918,11 +842,6 @@ class DashboardFooter(QWidget):
         self.report_button.setIcon(icon("support_headset"))
         self.report_button.clicked.connect(self.report_clicked)
         self.layout.addWidget(self.report_button)
-        # Between reporting a problem and Ko-fi: what is going on with support.
-        self.note_button = _BroadcastButton("A note from the developer")
-        self.note_button.setIcon(icon("note_heart"))
-        self.note_button.clicked.connect(self.note_clicked)
-        self.layout.addWidget(self.note_button)
         self.support_button = _HeartbeatButton("Buy me a coffee")
         self.support_button.setProperty("donation", True)
         # Official, bundled Ko-fi artwork: no network access needed by the UI.
@@ -941,7 +860,7 @@ class DashboardFooter(QWidget):
 
     def _animated(self) -> list:
         return [self.repositories_button, self.contact_button, self.telegram_button,
-                self.report_button, self.note_button, self.support_button]
+                self.report_button, self.support_button]
 
     def take_turn(self) -> _PaintedMotionButton | None:
         """Animate one button at random, if none is moving; never the same twice running."""
@@ -967,9 +886,9 @@ class DashboardFooter(QWidget):
         self._turns.stop()
 
     def set_report_glow(self, enabled: bool) -> None:
-        """The footer's animations: support pings, the note rings, Ko-fi beats,
+        """The footer's animations: support pings, Ko-fi beats,
         and GitHub, Discord and Telegram take turns moving."""
-        for button in (self.report_button, self.note_button, self.support_button,
+        for button in (self.report_button, self.support_button,
                        self.repositories_button, self.contact_button, self.telegram_button):
             button.set_glow(enabled)
 

@@ -1335,6 +1335,9 @@ class GpuGovernorStateMixin:
                 graphics_action, dialog_parent=dialog_parent
             )
             return
+        if action.startswith("dynamic_uma_"):
+            self._manage_dynamic_uma(action.removeprefix("dynamic_uma_"), dialog_parent=dialog_parent)
+            return
         if action.startswith("gfx1013_source_"):
             self._manage_gfx1013_source(
                 action.removeprefix("gfx1013_source_"), dialog_parent=dialog_parent

@@ -7,14 +7,6 @@ from pathlib import Path
 
 from bc250cc.shared.version import __version__
 
-from apps.desktop.core.developer_note_text import (
-    KOFI_URL,
-    PARAGRAPHS,
-    SIGNATURE,
-    THANKS,
-    TITLE,
-    WHEN,
-)
 from apps.desktop.core.official_repositories import OFFICIAL_REPOSITORIES
 from apps.desktop.i18n import project_overview
 
@@ -49,15 +41,12 @@ class AboutPage(Page):
         data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share") / "bc250-control-center"
         logs = Path(os.environ.get("XDG_STATE_HOME") or home / ".local" / "state") / "bc250-control-center"
         config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "bc250-control-center"
-        note = "\n\n".join([tr(TITLE) + ". " + tr(WHEN), *(tr(part) for part in PARAGRAPHS), tr(THANKS), SIGNATURE])
         return [
             Panel("BC250 Control Center", [
                 Field(tr("Version"), f"{__version__}  ·  {state}" if state else __version__, tone),
                 *([Choice(tr("Update now"), lambda ui_: self._update(ctx, ui_), tone="primary"),
                    Choice(tr("What's new"), lambda ui_: ui_.show_tab("updates"))] if newer else []),
                 Choice(tr("Check for updates"), lambda ui_: self._check(ctx, ui_))]),
-            Panel(tr(TITLE), [Note(tr(WHEN), "warn"), Choice(tr("Details") + " ›", lambda ui_: ui_.show_text(tr(TITLE), note)),
-                              Field("Ko-fi", KOFI_URL), Field("Discord", "@_movacx")]),
             Panel("GitHub", [Note("https://github.com/movacx/bc250-control-center")]),
             Panel(tr("Recovery before system updates"), [
                 Choice(tr("Recovery"), lambda ui_: (ui_.goto("settings"), ui_.show_tab("backup"))),

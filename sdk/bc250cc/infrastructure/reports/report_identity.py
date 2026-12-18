@@ -9,6 +9,7 @@ from pathlib import Path
 
 from bc250cc.infrastructure.distros.common.install_source import detect_install_source
 from bc250cc.shared.paths import state_root
+from bc250cc.shared.version import version_file
 
 
 def _installation_id() -> str:
@@ -30,7 +31,7 @@ def _installation_id() -> str:
 
 
 def report_identity() -> dict[str, object]:
-    root = next((p for p in Path(__file__).resolve().parents if (p / "VERSION").is_file()), None)
+    root = next((p for p in Path(__file__).resolve().parents if version_file(p).is_file()), None)
     revision = ""
     channel = detect_install_source().channel.value
     if channel == "release":
@@ -51,7 +52,10 @@ def report_identity() -> dict[str, object]:
                 if status.returncode == 0:
                     working_tree["modified_checkout"] = bool(status.stdout)
             else:
-                revision = (root / "BUILD_REVISION").read_text().strip()
+                stamp = root / "BUILD_REVISION"
+                if not stamp.is_file():
+                    stamp = root / "packaging" / "BUILD_REVISION"
+                revision = stamp.read_text().strip()
                 if channel == "source-or-release":
                     stamp = root / "BUILD_TYPE"
                     if stamp.is_file():

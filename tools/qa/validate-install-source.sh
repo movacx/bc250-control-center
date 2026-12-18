@@ -11,8 +11,10 @@ if [[ "$MODE" != "full" && "$MODE" != "--structure-only" ]]; then
 fi
 
 required=(
-  requirements-web.txt
-  VERSION
+  apps/web/requirements-web.txt
+  packaging/VERSION
+  packaging/BUILD_REVISION
+  tools/dev/run.sh
   README.md
   LICENSE
   docs/THIRD_PARTY_NOTICES.md
@@ -60,6 +62,13 @@ required=(
   platform/provisioners/legacy/bc250-maintenance-helper
   platform/provisioners/steamos/bc250-steamos-game-helper
   platform/provisioners/legacy/bc250-cu-helper
+  platform/kernel-patches/dynamic-uma/0001-drm-amdgpu-cyan-skillfish-fix-512mb-dynamic-uma-scanout.patch
+  platform/kernel-patches/dynamic-uma/LICENSE
+  platform/kernel-patches/dynamic-uma/build-and-test-bc250.sh
+  platform/kernel-patches/dynamic-uma/dkms/dkms.conf
+  platform/kernel-patches/dynamic-uma/dkms/dkms-build.sh
+  platform/kernel-patches/dynamic-uma/dkms/install-dkms.sh
+  tools/system/bc250-dynamic-uma.sh
   tools/system/bc250-gpu-voltage-lab.sh
   tools/system/prepare-steamos-cu-backend.py
   tools/system/prepare-steamos-telemetry-oc-overlay.py
@@ -156,8 +165,11 @@ for relative in \
   tools/install-decky-quick-access.sh tools/install-tui.sh tools/install-web.sh \
   tools/install/install-local.sh tools/install/uninstall-local.sh \
   tools/install/install-tui.sh tools/install/install-web.sh tools/install/install-decky-quick-access.sh \
-  tools/qa/validate-install-source.sh tools/qa/smoke-install-layout.sh \
-  tools/system/steamos-root.sh \
+  tools/dev/run.sh tools/qa/validate-install-source.sh tools/qa/smoke-install-layout.sh \
+  tools/system/steamos-root.sh tools/system/bc250-dynamic-uma.sh \
+  platform/kernel-patches/dynamic-uma/build-and-test-bc250.sh \
+  platform/kernel-patches/dynamic-uma/dkms/dkms-build.sh \
+  platform/kernel-patches/dynamic-uma/dkms/install-dkms.sh \
   tools/lib/user-paths.sh \
   packaging/bc250-package-maintenance \
   packaging/build-local-pkg.sh \
@@ -226,7 +238,7 @@ metadata = ET.parse(
 ).getroot()
 if metadata.findtext("project_license") != "MIT":
     raise SystemExit("ERROR: AppStream project license does not match LICENSE (expected MIT)")
-version = (root / "VERSION").read_text(encoding="utf-8").strip()
+version = (root / "packaging" / "VERSION").read_text(encoding="utf-8").strip()
 if not re.fullmatch(r"[0-9]+(?:[.][0-9A-Za-z]+)*(?:-[0-9A-Za-z.]+)?", version):
     raise SystemExit("ERROR: VERSION is malformed")
 latest_release = metadata.find("./releases/release")

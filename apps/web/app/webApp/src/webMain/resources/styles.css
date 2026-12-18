@@ -43,3 +43,29 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
     #inicio i { animation: none; }
 }
+
+#inicio .bc250-boot-error {
+    max-width: 28rem;
+    margin: 0 20px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid #884947;
+    background: #231717;
+    color: #F2F2F2;
+    font: 13px/1.5 system-ui, -apple-system, sans-serif;
+    text-align: center;
+}
+
+#inicio .bc250-boot-error strong {
+    display: block;
+    margin-bottom: 6px;
+    color: #FF6B64;
+}
+
+#inicio .bc250-boot-error code {
+    display: block;
+    margin-top: 8px;
+    font-size: 11px;
+    color: #B4B4B4;
+    word-break: break-word;
+}

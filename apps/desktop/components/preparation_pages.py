@@ -960,6 +960,29 @@ class PreparationPagesMixin:
             layout.addWidget(card)
         self._build_mesa_card()
         layout.addWidget(self.mesa_card)
+        self.dynamic_uma_card = PreparationInfoCard(
+            "Dynamic UMA (512 MiB)",
+            "Prepare the BC-250 scanout patch for your kernel. The workflow selects DKMS or rpm-ostree for this system.",
+            scope_text="DKMS / rpm-ostree",
+            status_text="Optional",
+        )
+        for action, label in (
+            ("status", "Check status"),
+            ("build", "Build UMA module"),
+            ("install", "Install UMA module"),
+            ("remove", "Uninstall"),
+        ):
+            button = self.dynamic_uma_card.add_action(
+                label, {"action": f"dynamic_uma_{action}", "governor": ""}, danger=action == "remove"
+            )
+            if action == "status":
+                button.setProperty("pointsToMore", True)
+        self.dynamic_uma_local_button = self.dynamic_uma_card.add_action(
+            "Install local kmod", {"action": "dynamic_uma_install_local", "governor": ""}
+        )
+        self.dynamic_uma_local_button.hide()
+        self.dynamic_uma_card.action_requested.connect(self._forward_dependency_action)
+        layout.addWidget(self.dynamic_uma_card)
         self._build_vaapi_card()
         layout.addWidget(self.vaapi_card)
         self._build_vram_sensor_card()
