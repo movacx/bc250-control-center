@@ -3,7 +3,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
+from bc250cc.infrastructure.distros.common.preparation_workflow import (
+    build_preparation_command,
+)
 from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
     CYAN_FREQUENCY_FIX_MARKER,
     CYAN_METRICS_FIX_FAILURE_MARKER,
@@ -16,8 +21,6 @@ from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
     parse_systemd_exec_argv,
     parse_systemd_exec_path,
 )
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
-from bc250cc.infrastructure.distros.common.preparation_workflow import build_preparation_command
 
 
 def test_binary_capability_checks_the_real_execution_branch(tmp_path):
@@ -190,13 +193,13 @@ def test_debian_governor_repairs_stale_package_registration():
 
 
 def test_cyan_uninstall_only_removes_app_managed_fallback_unit():
-    source = Path("sdk/bc250cc/infrastructure/dependencias_repository.py").read_text(
+    source = Path("sdk/bc250cc/infrastructure/distros/common/dependencies_repository.py").read_text(
         encoding="utf-8"
     )
 
     assert "cyan-governor/managed-fallback-unit" in source
     assert (
-        "sudo rm -f /usr/local/lib/systemd/system/cyan-skillfish-governor-smu.service "
+        "sudo rm -f /usr/local/lib/systemd/system/cyan-skillfish-governor-smu.service;"
         in source
     )
 
@@ -541,7 +544,9 @@ def test_installer_refuses_conflicting_legacy_tables_without_writing(tmp_path):
     ],
 )
 def test_cyan_runtime_verification_reads_the_toml_like_the_installer(tmp_path, toml, problem):
-    from bc250cc.infrastructure.gpu.governors.governor_install_shell import _CYAN_TOML_CHECK
+    from bc250cc.infrastructure.gpu.governors.governor_install_shell import (
+        _CYAN_TOML_CHECK,
+    )
 
     config = tmp_path / "config.toml"
     config.write_text(toml, encoding="utf-8")
@@ -557,7 +562,9 @@ def test_cyan_runtime_verification_reads_the_toml_like_the_installer(tmp_path, t
 
 
 def test_cyan_runtime_verification_reports_broken_toml_instead_of_a_traceback(tmp_path):
-    from bc250cc.infrastructure.gpu.governors.governor_install_shell import _CYAN_TOML_CHECK
+    from bc250cc.infrastructure.gpu.governors.governor_install_shell import (
+        _CYAN_TOML_CHECK,
+    )
 
     config = tmp_path / "config.toml"
     config.write_text("[gpu-usage\nfix-freq = \n", encoding="utf-8")
@@ -565,3 +572,26 @@ def test_cyan_runtime_verification_reports_broken_toml_instead_of_a_traceback(tm
     assert result.returncode != 0  # the shell turns this into "not valid TOML"
     command = DependenciasRepository._cyan_runtime_verification_command()
     assert 'bc250_cyan_toml_check="Cyan configuration is not valid TOML"' in command
+
+
+def test_atomic_managed_binary_is_discovered_and_offered_updates(tmp_path, monkeypatch):
+    from bc250cc.infrastructure.gpu.governors import cyan_governor_runtime as runtime
+
+    binary = tmp_path / 'usrlocal' / 'cyan-skillfish-governor-smu'
+    binary.parent.mkdir()
+    binary.write_bytes(CYAN_FREQUENCY_FIX_MARKER)
+    state = tmp_path / 'state'
+    state.mkdir()
+    (state / 'release').write_text('v0.4.14\n')
+    monkeypatch.setattr(runtime, 'CYAN_ATOMIC_MANAGED_BINARY', binary)
+    monkeypatch.setattr(runtime, 'CYAN_MANAGED_BINARY', tmp_path / 'absent')
+    monkeypatch.setattr(runtime, 'detect_init_manager', lambda: SimpleNamespace(kind='systemd'))
+
+    class Repository:
+        def _ejecutar(self, command, timeout=4):
+            return 0, f'{{ path={binary} ; argv[]={binary} config.toml ; }}', ''
+
+    detected = runtime.detect_cyan_frequency_fix_runtime(Repository())
+    assert detected['managed_override'] is True
+    assert detected['supports_frequency_fix'] is True
+    assert runtime.managed_runtime_update_available(state) is True

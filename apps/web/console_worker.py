@@ -24,6 +24,7 @@ def preload() -> None:
     """Import what every action needs, so that starting one costs a fork and not a new interpreter."""
     try:
         from bc250cc.application import ApplicationContainer
+
         from apps.web import action_worker  # noqa: F401
 
         ApplicationContainer.production()

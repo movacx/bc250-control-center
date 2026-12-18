@@ -16,9 +16,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'src'))
+sys.path.insert(0, str(ROOT / 'sdk'))
 
-from bc250cc.infrastructure import steamos_real_toolkit as provider  # noqa: E402
+from bc250cc.infrastructure.distros.steamos import steamos_real_toolkit as provider  # noqa: E402
 
 
 def validate(archive: Path, revision: str) -> dict:
@@ -28,7 +28,7 @@ def validate(archive: Path, revision: str) -> dict:
         'inventory_revision': inventory['revision'],
         'archive_sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
         'adapter_sha256': {
-            name: hashlib.sha256((ROOT / 'sdk/bc250cc/infrastructure' / name).read_bytes()).hexdigest()
+            name: hashlib.sha256((ROOT / 'sdk/bc250cc/infrastructure/distros/steamos' / name).read_bytes()).hexdigest()
             for name in ('steamos_real_toolkit.py', 'steamos_real_toolkit_recovery.py')
         },
         'guarded_functions': len(provider.GUARDED_FUNCTIONS),

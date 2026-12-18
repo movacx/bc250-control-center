@@ -1,6 +1,8 @@
 import time
 
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
 
 
 def test_cached_tool_inventory_cannot_be_mutated_by_a_consumer():

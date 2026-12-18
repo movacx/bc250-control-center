@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
+    CYAN_REVIEWED_RELEASE,  # noqa: F401 - re-exported
+)
 from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
-
-from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import CYAN_REVIEWED_RELEASE  # noqa: F401 - re-exported
 
 CORE_UNLOCK_REPOSITORY = EXTERNAL_TOOLS["core_unlock"].upstream
 CORE_UNLOCK_DIRECTORY = "bc250-core-unlock"

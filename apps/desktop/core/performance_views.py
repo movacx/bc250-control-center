@@ -124,9 +124,18 @@ def _channels(group: str, kind: str, *, hwmon_only: bool = True, upper: bool = F
 
 def _gddr6(readings: Sequence[SensorReading]) -> list[ChartSeries]:
     return [
-        ChartSeries("Chip {chip}", reading.fields, reading.value)
+        ChartSeries(
+            "Chip {chip}" if reading.key.startswith("gddr6/chip") else reading.label,
+            reading.fields,
+            reading.value,
+        )
         for reading in readings
-        if reading.group == GROUP_GDDR6 and reading.key.startswith("gddr6/chip")
+        if reading.group == GROUP_GDDR6
+        and reading.kind == "temperature"
+        and (
+            reading.key.startswith("gddr6/chip")
+            or reading.key.startswith("hwmon/bc250_memory/temp")
+        )
     ]
 
 

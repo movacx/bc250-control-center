@@ -454,7 +454,7 @@ class GovernorTomlEditor:
                 section = (
                     table.group(1) if table else commented_table.group("section")
                 ).strip()
-                inside = section == "frequency-range"
+                inside = section in {"frequency-range", "frequency_range"}
                 if inside:
                     section_headers.append(index)
                 continue
@@ -755,8 +755,8 @@ class GovernorTomlEditor:
 
         ``None`` means an explicit unlimited bound (``0`` in upstream TOML).
         The operation is transactional and byte-preserving outside the two
-        range keys.  A malformed or missing section is rejected rather than
-        inventing configuration beside an unknown upstream layout.
+        range keys. A missing optional section is created; an existing layout
+        that cannot be safely edited remains untouched.
         """
         if minimum is not None and int(minimum) < 0:
             raise GovernorTomlError("Frequency range minimum cannot be negative.")
@@ -772,9 +772,17 @@ class GovernorTomlEditor:
         lines = original.splitlines(keepends=True)
         headers, keys = self._frequency_range_lines(lines)
         if not headers:
-            raise GovernorTomlError(
-                "The governor TOML does not contain a [frequency-range] section."
-            )
+            parsed = tomllib.loads(original)
+            if "frequency-range" in parsed or "frequency_range" in parsed:
+                raise GovernorTomlError(
+                    "The existing frequency-range uses an unsupported inline or dotted layout."
+                )
+            newline = "\r\n" if "\r\n" in original else "\n"
+            separator = "" if not original or original.endswith(("\n", "\r")) else newline
+            updated = (original + separator + newline + "[frequency-range]" + newline
+                       + f"min = {int(minimum or 0)}" + newline
+                       + f"max = {int(maximum or 0)}" + newline)
+            return TomlEditResult(self._write(original, updated))
         if len(headers) != 1:
             raise GovernorTomlError(
                 "The governor TOML contains duplicate [frequency-range] sections."

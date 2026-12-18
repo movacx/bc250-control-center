@@ -1,0 +1,200 @@
+From bb059518c177318d1d832d612303fa1750563ae3 Mon Sep 17 00:00:00 2001
+From: BC-250 Community <bc250-community@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 11:17:34 +0100
+Subject: [PATCH] drm/amdgpu: fix 512MB dynamic UMA scanout -ENOMEM on Cyan
+ Skillfish (BC-250)
+
+On AMD Cyan Skillfish / BC-250 (PCI 0x1002:0x13FE, DCN 2.0.1), the
+16 GiB GDDR6 memory is unified, and users commonly configure UMA_SIZE=512M
+with a large GTT pool (ttm.pages_limit) to share memory dynamically between
+CPU and GPU.
+
+However, DCN 2.0.1 does not implement hardware display GPUVM / S/G scanout:
+  - dcn_2_0_1_offset.h has no DCN_VM_* / VM_CONTEXT0_* registers
+  - dcn201_hubbub.c sets .init_dchub_sys_ctx = NULL and .init_vm_ctx = NULL
+  - dcn201_resource.c sets .gpuvm_enable = 0
+
+Despite this:
+  1. amdgpu_dm.c sets gpu_vm_support = true because 0x13FE carries AMD_IS_APU
+     and only IP_VERSION(2, 0, 3) is excluded.
+  2. Userspace allocations (Vulkan/DX12 games via RADV/VKD3D-Proton) still
+     fill and fragment the small 512 MiB static VRAM carve-out.
+  3. When Gamescope/DRM subsequently pins a contiguous display framebuffer
+     in amdgpu_dm_plane_helper_prepare_fb(), amdgpu_bo_pin() fails with
+     -ENOMEM ("Failed to pin framebuffer: -ENOMEM"), causing Gamescope to
+     abort ("drm: fatal flip error, aborting") and crash the Game Mode
+     session.
+
+Because VRAM and GTT are backed by the exact same physical GDDR6 memory on
+Cyan Skillfish, this patch fixes dynamic UMA mode cleanly with
+CHIP_CYAN_SKILLFISH-scoped changes and an opt-out module parameter
+(amdgpu.cyan_skillfish_dynamic_uma=0 to disable for A/B testing or
+troubleshooting):
+
+  1. amdgpu_dm.c: set gpu_vm_support = false for DCN 2.0.1 (IP_VERSION(2,0,1))
+     to match hardware capabilities.
+  2. amdgpu_gem.c: when real_vram_size <= 1 GiB on CHIP_CYAN_SKILLFISH,
+     route non-contiguous userspace VRAM allocations to GTT so games use
+     the unified GDDR6 GTT pool without exhausting or fragmenting the small
+     scanout VRAM window.
+  3. amdgpu_dm_plane.c: once a local (non-imported) display framebuffer is
+     pinned into VRAM on CHIP_CYAN_SKILLFISH, promote its preferred/allowed
+     domains to include VRAM so compositor swapchain buffers remain resident
+     in VRAM without ping-ponging back to GTT between frames.
+  4. amdgpu_vram_mgr.c: reserve 128 MiB of VRAM headroom on
+     CHIP_CYAN_SKILLFISH for kernel and contiguous scanout allocations so
+     non-scanout buffers can never starve display flip pinning on any UMA
+     split (512 MiB, 4 GiB, 6 GiB, 8 GiB).
+  5. amdgpu.h / amdgpu_drv.c: expose amdgpu.cyan_skillfish_dynamic_uma
+     (default 1, set 0 on kernel cmdline to disable items 2-4).
+
+Tested on AMD BC-250 (Bazzite Deck 45, Linux 7.3.6-ogc4.1, UMA_SIZE=512,
+ttm.pages_limit=3145728) under Gamescope + Marvel's Guardians of the Galaxy:
+static VRAM remained at 56 / 512 MiB (455 MiB free, unfragmented) while GTT
+scaled dynamically to 5.37 GiB with zero -ENOMEM errors.
+
+Signed-off-by: BC-250 Community <bc250-community@users.noreply.github.com>
+---
+ drivers/gpu/drm/amd/amdgpu/amdgpu.h             |  1 +
+ drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c         | 14 ++++++++++++++
+ drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c         | 17 +++++++++++++++++
+ drivers/gpu/drm/amd/amdgpu/amdgpu_vram_mgr.c    | 12 ++++++++++++
+ .../gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c   |  4 +++-
+ .../drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c | 11 +++++++++++
+ 6 files changed, 58 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu.h b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+index a63404a..d07c00c 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+@@ -255,6 +255,7 @@ extern int amdgpu_num_kcq;
+ #define AMDGPU_UMSCHFW_LOG_SIZE (32 * 1024)
+ extern int amdgpu_vcnfw_log;
+ extern int amdgpu_sg_display;
++extern int amdgpu_cyan_skillfish_dynamic_uma;
+ extern int amdgpu_umsch_mm;
+ extern int amdgpu_seamless;
+ extern int amdgpu_umsch_mm_fwlog;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+index 6927802..9c33502 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -235,6 +235,7 @@ int amdgpu_smartshift_bias;
+ int amdgpu_use_xgmi_p2p = 1;
+ int amdgpu_vcnfw_log;
+ int amdgpu_sg_display = -1; /* auto */
++int amdgpu_cyan_skillfish_dynamic_uma = 1;
+ int amdgpu_user_partt_mode = AMDGPU_AUTO_COMPUTE_PARTITION_MODE;
+ int amdgpu_umsch_mm;
+ int amdgpu_seamless = -1; /* auto */
+@@ -975,6 +976,19 @@ module_param_named(vcnfw_log, amdgpu_vcnfw_log, int, 0444);
+ MODULE_PARM_DESC(sg_display, "S/G Display (-1 = auto (default), 0 = disable)");
+ module_param_named(sg_display, amdgpu_sg_display, int, 0444);
+ 
++/**
++ * DOC: cyan_skillfish_dynamic_uma (int)
++ * Enable dynamic UMA scanout protection on Cyan Skillfish / BC-250 (DCN 2.0.1).
++ * Routes non-contiguous userspace VRAM allocations to GTT when static UMA is
++ * <= 1 GiB, keeps pinned local scanout framebuffers resident in VRAM, and
++ * reserves 128 MiB of static VRAM headroom for kernel and display scanout.
++ * (1 = enabled (default), 0 = disabled)
++ */
++MODULE_PARM_DESC(cyan_skillfish_dynamic_uma,
++		 "Cyan Skillfish dynamic UMA scanout protection (1 = enable (default), 0 = disable)");
++module_param_named(cyan_skillfish_dynamic_uma,
++		   amdgpu_cyan_skillfish_dynamic_uma, int, 0444);
++
+ /**
+  * DOC: umsch_mm (int)
+  * Enable Multi Media User Mode Scheduler. This is a HW scheduling engine for VCN and VPE.
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
+index cd05921..b26404b 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
+@@ -476,6 +476,23 @@ int amdgpu_gem_create_ioctl(struct drm_device *dev, void *data,
+ 	}
+ 
+ 	initial_domain = (u32)(0xffffffff & args->in.domains);
++
++	/*
++	 * On Cyan Skillfish (BC-250) with small dynamic UMA (<= 1 GiB), VRAM
++	 * and GTT share the same physical GDDR6 memory, while DCN 2.0.1 lacks
++	 * hardware GPUVM/SG display support and must pin scanout framebuffers
++	 * contiguously inside static VRAM. Route non-contiguous userspace VRAM
++	 * allocations to GTT so games use the unified pool without starving
++	 * display scanout.
++	 */
++	if (amdgpu_cyan_skillfish_dynamic_uma &&
++	    adev->asic_type == CHIP_CYAN_SKILLFISH &&
++	    adev->gmc.real_vram_size <= (1ULL << 30) &&
++	    (initial_domain & AMDGPU_GEM_DOMAIN_VRAM) &&
++	    !(flags & AMDGPU_GEM_CREATE_VRAM_CONTIGUOUS)) {
++		initial_domain &= ~AMDGPU_GEM_DOMAIN_VRAM;
++		initial_domain |= AMDGPU_GEM_DOMAIN_GTT;
++	}
+ retry:
+ 	r = amdgpu_gem_object_create(adev, size, args->in.alignment,
+ 				     initial_domain,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vram_mgr.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vram_mgr.c
+index 249f07f..1a56234 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vram_mgr.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vram_mgr.c
+@@ -467,6 +467,18 @@ static int amdgpu_vram_mgr_new(struct ttm_resource_manager *man,
+ 	max_bytes = adev->gmc.mc_vram_size;
+ 	if (tbo->type != ttm_bo_type_kernel)
+ 		max_bytes -= AMDGPU_VM_RESERVED_VRAM;
++	/*
++	 * Reserve 128 MiB of static VRAM on Cyan Skillfish (DCN 2.0.1) for
++	 * contiguous display scanout framebuffers and kernel allocations,
++	 * preventing -ENOMEM in amdgpu_dm_plane_helper_prepare_fb().
++	 */
++	if (amdgpu_cyan_skillfish_dynamic_uma &&
++	    adev->asic_type == CHIP_CYAN_SKILLFISH &&
++	    tbo->type != ttm_bo_type_kernel &&
++	    !(place->flags & TTM_PL_FLAG_CONTIGUOUS) &&
++	    !(bo->flags & AMDGPU_GEM_CREATE_VRAM_CONTIGUOUS) &&
++	    max_bytes > (256ULL << 20))
++		max_bytes -= (128ULL << 20);
+ 
+ 	if (bo->flags & AMDGPU_GEM_CREATE_VRAM_CONTIGUOUS) {
+ 		pages_per_block = ~0ul;
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+index 0c92f9c..55c8a21 100644
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+@@ -538,7 +538,9 @@ static int amdgpu_dm_init(struct amdgpu_device *adev)
+ 		else
+ 			init_data.flags.gpu_vm_support = (amdgpu_sg_display != 0);
+ 	} else {
+-		if (amdgpu_ip_version(adev, DCE_HWIP, 0) == IP_VERSION(2, 0, 3))
++		if (amdgpu_ip_version(adev, DCE_HWIP, 0) == IP_VERSION(2, 0, 1))
++			init_data.flags.gpu_vm_support = false;
++		else if (amdgpu_ip_version(adev, DCE_HWIP, 0) == IP_VERSION(2, 0, 3))
+ 			init_data.flags.gpu_vm_support = (amdgpu_sg_display == 1);
+ 		else
+ 			init_data.flags.gpu_vm_support =
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
+index a2b8f70..9d390fe 100644
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
+@@ -1248,6 +1248,17 @@ static int amdgpu_dm_plane_helper_prepare_fb(struct drm_plane *plane,
+ 			DRM_ERROR("Failed to pin framebuffer: %pe\n", ERR_PTR(r));
+ 		goto error_unlock;
+ 	}
++	/*
++	 * Keep local display framebuffers resident in VRAM on Cyan Skillfish
++	 * after their initial pin to avoid GTT<->VRAM ping-pong between frames.
++	 */
++	if (amdgpu_cyan_skillfish_dynamic_uma &&
++	    adev->asic_type == CHIP_CYAN_SKILLFISH &&
++	    !drm_gem_is_imported(obj) &&
++	    rbo->tbo.resource->mem_type == TTM_PL_VRAM) {
++		rbo->preferred_domains = AMDGPU_GEM_DOMAIN_VRAM;
++		rbo->allowed_domains |= AMDGPU_GEM_DOMAIN_VRAM;
++	}
+ 
+ 	r = amdgpu_ttm_alloc_gart(&rbo->tbo);
+ 	if (unlikely(r != 0)) {
+-- 
+2.56.1
+

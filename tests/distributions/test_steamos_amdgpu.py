@@ -3,7 +3,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
     build_steamos_amdgpu_diagnostic_command,
     build_steamos_compatibility_command,
@@ -70,16 +69,16 @@ def test_privileged_workflow_executes_only_the_selected_action(
         '#!/usr/bin/bash\n'
         'if [ "${1:-}" = status ]; then\n'
         '  case "$(cat "$BC250_TEST_STATE")" in\n'
-        '    ready) echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: installed" ;;\n'
-        '    reboot) echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured; reboot needed (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: installed" ;;\n'
-        '    policy) echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] state: incomplete" ;;\n'
-        '    active-no-summary) echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)" ;;\n'
-        '    reboot-unknown) echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured; reboot needed (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: unknown" ;;\n'
-        '    conflict) echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] 6.18.mock: not installed"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: installed" ;;\n'
-        '    missing-summary) echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: missing" ;;\n'
-        '    not-installed-summary) echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: not-installed" ;;\n'
+        '    ready) echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: installed" ;;\n'
+        '    reboot) echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured; reboot needed (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: installed" ;;\n'
+        '    policy) echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"; echo "[bc250-amdgpu] state: incomplete" ;;\n'
+        '    active-no-summary) echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)" ;;\n'
+        '    reboot-unknown) echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured; reboot needed (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: unknown" ;;\n'
+        '    conflict) echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"; echo "[bc250-amdgpu] 6.18.mock-valve: not installed"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: installed" ;;\n'
+        '    missing-summary) echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: missing" ;;\n'
+        '    not-installed-summary) echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: not-installed" ;;\n'
         '    stale) echo "[bc250-amdgpu] 6.16.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] scheduler policy: configured and active (amdgpu.sched_policy=2)"; echo "[bc250-amdgpu] state: installed" ;;\n'
-        '    module) echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"; echo "[bc250-amdgpu] state: incomplete" ;;\n'
+        '    module) echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"; echo "[bc250-amdgpu] state: incomplete" ;;\n'
         '    *) echo "[bc250-amdgpu] state: missing" ;;\n'
         '  esac\n'
         'else echo patch >>"$BC250_TEST_ACTIONS"; echo module >"$BC250_TEST_STATE"; fi\n',
@@ -95,7 +94,7 @@ def test_privileged_workflow_executes_only_the_selected_action(
     )
     for name, body in {
         "sudo": '#!/usr/bin/bash\nexec "$@"\n',
-        "uname": '#!/usr/bin/bash\necho 6.18.mock\n',
+        "uname": '#!/usr/bin/bash\necho 6.18.mock-valve\n',
         "lspci": '#!/usr/bin/bash\necho "0000:01:00.0 0300: 1002:13fe"\n',
     }.items():
         path = bindir / name
@@ -140,7 +139,7 @@ def test_policy_repair_validates_persistence_without_requiring_active_boot(tmp_p
     patch_driver.write_text(
         '#!/usr/bin/bash\n'
         'if [ -f "$BC250_TEST_POLICY_FLAG" ]; then\n'
-        '  echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"\n'
+        '  echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"\n'
         '  echo "[bc250-amdgpu] scheduler policy: configured; reboot needed (amdgpu.sched_policy=2)"\n'
         '  if [ "${BC250_POST_STATUS_INVALID:-0}" = 1 ]; then\n'
         '    echo "[bc250-amdgpu] state: unknown"\n'
@@ -148,7 +147,7 @@ def test_policy_repair_validates_persistence_without_requiring_active_boot(tmp_p
         '    echo "[bc250-amdgpu] state: installed"\n'
         '  fi\n'
         'else\n'
-        '  echo "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware"\n'
+        '  echo "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware"\n'
         '  echo "[bc250-amdgpu] scheduler policy: incomplete or unrecognized"\n'
         '  echo "[bc250-amdgpu] state: incomplete"\n'
         'fi\n',
@@ -163,7 +162,7 @@ def test_policy_repair_validates_persistence_without_requiring_active_boot(tmp_p
     )
     for name, body in {
         "sudo": '#!/usr/bin/bash\nexec "$@"\n',
-        "uname": '#!/usr/bin/bash\necho 6.18.mock\n',
+        "uname": '#!/usr/bin/bash\necho 6.18.mock-valve\n',
         "lspci": '#!/usr/bin/bash\necho "0000:01:00.0 0300: 1002:13fe"\n',
     }.items():
         path = bindir / name
@@ -326,7 +325,7 @@ def test_full_install_requires_the_attested_module_to_match_final_status(
     actions = tmp_path / "actions"
     cmdline = tmp_path / "cmdline"
     module_root = tmp_path / "modules"
-    module = module_root / "6.18.mock" / "updates" / "amdgpu.ko.zst"
+    module = module_root / "6.18.mock-valve" / "updates" / "amdgpu.ko.zst"
     state.write_text("[bc250-amdgpu] state: missing\n", encoding="utf-8")
     cmdline.write_text("quiet splash\n", encoding="utf-8")
     patch_driver = tmp_path / "patch-driver.sh"
@@ -338,7 +337,7 @@ def test_full_install_requires_the_attested_module_to_match_final_status(
         'mkdir -p "$(dirname "$BC250_TEST_MODULE")"\n'
         'printf initial-module >"$BC250_TEST_MODULE"\n'
         'cat >"$BC250_TEST_STATE" <<\'EOF\'\n'
-        '[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware\n'
+        '[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware\n'
         '[bc250-amdgpu] scheduler policy: configured; reboot needed (amdgpu.sched_policy=2)\n'
         '[bc250-amdgpu] state: installed\n'
         'EOF\n',
@@ -356,7 +355,7 @@ def test_full_install_requires_the_attested_module_to_match_final_status(
     )
     for name, body in {
         "sudo": '#!/usr/bin/bash\nexec "$@"\n',
-        "uname": '#!/usr/bin/bash\necho 6.18.mock\n',
+        "uname": '#!/usr/bin/bash\necho 6.18.mock-valve\n',
         "lspci": '#!/usr/bin/bash\necho "0000:01:00.0 0300: 1002:13fe"\n',
         "modinfo": '#!/usr/bin/bash\necho "$BC250_TEST_MODULE"\n',
     }.items():
@@ -403,10 +402,11 @@ def test_full_install_requires_the_attested_module_to_match_final_status(
     (
         # SteamOS 3.9.5 (build 20261023): refused until the gate knew 7.2.
         ("7.2.7-valve2-2-neptune-72-g31504582a073", True),
+        ("7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed", True),
         ("6.18.3-valve1-1-neptune-618-gabcdef012345", True),
         ("6.16.12-valve24.5-1-neptune-616-gb2f7cfe85e45", True),
         ("6.11.11-valve1-1-neptune-611-g0123456789ab", False),
-        ("7.3.1-valve2-1-neptune-73-g0ed55b10a784", False),
+        ("7.3.1-valve2-1-neptune-73-g0ed55b10a784", True),
     ),
 )
 def test_the_preflight_accepts_every_kernel_base_the_backend_builds_for(tmp_path, release, accepted):
@@ -423,11 +423,11 @@ def test_the_preflight_accepts_every_kernel_base_the_backend_builds_for(tmp_path
 
 
 def test_unsupported_steamos_kernel_stops_before_backend_staging(tmp_path):
-    """The two 7.3.1 reports staged a root backend before rejecting the kernel."""
+    """An unsupported kernel must stop before staging the root backend."""
     binary = tmp_path / "bin"
     binary.mkdir()
     uname = binary / "uname"
-    uname.write_text("#!/bin/bash\necho 7.3.1-valve2-1-neptune-73-g0ed55b10a784\n")
+    uname.write_text("#!/bin/bash\necho 7.4.1-valve2-1-neptune-74-g0ed55b10a784\n")
     uname.chmod(0o755)
     staged = tmp_path / "staged"
     command = build_steamos_compatibility_command(
@@ -445,7 +445,7 @@ def test_unsupported_steamos_kernel_stops_before_backend_staging(tmp_path):
 # --- the reviewed installer defers the scheduler policy to RADV setup ---------------------
 
 DEFERRED_STATUS = (
-    "[bc250-amdgpu] 6.18.mock: installed, metrics and compute aware (/x/updates/amdgpu.ko.zst)\n"
+    "[bc250-amdgpu] 6.18.mock-valve: installed, metrics and compute aware (/x/updates/amdgpu.ko.zst)\n"
     "[bc250-amdgpu] scheduler policy: deferred until Mesa / RADV setup\n"
     "[bc250-amdgpu] state: installed\n"
 )
@@ -456,7 +456,7 @@ def _deferred_tools(tmp_path):
     bindir.mkdir()
     for name, body in {
         "sudo": '#!/usr/bin/bash\nexec "$@"\n',
-        "uname": '#!/usr/bin/bash\necho 6.18.mock\n',
+        "uname": '#!/usr/bin/bash\necho 6.18.mock-valve\n',
         "lspci": '#!/usr/bin/bash\necho "0000:01:00.0 0300: 1002:13fe"\n',
         "modinfo": '#!/usr/bin/bash\necho "$BC250_TEST_MODULE"\n',
     }.items():
@@ -480,7 +480,7 @@ def _deferred_tools(tmp_path):
         "PATH": f"{bindir}:{os.environ['PATH']}",
         "BC250_TEST_STATE": str(tmp_path / "state"),
         "BC250_TEST_ACTIONS": str(tmp_path / "actions"),
-        "BC250_TEST_MODULE": str(tmp_path / "modules/6.18.mock/updates/amdgpu.ko.zst"),
+        "BC250_TEST_MODULE": str(tmp_path / "modules/6.18.mock-valve/updates/amdgpu.ko.zst"),
         "BC250_TEST_AFTER": DEFERRED_STATUS,
         "XDG_RUNTIME_DIR": str(tmp_path),
     }
@@ -529,10 +529,10 @@ def test_a_verified_module_waiting_for_radv_is_ready_not_a_policy_to_repair(tmp_
 
 def test_the_diagnostic_accepts_a_module_waiting_for_radv(tmp_path):
     patch_driver, _boot, cmdline, env = _deferred_tools(tmp_path)
-    (tmp_path / "state").write_text(DEFERRED_STATUS.replace("6.18.mock", "6.18-test"), encoding="utf-8")
+    (tmp_path / "state").write_text(DEFERRED_STATUS.replace("6.18.mock-valve", "6.18-test-valve"), encoding="utf-8")
     env = env | {"PATH": env["PATH"]}
     uname = tmp_path / "bin" / "uname"
-    uname.write_text('#!/usr/bin/bash\necho 6.18-test\n', encoding="utf-8")
+    uname.write_text('#!/usr/bin/bash\necho 6.18-test-valve\n', encoding="utf-8")
     command = build_steamos_amdgpu_diagnostic_command(script=patch_driver, cmdline_path=cmdline)
     result = subprocess.run(["/usr/bin/bash", "-Eeuo", "pipefail", "-c", command],
                             check=False, capture_output=True, text=True, env=env)
@@ -545,9 +545,9 @@ def test_a_deferred_line_next_to_a_configured_policy_is_not_accepted(tmp_path):
     mixed = DEFERRED_STATUS.replace(
         "[bc250-amdgpu] state: installed\n",
         "[bc250-amdgpu] scheduler policy: configured; reboot needed (amdgpu.sched_policy=2)\n"
-        "[bc250-amdgpu] state: installed\n").replace("6.18.mock", "6.18-test")
+        "[bc250-amdgpu] state: installed\n").replace("6.18.mock-valve", "6.18-test-valve")
     (tmp_path / "state").write_text(mixed, encoding="utf-8")
-    (tmp_path / "bin" / "uname").write_text('#!/usr/bin/bash\necho 6.18-test\n', encoding="utf-8")
+    (tmp_path / "bin" / "uname").write_text('#!/usr/bin/bash\necho 6.18-test-valve\n', encoding="utf-8")
     command = build_steamos_amdgpu_diagnostic_command(script=patch_driver, cmdline_path=cmdline)
     result = subprocess.run(["/usr/bin/bash", "-Eeuo", "pipefail", "-c", command],
                             check=False, capture_output=True, text=True, env=env)

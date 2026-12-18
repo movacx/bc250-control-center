@@ -226,7 +226,7 @@
   "vramPending": "Änderung ausstehend",
   "vramRebootRequired": "Wird erst nach dem nächsten Neustart wirksam.",
   "vramUnavailable": "VRAM-Aufteilung ist auf diesem System nicht verfügbar.",
-  "vrmUnavailable": "Nicht erkannt · erfordert die I2C-Hardwaremodifikation.",
+  "vrmUnavailable": "Nicht erkannt · siehe Anleitung für den Stromsensor.",
   "yes": "Ja",
   "serviceStarting": "Startet oder scheitert beim Start · neuer Versuch",
   "governorStopped": "Der Governor-Dienst läuft nicht. Unten „Dienst aktivieren“ verwenden.",

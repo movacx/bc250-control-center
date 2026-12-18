@@ -44,9 +44,8 @@ def test_qr_carries_a_one_time_token_never_the_access_key(qtbot, monkeypatch):
 
 
 def test_everything_missing_is_offered_as_one_press_and_hidden_when_nothing_is(qtbot, monkeypatch):
-    from PyQt6.QtWidgets import QMessageBox
-
     from bc250cc.application.system import web_setup
+    from PyQt6.QtWidgets import QMessageBox
 
     page = RemoteAccessPage()
     qtbot.addWidget(page)

@@ -6,24 +6,6 @@ import re
 import time
 from dataclasses import replace
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
-    QAbstractItemView,
-    QButtonGroup,
-    QCheckBox,
-    QFrame,
-    QGridLayout,
-    QHBoxLayout,
-    QHeaderView,
-    QLabel,
-    QPlainTextEdit,
-    QSizePolicy,
-    QTableWidget,
-    QTableWidgetItem,
-    QVBoxLayout,
-    QWidget,
-)
-
 from bc250cc.application.gpu.diagnostics import (
     present_gpu_diagnostics,
 )
@@ -44,6 +26,23 @@ from bc250cc.domain.gpu.profiles import (
 )
 from bc250cc.infrastructure.gpu.governors.governor_toml import (
     VOLTAGE_BOOST_START_MHZ,
+)
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QAbstractItemView,
+    QButtonGroup,
+    QCheckBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QPlainTextEdit,
+    QSizePolicy,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..components.buttons import WrappingButton as QPushButton

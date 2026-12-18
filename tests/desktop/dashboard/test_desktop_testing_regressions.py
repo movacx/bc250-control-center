@@ -8,11 +8,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from bc250cc.infrastructure.compute_units.cu_repository import CURepository
+from bc250cc.infrastructure.gpu.gpu_live_clock import read_hwmon_clock_mhz
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QComboBox
 
-from bc250cc.infrastructure.compute_units.cu_repository import CURepository
-from bc250cc.infrastructure.gpu.gpu_live_clock import read_hwmon_clock_mhz
 from apps.desktop.components.buttons import WrappingButton
 from apps.desktop.components.dashboard_widgets import PreparationSidebar
 from apps.desktop.core.compute_units_presenter import present_compute_units_state
@@ -161,8 +161,9 @@ def test_preparation_card_is_clickable_without_hitting_the_checkbox(qtbot):
     qtbot.mouseClick(card, Qt.MouseButton.LeftButton)
     assert not card.checkbox.isChecked()
     assert card.checkbox.accessibleName()
+    panel.set_state(DashboardState(preparation_tools={"os_family": "arch"}))
     panel.set_state(DashboardState(preparation_tools={"unrelated": True}))
-    assert panel.system_status.text() == tr("Not detected")
+    assert panel.system_status.text() == tr("Detected")
 
 
 @pytest.mark.parametrize("backend", ("oberon-governor", "cyan-skillfish-governor-smu"))

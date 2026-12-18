@@ -1,9 +1,9 @@
 """Choosing what to install: one compact row per component.
 
 The first run asks for four preferences and then, at the end, for the one
-thing that actually takes time. The seven components used to be large animated
+thing that actually takes time. The components used to be large animated
 tiles, two to a row, each carrying its description — a scrolling bento grid for
-seven checkboxes, which pushed the terminal off the step. They are rows now:
+checkboxes, which pushed the terminal off the step. They are rows now:
 a tick, the name, and a word when it is required or already installed. The
 one-line description is still there, as the row's tooltip and accessible
 description, for whoever wants it.
@@ -240,7 +240,7 @@ class ComponentTile(QWidget):
 
 
 class ComponentPicker(QWidget):
-    """The seven rows, a select-all, and what the choice adds up to."""
+    """The component rows, a select-all, and what the choice adds up to."""
 
     selection_changed = pyqtSignal()
 
@@ -288,11 +288,11 @@ class ComponentPicker(QWidget):
         self._announce()
 
     def place_action(self, widget: QWidget) -> None:
-        """Put the install button in the grid, in the first free cell.
+        """Put the install button after the choices, sharing an odd last row.
 
-        Seven rows in two columns leave the last cell empty; the button sits
-        there, level with the rows it acts on, instead of in a row of its own
-        that took the height the terminal needs.
+        When the choice count is odd, its final row has a free second column
+        and the button fits beside it. With an even count, the button follows
+        on its own row rather than covering or replacing a sensor choice.
         """
         self.action = widget
         position = len(self.tiles)

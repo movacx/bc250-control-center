@@ -2,7 +2,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
 from bc250cc.infrastructure.steam.decky_quick_access import (
     DECKY_OFFICIAL_INSTALLER_URL,
     DECKY_OFFICIAL_PRERELEASE_INSTALLER_URL,
@@ -11,7 +13,6 @@ from bc250cc.infrastructure.steam.decky_quick_access import (
     build_decky_bootstrap_command,
     build_plugin_install_command,
 )
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
 
 
 def test_decky_bootstrap_is_reviewable_after_gui_confirmation(tmp_path):
@@ -60,7 +61,7 @@ def test_bazzite_bootstrap_uses_distribution_native_ujust_path(tmp_path):
 
 
 def test_immutable_preflight_runs_before_existing_decky_is_required():
-    source = (Path(__file__).resolve().parents[2] / "tools/install-decky-quick-access.sh").read_text(encoding="utf-8")
+    source = (Path(__file__).resolve().parents[2] / "tools/install/install-decky-quick-access.sh").read_text(encoding="utf-8")
 
     preflight = source.index('if [[ "${1:-}" == "--preflight-immutable-host" ]]')
     decky_directory_check = source.index('if [[ ! -d "$PLUGIN_ROOT" || -L "$PLUGIN_ROOT" ]]')

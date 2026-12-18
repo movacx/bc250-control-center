@@ -18,13 +18,12 @@ import logging
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QTimer, pyqtSignal, pyqtSlot
-
 from bc250cc.infrastructure.terminal.terminal_repository import (
     TerminalLaunchResult,
     add_workflow_observer,
     remove_workflow_observer,
 )
+from PyQt6.QtCore import QObject, QTimer, pyqtSignal, pyqtSlot
 
 logger = logging.getLogger(__name__)
 

@@ -22,7 +22,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import gddr6_memory_temp_repository as desktop
 from bc250cc.infrastructure.telemetry.gddr6_memory_temp_trust import (
     REVIEWED_PATCH_SCRIPT_SHA256,

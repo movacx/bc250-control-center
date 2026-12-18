@@ -4,6 +4,11 @@ import logging
 import time
 from typing import NamedTuple
 
+from bc250cc.infrastructure.distros.common.install_source import detect_install_source
+from bc250cc.infrastructure.reports.release_check import (
+    RELEASES_PAGE_URL,
+    check_for_update,
+)
 from PyQt6.QtCore import QPoint, QRect, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QApplication,
@@ -12,12 +17,6 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QVBoxLayout,
     QWidget,
-)
-
-from bc250cc.infrastructure.distros.common.install_source import detect_install_source
-from bc250cc.infrastructure.reports.release_check import (
-    RELEASES_PAGE_URL,
-    check_for_update,
 )
 
 from ..components.async_tools import AsyncRefresh, BackgroundExecutor
@@ -167,6 +166,7 @@ class DashboardPage(QWidget):
         # Settings › Telemetry: show the Power delivery rails whatever the
         # automatic detection decided, for a mod being wired or tested.
         self._vrm_manual = False
+        self._vrm_last_present_at = float("-inf")
         self._updates_active = False
         self._state_cache = state_cache_for(controller)
         self._body_mode = ""
@@ -1363,16 +1363,13 @@ class DashboardPage(QWidget):
         self.action_requested.emit(f"sensor_guide:{tab}")
 
     def _update_vrm_strip(self, state) -> None:
-        """The rails, whether or not this board can measure them.
-
-        Reading them needs two wires soldered between ``I2C_HEADER1`` and
-        ``TPMS1``; a stock BC-250 has no link to its own PMIC. The band stays
-        on screen saying so, because "this board cannot report its rails" is
-        itself worth knowing — and it is the only sensor group on this page
-        that a user can go and add.
-        """
+        """Keep the rail rows visible during short interruptions in sampling."""
         strip = self.vrm_strip
         available = state.vrm_source == "pmbus"
+        now = time.monotonic()
+        if available:
+            self._vrm_last_present_at = now
+        present = available or getattr(state, "vrm_driver_present", False) or now - self._vrm_last_present_at <= 5.0
         stuck = not available and self._vrm_stuck(state.vrm_probe)
         self.vrm_repair_button.setVisible(stuck)
         if not available and self._vrm_manual:
@@ -1382,16 +1379,16 @@ class DashboardPage(QWidget):
         strip.set_note(
             tr("The power sensor is stuck. Repair sensor restarts it.") if stuck else ""
         )
-        self.vrm_help_button.setVisible(not available and not stuck)
-        # Without the link the band is one line that says so, not eight
-        # cells repeating "Not detected".
-        strip.set_readings_visible(available)
+        self.vrm_help_button.setVisible(not present and not stuck)
+        strip.set_readings_visible(present)
         if not available:
             for key in strip.readings:
-                strip[key].set_value("Not detected")
+                strip[key].set_value(
+                    tr("Unavailable") if present else tr("Not detected"),
+                    self._rail_reading(None, "W") if key in ("cpu_temperature", "gpu_temperature") and present else "",
+                )
                 strip[key].set_tone("")
             return
-        strip.set_readings_visible(True)
         # Manual mode may have marked cells; a real reading starts clean.
         for key in strip.readings:
             strip[key].set_tone("")
@@ -1493,30 +1490,30 @@ class DashboardPage(QWidget):
                 "Manual mode · the regulator returns values the board cannot produce (such as 797 °C), "
                 "so they are shown here as received and used nowhere else"
             )
-        if not any(rail.get("valid") for rail in rails):
+        if not any(rail.get("valid") or rail.get("partial") for rail in rails):
             return tr("Manual mode · no valid answer from the PMIC; values as BC250-Telemetry reports them")
         return tr("Manual mode")
 
     @staticmethod
-    def _rail_reading(value: float, unit: str) -> str:
+    def _rail_reading(value: float | None, unit: str) -> str:
         """A rail the regulator reported: never negative, 0.0 when idle."""
-        return f"{max(0.0, float(value or 0.0)):.1f} {unit}"
+        return "Not detected" if value is None else f"{max(0.0, float(value)):.1f} {unit}"
 
     @staticmethod
     def _format_amps(value_a: float) -> str:
         return f"{value_a:.1f} A" if value_a > 0 else "Not detected"
 
     @staticmethod
-    def _format_volts(value_v: float) -> str:
-        return f"{value_v:.2f} V" if value_v > 0 else "Not detected"
+    def _format_volts(value_v: float | None) -> str:
+        return f"{value_v:.2f} V" if value_v is not None and value_v > 0 else "Not detected"
 
     @staticmethod
     def _format_watts(value_w: float) -> str:
         return f"{value_w:.1f} W" if value_w > 0 else "Not detected"
 
     @staticmethod
-    def _format_temperature(value_c: float, *, decimals: int = 1) -> str:
-        return format_temperature(value_c, decimals) if value_c > 0 else "Not detected"
+    def _format_temperature(value_c: float | None, *, decimals: int = 1) -> str:
+        return format_temperature(value_c, decimals) if value_c is not None and value_c > 0 else "Not detected"
 
     @staticmethod
     def _format_power(value_w: float) -> str:

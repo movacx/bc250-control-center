@@ -31,6 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import Sequence
 
+from bc250cc.domain.gpu.oberon import OBERON_REFERENCE_VOLTAGE_MV
 from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (
@@ -46,8 +47,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.domain.gpu.oberon import OBERON_REFERENCE_VOLTAGE_MV
 
 from ..components.busy_spinner import BusyBadge
 from ..components.buttons import WrappingButton as QPushButton

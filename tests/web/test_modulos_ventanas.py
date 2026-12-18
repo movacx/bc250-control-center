@@ -6,21 +6,33 @@ import stat
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.domain.firmware.catalog import FAMILIES_BY_KEY
+
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid
-from apps.web.modulos import (
+from apps.web.modules import (
     acceso_remoto,
-    ajustes_adicionales,
     configuracion,
     firmware,
     soporte,
     temporales,
     tv,
 )
-from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+from apps.web.modules import additional_settings as ajustes_adicionales
 from tests.web.test_web_server import Client, web  # noqa: F401 - el servidor de las demás pruebas
+from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+
+
+def test_module_registry_fails_when_a_page_is_missing_or_a_key_is_duplicated(monkeypatch):
+    from apps.web import modules
+
+    monkeypatch.setattr(modules, "MODULOS", ("missing_page",))
+    with pytest.raises(ModuleNotFoundError):
+        modules._juntar("LECTURAS")
+    monkeypatch.setattr(modules, "MODULOS", ("first", "second"))
+    monkeypatch.setattr(modules, "import_module", lambda _name: SimpleNamespace(LECTURAS={"same": object()}))
+    with pytest.raises(ValueError, match="Duplicate web LECTURAS"):
+        modules._juntar("LECTURAS")
 
 
 @pytest.fixture

@@ -14,7 +14,6 @@ import pathlib
 import re
 
 import pytest
-
 from bc250cc.domain.cpu import FREQUENCY_RANGE
 from bc250cc.infrastructure.steam.quick_access_policy import CPU_QAM_FREQUENCIES
 

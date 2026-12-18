@@ -3,7 +3,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.application.headless_dispatch import (
     SAFE_HANDLERS,
     DispatchResult,
@@ -11,6 +10,7 @@ from bc250cc.application.headless_dispatch import (
     log_result,
 )
 from bc250cc.platform.packages.strategies.detector import detect_os_info
+
 from apps.cli.cli import main
 
 

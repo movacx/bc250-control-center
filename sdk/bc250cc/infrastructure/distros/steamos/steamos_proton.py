@@ -9,8 +9,9 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 
-from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 from bc250cc.infrastructure.distros.common.source_checkout import clone_or_update_branch
+from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
+
 from .steamos_amdgpu_backend import STEAMOS_GRAPHICS_BACKEND
 
 STEAMOS_PROTON_DIRECTORY = "bc250-steamos-proton"

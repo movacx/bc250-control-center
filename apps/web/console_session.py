@@ -20,6 +20,7 @@ from subprocess import TimeoutExpired
 
 from bc250cc.application.system.privacy import redact_machine
 from bc250cc.shared.operation_contract import OperationExit
+
 from apps.tui.console import Console
 from apps.web.actions import all_actions
 from apps.web.console_worker import PREFIX

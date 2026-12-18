@@ -6,7 +6,7 @@ import pytest
 
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid
-from apps.web.modulos import caja_negra
+from apps.web.modules import blackbox as caja_negra
 from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 

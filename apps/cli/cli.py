@@ -220,11 +220,15 @@ def main(argv: list[str] | None = None, *, host=None, runner=subprocess.run) -> 
         return record()
     if args.command == "diagnose":
         if args.full:
-            from bc250cc.infrastructure.reports.report_attachments import collect_attachments
+            from bc250cc.infrastructure.reports.report_attachments import (
+                collect_attachments,
+            )
 
             print("\n\n".join(f"== {title} ==\n{body}" for title, body in collect_attachments()))
             return 0
-        from bc250cc.infrastructure.telemetry.system_diagnostics import collect_diagnostics
+        from bc250cc.infrastructure.telemetry.system_diagnostics import (
+            collect_diagnostics,
+        )
 
         print(collect_diagnostics())
         return 0

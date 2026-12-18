@@ -67,11 +67,14 @@ def test_realtime_sampler_builds_one_coherent_passive_snapshot(monkeypatch):
     repo.temperatura_cpu = lambda: 55
     repo.temperatura_chip = lambda _chip, _label: 60
     repo.voltaje_chip = lambda _chip, label: 799 if label == 'vddgfx' else 1206
-    repo.temperaturas_auxiliares = lambda: {
+    auxiliary_cache_ages = []
+    repo.temperaturas_auxiliares = lambda *, max_age=10.0: (
+        auxiliary_cache_ages.append(max_age) or {
         'nvme_temperature_c': 42.5,
         'board_temperature_c': 47.0,
         'vrm_temperature_c': 49.0,
-    }
+        }
+    )
 
     sample = repo.obtener_metricas_tiempo_real()
 
@@ -90,12 +93,14 @@ def test_realtime_sampler_builds_one_coherent_passive_snapshot(monkeypatch):
         'board_temperature_c': 47.0,
         'vrm_temperature_c': 49.0,
     }
+    assert auxiliary_cache_ages == [1.0]
     assert repo._metricas_rt_time == 10.0
     assert repo._metricas_rt_disk == ("nvme0n1", disk)
     assert repo._metricas_rt_network == {"eth0": network}
 
 
 def test_auxiliary_temperature_prefers_nvme_and_ignores_disconnected_inputs(tmp_path, monkeypatch):
+    monkeypatch.setattr("bc250cc.infrastructure.persistence.system_repository.leer_telemetria_vrm", lambda: {})
     repo = SistemaRepository.__new__(SistemaRepository)
     repo.hwmons = []
     repo._hwmon_root = tmp_path
@@ -129,6 +134,7 @@ def test_auxiliary_temperature_prefers_nvme_and_ignores_disconnected_inputs(tmp_
 
 
 def test_auxiliary_temperatures_keep_labelled_board_and_vrm_independent(tmp_path, monkeypatch):
+    monkeypatch.setattr("bc250cc.infrastructure.persistence.system_repository.leer_telemetria_vrm", lambda: {})
     repo = SistemaRepository.__new__(SistemaRepository)
     repo.hwmons = []
     repo._hwmon_root = tmp_path

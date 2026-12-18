@@ -13,7 +13,7 @@ from bc250cc.shared.errors import ActionNeeded
 def main(argv: list[str] | None = None) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments and arguments[0] in ("setup", "status", "stop"):
-        from apps.web.comenzar import main as comenzar
+        from apps.web.bootstrap import main as comenzar
 
         return comenzar(arguments[0], arguments[1:])
     if "--help" in arguments or "-h" in arguments:

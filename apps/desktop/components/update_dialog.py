@@ -17,6 +17,19 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.common.install_source import detect_install_source
+from bc250cc.infrastructure.reports.self_update import (
+    ReleaseInfo,
+    UpdateCancelled,
+    UpdateError,
+    UpdatePlan,
+    discard_update,
+    download_asset,
+    fetch_latest_release,
+    plan_update,
+)
+from bc250cc.shared.operation_contract import CANCELLED_MESSAGE, OperationExit
+from bc250cc.shared.version import application_version
 from PyQt6.QtCore import (
     QEasingCurve,
     QPointF,
@@ -39,20 +52,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.infrastructure.distros.common.install_source import detect_install_source
-from bc250cc.infrastructure.reports.self_update import (
-    ReleaseInfo,
-    UpdateCancelled,
-    UpdateError,
-    UpdatePlan,
-    discard_update,
-    download_asset,
-    fetch_latest_release,
-    plan_update,
-)
-from bc250cc.shared.operation_contract import CANCELLED_MESSAGE, OperationExit
-from bc250cc.shared.version import application_version
 
 from ..core.raw_errors import remember
 from ..core.workflow_watch import EMBEDDED_TERMINAL_NAME

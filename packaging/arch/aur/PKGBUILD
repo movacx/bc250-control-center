@@ -3,12 +3,12 @@
 pkgname=bc250-control-center-git
 # pkgver() rewrites this from the cloned main branch on every build; the
 # value here is only what the AUR shows until publish-aur.sh refreshes it.
-pkgver=1.23.1
+pkgver=2.0.0
 pkgrel=1
 pkgdesc='BC-250 monitoring, tuning and recovery control center'
-arch=('any')
+arch=('x86_64')
 url='https://github.com/movacx/bc250-control-center'
-license=('MIT')
+license=('MIT' 'GPL-2.0-only')
 depends=(
   'bash'
   'python>=3.11'
@@ -25,7 +25,7 @@ depends=(
   'pciutils'
   'kmod'
 )
-makedepends=('git' 'python')
+makedepends=('git' 'python' 'cargo')
 optdepends=(
   'lm_sensors: additional hardware sensor discovery'
   'stress: CPU tuning stability checks'

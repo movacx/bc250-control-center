@@ -4,7 +4,6 @@ import hashlib
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
     CURRENT_FSR4_PATCH_SHA256,
     CURRENT_MESA_TAG,

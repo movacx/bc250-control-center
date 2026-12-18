@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from bc250cc.infrastructure import terminal_repository
 from bc250cc.infrastructure.terminal.terminal_repository import TerminalLaunchResult
+
 from apps.desktop.app import ControlCenterWindow
 from apps.desktop.core.workflow_watch import (
     EMBEDDED_TERMINAL_NAME,

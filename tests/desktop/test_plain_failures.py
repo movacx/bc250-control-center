@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import helixsr
 from bc250cc.shared.errors import ActionNeeded, ActionNeededValue
+
 from apps.desktop.core.error_diagnostics import diagnose_error, error_sections
 
 

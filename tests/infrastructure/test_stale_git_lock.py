@@ -8,7 +8,6 @@ import shlex
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure.distros.common.source_checkout import _clear_stale_lock
 
 

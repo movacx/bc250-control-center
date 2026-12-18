@@ -9,18 +9,15 @@ import time
 from pathlib import Path
 
 import psutil
-
 from bc250cc.application.recovery.service import RecoveryRepository
 from bc250cc.domain.telemetry import clock_mhz, voltage_mv
-from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 from bc250cc.infrastructure.compute_units.cu_repository import CURepository
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
-from bc250cc.infrastructure.persistence.drivers_repository import DriversRepository
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
 from bc250cc.infrastructure.fan.fan_repository import FanRepository
 from bc250cc.infrastructure.firmware.board import read_installed_bios
-from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
-    Gddr6MemoryTempRepository,
-)
 from bc250cc.infrastructure.gpu.gpu_fdinfo import (
     DrmFdinfoSampler,
     busiest_client,
@@ -28,24 +25,31 @@ from bc250cc.infrastructure.gpu.gpu_fdinfo import (
 )
 from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 from bc250cc.infrastructure.memory.memory_runtime import read_memory_runtime_state
+from bc250cc.infrastructure.memory.storage_volumes import (
+    decode_udev_label,
+    list_real_disks,
+)
 from bc250cc.infrastructure.persistence.activity_journal import activity_journal_path
 from bc250cc.infrastructure.persistence.configuracion_local import ConfiguracionLocal
+from bc250cc.infrastructure.persistence.drivers_repository import DriversRepository
 from bc250cc.infrastructure.security.polkit_session import (
     authorization_command,
     normalize_polkit_error,
 )
 from bc250cc.infrastructure.security.privilege_repository import PrivilegeRepository
+from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
+    Gddr6MemoryTempRepository,
+)
 from bc250cc.infrastructure.telemetry.realtime_metrics_policy import (
     bounded_percent,
     disk_rates,
     network_rates,
 )
-from bc250cc.infrastructure.memory.storage_volumes import decode_udev_label, list_real_disks
-from bc250cc.infrastructure.terminal.terminal_repository import TerminalRepository
 from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
     leer_telemetria_vrm,
     sondear_telemetria_vrm,
 )
+from bc250cc.infrastructure.terminal.terminal_repository import TerminalRepository
 from bc250cc.platform.init.services import (
     detect_init_manager,
     parse_openrc_runlevel,
@@ -363,8 +367,8 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
         vrm_externo_valores = [
             valor for valor in (vrm_cpu, vrm_gpu) if valor is not None
         ]
-        if vrm_externo_valores:
-            vrm_temperature = max(vrm_externo_valores)
+        if vrm_externo_valores or vrm_externo.get('vrm_available'):
+            vrm_temperature = max(vrm_externo_valores) if vrm_externo_valores else None
             vrm_source = 'pmbus'
         elif vrm:
             vrm_temperature = max(vrm)
@@ -372,6 +376,23 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
         else:
             vrm_temperature = None
             vrm_source = ''
+
+        # The probe performs a second, diagnostic PMBus read. Keep it on a
+        # slower cadence than live values so dashboards do not duplicate the
+        # daemon's one-second shared VRM sample on every refresh.
+        probe_ttl = min(5.0, max(0.0, float(max_age)) * 5.0)
+        probe_cache = getattr(self, '_vrm_probe_cache', None)
+        if (
+            probe_ttl > 0
+            and isinstance(probe_cache, tuple)
+            and len(probe_cache) == 2
+            and now - probe_cache[0] < probe_ttl
+            and isinstance(probe_cache[1], dict)
+        ):
+            vrm_probe = dict(probe_cache[1])
+        else:
+            vrm_probe = sondear_telemetria_vrm()
+            self._vrm_probe_cache = (now, dict(vrm_probe))
 
         result = {
             'nvme_temperature_c': max(nvme) if nvme else None,
@@ -386,6 +407,7 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             'vrm_cpu_temperature_c': vrm_cpu,
             'vrm_gpu_temperature_c': vrm_gpu,
             'vrm_source': vrm_source,
+            'vrm_driver_present': bool(vrm_externo.get('vrm_driver_present')),
             'vrm_input_voltage_v': vrm_externo.get('vrm_input_voltage_v'),
             'vrm_total_power_w': vrm_externo.get('vrm_total_power_w'),
             'vrm_cpu_voltage_v': vrm_externo.get('vrm_cpu_voltage_v'),
@@ -397,7 +419,7 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             'vrm_alerts': tuple(vrm_externo.get('vrm_alerts') or ()),
             # Unchecked, for the manual Power delivery mode (Settings ›
             # Telemetry): what the daemon reports even when it says invalid.
-            'vrm_probe': sondear_telemetria_vrm(),
+            'vrm_probe': vrm_probe,
         }
         self._aux_temperature_cache = dict(result)
         self._aux_temperature_cache_time = now
@@ -875,6 +897,7 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             'vrm_temp_cpu': auxiliary_temperatures.get('vrm_cpu_temperature_c'),
             'vrm_temp_gpu': auxiliary_temperatures.get('vrm_gpu_temperature_c'),
             'vrm_source': auxiliary_temperatures.get('vrm_source', ''),
+            'vrm_driver_present': bool(auxiliary_temperatures.get('vrm_driver_present')),
             'vrm_input_voltage_v': auxiliary_temperatures.get('vrm_input_voltage_v'),
             'vrm_total_power_w': auxiliary_temperatures.get('vrm_total_power_w'),
             'vrm_cpu_voltage_v': auxiliary_temperatures.get('vrm_cpu_voltage_v'),
@@ -1251,8 +1274,6 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
         if shm and shm.get('gpu_core_mhz') is not None:
             vram_u = shm.get('gpu_vram_used_mib')
             vram_t = shm.get('gpu_vram_total_mib')
-            gtt_u = shm.get('gpu_gtt_used_mib')
-            gtt_t = shm.get('gpu_gtt_total_mib')
             gpu_busy = shm.get('gpu_busy_percent')
             technical = self._gpu_technical_metrics(gpu, shm=shm)
             return (
@@ -1400,7 +1421,11 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             disco = self._muestra_disco_tiempo_real(intervalo)
             red = self._muestra_red_tiempo_real(intervalo)
             gpu, potencia = self._muestra_gpu_potencia_tiempo_real(shm=shm)
-            sensors = self.temperaturas_auxiliares()
+            # The live monitor must not hold PMBus/NCT readings behind the
+            # general-purpose 10 s cache. The kernel reader already caches
+            # its I2C sample for 1 s, which bounds bus traffic while keeping
+            # the displayed rails responsive.
+            sensors = self.temperaturas_auxiliares(max_age=1.0)
 
             self._metricas_rt_time = ahora
             return {

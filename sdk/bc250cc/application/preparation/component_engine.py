@@ -80,6 +80,11 @@ COMPONENT_SPECS: Mapping[str, ComponentSpec] = {
         "Builds the kernel-matched NCT PWM driver and validates writable PWM.",
         reboot_families=frozenset({"bazzite"}),
     ),
+    "board_sensors": ComponentSpec(
+        "board_sensors", False, "high",
+        "Prepare power and VRAM temperature sensors where supported. "
+        "VRAM requires a supported BIOS; immutable systems use their kernel drivers.",
+    ),
 }
 
 
@@ -88,7 +93,9 @@ class UnknownComponentError(ValueError):
 
 
 def normalize_components(selected: Iterable[str] | None) -> frozenset[str]:
-    requested = set(COMPONENT_SPECS if selected is None else selected)
+    # Adding an optional hardware driver must not silently change older
+    # callers that ask for the pre-existing default preparation.
+    requested = set(COMPONENT_SPECS.keys() - {"board_sensors"} if selected is None else selected)
     unknown = requested.difference(COMPONENT_SPECS)
     if unknown:
         raise UnknownComponentError(

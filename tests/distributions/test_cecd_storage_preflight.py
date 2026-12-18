@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'src'))
+sys.path.insert(0, str(ROOT / 'sdk'))
 from bc250cc.shared import error_catalog  # noqa: E402 - requires the source path configured above
 
 SOURCE = ROOT / 'sdk/bc250cc/infrastructure/accessories/hdmi_cec.py'

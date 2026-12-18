@@ -13,7 +13,6 @@ from bc250cc.application.preparation import toolkit_rows
 from bc250cc.infrastructure import (
     steamos_amdgpu,
     steamos_amdgpu_backend,
-    steamos_real_toolkit,
     steamos_real_toolkit_runtime,
     steamos_toolkit_conflicts,
 )
@@ -22,8 +21,9 @@ from bc250cc.infrastructure.steam.external_tools.catalog import (
     validate_external_tool_manifest,
 )
 from bc250cc.shared import error_catalog
+
 from apps.tui.pages import compat as tui_compat
-from apps.web.modulos import ajustes_adicionales_compat as web_compat
+from apps.web.modules import additional_settings_compat as web_compat
 
 V0410_COMMIT = "b3d98d342349d6f47e5e85069fcf52a4413d4a80"
 V0401_COMMIT = "0d567d3264faae02006b7324caf4b76fbc2b15c6"

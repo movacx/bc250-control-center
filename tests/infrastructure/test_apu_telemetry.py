@@ -1,9 +1,12 @@
 
 import pytest
-
 from bc250cc.domain.telemetry import voltage_mv
-from bc250cc.infrastructure.telemetry.apu_telemetry import collect_apu_telemetry, dpm_reading
 from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
+from bc250cc.infrastructure.telemetry.apu_telemetry import (
+    collect_apu_telemetry,
+    dpm_reading,
+)
+
 from apps.desktop.core.state import _voltage_millivolts
 
 

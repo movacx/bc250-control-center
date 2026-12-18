@@ -1034,6 +1034,13 @@ def diagnose_error(message: object, *, context: object = "") -> ErrorDiagnosis:
             and re.search(r"glibc_2\.44['’] not found \(required by .*deps/usr/lib/python3\.14/", message_only)):
         entry = error_catalog.BY_CODE["BC250-TOOLKIT-001"]
         return ErrorDiagnosis(entry.code, entry.summary, entry.cause, entry.action)
+    # SteamOS report R-325b072e: pacman could not create its database lock
+    # because the root was still read-only, before any module was compiled.
+    if ("steamos" in operation and re.search(
+        r"could not lock database[^\n]*read-only file system", message_only
+    )):
+        rule = next(rule for rule in _RULES if rule.code == "BC250-IMMUTABLE-002")
+        return ErrorDiagnosis(rule.code, rule.summary, rule.cause, rule.action)
     # A helper's own ``PREFIX:`` (QUICK_ACCESS_VRAM, SMU_IN_USE, ...) names the
     # fault exactly; the shared catalog maps it the same way the terminal does,
     # so a broad desktop word ("gpu", "range") cannot outrank it.
@@ -1042,6 +1049,20 @@ def diagnose_error(message: object, *, context: object = "") -> ErrorDiagnosis:
         _PREFIX_MARKER.search(detail) or marked.code in {"BC250-PERM-001", "BC250-PERM-002"}
     ):
         return ErrorDiagnosis(marked.code, marked.summary, marked.cause, marked.action)
+    # Pacman routinely prints keyring/signature setup before downloading. A
+    # mirror HTTP failure must not be diagnosed as a broken signing key just
+    # because that harmless earlier text includes "keyring" (R-8870245a).
+    if re.search(r"failed retrieving file[^\n]*(?:connection timed out|could not resolve|connection refused)", message_only):
+        rule = next(rule for rule in _RULES if rule.code == "BC250-NET-001")
+        return ErrorDiagnosis(rule.code, rule.summary, rule.cause, rule.action)
+    if re.search(r"failed retrieving file[^\n]*returned error: 404", message_only):
+        # Existing 404 diagnoses distinguish a stale package index from a
+        # missing upstream GitHub database; preserve that distinction even if
+        # the preceding package-manager output mentions its keyring.
+        for code in ("BC250-PKG-005", "BC250-UPSTREAM-404"):
+            rule = next(rule for rule in _RULES if rule.code == code)
+            if rule.matches(message_only):
+                return ErrorDiagnosis(rule.code, rule.summary, rule.cause, rule.action)
     for rule in _RULES:
         if rule.matches(message_only):
             if rule.code == "BC250-NET-001" and "failed to connect to copr.fedorainfracloud.org " in message_only:

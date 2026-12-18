@@ -13,7 +13,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import accessories
 from bc250cc.infrastructure.accessories import hdmi_ac3, hdmi_cec
 

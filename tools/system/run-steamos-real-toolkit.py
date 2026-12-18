@@ -17,7 +17,9 @@ if (not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o022
     raise SystemExit('ERROR: Privileged Toolkit runtime is not protected.')
 sys.path.insert(0, str(runtime))
 
-from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_runtime import run_action  # noqa: E402
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_runtime import (  # noqa: E402
+    run_action,
+)
 
 if __name__ == '__main__':
     if len(sys.argv) != 2:

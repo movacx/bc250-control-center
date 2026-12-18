@@ -1,9 +1,9 @@
 import math
 import time
 
+from bc250cc.application.gpu.telemetry import format_bytes, present_gpu_telemetry
 from PyQt6.QtWidgets import QApplication
 
-from bc250cc.application.gpu.telemetry import format_bytes, present_gpu_telemetry
 from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
 from apps.desktop.pages.gpu_governor import GpuGovernorPage
 

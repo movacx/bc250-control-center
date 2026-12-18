@@ -54,7 +54,7 @@ def _failures() -> list[tuple[str, int, str]]:
     found: list[tuple[str, int, str]] = []
     if not HELPERS.is_dir():  # pragma: no cover - packaging layouts
         pytest.skip("platform/provisioners/legacy is not present in this checkout")
-    for helper in sorted(HELPERS.iterdir()):
+    for helper in sorted(HELPERS.rglob("bc250-*-helper")):
         if not helper.is_file() or helper.is_symlink() or helper.name == "README.md":
             continue
         try:

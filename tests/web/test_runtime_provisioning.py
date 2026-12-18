@@ -2,7 +2,6 @@
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import web_runtime
 from bc250cc.shared.errors import ActionNeeded
 

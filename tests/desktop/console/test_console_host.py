@@ -12,14 +12,14 @@ import os
 import time
 
 import pytest
-from PyQt6.QtCore import QThread
-
 from bc250cc.infrastructure.terminal.terminal_repository import (
     EmbeddedTerminalRequest,
     TerminalRepository,
     embedded_terminal_launcher,
     set_embedded_terminal_launcher,
 )
+from PyQt6.QtCore import QThread
+
 from apps.desktop.console.console_host import EMBEDDED_TERMINAL_NAME, ConsoleHost
 from apps.desktop.console.console_panel import ConsolePanel
 

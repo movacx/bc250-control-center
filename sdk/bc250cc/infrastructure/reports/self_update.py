@@ -58,8 +58,8 @@ from bc250cc.infrastructure.distros.common.install_source import (
     UpdateChannel,
 )
 from bc250cc.infrastructure.persistence.config_paths import app_cache_dir
-from bc250cc.infrastructure.security.polkit_session import uses_sudo
 from bc250cc.infrastructure.reports.release_check import RELEASES_PAGE_URL, USER_AGENT
+from bc250cc.infrastructure.security.polkit_session import uses_sudo
 from bc250cc.shared.operation_contract import (
     POLKIT_DISMISSED_PATTERN,
     OperationCancelled,
@@ -194,12 +194,20 @@ def parse_release(payload: object) -> ReleaseInfo:
         url = str(item.get("browser_download_url") or "")
         if not name or not url.lower().startswith("https://"):
             continue
+        try:
+            size = int(item.get("size") or 0)
+        except (TypeError, ValueError, OverflowError):
+            # Release metadata comes from the network. One malformed asset
+            # must not prevent the updater from considering the valid ones.
+            continue
+        if size < 0:
+            continue
         digest = str(item.get("digest") or "")
         sha256 = digest.split(":", 1)[1].lower() if digest.lower().startswith("sha256:") else ""
         assets.append(
             ReleaseAsset(
                 name=name,
-                size=int(item.get("size") or 0),
+                size=size,
                 url=url,
                 sha256=sha256 if _SHA256.fullmatch(sha256) else "",
             )
@@ -317,7 +325,9 @@ def plan_update(
             asset = _asset_for(release, ".pkg.tar.zst")
             manager = "pacman-steamos" if family == "steamos" else "pacman"
         elif source.manager == "rpm":
-            asset = _asset_for(release, ".rpm", prefer="atomic" if atomic else "fedora")
+            # BC-250 is x86-64. Never select a source RPM or a package for a
+            # different architecture simply because GitHub listed it first.
+            asset = _asset_for(release, ".x86_64.rpm", ".noarch.rpm", prefer="atomic" if atomic else "fedora")
             manager = "rpm-ostree" if atomic else "dnf"
         elif source.manager == "dpkg":
             asset = _asset_for(release, ".deb")
@@ -666,7 +676,9 @@ def install_command(
         return f"{verify} || exit 1\n{_rpm_ostree_install(path)}"
     auth = "BC250_GRAPHICAL_AUTH=1" if graphical and not uses_sudo() else "BC250_GRAPHICAL_AUTH=0"
     if plan.manager == "pacman-steamos":
-        from bc250cc.infrastructure.distros.steamos.steamos_readonly import STEAMOS_PASSWORD_GUARD
+        from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
+            STEAMOS_PASSWORD_GUARD,
+        )
 
         # One authorization for the whole transaction, not one per step.
         root_script = shlex.quote(_STEAMOS_ROOT_INSTALL)

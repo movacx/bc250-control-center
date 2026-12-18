@@ -1012,7 +1012,7 @@ def test_acpi_check_terminal_ends_with_installed_state(sandbox, monkeypatch, cap
     sandbox.grub()
     acpi.install(sandbox.host)
     sandbox.load_acpi_tables()
-    helper = runpy.run_path(str(LIB.parent / "helpers" / "bc250-system-setup-helper"))
+    helper = runpy.run_path(str(LIB / "bc250-system-setup-helper"))
 
     class TrustedPath(type(LIB)):
         def stat(self, **kwargs):
@@ -1608,7 +1608,7 @@ def test_package_removal_is_told_exactly_what_to_restore_and_how(sandbox):
     """A bare "restore it first" left users stuck at pacman -R (2026-09)."""
     import runpy
 
-    helper = runpy.run_path(str(LIB.parent / "helpers" / "bc250-system-setup-helper"))
+    helper = runpy.run_path(str(LIB / "bc250-system-setup-helper"))
     sandbox.grub()
     host = sandbox.host
     memory.apply(host, "swap-16", 8)

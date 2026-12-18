@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-HELPERS = Path("platform/provisioners/legacy")
+HELPERS = Path("platform/provisioners")
 EXPECTED_SHEBANG = "#!/usr/bin/python3 -I"
 
 
@@ -30,13 +30,13 @@ def helper_files() -> list[Path]:
         pytest.skip("platform/provisioners/legacy is not present in this checkout")
     return sorted(
         path
-        for path in HELPERS.iterdir()
-        if path.is_file() and not path.is_symlink() and path.name != "README.md"
+        for path in HELPERS.rglob("bc250-*")
+        if path.is_file() and not path.is_symlink() and path.name.startswith("bc250-") and not path.suffix and "__pycache__" not in path.parts
     )
 
 
 def helper_names() -> list[str]:
-    return [path.name for path in helper_files()]
+    return [path.relative_to(HELPERS).as_posix() for path in helper_files()]
 
 
 @pytest.mark.parametrize("name", helper_names())

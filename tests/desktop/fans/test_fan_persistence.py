@@ -6,8 +6,8 @@ from bc250cc.domain.fan.persistence import (
     normalize_fan_preset,
     validate_fan_curve_points,
 )
-from bc250cc.infrastructure.ipc.daemon import BC250ControlCenterDaemon
 from bc250cc.infrastructure.fan.fan_repository import FanRepository
+from bc250cc.infrastructure.ipc.daemon import BC250ControlCenterDaemon
 from bc250cc.infrastructure.persistence.configuracion_local import ConfiguracionLocal
 
 

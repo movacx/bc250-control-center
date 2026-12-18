@@ -4,8 +4,12 @@ set -euo pipefail
 CONFIG="${BC250_GPU_CONFIG:-/etc/cyan-skillfish-governor-smu/config.toml}"
 SERVICE="cyan-skillfish-governor-smu.service"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-CURVE_EDITOR="${BC250_GOVERNOR_TOML_EDITOR:-${SCRIPT_DIR}/../../sdk/bc250cc/infrastructure/gpu/governor_toml.py}"
-export PYTHONPATH="${SCRIPT_DIR}/../../src${PYTHONPATH:+:$PYTHONPATH}"
+if [[ -f "$SCRIPT_DIR/lib/governor_toml.py" ]]; then
+  DEFAULT_CURVE_EDITOR="$SCRIPT_DIR/lib/governor_toml.py"
+else
+  DEFAULT_CURVE_EDITOR="$SCRIPT_DIR/../../platform/provisioners/governor-config/governor_toml.py"
+fi
+CURVE_EDITOR="${BC250_GOVERNOR_TOML_EDITOR:-$DEFAULT_CURVE_EDITOR}"
 
 usage() {
   cat <<'EOF'

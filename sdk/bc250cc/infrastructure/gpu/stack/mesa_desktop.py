@@ -22,7 +22,11 @@ import shlex
 import subprocess
 from pathlib import Path
 
-from bc250cc.infrastructure.distros.debian.debian_kernel_upgrade import MESA_MIN, MESA_PACKAGES
+from bc250cc.infrastructure.distros.debian.debian_kernel_upgrade import (
+    MESA_MIN,
+    MESA_PACKAGES,
+)
+
 from .gfx1013_source import kernel_version
 
 OS_RELEASE = Path("/etc/os-release")

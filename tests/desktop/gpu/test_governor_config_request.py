@@ -1,5 +1,4 @@
 import pytest
-
 from bc250cc.infrastructure.gpu.governors.governor_config_request import (
     GOVERNOR_CONFIG_HELPER_PROTOCOL,
     GovernorConfigRequest,
@@ -7,6 +6,7 @@ from bc250cc.infrastructure.gpu.governors.governor_config_request import (
     plan_governor_config_request,
 )
 from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
+
 from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
 
 

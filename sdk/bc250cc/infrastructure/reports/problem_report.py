@@ -344,7 +344,7 @@ def post_report(document: dict, *, url: str = REPORT_ENDPOINT, timeout: float = 
     request.add_header("Content-Type", "application/json")
     request.add_header("User-Agent", "BC250-Control-Center")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - fixed https host
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - fixed HTTPS report endpoint
             answer = json.loads(response.read(65536).decode("utf-8", "replace"))
     except urllib.error.HTTPError as error:
         if error.code == 429:

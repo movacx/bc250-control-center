@@ -33,24 +33,6 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPixmap
-from PyQt6.QtWidgets import (
-    QComboBox,
-    QFileDialog,
-    QFrame,
-    QGridLayout,
-    QHBoxLayout,
-    QLabel,
-    QMessageBox,
-    QProgressBar,
-    QScrollArea,
-    QSizePolicy,
-    QSlider,
-    QVBoxLayout,
-    QWidget,
-)
-
 from bc250cc.domain.firmware.boot_logo import LOGO_HEIGHT, LOGO_WIDTH
 from bc250cc.domain.firmware.catalog import (
     DEFAULT_FAMILY,
@@ -71,6 +53,23 @@ from bc250cc.infrastructure.firmware.board import (
 )
 from bc250cc.infrastructure.firmware.preparation import STEPS, UsbPreparation, steps_for
 from bc250cc.infrastructure.firmware.store import FirmwareStore
+from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QProgressBar,
+    QScrollArea,
+    QSizePolicy,
+    QSlider,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..components.async_tools import BackgroundExecutor
 from ..components.busy_spinner import BusySpinner

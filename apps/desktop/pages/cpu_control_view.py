@@ -47,24 +47,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import Sequence
 
-from PyQt6.QtCore import QEvent, Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (
-    QButtonGroup,
-    QCheckBox,
-    QFrame,
-    QGridLayout,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QRadioButton,
-    QScrollArea,
-    QSizePolicy,
-    QSpacerItem,
-    QSpinBox,
-    QVBoxLayout,
-    QWidget,
-)
-
 from bc250cc.application.cpu.core_unlock import (
     CORE_MASK_BOOT_RISK as CORE_MASK_BOOT_RISK,
 )
@@ -108,6 +90,23 @@ from bc250cc.shared.contract import (
     CPU_TEMPERATURE_RANGE,
     CPU_VID_RANGE,
     CPU_VID_STEP_MV,
+)
+from PyQt6.QtCore import QEvent, Qt, QTimer, pyqtSignal
+from PyQt6.QtWidgets import (
+    QButtonGroup,
+    QCheckBox,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QRadioButton,
+    QScrollArea,
+    QSizePolicy,
+    QSpacerItem,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..components.busy_spinner import BusyBadge
@@ -1000,7 +999,7 @@ class CpuControlView(QWidget):
         self._console_save_timer = QTimer(self)
         self._console_save_timer.setSingleShot(True)
         self._console_save_timer.setInterval(250)
-        self._console_save_timer.timeout.connect(lambda: self._view_settings().sync())
+        self._console_save_timer.timeout.connect(self._sync_console_settings)
         self._selected_profile_key = DEFAULT_CPU_PROFILES[0].key
         # A refresh must never move a profile the user just picked. Selection
         # re-syncs with the hardware when the screen is entered again, not on
@@ -1286,6 +1285,9 @@ class CpuControlView(QWidget):
 
     def console_height(self) -> int:
         return self._console.height() if self._console is not None else 0
+
+    def _sync_console_settings(self) -> None:
+        self._view_settings().sync()
 
     def _set_console_height(self, height: int, *, save: bool = True) -> None:
         clamped = max(CONSOLE_MIN_HEIGHT, min(CONSOLE_MAX_HEIGHT, int(height)))

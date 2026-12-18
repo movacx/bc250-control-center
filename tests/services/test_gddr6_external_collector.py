@@ -24,8 +24,9 @@ import time
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_memoria_telemetria
+from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
+    leer_memoria_telemetria,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 HELPERS = ROOT / "platform/provisioners/legacy"

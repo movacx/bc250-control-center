@@ -457,14 +457,18 @@ def build_steamos_compatibility_command(
     if install:
         # R-f901e064 / R-ec163c9d: reject a new unsupported kernel before
         # cloning/staging the protected backend or asking for sudo.
-        kernel_patterns = "|".join(f"{base}.*" for base in SUPPORTED_KERNEL_BASES)
+        kernel_patterns = "|".join(
+            f"{base}.*{marker}*"
+            for base in SUPPORTED_KERNEL_BASES
+            for marker in ("valve", "neptune")
+        )
         kernel_bases = ", ".join(SUPPORTED_KERNEL_BASES)
         commands.extend([
             'running_release="$(uname -r)"',
             'printf "Kernel: %s\\n" "$running_release"',
-            f'case "$running_release" in {kernel_patterns}) ;; *) echo "ERROR: the reviewed SteamOS kernel backend supports kernel bases {kernel_bases}; running: $running_release"; '
+            f'case "$running_release" in {kernel_patterns}) ;; *) echo "ERROR: the reviewed SteamOS kernel backend supports kernel bases {kernel_bases} on Valve or Neptune kernels; running: $running_release"; '
             'echo "An updated, reviewed backend is required for this kernel. No system changes were made."; exit 38 ;; esac',
-            'case "$running_release" in 7.3.*) echo "[INFO] Kernel 7.3 (SteamOS 3.10 Preview) detected: building against exact Valve Kbuild headers. Note that SteamOS 3.9 Beta (7.2.x) remains the recommended stable gaming channel." ;; esac',
+            'case "$running_release" in 7.3.*) echo "[INFO] Kernel 7.3 (SteamOS 3.10 Preview) detected: building against exact Valve Kbuild headers. SteamOS 3.9 systems using kernel 7.2 follow a separate compatibility path." ;; esac',
         ])
     commands.extend([
         checkout_command,

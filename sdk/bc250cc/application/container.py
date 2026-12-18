@@ -29,6 +29,7 @@ class ApplicationContainer:
 
         from bc250cc.application.system.activity_service import ActivityService
         from bc250cc.application.system.settings_service import SettingsService
+        from bc250cc.infrastructure.ipc.system_service import SistemaService
         from bc250cc.infrastructure.persistence.activity_journal import (
             activity_journal,
             activity_journal_path,
@@ -39,8 +40,9 @@ class ApplicationContainer:
         from bc250cc.infrastructure.persistence.profile_bundle import (
             ProfileBundleRepository,
         )
-        from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
-        from bc250cc.infrastructure.ipc.system_service import SistemaService
+        from bc250cc.infrastructure.persistence.system_repository import (
+            SistemaRepository,
+        )
 
         repository = SistemaRepository()
         configuration = ConfiguracionLocal()

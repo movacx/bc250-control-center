@@ -2,166 +2,65 @@
 //! Direct in-memory broker for the AMD BC-250 SMN/SMU PCI mailbox (`0000:00:00.0`
 //! config `0xB8`/`0xBC`) and Nuvoton NCT6687 fan PWM sysfs control.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::os::unix::io::AsRawFd;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use crate::sys::{flock, pread_u32, pwrite_u32, LOCK_NB, LOCK_SH, LOCK_UN};
+use crate::sys::{flock, pread_u32, pwrite_u32, LOCK_EX, LOCK_NB, LOCK_UN};
 
 const SMN_PCI_CONFIG: &str = "/sys/bus/pci/devices/0000:00:00.0/config";
 const SMN_INDEX_OFF: i64 = 0xB8;
 const SMN_DATA_OFF: i64 = 0xBC;
 const SMU_RUN_LOCK: &str = "/run/bc250-smu-run.lock";
-const SMU_Q3_CMD: u32 = 0x03B1_0A20;
-const SMU_Q3_RSP: u32 = 0x03B1_0A80;
-const SMU_Q3_ARG0: u32 = 0x03B1_0A88;
-const SMU_Q3_ARG1: u32 = 0x03B1_0A8C;
-const SMU_Q3_HANDLER_TABLE: u32 = 0x0000_7464;
-const MSG_READ_TEMP_PACKED: u32 = 0x6;
+const O_NOFOLLOW: i32 = 0x20000;
 
-pub struct SmuBroker {
-    file: Mutex<Option<File>>,
+struct HeldFlock(i32);
+
+impl HeldFlock {
+    fn exclusive(fd: i32, description: &str) -> Result<Self, String> {
+        if unsafe { flock(fd, LOCK_EX | LOCK_NB) } != 0 {
+            return Err(format!("{description} is busy or unavailable."));
+        }
+        Ok(Self(fd))
+    }
 }
+
+impl Drop for HeldFlock {
+    fn drop(&mut self) {
+        unsafe { flock(self.0, LOCK_UN); }
+    }
+}
+
+fn coordinated_smn_read(run_lock: &Path, window: &Path, reg: u32) -> Result<u32, String> {
+    // Both locks are held for the complete index/data pair. Restoring the
+    // previous index avoids redirecting another client's in-flight access.
+    let run = OpenOptions::new().read(true).write(true).create(true)
+        .mode(0o644).custom_flags(O_NOFOLLOW).open(run_lock)
+        .map_err(|e| format!("Cannot open SMU coordination lock: {e}"))?;
+    let _run_lock = HeldFlock::exclusive(run.as_raw_fd(), "SMU")?;
+    let pci = OpenOptions::new().read(true).write(true).open(window)
+        .map_err(|e| format!("Cannot open SMN PCI window: {e}"))?;
+    let fd = pci.as_raw_fd();
+    let _window_lock = HeldFlock::exclusive(fd, "SMN PCI window")?;
+    let saved = pread_u32(fd, SMN_INDEX_OFF).map_err(|e| format!("Cannot save SMN index: {e}"))?;
+    let result = pwrite_u32(fd, SMN_INDEX_OFF, reg)
+        .map_err(|e| format!("SMN index write: {e}"))
+        .and_then(|()| pread_u32(fd, SMN_DATA_OFF).map_err(|e| format!("SMN data read: {e}")));
+    pwrite_u32(fd, SMN_INDEX_OFF, saved).map_err(|e| format!("Cannot restore SMN index: {e}"))?;
+    result
+}
+
+pub struct SmuBroker;
 
 impl SmuBroker {
     pub const fn new() -> Self {
-        Self {
-            file: Mutex::new(None),
-        }
+        Self
     }
 
-    pub fn read_smu_reg(&self, reg: u32) -> Result<u32, String> {
-        let mut guard = self.file.lock().map_err(|_| "smu lock poisoned".to_string())?;
-        if guard.is_none() {
-            let f = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(SMN_PCI_CONFIG)
-                .map_err(|e| format!("Cannot open {SMN_PCI_CONFIG}: {e}"))?;
-            *guard = Some(f);
-        }
-        let fd = guard.as_ref().unwrap().as_raw_fd();
-        pwrite_u32(fd, SMN_INDEX_OFF, reg).map_err(|e| format!("SMN index write: {e}"))?;
-        pread_u32(fd, SMN_DATA_OFF).map_err(|e| format!("SMN data read: {e}"))
-    }
-
-    pub fn write_smu_reg(&self, reg: u32, value: u32) -> Result<(), String> {
-        let mut guard = self.file.lock().map_err(|_| "smu lock poisoned".to_string())?;
-        if guard.is_none() {
-            let f = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(SMN_PCI_CONFIG)
-                .map_err(|e| format!("Cannot open {SMN_PCI_CONFIG}: {e}"))?;
-            *guard = Some(f);
-        }
-        let fd = guard.as_ref().unwrap().as_raw_fd();
-        pwrite_u32(fd, SMN_INDEX_OFF, reg).map_err(|e| format!("SMN index write: {e}"))?;
-        pwrite_u32(fd, SMN_DATA_OFF, value).map_err(|e| format!("SMN data write: {e}"))
-    }
-
-    /// Read 8-chip GDDR6 temperatures in millidegrees C:
-    /// 1) From `bc250_memory` kernel hwmon if loaded (under shared SMU run lock).
-    /// 2) Otherwise via patched SMU Queue 3 `MSG_READ_TEMP_PACKED (0x6)` if active.
-    pub fn read_gddr6_temps(&self) -> Result<[i32; 8], String> {
-        let lock_file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .open(SMU_RUN_LOCK)
-            .ok();
-        if let Some(ref lf) = lock_file {
-            let rc = unsafe { flock(lf.as_raw_fd(), LOCK_SH | LOCK_NB) };
-            if rc != 0 {
-                return Err("SMU is busy with a CPU tuning run.".into());
-            }
-        }
-        let res = self.read_gddr6_unlocked();
-        if let Some(ref lf) = lock_file {
-            unsafe {
-                flock(lf.as_raw_fd(), LOCK_UN);
-            }
-        }
-        res
-    }
-
-    fn read_gddr6_unlocked(&self) -> Result<[i32; 8], String> {
-        if Path::new("/sys/module/bc250_memory").exists() {
-            if let Ok(entries) = fs::read_dir("/sys/class/hwmon") {
-                for entry in entries.flatten() {
-                    let dir = entry.path();
-                    if fs::read_to_string(dir.join("name"))
-                        .map(|s| s.trim() == "bc250_memory")
-                        .unwrap_or(false)
-                    {
-                        let mut out = [crate::telemetry::I32_UNAVAILABLE; 8];
-                        let mut any = false;
-                        for idx in 1..=8usize {
-                            if let Ok(raw) = fs::read_to_string(dir.join(format!("temp{idx}_input"))) {
-                                if let Ok(v) = raw.trim().parse::<i32>() {
-                                    out[idx - 1] = v;
-                                    any = true;
-                                }
-                            }
-                        }
-                        if any {
-                            return Ok(out);
-                        }
-                    }
-                }
-            }
-        }
-
-        // Check if Q3 handler #6 is patched (0x0003AC34 or 0x0003AAC4)
-        let h6 = self.read_smu_reg(SMU_Q3_HANDLER_TABLE + 6 * 4)?;
-        if h6 != 0x0003_AC34 && h6 != 0x0003_AAC4 {
-            return Err("GDDR6_PATCH_INACTIVE: SMU GDDR6 patch is not active for this boot.".into());
-        }
-
-        // Send Queue 3 message 0x6 (read_temp_packed)
-        for _ in 0..50 {
-            if self.read_smu_reg(SMU_Q3_RSP)? != 0 {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        self.write_smu_reg(SMU_Q3_RSP, 0)?;
-        self.write_smu_reg(SMU_Q3_ARG0, 0)?;
-        self.write_smu_reg(SMU_Q3_ARG1, 0)?;
-        self.write_smu_reg(SMU_Q3_CMD, MSG_READ_TEMP_PACKED)?;
-
-        let mut rsp = 0u32;
-        for _ in 0..100 {
-            rsp = self.read_smu_reg(SMU_Q3_RSP)?;
-            if rsp != 0 {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        if rsp != 1 {
-            return Err(format!("SMU Q3/6 returned status 0x{rsp:02x}"));
-        }
-        let w0 = self.read_smu_reg(SMU_Q3_ARG0)?;
-        let w1 = self.read_smu_reg(SMU_Q3_ARG1)?;
-        let bytes = [
-            (w0 & 0xFF) as u8,
-            ((w0 >> 8) & 0xFF) as u8,
-            ((w0 >> 16) & 0xFF) as u8,
-            ((w0 >> 24) & 0xFF) as u8,
-            (w1 & 0xFF) as u8,
-            ((w1 >> 8) & 0xFF) as u8,
-            ((w1 >> 16) & 0xFF) as u8,
-            ((w1 >> 24) & 0xFF) as u8,
-        ];
-        let mut out = [crate::telemetry::I32_UNAVAILABLE; 8];
-        for (i, &b) in bytes.iter().enumerate() {
-            if b != 0xFF && b != 0xFE {
-                out[i] = (b as i32) * 1000;
-            }
-        }
-        Ok(out)
+    pub fn read_smu_reg_coordinated(&self, reg: u32) -> Result<u32, String> {
+        coordinated_smn_read(Path::new(SMU_RUN_LOCK), Path::new(SMN_PCI_CONFIG), reg)
     }
 }
 
@@ -258,5 +157,42 @@ pub fn apply_pwm_channel(channel: u8, duty: Option<u8>) -> Result<(u8, u8), Stri
                 std::thread::sleep(Duration::from_millis(25));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{coordinated_smn_read, SMN_DATA_OFF, SMN_INDEX_OFF};
+    use crate::sys::{flock, LOCK_EX, LOCK_NB};
+    use std::os::unix::fs::FileExt;
+    use std::os::unix::io::AsRawFd;
+
+    #[test]
+    fn smn_read_coordinates_and_restores_the_previous_index() {
+        let dir = std::env::temp_dir().join(format!("bc250-smn-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let run_path = dir.join("run.lock");
+        let window_path = dir.join("pci-config");
+        let window = std::fs::OpenOptions::new().read(true).write(true).create(true).open(&window_path).unwrap();
+        window.set_len(256).unwrap();
+        window.write_all_at(&0x12345678u32.to_le_bytes(), SMN_INDEX_OFF as u64).unwrap();
+        window.write_all_at(&0xabcdef12u32.to_le_bytes(), SMN_DATA_OFF as u64).unwrap();
+
+        let value = coordinated_smn_read(&run_path, &window_path, 0x98765432).unwrap();
+        assert_eq!(value, 0xabcdef12);
+        let mut original = [0; 4];
+        window.read_exact_at(&mut original, SMN_INDEX_OFF as u64).unwrap();
+        assert_eq!(u32::from_le_bytes(original), 0x12345678);
+
+        let run = std::fs::OpenOptions::new().read(true).write(true).open(&run_path).unwrap();
+        assert_eq!(unsafe { flock(run.as_raw_fd(), LOCK_EX | LOCK_NB) }, 0);
+        assert!(coordinated_smn_read(&run_path, &window_path, 1).is_err());
+        window.read_exact_at(&mut original, SMN_INDEX_OFF as u64).unwrap();
+        assert_eq!(u32::from_le_bytes(original), 0x12345678);
+        drop(run);
+        drop(window);
+        std::fs::remove_file(run_path).unwrap();
+        std::fs::remove_file(window_path).unwrap();
+        std::fs::remove_dir(dir).unwrap();
     }
 }

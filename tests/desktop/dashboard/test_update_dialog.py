@@ -5,12 +5,15 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from bc250cc.infrastructure.distros.common.install_source import (
+    InstallSource,
+    UpdateChannel,
+)
+from bc250cc.infrastructure.reports.self_update import ReleaseAsset, ReleaseInfo
+from bc250cc.infrastructure.terminal.terminal_repository import TerminalLaunchResult
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QWidget
 
-from bc250cc.infrastructure.distros.common.install_source import InstallSource, UpdateChannel
-from bc250cc.infrastructure.reports.self_update import ReleaseAsset, ReleaseInfo
-from bc250cc.infrastructure.terminal.terminal_repository import TerminalLaunchResult
 from apps.desktop.components import update_dialog as module
 from apps.desktop.components.update_dialog import UpdateDialog, install_progress
 from apps.desktop.i18n import tr

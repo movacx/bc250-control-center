@@ -8,6 +8,28 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from bc250cc.application.system import quick_auth
+from bc250cc.application.system.feedback import reports as sent_reports_store
+from bc250cc.infrastructure import SystemdUserService
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
+    normalize_governor_preference,
+)
+from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION
+from bc250cc.infrastructure.telemetry.apu_telemetry_service import apu_telemetry_state
+from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
+    board_bios_version,
+    gddr6_firmware_supported,
+)
+from bc250cc.infrastructure.telemetry.system_snapshot import system_snapshot
+from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
+    kernel_vrm_driver_present,
+    sondear_telemetria_vrm,
+)
+from bc250cc.platform.init.services import detect_init_manager
+from bc250cc.platform.packages.strategies.detector import detect_os_info
+from bc250cc.shared import known_errors
+from bc250cc.shared.failure_text import describe_failure
+from bc250cc.shared.version import __version__
 from PyQt6.QtCore import (
     QEvent,
     QRect,
@@ -48,27 +70,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from PyQt6.QtWidgets import QPushButton as _PlainButton
-
-from bc250cc.application.system import quick_auth
-from bc250cc.application.system.feedback import reports as sent_reports_store
-from bc250cc.infrastructure import SystemdUserService
-from bc250cc.infrastructure.telemetry.apu_telemetry_service import apu_telemetry_state
-from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
-    board_bios_version,
-    gddr6_firmware_supported,
-)
-from bc250cc.infrastructure.gpu.governors.governor_conflicts import normalize_governor_preference
-from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION
-from bc250cc.infrastructure.telemetry.system_snapshot import system_snapshot
-from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
-    kernel_vrm_driver_present,
-    sondear_telemetria_vrm,
-)
-from bc250cc.platform.init.services import detect_init_manager
-from bc250cc.platform.packages.strategies.detector import detect_os_info
-from bc250cc.shared import known_errors
-from bc250cc.shared.failure_text import describe_failure
-from bc250cc.shared.version import __version__
 
 from .. import theme as _theme
 from ..components.buttons import WrappingButton as QPushButton
@@ -2915,7 +2916,7 @@ class SettingsPage(QWidget):
         daemon = str(probe.get("daemon") or "missing")
         rails = probe.get("rails") if isinstance(probe.get("rails"), dict) else {}
         if daemon == "kernel":
-            if any(isinstance(rail, dict) and rail.get("valid") for rail in rails.values()):
+            if any(isinstance(rail, dict) and (rail.get("valid") or rail.get("partial")) for rail in rails.values()):
                 return tr("Detected: the kernel driver (bc250_vrm) reads the regulator")
             return tr("Not detected: the kernel driver (bc250_vrm) gets no answer from the regulator")
         if daemon == "missing":
@@ -3149,6 +3150,8 @@ class SettingsPage(QWidget):
             group.add_row(SettingRow(title, description, self._folder_field(location)))
         layout.addWidget(group)
 
+        layout.addWidget(self._build_update_recovery_group())
+
         links = SettingsGroup("Help")
         for text, callback in (
             ("Project overview", self._show_project_overview),
@@ -3161,6 +3164,91 @@ class SettingsPage(QWidget):
         layout.addWidget(links)
         layout.addStretch(1)
         return page
+
+    def _build_update_recovery_group(self) -> QWidget:
+        from bc250cc.application.recovery.service import RecoveryRepository
+
+        repository = RecoveryRepository()
+        group = SettingsGroup("Recovery before system updates")
+        snapshots = QComboBox()
+        snapshots.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        snapshots.setMinimumContentsLength(15)
+        compare = self._small_button("Compare with current system", lambda: compare_selected())
+        refresh = self._small_button("Refresh", lambda: run(repository.recovery_inventory, show_inventory))
+        capture = self._small_button("Create a recovery snapshot", lambda: run(create_snapshot, show_capture))
+        compare.setEnabled(False)
+
+        def show_inventory(result: dict, selected: str | None = None) -> None:
+            current = selected or snapshots.currentData()
+            snapshots.clear()
+            for item in result["snapshots"]:
+                if item["verified"]:
+                    snapshots.addItem(item["id"], item["id"])
+            index = snapshots.findData(current) if current else -1
+            if index >= 0:
+                snapshots.setCurrentIndex(index)
+            compare.setEnabled(snapshots.count() > 0)
+
+        def create_snapshot() -> tuple[dict, dict]:
+            snapshot = repository.create_recovery_snapshot("before-system-update")
+            return snapshot, repository.recovery_inventory()
+
+        def show_capture(result: tuple[dict, dict]) -> None:
+            snapshot, inventory = result
+            show_inventory(inventory, snapshot["id"])
+            states = snapshot["states"]
+            title = "Create a recovery snapshot"
+            lines = [str(snapshot["path"])]
+            lines.extend(
+                f"{tr(label)}: {states.get(key, 0)}"
+                for key, label in (
+                    ("captured", "Files captured"), ("missing", "Missing"),
+                    ("unreadable", "Unreadable"), ("unsupported", "Unsupported"),
+                )
+            )
+            if not snapshot["verified"]:
+                lines.append(tr("Snapshot verification failed."))
+            TextDetailsDialog(title, "\n".join(lines), self).exec()
+
+        def compare_selected() -> None:
+            snapshot_id = snapshots.currentData()
+            if snapshot_id:
+                run(lambda: repository.recovery_plan(snapshot_id), show_comparison)
+
+        def show_comparison(result: dict) -> None:
+            changed = [
+                f'{item["source"]}\n  {tr(item["state"])}'
+                + (f' · {item["reason"]}' if item["reason"] else "")
+                for item in result["current_state"]
+                if not item["matches_snapshot"]
+            ]
+            details = "\n\n".join(changed) or tr("No differences in the files covered by this snapshot.")
+            TextDetailsDialog("Compare with current system", f'{result["snapshot"]}\n\n{details}', self).exec()
+
+        def run(operation, success) -> None:
+            def failure(message: str) -> None:
+                compare.setEnabled(snapshots.count() > 0)
+                TextDetailsDialog("Recovery before system updates", message, self).exec()
+
+            self._start_task(operation, success, failure, controls=(snapshots, compare, refresh, capture))
+
+        row = QWidget()
+        controls = QHBoxLayout(row)
+        controls.setContentsMargins(0, 0, 0, 0)
+        controls.addWidget(snapshots, 1)
+        controls.addWidget(refresh)
+        controls.addWidget(compare)
+        group.add_row(SettingRow(
+            "Before updating",
+            "Save a copy of the supported BC250 configuration files. Use each feature's restore control to return it to stock.",
+            capture,
+        ))
+        group.add_row(SettingRow(
+            "After updating",
+            "Refresh the list and compare a saved copy with the current system before reapplying settings. The comparison does not change files.",
+            row,
+        ))
+        return group
 
     @staticmethod
     def _application_folders() -> tuple[tuple[str, str, Path], ...]:

@@ -11,6 +11,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from bc250cc.application.gpu.voltage_table import VoltageTableRow
+from bc250cc.domain.gpu.voltage_profiles import (
+    CUSTOM_VOLTAGE_MAX_MV,
+    CUSTOM_VOLTAGE_MIN_MV,
+)
 from PyQt6.QtCore import (
     QEasingCurve,
     QPropertyAnimation,
@@ -34,12 +39,6 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtWidgets import (
     QPushButton as NativePushButton,
-)
-
-from bc250cc.application.gpu.voltage_table import VoltageTableRow
-from bc250cc.domain.gpu.voltage_profiles import (
-    CUSTOM_VOLTAGE_MAX_MV,
-    CUSTOM_VOLTAGE_MIN_MV,
 )
 
 from ..i18n import tr

@@ -21,9 +21,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QPoint, QSize, Qt
-from PyQt6.QtGui import QColor, QImage, QImageReader, QImageWriter, QPainter
-
 from bc250cc.domain.firmware.boot_logo import (
     LOGO_HEIGHT,
     LOGO_WIDTH,
@@ -31,6 +28,8 @@ from bc250cc.domain.firmware.boot_logo import (
     BootLogoError,
     check_logo_jpeg,
 )
+from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QPoint, QSize, Qt
+from PyQt6.QtGui import QColor, QImage, QImageReader, QImageWriter, QPainter
 
 #: Larger files are refused before they are opened.
 MAX_FILE_BYTES = 100 * 1024 * 1024

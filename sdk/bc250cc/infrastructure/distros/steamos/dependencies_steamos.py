@@ -14,15 +14,9 @@ from bc250cc.infrastructure.distros.common.dependencies_constants import (
     STEAMOS_FIX_REVIEWED_COMMIT,
     STEAMOS_FIX_SUBDIRECTORY,
 )
-from bc250cc.infrastructure.steam.external_tools.catalog import (
-    EXTERNAL_TOOLS,
+from bc250cc.infrastructure.distros.common.hardware_identity import (
+    require_bc250_hardware,
 )
-from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
-    CYAN_GOVERNOR,
-    GOVERNOR_SPECS,
-    OBERON_GOVERNOR,
-)
-from bc250cc.infrastructure.distros.common.hardware_identity import require_bc250_hardware
 from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
     build_dependencies_command,
     build_steamos_compatibility_command,
@@ -49,7 +43,9 @@ from bc250cc.infrastructure.distros.steamos.steamos_cu_shell import (
     status_probe_command,
     umr_database_path,
 )
-from bc250cc.infrastructure.distros.steamos.steamos_graphics_ownership import alternative_guard_command
+from bc250cc.infrastructure.distros.steamos.steamos_graphics_ownership import (
+    alternative_guard_command,
+)
 from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
     build_steamos_graphics_command,
     orphan_cleanup_command,
@@ -62,8 +58,21 @@ from bc250cc.infrastructure.distros.steamos.steamos_proton import (
     STEAMOS_PROTON_DIRECTORY,
     build_steamos_proton_command,
 )
-from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import action_for, launch_command
-from bc250cc.infrastructure.distros.steamos.steamos_shell import wrap_steamos_writable_command
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+    action_for,
+    launch_command,
+)
+from bc250cc.infrastructure.distros.steamos.steamos_shell import (
+    wrap_steamos_writable_command,
+)
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
+    CYAN_GOVERNOR,
+    GOVERNOR_SPECS,
+    OBERON_GOVERNOR,
+)
+from bc250cc.infrastructure.steam.external_tools.catalog import (
+    EXTERNAL_TOOLS,
+)
 from bc250cc.shared.errors import ActionNeeded
 
 
@@ -254,6 +263,20 @@ class SteamosDependenciesMixin:
         q_user_audio = shlex.quote(str(user_audio_root))
         q_protected_audio = shlex.quote(str(STEAMOS_AMDGPU_AUDIO_FIX_ROOT))
         index_repair = Path(__file__).resolve().parents[5] / 'tools' / 'system' / 'repair-steamos-kernel-index.py'
+        nofrl_runner = Path(__file__).resolve().parents[5] / 'tools' / 'system' / 'run-steamos-nofrl-compat.py'
+        def build_step(kind: str, name: str) -> str:
+            adapter = ' '.join((
+                'python3', shlex.quote(str(nofrl_runner)), kind,
+                q_user_audio, q_protected_audio,
+            ))
+            if kind == 'build':
+                # Also repair the parked Git path when any supported kernel
+                # needs the upstream full-build fallback.
+                return adapter
+            return (f'if [[ "$(uname -r)" == *-nofrl-* ]]; then {adapter}; '
+                    f'else /usr/bin/bash {q_user_audio}/{name}; fi')
+        fetch_step = build_step('fetch', 'fetch-sources.sh')
+        compile_step = build_step('build', 'build.sh')
         install_artifacts_command = '; '.join((
             'set -Eeuo pipefail; '
             f'for artifact in amdgpu.ko.zst amdgpu.gfx1013.attestation; do '
@@ -269,9 +292,9 @@ class SteamosDependenciesMixin:
         # Since v0.38 the toolkit fetches its build dependencies from the
         # installed SteamOS channel (``pacman-conf --repo-list``: extra-3.9 and
         # core-3.9 on 3.9.5), checks their SHA-256 and that they run on this
-        # glibc before using them. That is what Control Center's adapted copies
-        # of fetch-sources.sh/build.sh did for the GLIBC_2.44 failure, so the
-        # upstream scripts now run unchanged and the copies are removed.
+        # glibc before using them. The nofrl adapter additionally handles
+        # kernel naming and the parked Git directory before running the
+        # reviewed upstream build logic.
         build_install_command = '; '.join((
             'bc250_stock_amdgpu="/usr/lib/modules/$(uname -r)/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst"',
             'if [ ! -f "$bc250_stock_amdgpu" ]; then '
@@ -283,7 +306,7 @@ class SteamosDependenciesMixin:
             'echo; echo "== Downloading exact Valve kernel sources =="; '
             'echo "[INFO] This step can remain quiet for several minutes while Git is working. Do not close this window; the process is still running."',
             f'python3 {shlex.quote(str(index_repair))} --preflight {shlex.quote(str(user_audio_root / "valve-kernel"))}',
-            f'/usr/bin/bash {q_user_audio}/fetch-sources.sh',
+            fetch_step,
             f'python3 {shlex.quote(str(index_repair))} {shlex.quote(str(user_audio_root / "valve-kernel"))}',
             'echo "[OK] Kernel sources and build dependencies are ready."; echo; '
             'echo "== Building the BC250 AMDGPU module =="; '
@@ -292,13 +315,13 @@ class SteamosDependenciesMixin:
             # recognises, typically one patched by an earlier toolkit
             # revision. Like upstream's patch-driver, clean the tree (cached
             # downloads are kept) and build once more.
-            f'bc250_build_rc=0; /usr/bin/bash {q_user_audio}/build.sh || bc250_build_rc=$?',
+            f'bc250_build_rc=0; {{ {compile_step}; }} || bc250_build_rc=$?',
             'if [ "$bc250_build_rc" = 75 ]; then '
             'echo "[INFO] The kernel tree was prepared by an earlier toolkit revision; cleaning it and building again. Cached downloads are kept."; '
             f'python3 {shlex.quote(str(index_repair))} {shlex.quote(str(user_audio_root / "valve-kernel"))}; '
             f'/usr/bin/bash {q_user_audio}/clean.sh; '
-            f'/usr/bin/bash {q_user_audio}/fetch-sources.sh; '
-            f'bc250_build_rc=0; /usr/bin/bash {q_user_audio}/build.sh || bc250_build_rc=$?; fi; '
+            f'{fetch_step}; '
+            f'bc250_build_rc=0; {{ {compile_step}; }} || bc250_build_rc=$?; fi; '
             'if [ "$bc250_build_rc" != 0 ]; then '
             'if [ ! -f "$bc250_stock_amdgpu" ] || ! command -v objdump >/dev/null 2>&1; then '
             'echo "[ERROR] STEAMOS_AMDGPU_ABI_UNVERIFIABLE: Stock kernel module or objdump is unavailable for ABI verification; the module was not installed."; '

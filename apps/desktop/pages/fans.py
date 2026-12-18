@@ -19,6 +19,34 @@ import threading
 import time
 from pathlib import Path
 
+from bc250cc.application.fan import board_view
+from bc250cc.application.fan.calibration import CalibrationResult, calibrate
+from bc250cc.application.fan.calibration_io import (
+    hottest_temperature as _hottest_temperature,
+)
+from bc250cc.application.fan.calibration_io import read_int as _read_int
+from bc250cc.application.fan.channels import ChannelBoard, FanChannelsService
+from bc250cc.domain.fan import engine
+from bc250cc.domain.fan.channels import (
+    BUILTIN_MODE_NAMES,
+    LABEL_MAX_LENGTH,
+    MODE_NAME_MAX_LENGTH,
+)
+from bc250cc.domain.fan.headers import BC250_FAN_HEADERS
+from bc250cc.domain.fan.profile_exchange import (
+    MAX_DOCUMENT_BYTES,
+    channel_profiles_document,
+    decky_fan_profiles,
+    decky_fan_raised,
+    imported_profile_updates,
+    parse_channel_profiles_document,
+)
+from bc250cc.infrastructure.fan.system_fan_control import (
+    build_system_fan_policy,
+    policy_digest,
+    policy_overview,
+    system_fan_control_owns_fan,
+)
 from PyQt6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import (
@@ -48,35 +76,6 @@ from PyQt6.QtWidgets import (
     QTableView,
     QVBoxLayout,
     QWidget,
-)
-
-from bc250cc.application.fan import board_view
-from bc250cc.application.fan.calibration import CalibrationResult, calibrate
-from bc250cc.application.fan.calibration_io import (
-    hottest_temperature as _hottest_temperature,
-)
-from bc250cc.application.fan.calibration_io import read_int as _read_int
-from bc250cc.application.fan.channels import ChannelBoard, FanChannelsService
-from bc250cc.domain.fan import engine
-from bc250cc.domain.fan.channels import (
-    BUILTIN_MODE_NAMES,
-    LABEL_MAX_LENGTH,
-    MODE_NAME_MAX_LENGTH,
-)
-from bc250cc.domain.fan.headers import BC250_FAN_HEADERS
-from bc250cc.domain.fan.profile_exchange import (
-    MAX_DOCUMENT_BYTES,
-    channel_profiles_document,
-    decky_fan_profiles,
-    decky_fan_raised,
-    imported_profile_updates,
-    parse_channel_profiles_document,
-)
-from bc250cc.infrastructure.fan.system_fan_control import (
-    build_system_fan_policy,
-    policy_digest,
-    policy_overview,
-    system_fan_control_owns_fan,
 )
 
 from ..components.async_tools import AsyncRefresh, BackgroundExecutor

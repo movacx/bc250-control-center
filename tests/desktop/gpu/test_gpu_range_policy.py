@@ -1,13 +1,13 @@
 from dataclasses import replace
 
 import pytest
-
 from bc250cc.application.gpu.range_policy import RangeEvidence, validate_gpu_range
 from bc250cc.infrastructure.gpu.governors.governor_toml import (
     GOVERNOR_DEFAULT_SAFE_POINTS,
     GOVERNOR_DEFAULT_VOLTAGES,
     voltage_profile,
 )
+
 from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
 
 

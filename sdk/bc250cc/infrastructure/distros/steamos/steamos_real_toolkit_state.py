@@ -39,7 +39,8 @@ def _alternative_kernel(kernel: str | None) -> bool:
     from .steamos_amdgpu import SUPPORTED_KERNEL_BASES
 
     release = str(kernel or platform.release())
-    return any(release.startswith(base + '.') for base in SUPPORTED_KERNEL_BASES)
+    return (any(marker in release.lower() for marker in ('valve', 'neptune'))
+            and any(release.startswith(base + '.') for base in SUPPORTED_KERNEL_BASES))
 
 
 def _alternative_proton(home: Path) -> bool:

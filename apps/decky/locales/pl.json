@@ -226,7 +226,7 @@
   "vramPending": "Zmiana oczekująca",
   "vramRebootRequired": "Zaczyna działać po następnym restarcie.",
   "vramUnavailable": "Podział VRAM jest niedostępny w tym systemie.",
-  "vrmUnavailable": "Nie wykryto · wymaga modyfikacji sprzętowej I2C.",
+  "vrmUnavailable": "Nie wykryto · sprawdź instrukcję czujnika zasilania.",
   "yes": "Tak",
   "serviceStarting": "Uruchamianie lub błąd uruchamiania · ponawianie",
   "governorStopped": "Usługa governora nie działa. Użyj poniżej „Włącz usługę”.",

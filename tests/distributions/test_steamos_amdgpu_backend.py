@@ -7,9 +7,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
-
 import bc250cc.infrastructure.distros.steamos.steamos_amdgpu_backend as backend
+import pytest
 from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
     build_steamos_amdgpu_diagnostic_command,
 )

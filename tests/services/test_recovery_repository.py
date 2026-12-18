@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.application.recovery import service as recovery_facade
 from bc250cc.application.recovery.service import (
     DEFAULT_RECOVERY_SOURCES,
@@ -9,11 +8,11 @@ from bc250cc.application.recovery.service import (
     RecoveryRepository,
     recovery_capture_readiness,
 )
+from bc250cc.infrastructure.ipc.system_service import SistemaService
 from bc250cc.infrastructure.persistence import recovery_engine
 from bc250cc.infrastructure.persistence.recovery_engine import (
     RecoverySnapshotRepository,
 )
-from bc250cc.infrastructure.ipc.system_service import SistemaService
 
 
 class Repository(RecoveryRepository):

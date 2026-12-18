@@ -10,7 +10,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import RPM_OSTREE_IDLE_WAIT
+from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import (
+    RPM_OSTREE_IDLE_WAIT,
+)
 from bc250cc.infrastructure.security.helper_permissions import recovery_preflight
 from bc250cc.infrastructure.terminal.terminal_plan import (
     terminal_candidates,

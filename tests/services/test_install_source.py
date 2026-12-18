@@ -16,7 +16,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import install_source as module
 from bc250cc.infrastructure.distros.common.install_source import (
     AUR_PACKAGE,

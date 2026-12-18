@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.gpu.stack.gfx1013_compute_policy import (
     GFX1013_REVIEWED_COMMIT,
     GFX1013_REVIEWED_VERSION,
@@ -95,7 +94,7 @@ def test_reviewed_revision_and_version_are_pinned_in_policy():
 
 
 def test_prepare_dependencies_never_invokes_unsafe_legacy_radv_installer():
-    source = Path('sdk/bc250cc/infrastructure/dependencias_repository.py').read_text(encoding='utf-8')
+    source = Path('sdk/bc250cc/infrastructure/distros/common/dependencies_repository.py').read_text(encoding='utf-8')
     assert 'bc250-mesh-shader.sh' not in source
     assert './install.sh build' not in source
     assert './install.sh install' not in source
@@ -153,13 +152,13 @@ def test_gfx1013_visible_copy_is_translated_for_every_supported_language():
 def test_gpu_dependency_card_uses_primary_toolkit_routes_and_reviewed_metadata(qtbot, monkeypatch, old_kernel_ready):
     from types import SimpleNamespace
 
-    from PyQt6.QtWidgets import QAbstractButton
-
     from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
         REPOSITORY,
         REVISION,
         VERSION,
     )
+    from PyQt6.QtWidgets import QAbstractButton
+
     from apps.desktop.i18n import tr
     from apps.desktop.pages import gpu_governor_widgets
     from apps.desktop.pages.gpu_governor_widgets import DependencyPreparationDialog

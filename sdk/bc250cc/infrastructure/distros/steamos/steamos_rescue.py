@@ -23,8 +23,10 @@ import logging
 import os
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
+    STEAMOS_PASSWORD_GUARD,
+)
 from bc250cc.infrastructure.persistence.config_paths import app_data_dir, xdg_data_home
-from bc250cc.infrastructure.distros.steamos.steamos_readonly import STEAMOS_PASSWORD_GUARD
 
 logger = logging.getLogger(__name__)
 

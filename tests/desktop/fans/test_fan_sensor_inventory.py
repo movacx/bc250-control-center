@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.fan.fan_repository import FanRepository
 
 

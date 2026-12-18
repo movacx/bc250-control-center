@@ -1,4 +1,5 @@
 from bc250cc.application.gpu.runtime import present_gpu_runtime
+
 from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 

@@ -9,9 +9,12 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
+    build_steamos_graphics_command,
+)
 from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
-from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import build_steamos_graphics_command
 from bc250cc.shared.errors import ActionNeeded
+
 from apps.desktop.pages.gpu_governor_view import GpuViewState
 from apps.tui.screen import Screen
 

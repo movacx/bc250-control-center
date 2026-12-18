@@ -18,9 +18,9 @@ Esta meta manda sobre cada sesión de trabajo. El trabajo no está terminado mie
 
 - Nombres y comentarios en español; claro antes que corto.
 - Una función hace una cosa. Nada de lambdas encadenadas en una sola línea: se abren en varias o se les da nombre.
-- Sin números sueltos repetidos: las medidas viven en `tema/Medidas.kt`.
+- Sin números sueltos repetidos: las medidas viven en `theme/Medidas.kt`.
 - Los textos visibles se piden con `t("English source text")`, la misma clave que usa el escritorio.
-- Un archivo por página en `paginas/`; las piezas comunes en `componentes/`.
+- Un archivo por página en `pages/`; las piezas comunes en `components/`.
 
 ## Módulos
 

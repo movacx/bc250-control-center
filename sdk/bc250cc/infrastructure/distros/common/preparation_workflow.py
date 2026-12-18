@@ -15,12 +15,14 @@ from bc250cc.application.preparation.component_engine import (
     verification_shell,
 )
 from bc250cc.infrastructure import script_presentation
+from bc250cc.infrastructure.distros.steamos.steamos_shell import (
+    wrap_steamos_writable_command,
+)
 from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
     CYAN_GOVERNOR,
     GOVERNOR_SPECS,
     OBERON_GOVERNOR,
 )
-from bc250cc.infrastructure.distros.steamos.steamos_shell import wrap_steamos_writable_command
 
 BAZZITE_REBOOT_NOTICE_LINES = (
     "==========================================================================",
@@ -209,8 +211,12 @@ def _immutable_commands(context: PreparationContext) -> list[str]:
 def _mutable_commands(context: PreparationContext) -> list[str]:
     os_repo = context.os_repository
     selected = context.selected_components
+    sensor_only = selected == {'runtime', 'board_sensors'} and 'runtime' in context.already_present
     commands = [
-        os_repo.prepare_dependencies_command('runtime'),
+        (
+            'echo "== Runtime already verified; preparing only the board sensors =="'
+            if sensor_only else os_repo.prepare_dependencies_command('runtime')
+        ),
         'command -v git >/dev/null 2>&1 || '
         '{ echo "ERROR: git is unavailable after dependency preparation"; exit 29; }',
     ]
@@ -409,6 +415,57 @@ def _presence_notes(selected: frozenset[str], present: frozenset[str]) -> list[s
     return notes
 
 
+def _board_sensor_commands(family: str) -> list[str]:
+    """Use the reviewed installers; never build DKMS into immutable hosts."""
+    from bc250cc.infrastructure.accessories import _dkms, vram_sensor, vrm_sensor
+
+    if family not in _dkms.FAMILIES:
+        # Immutable hosts may already ship the drivers with their kernel.
+        # Loading an existing module is supported without replacing the kernel
+        # or trying to build DKMS into the read-only deployment.
+        return [
+            'echo "== Power and VRAM kernel sensors =="',
+            '[ "$(cat /sys/class/dmi/id/board_name 2>/dev/null)" = "AMD BC-250" ] || '
+            '{ echo "ERROR: power and VRAM drivers are supported only on an AMD BC-250."; exit 64; }',
+            'bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
+            'bc250_sensors_missing=0',
+            'bc250_sensors=(bc250_vrm)',
+            'if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then '
+            'bc250_sensors+=(bc250_memory); else '
+            'echo "SKIPPED: power readings can be prepared, but GDDR6 temperature needs BIOS P3.00."; fi',
+            'if [[ " ${bc250_sensors[*]} " == *" bc250_memory "* ]] && '
+            'command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet bc250-memory.service; then '
+            'echo "ERROR: bc250-memory.service is reading the SMU. Stop the external GDDR6 collector before using the kernel driver."; exit 68; fi',
+            'for bc250_sensor in "${bc250_sensors[@]}"; do '
+            'if [ ! -d "/sys/module/$bc250_sensor" ] && command -v modinfo >/dev/null 2>&1 && '
+            'modinfo "$bc250_sensor" >/dev/null 2>&1; then '
+            'if [ "$bc250_sensor" = bc250_vrm ] && command -v systemctl >/dev/null 2>&1 && '
+            'systemctl is-active --quiet apu-telemetry.service; then '
+            'echo "PENDING: stop the external telemetry service before loading bc250_vrm."; '
+            'else sudo modprobe "$bc250_sensor" || echo "WARNING: could not load $bc250_sensor."; fi; fi; '
+            'if [ -d "/sys/module/$bc250_sensor" ]; then '
+            'echo "Detected kernel driver: $bc250_sensor"; '
+            'else echo "NOT INSTALLED: $bc250_sensor; use a compatible kernel or the sensor guide. No kernel driver was installed."; '
+            'bc250_sensors_missing=1; fi; done',
+            '[ "$bc250_sensors_missing" = 0 ] || { echo "ERROR: one or more requested sensor drivers remain unavailable."; exit 67; }',
+        ]
+    return [
+        'echo "== Preparing the power sensor =="',
+        '(\n' + vrm_sensor.install_command(family) + '\n)',
+        'bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
+        (
+            'if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'
+            '  echo "== Preparing the VRAM temperature sensor =="\n'
+            '  (\n'
+            + vram_sensor.install_command(family)
+            + '\n  )\n'
+            'else\n'
+            '  echo "SKIPPED: power readings are prepared; GDDR6 temperature needs the reviewed P3.00 BIOS."\n'
+            'fi'
+        ),
+    ]
+
+
 def build_preparation_command(context: PreparationContext) -> str:
     repo = context.repository
     os_repo = context.os_repository
@@ -501,6 +558,8 @@ def build_preparation_command(context: PreparationContext) -> str:
                 'echo "== Automatic setup: preparing CPU sensors and fan PWM =="',
                 pwm_command,
             ])
+    if 'board_sensors' in selected:
+        commands.extend(_board_sensor_commands(os_repo.info.family))
     verification = verification_shell(
         selected,
         governor_binary=str(GOVERNOR_SPECS[context.selected_governor]['binary']),

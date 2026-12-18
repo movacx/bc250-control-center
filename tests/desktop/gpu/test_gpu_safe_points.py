@@ -3,6 +3,7 @@ from bc250cc.application.gpu.safe_points import (
     normalize_safe_points,
 )
 from bc250cc.infrastructure.gpu.governors.governor_toml import GOVERNOR_DEFAULT_VOLTAGES
+
 from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 

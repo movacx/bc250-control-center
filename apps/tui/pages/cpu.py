@@ -16,6 +16,7 @@ from bc250cc.application.cpu.core_unlock import (
     core_unlock_controls,
     reported_core_mask,
 )
+
 from apps.desktop.core.cpu_refresh_presenter import (
     present_cpu_persistence,
     present_cpu_tuning,

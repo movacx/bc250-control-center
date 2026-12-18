@@ -12,8 +12,8 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 
-from bc250cc.infrastructure.web import container_network
 from bc250cc.infrastructure.distros.common.source_checkout import clone_or_update_commit
+from bc250cc.infrastructure.web import container_network
 
 BC250_FSR4_REPOSITORY = "https://github.com/dmorazasanchez/bc250-fsr4"
 BC250_FSR4_BRANCH = "v3"

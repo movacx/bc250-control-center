@@ -7,7 +7,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import container_network, vaapi_video
 from bc250cc.infrastructure.accessories import hdmi_cec
 from bc250cc.infrastructure.telemetry.apu_telemetry_service import _container_build
@@ -58,6 +57,17 @@ def test_the_function_is_valid_shell():
     assert subprocess.run(["bash", "-n"], input=container_network.FUNCTION, text=True).returncode == 0
 
 
+def test_missing_pasta_uses_an_installed_isolated_network_backend(tmp_path):
+    helper = tmp_path / "slirp4netns"
+    helper.write_text("#!/bin/sh\nexit 0\n")
+    helper.chmod(0o755)
+    result = subprocess.run(
+        ["/bin/bash", "-c", container_network.FUNCTION + "\nbc250_container_network podman"],
+        env={"PATH": str(tmp_path)}, check=True, capture_output=True, text=True,
+    )
+    assert result.stdout.strip() == "--network=slirp4netns"
+
+
 def _before(command: str, definition: str, use: str) -> None:
     assert definition in command, "the function is defined"
     assert use in command, "the option is used"
@@ -70,13 +80,13 @@ def test_the_video_driver_builds_use_it(family):
         if action == "install32" and family == "bazzite":
             continue
         command = vaapi_video.build_vaapi_command(action, family=family)
-        _before(command, "bc250_container_network()", '$bc250_podman run --rm $bc250_net --pull=missing')
+        _before(command, "bc250_container_network()", '"${bc250_podman[@]}" run --rm $bc250_net --pull=missing')
 
 
 def test_the_cec_build_uses_it():
     command = "\n".join(hdmi_cec._container_lines("arch"))
     assert "bc250_container_network()" in command
-    assert "$bc250_podman run --rm $bc250_net --pull=missing" in command
+    assert '"${bc250_podman[@]}" run --rm $bc250_net --pull=missing' in command
 
 
 def test_the_telemetry_build_stays_isolated_unless_the_overlay_leaves_no_other_way():
@@ -94,7 +104,9 @@ def test_the_cyan_installer_no_longer_builds_in_a_container():
 def test_the_oberon_build_on_bazzite_uses_it_and_is_valid_shell(tmp_path):
     from types import SimpleNamespace
 
-    from bc250cc.infrastructure.gpu.governors.governor_install_shell import oberon_install_command
+    from bc250cc.infrastructure.gpu.governors.governor_install_shell import (
+        oberon_install_command,
+    )
 
     command = oberon_install_command(
         SimpleNamespace(info=SimpleNamespace(family="bazzite", label="Bazzite")),
@@ -193,6 +205,7 @@ def test_every_container_build_checks_before_it_downloads_an_image():
 def test_the_report_log_and_the_early_stop_name_the_container_code(tmp_path):
     from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
     from bc250cc.shared import error_catalog
+
     from apps.desktop.core.error_diagnostics import diagnose_error
 
     early = ("ERROR: Rootless Podman has no subordinate user and group IDs for ana, so it cannot unpack "

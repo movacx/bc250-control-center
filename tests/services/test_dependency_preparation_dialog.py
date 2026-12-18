@@ -45,7 +45,9 @@ def test_dependency_dialog_exposes_automatic_and_both_governors(qtbot):
         "oberon-governor",
     }
     assert _button(dialog, "Prepare selected (2)").isEnabled()
-    assert len(dialog.component_switches) == 7
+    assert len(dialog.component_switches) == 8
+    assert not dialog.component_switches["board_sensors"].isChecked()
+    assert dialog.component_switches["board_sensors"].isEnabled()
     assert dialog.component_switches["runtime"].isChecked()
     assert not dialog.component_switches["runtime"].isEnabled()
     assert dialog.component_switches["governor"].isChecked()

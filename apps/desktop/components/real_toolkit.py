@@ -1,6 +1,4 @@
 """SteamOS providers presented with the app's existing compatibility rows."""
-from PyQt6.QtCore import QObject, QTimer, pyqtSignal
-
 from bc250cc.application.preparation.steamos_providers import ALTERNATIVE_ACTIONS
 from bc250cc.application.preparation.toolkit_rows import (
     AC3_NEEDS_COMBINED_NOTE as AC3_NEEDS_COMBINED_NOTE,
@@ -49,6 +47,8 @@ from bc250cc.application.preparation.toolkit_rows import (
     primary_label,
     toolkit_presentation,
 )
+from PyQt6 import sip
+from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 from ..i18n import tr, tr_format
 
@@ -177,10 +177,16 @@ class RealToolkitRows(ToolRows):
         tip = (tr_format('Another toolkit action is running: {name}',
                          name=_localized(LABELS[self._running]) if self._running in LABELS else self._running)
                if self._running else '')
+        live_buttons = 0
         for key, button in self.buttons.items():
+            # Cards can be reparented to different pages and destroyed before
+            # this provider's timer receives its final timeout.
+            if sip.isdeleted(button):
+                continue
+            live_buttons += 1
             button.setEnabled(not self._running and key not in self._blocked)
             button.setToolTip(tip)
-        if self._running:
+        if self._running and live_buttons:
             self._watch.start()
         else:
             self._watch.stop()

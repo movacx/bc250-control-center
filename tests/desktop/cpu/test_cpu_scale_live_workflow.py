@@ -1,9 +1,8 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
 import bc250cc.infrastructure.cpu.cpu_repository as cpu_repository_module
+import pytest
 from bc250cc.domain.cpu.active_tuning import resolve_active_cpu_tuning
 from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 

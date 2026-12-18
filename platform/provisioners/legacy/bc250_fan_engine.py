@@ -1,12 +1,12 @@
 # Generated from sdk/bc250cc/domain/fan/engine.py by
-# tools/development/generate_fan_engine.py. Do not edit; a test
+# tools/dev/generate_fan_engine.py. Do not edit; a test
 # byte-compares this file against the generator's output.
 """The one fan-control engine: every channel, every decision, no I/O.
 
 This module is canon for fan control (docs/FAN_CONTROL_V2.md). The root
 service (``bc250-fan-pwm-helper --control-loop``) runs a generated copy of it,
 ``platform/provisioners/legacy/bc250_fan_engine.py``, produced by
-``tools/development/generate_fan_engine.py``; a test byte-compares the two.
+``tools/dev/generate_fan_engine.py``; a test byte-compares the two.
 The desktop imports it normally.
 
 Rules for this file, because the copy is executed as root under

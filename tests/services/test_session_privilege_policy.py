@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.security.privilege_repository import PrivilegeRepository
 from bc250cc.infrastructure.security.session_privilege_policy import (
     SteamSessionSignals,

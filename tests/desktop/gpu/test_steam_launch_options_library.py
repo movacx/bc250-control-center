@@ -13,14 +13,13 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
-from test_steam_launch_options import LOCALCONFIG, _proc  # noqa: E402
-
 from bc250cc.infrastructure.steam.steam_launch_options import (  # noqa: E402
     SteamConfigError,
     add_dll_override_to_library,
     installed_steam_games,
     read_launch_options,
 )
+from test_steam_launch_options import LOCALCONFIG, _proc  # noqa: E402
 
 
 def _library(tmp_path: Path, localconfig: str = LOCALCONFIG) -> tuple[Path, Path]:
@@ -96,9 +95,9 @@ def test_the_dll_name_is_checked():
 
 
 def test_the_button_confirms_once_and_reports_the_count(monkeypatch):
+    from bc250cc.infrastructure import steam_launch_options
     from PyQt6.QtWidgets import QDialog
 
-    from bc250cc.infrastructure import steam_launch_options
     from apps.desktop.pages import gpu_governor
     from apps.desktop.pages.gpu_governor import GpuGovernorPage
 

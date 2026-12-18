@@ -86,6 +86,15 @@ def test_a_modded_board_shows_both_rails_and_their_electrical_readings(page):
     assert vrm_strip["gpu_current"].value.text() == "12.0"
 
 
+def test_a_missing_current_is_not_shown_as_zero_but_a_real_zero_is(page):
+    _, strip = _sensors(page, {**PMBUS, "vrm_cpu_current_a": None,
+                               "vrm_gpu_current_a": 0.0, "vrm_total_power_w": None})
+    assert strip["cpu_current"].value.text() == "Not detected"
+    assert strip["gpu_current"].value.text() == "0.0"
+    assert strip["total"].value.text() == "Not detected"
+    assert strip["cpu_voltage"].value.text() == "0.78"
+
+
 def test_the_mosfet_sensor_and_the_graphics_rail_are_two_rows(page):
     modded, _strip = _sensors(page, {**PMBUS, "vrm_mos_temperature_c": 47})
     stock, _strip = _sensors(

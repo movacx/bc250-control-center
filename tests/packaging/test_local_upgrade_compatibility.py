@@ -2,6 +2,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -29,6 +31,15 @@ def _environment(home: Path) -> dict[str, str]:
         BC250_SKIP_DEPENDENCY_INSTALL="1",
         BC250_SKIP_PRIVILEGED_HELPER="1",
     )
+
+
+@pytest.mark.parametrize('name', ['uninstall-local', 'install-tui', 'install-web', 'install-decky-quick-access'])
+def test_legacy_and_new_entry_points_offer_the_same_help(name, tmp_path):
+    env = _environment(tmp_path / 'home')
+    legacy = _run(ROOT / f'tools/{name}.sh', '--help', env=env)
+    current = _run(ROOT / f'tools/install/{name}.sh', '--help', env=env)
+    assert legacy.returncode == current.returncode == 0
+    assert legacy.stdout == current.stdout
 
 
 def test_upgrade_from_118_removes_mvc_but_preserves_user_state(tmp_path: Path):
@@ -65,6 +76,51 @@ def test_upgrade_from_118_removes_mvc_but_preserves_user_state(tmp_path: Path):
     assert state.is_dir()
 
 
+def test_missing_cargo_restores_the_previous_application_without_sudo(tmp_path: Path):
+    if Path('/run/ostree-booted').exists():
+        pytest.skip('immutable systems use their native package installer')
+    home = tmp_path / 'home'
+    app = home / '.local/share/bc250-control-center'
+    (app / 'mvc').mkdir(parents=True)
+    (app / 'mvc/old.py').write_text('old release', encoding='utf-8')
+    (app / 'VERSION').write_text('old-version', encoding='utf-8')
+    fakebin = tmp_path / 'bin'
+    fakebin.mkdir()
+    sudo_log = tmp_path / 'sudo-called'
+    sudo = fakebin / 'sudo'
+    sudo.write_text(f'#!/bin/sh\ntouch "{sudo_log}"\nexit 1\n', encoding='utf-8')
+    sudo.chmod(0o755)
+    startup = tmp_path / 'bash-env'
+    startup.write_text('command() { if [[ "${1-}" == -v && "${2-}" == cargo ]]; then return 1; fi; builtin command "$@"; }\n', encoding='utf-8')
+    env = _environment(home) | {
+        'BC250_SKIP_PRIVILEGED_HELPER': '0',
+        'BASH_ENV': str(startup),
+        'PATH': f'{fakebin}:{os.environ["PATH"]}',
+    }
+    result = _run(ROOT / 'tools/install-local.sh', env=env)
+    assert result.returncode == 69, result.stdout + result.stderr
+    assert 'cargo' in result.stderr
+    assert (app / 'mvc/old.py').read_text(encoding='utf-8') == 'old release'
+    assert (app / 'VERSION').read_text(encoding='utf-8') == 'old-version'
+    assert not (app / 'sdk').exists()
+    assert not sudo_log.exists()
+
+
+def test_installed_legacy_uninstaller_finds_a_custom_prefix(tmp_path: Path):
+    home = tmp_path / 'home'
+    env = _environment(home)
+    prefix = tmp_path / 'custom-prefix'
+    env['PREFIX'] = str(prefix)
+    installed = _run(ROOT / 'tools/install-local.sh', env=env)
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    app = prefix / 'share/bc250-control-center'
+    without_prefix = dict(env)
+    without_prefix.pop('PREFIX')
+    result = _run(app / 'tools/uninstall-local.sh', '--yes', '--keep-privileged', env=without_prefix)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (prefix / 'bin/bc250-control-center').exists()
+
+
 def test_explicit_purge_uses_xdg_paths_and_removes_verified_managed_data(tmp_path: Path):
     home = tmp_path / "home"
     env = _environment(home)
@@ -92,3 +148,13 @@ def test_explicit_purge_uses_xdg_paths_and_removes_verified_managed_data(tmp_pat
     assert not state.exists()
     assert not cache.exists()
     assert not fsr4.exists()
+
+
+@pytest.mark.parametrize('script', [ROOT / 'tools/install-local.sh', ROOT / 'tools/install/install-local.sh'])
+@pytest.mark.parametrize(('argument', 'returncode'), [('--help', 0), ('--unknown', 2)])
+def test_install_help_and_invalid_options_do_not_install(tmp_path, script, argument, returncode):
+    home = tmp_path / 'home'
+    home.mkdir()
+    result = _run(script, argument, env=_environment(home))
+    assert result.returncode == returncode
+    assert not (home / '.local').exists()

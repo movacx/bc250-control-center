@@ -2,7 +2,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.persistence.drivers_repository import (
     DriversRepository,
     build_driver_support_command,

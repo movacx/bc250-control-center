@@ -8,6 +8,7 @@ from bc250cc.application.system.sensors import (
     GROUP_GPU,
     GROUP_VRM,
 )
+
 from apps.desktop.core.performance_model import group_title, sensor_label
 from apps.desktop.core.sensor_log import format_sensor_value
 

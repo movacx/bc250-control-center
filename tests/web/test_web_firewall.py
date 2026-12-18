@@ -8,9 +8,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "platform/provisioners/system"))
 import system_setup_web_firewall as fw
-from system_setup_common import Host, SetupError
-
 from bc250cc.infrastructure import web_firewall
+from system_setup_common import Host, SetupError
 
 
 class FirewallTests(unittest.TestCase):

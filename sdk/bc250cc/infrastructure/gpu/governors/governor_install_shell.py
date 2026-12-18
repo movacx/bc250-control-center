@@ -38,7 +38,7 @@ def cyan_upstream_runtime_command(
                 f"test -f {shlex.quote(str(destination / 'src/gpu_frequency_fix.rs'))} || "
                 '{ echo "ERROR: the Cyan SMU checkout does not contain the frequency fix"; exit 61; }'
             ),
-            installer_command,
+            installer_command + " || exit $?",
             "hash -r",
         )
     )
@@ -69,6 +69,8 @@ def cyan_runtime_verification_command() -> str:
     return " ".join(  # noqa: FLY002
         (
             "  bc250_cyan_binary=/usr/local/bin/cyan-skillfish-governor-smu;",
+            "  if [ -r /etc/os-release ] && grep -Eq '^ID=\"?bazzite\"?$|^VARIANT_ID=\"?bazzite\"?$' /etc/os-release; then "
+            "bc250_cyan_binary=/var/usrlocal/bin/cyan-skillfish-governor-smu; fi;",
             '  test -x "$bc250_cyan_binary" ||',
             '    { echo "ERROR: Cyan frequency-fix binary is missing"; exit 61; };',
             '  LC_ALL=C grep -aFq "GPU frequency fix enabled" "$bc250_cyan_binary" ||',

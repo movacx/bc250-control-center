@@ -12,7 +12,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import steamos_real_toolkit as provider
 from bc250cc.infrastructure import steamos_real_toolkit_runtime as runtime
 from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_recovery import (
@@ -414,7 +413,7 @@ def test_unprivileged_preflight_controls_whether_the_password_is_requested(tmp_p
     with zipfile.ZipFile(tmp_path / 'lib/bc250_steamos_toolkit_runtime.zip', 'w') as bundle:
         bundle.writestr('bc250cc/__init__.py', '')
         bundle.writestr('bc250cc/infrastructure/__init__.py', '')
-        bundle.writestr('bc250cc/infrastructure/steamos_real_toolkit_runtime.py',
+        bundle.writestr('bc250cc/infrastructure/distros/steamos/steamos_real_toolkit_runtime.py',
                         f'def show_preflight(action):\n    print("PREFLIGHT")\n    return {status}\n')
     command = 'sudo() { printf "%s\\n" "${@: -1}"; }\n' + provider.launch_command('combined-install')
     result = subprocess.run(['bash', '-c', command], capture_output=True, text=True, timeout=5)

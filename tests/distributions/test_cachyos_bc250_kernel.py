@@ -1,5 +1,4 @@
 import pytest  # noqa: E402
-
 from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
     CACHYOS_BC250_ACTIONS,
     CACHYOS_BC250_INCLUDE,
@@ -306,7 +305,9 @@ def test_cachyos_workflow_rejects_unknown_actions():
 
 
 def test_running_variant_reads_the_uname_suffix():
-    from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import running_bc250_kernel_variant
+    from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
+        running_bc250_kernel_variant,
+    )
 
     assert running_bc250_kernel_variant("7.2.9-2-cachyos-bc250") == "stable"
     assert running_bc250_kernel_variant("7.3.0-rc6-2-cachyos-rc-bc250") == "rc"
@@ -369,7 +370,9 @@ def test_the_extras_install_only_their_own_package_and_removal_needs_no_reposito
 
 
 def test_every_extra_action_is_a_known_action_and_nothing_else_is():
-    from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import CACHYOS_BC250_EXTRA_PACKAGES
+    from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
+        CACHYOS_BC250_EXTRA_PACKAGES,
+    )
 
     assert {f"extra-{key}" for key in CACHYOS_BC250_EXTRA_PACKAGES} <= set(CACHYOS_BC250_ACTIONS)
     assert {f"remove-extra-{key}" for key in CACHYOS_BC250_EXTRA_PACKAGES} <= set(CACHYOS_BC250_ACTIONS)

@@ -3,7 +3,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import bc250cc.infrastructure.distros.common.dependencies_repository as dependencies_module
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
 from bc250cc.infrastructure.gpu.governors.governor_conflicts import CYAN_GOVERNOR
 
 

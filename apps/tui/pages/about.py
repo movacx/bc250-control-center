@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from bc250cc.shared.version import __version__
+
 from apps.desktop.core.developer_note_text import (
     KOFI_URL,
     PARAGRAPHS,
@@ -58,6 +59,9 @@ class AboutPage(Page):
             Panel(tr(TITLE), [Note(tr(WHEN), "warn"), Choice(tr("Details") + " ›", lambda ui_: ui_.show_text(tr(TITLE), note)),
                               Field("Ko-fi", KOFI_URL), Field("Discord", "@_movacx")]),
             Panel("GitHub", [Note("https://github.com/movacx/bc250-control-center")]),
+            Panel(tr("Recovery before system updates"), [
+                Choice(tr("Recovery"), lambda ui_: (ui_.goto("settings"), ui_.show_tab("backup"))),
+            ]),
             Panel(tr("Application"), [
                 Field(tr("Configuration folder"), str(config)), Field(tr("Data folder"), str(data)),
                 Field(tr("State and logs"), str(logs)), Field(tr("System data"), "/var/lib/bc250-control-center")], wide=True)]

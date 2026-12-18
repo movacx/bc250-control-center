@@ -6,7 +6,6 @@ import json
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure import directmesh, upscaler_releases
 
 REVIEWED = directmesh.DIRECTMESH_REVIEWED["directmesh-v1.4"]["installer_sha256"]

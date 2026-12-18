@@ -7,11 +7,13 @@ source "$SCRIPT_DIR/../common/steamos-root.sh"
 
 load_error=""
 NCT_SOURCE_STAGE=""
+temporary_headers=""
 cleanup_steamos_fan() {
   local status=$?
   trap - EXIT
   [[ -z "$load_error" ]] || rm -f -- "$load_error"
   [[ -z "$NCT_SOURCE_STAGE" ]] || rm -rf -- "$NCT_SOURCE_STAGE"
+  [[ -z "$temporary_headers" ]] || rm -rf -- "$temporary_headers"
   if bc250_steamos_restore_root "$status"; then exit 0; else exit $?; fi
 }
 trap cleanup_steamos_fan EXIT
@@ -38,12 +40,12 @@ fi
 if [[ -z "$kernel_package" && -d "$MODULE_ROOT" ]]; then
   kernel_package="$(pacman -Qoq "$MODULE_ROOT" 2>/dev/null | head -n 1 || true)"
 fi
-if ! bc250_find_matching_kernel_build_dir "$KERNEL_RELEASE" && [[ -n "$kernel_package" ]]; then
+if [[ "$KERNEL_RELEASE" != *-nofrl-* && -n "$kernel_package" ]] && ! bc250_find_matching_kernel_build_dir "$KERNEL_RELEASE"; then
   info "Detected active SteamOS kernel package: $kernel_package"
   info "Trying exact headers package: ${kernel_package}-headers"
   as_root pacman -S --needed --noconfirm "${kernel_package}-headers" 2>/dev/null || true
 fi
-if ! bc250_find_matching_kernel_build_dir "$KERNEL_RELEASE"; then
+if [[ "$KERNEL_RELEASE" != *-nofrl-* ]] && ! bc250_find_matching_kernel_build_dir "$KERNEL_RELEASE"; then
   case "$KERNEL_RELEASE" in
     # SteamOS 3.9.5 runs neptune-72 (kernel 7.2): its headers are their own package.
     *neptune-72*) as_root pacman -S --needed --noconfirm linux-neptune-72-headers 2>/dev/null || true ;;
@@ -55,8 +57,8 @@ if ! bc250_find_matching_kernel_build_dir "$KERNEL_RELEASE"; then
   esac
 fi
 
-steam_headers_pkg_name() {
-  local release="$1" sha rest flavor mid pkgrel kernel_version package_version
+steam_headers_pkg_names() {
+  local release="$1" sha rest flavor mid pkgrel kernel_version package_version alternate
   case "$release" in *-neptune-*-g*) ;; *) return 1 ;; esac
   sha="${release##*-g}"
   rest="${release%-g$sha}"
@@ -66,34 +68,55 @@ steam_headers_pkg_name() {
   kernel_version="${mid%-$pkgrel}"
   package_version="$(printf '%s\n' "$kernel_version" | tr '-' '.')"
   printf 'linux-neptune-%s-headers-%s-%s-x86_64.pkg.tar.zst\n' "$flavor" "$package_version" "$pkgrel"
+  alternate="${kernel_version/-/.}"
+  alternate="${alternate//-/}"
+  if [[ "$alternate" != "$package_version" ]]; then
+    printf 'linux-neptune-%s-headers-%s-%s-x86_64.pkg.tar.zst\n' "$flavor" "$alternate" "$pkgrel"
+  fi
 }
 
 fetch_headers_pkg() {
-  local package_name="$1" destination="$2" repository
+  local package_name="$1" destination="$2" repository url
   local mirror="https://steamdeck-packages.steamos.cloud/archlinux-mirror"
   local repositories
   repositories="$(sed -n 's/^\[\(.*\)\]$/\1/p' /etc/pacman.conf 2>/dev/null | grep '^jupiter-' || true) jupiter-rel jupiter-main jupiter-3.8 jupiter-3.7 jupiter-3.6 jupiter-beta jupiter-beta-staging holo-main"
   for repository in $repositories; do
     info "Trying exact SteamOS headers from $repository: $package_name"
-    if curl -fsSL -o "$destination" "$mirror/$repository/os/x86_64/$package_name" 2>/dev/null; then
-      info "Downloaded $package_name from $repository"
+    url="$mirror/$repository/os/x86_64/$package_name"
+    if curl -fsSL --connect-timeout 5 --max-time 20 -o "$destination.sig" "$url.sig" &&
+       curl -fsSL --connect-timeout 5 --max-time 180 -o "$destination" "$url" &&
+       as_root pacman-key --verify "$destination.sig" "$destination"; then
+      info "Verified the signature of $package_name from $repository"
       return 0
     fi
-    rm -f "$destination"
+    rm -f -- "$destination" "$destination.sig"
   done
   return 1
 }
 
+headers_archive_matches() {
+  local archive="$1" member declared
+  while IFS= read -r member; do
+    case "$member" in
+      */include/config/kernel.release)
+        declared="$(tar --zstd -xOf "$archive" -- "$member")" || continue
+        [[ "$declared" == "$KERNEL_RELEASE" ]] && return 0
+        ;;
+    esac
+  done < <(tar --zstd -tf "$archive")
+  return 1
+}
+
 if ! bc250_find_matching_kernel_build_dir "$KERNEL_RELEASE"; then
-  headers_package="$(steam_headers_pkg_name "$KERNEL_RELEASE" || true)"
-  if [[ -n "$headers_package" ]]; then
-    temporary_headers="$(mktemp -d)"
-    if fetch_headers_pkg "$headers_package" "$temporary_headers/$headers_package"; then
-      bold "Extracting exact SteamOS headers fallback"
-      as_root tar --zstd -xf "$temporary_headers/$headers_package" -C /
+  temporary_headers="$(mktemp -d)"
+  while IFS= read -r headers_package; do
+    archive="$temporary_headers/$headers_package"
+    if fetch_headers_pkg "$headers_package" "$archive" && headers_archive_matches "$archive"; then
+      bold "Installing signed headers for $KERNEL_RELEASE"
+      as_root pacman -U --noconfirm "$archive"
+      break
     fi
-    rm -rf "$temporary_headers"
-  fi
+  done < <(steam_headers_pkg_names "$KERNEL_RELEASE")
 fi
 
 if ! bc250_require_matching_kernel_headers "$KERNEL_RELEASE"; then

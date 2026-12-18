@@ -409,7 +409,9 @@ def _steamos() -> str:
     lines.append("steamos-readonly: " + (_run(["steamos-readonly", "status"], merge=True) or "unavailable"))
     # status-json is explicitly read-only; never use the setup/install commands
     # here, because a diagnostics report must never prompt for a password.
-    from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import STEAMOS_GRAPHICS_BACKEND
+    from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
+        STEAMOS_GRAPHICS_BACKEND,
+    )
     if STEAMOS_GRAPHICS_BACKEND.is_file():
         lines.append("[BC-250 graphics stack]")
         lines.append(_run(["/usr/bin/bash", str(STEAMOS_GRAPHICS_BACKEND), "status-json"], merge=True) or "status unavailable")
@@ -481,7 +483,7 @@ def _packages() -> str:
 
 
 def _storage() -> str:
-    rows = _run(["df", "-h", "--output=source,target,size,avail,pcent", "/", "/var", "/boot", "/home", "/tmp"]).splitlines()
+    rows = _run(["df", "-h", "--output=source,target,size,avail,pcent", "/", "/var", "/boot", "/home", "/tmp"]).splitlines()  # nosec B108 - df inspects a mount, it does not write a temp file
     seen, unique = set(), []
     for row in rows:
         source = row.split(" ", 1)[0]

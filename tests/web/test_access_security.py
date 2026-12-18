@@ -6,8 +6,8 @@ import urllib.request
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import web_devices, web_network, web_tls
+
 from apps.web import server
 
 

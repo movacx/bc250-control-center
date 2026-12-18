@@ -19,9 +19,9 @@ yarn-debug.log*
 # Build/package outputs
 build/
 dist/
-!integrations/decky/bc250-quick-access/dist/
-# The built web interface is downloaded (scripts/lib/fetch_web.py), never committed.
-!integrations/decky/bc250-quick-access/dist/index.js
+!apps/decky/dist/
+# The built web interface is downloaded (tools/lib/fetch_web.py), never committed.
+!apps/decky/dist/index.js
 *.egg-info/
 packaging/arch/local/*.pkg.tar.*
 packaging/arch/local/*.tar.gz
@@ -64,7 +64,7 @@ htmlcov/
 *.swp
 *~
 
-# Carpetas de trabajo local / scratch (no deben subirse)
+# Local scratch directories (not shipped)
 carpeta temporal*/
 Claude outputs/
 
@@ -76,4 +76,4 @@ integrations/settings/
 
 # Cloudflare wrangler local state
 .wrangler/
-privileged/bc250d/target/
+daemon/target/

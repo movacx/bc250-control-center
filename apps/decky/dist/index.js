@@ -270,6 +270,16 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-BUILD-005",
+		markers: [
+			"STEAMOS_AMDGPU_ABI_UNVERIFIABLE",
+			"skipping ABI check (stock module or objdump unavailable)"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-GFX-001",
 		markers: [
 			"a release is already installed"
@@ -411,7 +421,8 @@ var codes = [
 	{
 		code: "BC250-PERM-001",
 		markers: [
-			"QUICK_ACCESS_PRIVILEGE"
+			"QUICK_ACCESS_PRIVILEGE",
+			"cyan-skillfish-governor-smu': Read-only file system"
 		],
 		exit_statuses: [
 			11,
@@ -938,7 +949,8 @@ var codes = [
 			"collect2: error",
 			"ninja: build stopped",
 			"ld returned 1 exit status",
-			"] Error "
+			"] Error ",
+			"Failed to build AIC8800 modules."
 		],
 		exit_statuses: [
 		],
@@ -959,8 +971,10 @@ var codes = [
 var markers_longest_first = [
 	"reviewed root-owned SteamOS graphics backend is unavailable or changed",
 	"per-game install unexpectedly enabled the driver system-wide",
+	"skipping ABI check (stock module or objdump unavailable)",
 	"Error executing command as another user: Not authorized",
 	"insufficient UIDs or GIDs available in user namespace",
+	"cyan-skillfish-governor-smu': Read-only file system",
 	"another BC250 system preparation is already running",
 	"shared contract is not a protected root-owned file",
 	"Manual scale must reuse the detected thermal limit",
@@ -1013,6 +1027,7 @@ var markers_longest_first = [
 	"disagrees with this system about",
 	"shared contract is not installed",
 	"sudo: timed out reading password",
+	"Failed to build AIC8800 modules.",
 	"was built for contract revision",
 	"QUICK_ACCESS_CU_SERVICE_PROFILE",
 	"kernel and headers do not match",
@@ -1022,6 +1037,7 @@ var markers_longest_first = [
 	"SteamOS reports a writable root",
 	"computed checksum did NOT match",
 	"Could not connect to server for",
+	"STEAMOS_AMDGPU_ABI_UNVERIFIABLE",
 	"could not satisfy dependencies",
 	"Could not depsolve transaction",
 	"QAM CPU detection uses a fixed",
@@ -1423,7 +1439,7 @@ var vramPartition$7 = "VRAM-AUFTEILUNG";
 var vramPending$7 = "Änderung ausstehend";
 var vramRebootRequired$7 = "Wird erst nach dem nächsten Neustart wirksam.";
 var vramUnavailable$7 = "VRAM-Aufteilung ist auf diesem System nicht verfügbar.";
-var vrmUnavailable$7 = "Nicht erkannt · erfordert die I2C-Hardwaremodifikation.";
+var vrmUnavailable$7 = "Nicht erkannt · siehe Anleitung für den Stromsensor.";
 var yes$7 = "Ja";
 var serviceStarting$7 = "Startet oder scheitert beim Start · neuer Versuch";
 var governorStopped$7 = "Der Governor-Dienst läuft nicht. Unten „Dienst aktivieren“ verwenden.";
@@ -2092,7 +2108,7 @@ var vramPartition$6 = "VRAM PARTITION";
 var vramPending$6 = "Change pending";
 var vramRebootRequired$6 = "Takes effect after your next reboot.";
 var vramUnavailable$6 = "VRAM partitioning is unavailable on this system.";
-var vrmUnavailable$6 = "Not detected · requires the I2C hardware mod.";
+var vrmUnavailable$6 = "Not detected · check the power sensor guide.";
 var yes$6 = "Yes";
 var serviceStarting$6 = "Starting or failing to start · retrying";
 var governorStopped$6 = "The governor service is not running. Use Enable service below.";
@@ -2761,7 +2777,7 @@ var vramPartition$5 = "PARTICIÓN DE VRAM";
 var vramPending$5 = "Cambio pendiente";
 var vramRebootRequired$5 = "Se aplica tras el próximo reinicio.";
 var vramUnavailable$5 = "La partición de VRAM no está disponible en este sistema.";
-var vrmUnavailable$5 = "No detectado · requiere la modificación de hardware I2C.";
+var vrmUnavailable$5 = "No detectado · revisa la guía del sensor de alimentación.";
 var yes$5 = "Sí";
 var serviceStarting$5 = "Arrancando o fallando al arrancar · reintentando";
 var governorStopped$5 = "El servicio del governor no está en ejecución. Usa Activar servicio abajo.";
@@ -3430,7 +3446,7 @@ var vramPartition$4 = "PARTICIÓN DE VRAM";
 var vramPending$4 = "Cambio pendiente";
 var vramRebootRequired$4 = "Se aplica tras el próximo reinicio.";
 var vramUnavailable$4 = "La partición de VRAM no está disponible en este sistema.";
-var vrmUnavailable$4 = "No detectado · requiere la modificación de hardware I2C.";
+var vrmUnavailable$4 = "No detectado · revisa la guía del sensor de alimentación.";
 var yes$4 = "Sí";
 var serviceStarting$4 = "Arrancando o fallando al arrancar · reintentando";
 var governorStopped$4 = "El servicio del governor no está en ejecución. Usa Activar servicio abajo.";
@@ -4099,7 +4115,7 @@ var vramPartition$3 = "PODZIAŁ VRAM";
 var vramPending$3 = "Zmiana oczekująca";
 var vramRebootRequired$3 = "Zaczyna działać po następnym restarcie.";
 var vramUnavailable$3 = "Podział VRAM jest niedostępny w tym systemie.";
-var vrmUnavailable$3 = "Nie wykryto · wymaga modyfikacji sprzętowej I2C.";
+var vrmUnavailable$3 = "Nie wykryto · sprawdź instrukcję czujnika zasilania.";
 var yes$3 = "Tak";
 var serviceStarting$3 = "Uruchamianie lub błąd uruchamiania · ponawianie";
 var governorStopped$3 = "Usługa governora nie działa. Użyj poniżej „Włącz usługę”.";
@@ -4768,7 +4784,7 @@ var vramPartition$2 = "PARTIÇÃO DE VRAM";
 var vramPending$2 = "Alteração pendente";
 var vramRebootRequired$2 = "Aplicado após a próxima reinicialização.";
 var vramUnavailable$2 = "O particionamento de VRAM não está disponível neste sistema.";
-var vrmUnavailable$2 = "Não detectado · requer a modificação de hardware I2C.";
+var vrmUnavailable$2 = "Não detectado · consulte o guia do sensor de alimentação.";
 var yes$2 = "Sim";
 var serviceStarting$2 = "A iniciar ou a falhar ao iniciar · a tentar de novo";
 var governorStopped$2 = "O serviço do governor não está em execução. Use Ativar serviço abaixo.";
@@ -5437,7 +5453,7 @@ var vramPartition$1 = "РАЗДЕЛ VRAM";
 var vramPending$1 = "Изменение ожидает";
 var vramRebootRequired$1 = "Применяется после следующей перезагрузки.";
 var vramUnavailable$1 = "Разбиение VRAM недоступно на этой системе.";
-var vrmUnavailable$1 = "Не обнаружено · требуется аппаратная модификация I2C.";
+var vrmUnavailable$1 = "Не обнаружено · см. руководство по датчику питания.";
 var yes$1 = "Да";
 var serviceStarting$1 = "Запуск или сбой запуска · повтор";
 var governorStopped$1 = "Служба governor не запущена. Используйте «Включить службу» ниже.";
@@ -6106,7 +6122,7 @@ var vramPartition = "РОЗДІЛ VRAM";
 var vramPending = "Зміна очікує";
 var vramRebootRequired = "Набуває чинності після наступного перезавантаження.";
 var vramUnavailable = "Розбиття VRAM недоступне в цій системі.";
-var vrmUnavailable = "Не виявлено · потрібна апаратна модифікація I2C.";
+var vrmUnavailable = "Не виявлено · див. посібник із датчика живлення.";
 var yes = "Так";
 var serviceStarting = "Запуск або збій запуску · повтор";
 var governorStopped = "Служба governor не запущена. Скористайтеся «Увімкнути службу» нижче.";
@@ -7375,8 +7391,7 @@ function CpuOcCard({ state }) {
     ];
     return SP_JSX.jsx(DetailCard, { title: text.cpuOcTitle, status: active ? text.enabled : text.disabled, statusOn: Boolean(active), rows: rows });
 }
-// Without the I2C modification a rail has nothing to report: one line, not
-// four rows of dashes.
+// A missing or unavailable sensor gets one line instead of four empty rows.
 function RailVrm({ state, label, tiles }) {
     if (state.vrm_available)
         return SP_JSX.jsx(MetricGrid, { tiles: tiles });

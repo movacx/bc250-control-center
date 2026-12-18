@@ -31,6 +31,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from bc250cc.infrastructure.telemetry import apu_telemetry_service as telemetry
+
 from . import _dkms
 
 REPOSITORY = "https://github.com/Hexxeh/bc250-vrm-dkms"
@@ -137,6 +138,24 @@ def _installed_build() -> str:
     return _dkms.read(SOURCE_DIRECTORY / _dkms.BUILD_MARKER).split(" ")[0]
 
 
+
+def _header_preflight(family: str) -> list[str]:
+    # Validate the running Arch kernel before the optional telemetry upgrade
+    # can install packages. Repeat the driver's own check later immediately
+    # before DKMS installation, in case the system changed in between.
+    header_preflight = []
+    if str(family or "").strip().lower() in _dkms.ARCH_FAMILIES:
+        setup = _dkms._package_setup_lines(str(family).strip().lower())
+        boundary = next(i for i, line in enumerate(setup) if line.startswith('echo "Installing'))
+        header_preflight = [
+            'bc250_kernel="$(uname -r)"',
+            'bc250_current="$(modinfo -F filename bc250_vrm 2>/dev/null || true)"',
+            'if [ -z "$bc250_current" ] || [[ "$bc250_current" == */updates/* || "$bc250_current" == */extra/* ]]; then',
+            *setup[:boundary],
+            'fi',
+        ]
+    return header_preflight
+
 def install_command(family: str) -> str:
     driver_script = _dkms.install_command(
         replace(DRIVER, preflight=()), family,
@@ -154,6 +173,7 @@ def install_command(family: str) -> str:
     update = telemetry._install(
         Path.home() / ".cache/bc250-control-center/bc250-telemetry", family, activate=False,
     )
+    header_preflight = _header_preflight(family)
     return "\n".join((
         "set -Eeuo pipefail",
         "bc250_restore_telemetry=0",
@@ -168,6 +188,7 @@ def install_command(family: str) -> str:
         "trap bc250_restore_reader EXIT",
         f'[ "$(cat {shlex.quote(str(BOARD_NAME_PATH))} 2>/dev/null)" = {shlex.quote(_dkms.BOARD_NAME)} ] '
         "|| { echo 'ERROR: this is not an AMD BC-250 board; the driver only works there.'; exit 64; }",
+        *header_preflight,
         "if systemctl is-active --quiet apu-telemetry.service 2>/dev/null; then bc250_restore_telemetry=1; fi",
         f"if grep -qxF {marker} {unit} 2>/dev/null; then",
         f"  if [ ! -x {binary} ] || ! grep -qxF {revision} {unit} || ! grep -qxF {start} {unit}; then",

@@ -15,8 +15,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.distros.common.install_source import InstallSource, UpdateChannel
+from bc250cc.infrastructure.distros.common.install_source import (
+    InstallSource,
+    UpdateChannel,
+)
 from bc250cc.infrastructure.reports.self_update import (
     ReleaseAsset,
     ReleaseInfo,
@@ -120,6 +122,18 @@ def test_a_release_is_read_with_its_checksums_and_only_https_assets():
     assert release.assets[0].sha256 == "a" * 64
 
 
+def test_a_malformed_asset_size_does_not_abort_the_release():
+    payload = _payload()
+    payload["assets"].insert(0, {
+        "name": "broken.rpm",
+        "size": "unknown",
+        "browser_download_url": "https://github.com/x/broken.rpm",
+    })
+    release = parse_release(payload)
+    assert len(release.assets) == 4
+    assert all(asset.name != "broken.rpm" for asset in release.assets)
+
+
 def test_a_release_without_a_tag_is_refused():
     with pytest.raises(UpdateError):
         parse_release({"name": "x"})
@@ -148,6 +162,20 @@ def test_each_package_channel_gets_its_own_package(tmp_path, manager, atomic, su
     assert plan.asset.name.endswith(suffix)
     assert plan.manager == installer
     assert plan.reboot_required is (installer == "rpm-ostree")
+
+
+def test_rpm_update_does_not_select_source_or_other_architecture(tmp_path):
+    good = {"name": "bc250-control-center-2.0.0.x86_64.rpm", "size": 10,
+            "browser_download_url": "https://github.com/x/good.rpm", "digest": "sha256:" + "a" * 64}
+    assets = [
+        {**good, "name": "bc250-control-center-2.0.0.src.rpm"},
+        {**good, "name": "bc250-control-center-2.0.0.aarch64.rpm"},
+        good,
+    ]
+    release = parse_release(_payload(assets=assets))
+    source = InstallSource(UpdateChannel.PACKAGE, manager="rpm")
+    plan = plan_update(release, source, atomic=False, project_root=_root(tmp_path))
+    assert plan.asset.name == good["name"]
 
 
 def test_an_aur_install_is_rebuilt_by_its_helper(tmp_path):
@@ -494,3 +522,28 @@ def test_an_unrecognised_layout_keeps_the_installer_default(tmp_path):
     plan = plan_update(release, InstallSource(UpdateChannel.RELEASE), project_root=_root(tmp_path))
     command = install_command(plan, tmp_path / "pkg.tar.gz", install_root=tmp_path / "bc250-control-center-1.20.3")
     assert command.endswith("&& bash tools/install-local.sh")
+
+
+def test_layered_dependency_conflict_from_report_is_explained_and_classified(tmp_path):
+    """R-0e70ff03: an unrelated layered package blocks the deployment."""
+    from bc250cc.infrastructure.reports.self_update import _rpm_ostree_install
+    from bc250cc.shared.error_catalog import for_marker
+
+    fake = tmp_path / 'rpm-ostree'
+    fake.write_text('''#!/bin/sh
+if [ "$1" = status ]; then
+  echo '{"transaction": null, "deployments": [{}]}'
+  exit 0
+fi
+printf '%s\\n' 'error: Could not depsolve transaction; 1 problem detected:' \\
+ '  - package logitech-trueforce-0.43.4-1.fc45.noarch from @System requires (dkms-logitech-trueforce = 0.43.4 if dkms), but none of the providers can be installed'
+exit 1
+''')
+    fake.chmod(0o755)
+    env = dict(os.environ, PATH=f'{tmp_path}:{os.environ["PATH"]}')
+    result = subprocess.run(['bash', '-c', _rpm_ostree_install('/tmp/reviewed.rpm')],
+                            env=env, capture_output=True, text=True, timeout=10)
+    assert result.returncode != 0
+    assert 'logitech-trueforce-0.43.4-1.fc45.noarch' in result.stdout
+    assert 'rpm-ostree uninstall' in result.stdout
+    assert for_marker(result.stdout).code == 'BC250-PKG-004'

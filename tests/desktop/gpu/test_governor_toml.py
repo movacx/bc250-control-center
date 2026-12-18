@@ -2,7 +2,6 @@ import os
 import tomllib
 
 import pytest
-
 from bc250cc.infrastructure.gpu.governors.governor_toml import (
     GovernorTomlEditor,
     GovernorTomlError,
@@ -762,3 +761,54 @@ def test_a_commented_copy_beside_the_active_key_is_not_a_duplicate():
     import pytest
     with pytest.raises(GovernorTomlError):
         GovernorTomlEditor._gpu_usage_layout(["[gpu-usage]\n", "fix-freq = true\n", " fix-freq = false\n"])
+
+
+@pytest.fixture(params=['application', 'privileged'])
+def range_editor_module(request, monkeypatch):
+    if request.param == 'application':
+        from bc250cc.infrastructure.gpu.governors import governor_toml as module
+    else:
+        import importlib.util
+        import sys
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[3] / 'platform/provisioners/governor-config/governor_toml.py'
+        spec = importlib.util.spec_from_file_location('bc250_root_range_report_test', source)
+        module = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, spec.name, module)
+        spec.loader.exec_module(module)
+        monkeypatch.setattr(module, '_require_root_owned', lambda *_args: None)
+    monkeypatch.setattr(module, 'gpu_frequency_ceiling', lambda: (None, ''))
+    return module
+
+
+def test_saving_startup_range_adds_missing_optional_section_without_changing_config(tmp_path, range_editor_module):
+    path = tmp_path / 'config.toml'
+    original = b'# user settings\r\n[gpu]\r\nset-method = "smu"\r\n\r\n[[safe-points]]\r\nfrequency = 2000\r\nvoltage = 1000\r\n'
+    path.write_bytes(original)
+    editor = range_editor_module.GovernorTomlEditor(path)
+    assert editor.set_frequency_range(1000, 1850).changed is True
+    result = path.read_bytes()
+    assert result.startswith(original)
+    assert b'[frequency-range]\r\nmin = 1000\r\nmax = 1850\r\n' in result
+    assert editor.frequency_range_state()['mode'] == 'custom'
+    assert editor.set_frequency_range(1000, 1850).changed is False
+
+
+def test_saving_startup_range_preserves_upstream_underscore_alias(tmp_path, range_editor_module):
+    path = tmp_path / 'config.toml'
+    path.write_text('[frequency_range]\nmin = 500\nmax = 1800\n[gpu]\nset-method = "smu"\n')
+    editor = range_editor_module.GovernorTomlEditor(path)
+    editor.set_frequency_range(1000, 1850)
+    parsed = tomllib.loads(path.read_text())
+    assert parsed['frequency_range'] == {'min': 1000, 'max': 1850}
+    assert 'frequency-range' not in parsed
+    assert editor.frequency_range_state()['valid'] is True
+
+
+def test_saving_startup_range_refuses_unsupported_inline_layout_without_changes(tmp_path, range_editor_module):
+    path = tmp_path / 'config.toml'
+    original = b'frequency-range = { min = 500, max = 1800 }\n'
+    path.write_bytes(original)
+    with pytest.raises(range_editor_module.GovernorTomlError, match='unsupported inline or dotted'):
+        range_editor_module.GovernorTomlEditor(path).set_frequency_range(1000, 1850)
+    assert path.read_bytes() == original

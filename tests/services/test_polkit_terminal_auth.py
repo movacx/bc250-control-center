@@ -32,7 +32,6 @@ def test_a_tui_background_thread_cannot_use_the_desktop_authentication_agent(mon
     import threading
 
     import pytest
-
     from bc250cc.infrastructure import polkit_session as auth
     from bc250cc.shared.errors import ActionNeeded
 

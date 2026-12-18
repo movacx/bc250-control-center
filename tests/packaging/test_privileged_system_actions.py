@@ -65,7 +65,7 @@ def test_every_desktop_helper_has_an_explicit_polkit_action():
 
 
 def test_service_helper_accepts_only_fixed_governor_restarts(monkeypatch):
-    namespace = runpy.run_path(str(HELPERS / "bc250-service-helper"))
+    namespace = runpy.run_path(str(HELPERS / "legacy/bc250-service-helper"))
     monkeypatch.setitem(namespace["main"].__globals__, "_trusted_self", lambda: True)
     monkeypatch.setitem(namespace["main"].__globals__, "_restart_command", lambda service: [
         "/usr/bin/systemctl", "restart", f"{service}.service"
@@ -94,7 +94,7 @@ def test_service_helper_accepts_only_fixed_governor_restarts(monkeypatch):
 
 def test_service_helper_registers_the_gpu_device_a_v0_4_15_unit_waits_for(monkeypatch):
     """After an AUR update pacman runs no udev trigger: the device was missing until reboot."""
-    namespace = runpy.run_path(str(HELPERS / "bc250-service-helper"))
+    namespace = runpy.run_path(str(HELPERS / "legacy/bc250-service-helper"))
     globals_ = namespace["main"].__globals__
     monkeypatch.setitem(globals_, "_trusted_self", lambda: True)
     monkeypatch.setitem(globals_, "_restart_command", lambda service: [
@@ -122,7 +122,7 @@ def test_service_helper_registers_the_gpu_device_a_v0_4_15_unit_waits_for(monkey
 
 
 def test_maintenance_helper_writes_only_the_fixed_drop_caches_target(tmp_path, monkeypatch):
-    namespace = runpy.run_path(str(HELPERS / "bc250-maintenance-helper"))
+    namespace = runpy.run_path(str(HELPERS / "legacy/bc250-maintenance-helper"))
     target = tmp_path / "drop_caches"
     target.write_text("")
     globals_ = namespace["main"].__globals__

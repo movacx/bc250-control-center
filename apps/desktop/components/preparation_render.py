@@ -4,15 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from PyQt6.QtCore import (
-    Qt,
-)
-from PyQt6.QtWidgets import (
-    QBoxLayout,
-    QLabel,
-)
-from PyQt6.QtWidgets import QPushButton as IconButton
-
 from bc250cc.application.preparation import distribution_rows
 from bc250cc.application.preparation.steamos_providers import (
     real_toolkit_running,
@@ -26,6 +17,14 @@ from bc250cc.application.preparation.toolkit_rows import (
     toolkit_presentation,
 )
 from bc250cc.application.system.cachyos_kernel import DEPENDENCY_NOTE
+from PyQt6.QtCore import (
+    Qt,
+)
+from PyQt6.QtWidgets import (
+    QBoxLayout,
+    QLabel,
+)
+from PyQt6.QtWidgets import QPushButton as IconButton
 
 from ..core.feature_visibility import (
     FSR4_UI_ENABLED,
@@ -1428,6 +1427,7 @@ class PreparationRenderMixin:
             "umr": bool(getattr(state, "umr_ready", False)),
             "cu_manager": bool(getattr(state, "cu_manager_ready", False)),
             "fan_pwm": bool(getattr(state, "nct_ready", False)),
+            "board_sensors": bool(getattr(state, "sensors_ready", False)),
         }
         installed_values = []
         for key, card in self.component_cards.items():
@@ -1721,7 +1721,7 @@ class PreparationRenderMixin:
                 kernel_label, kernel_tone = "keyboardspecialist", "orange"
             elif tk_graphics.get("kernel_override_installed"):
                 kernel_label, kernel_tone = "Installed", "blue"
-            elif tk_graphics:
+            elif tk_graphics.get("kernel_override_installed") is False:
                 kernel_label, kernel_tone = "Not installed", "gray"
             else:
                 kernel_label, kernel_tone = "Unknown", "gray"

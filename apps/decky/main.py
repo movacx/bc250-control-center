@@ -6,11 +6,13 @@ BC250 helper using a named, finite operation.
 """
 from __future__ import annotations
 
+import ast
 import asyncio
 import functools
 import importlib.util
 import inspect
 import json
+import math
 import mmap
 import os
 import pathlib
@@ -92,11 +94,10 @@ VRAM_SIZE_BLOCKED_MB = (2048,)
 # desktop's system-setup helper a third time before anything is written.
 TTM_CHOICES = ("8", "10", "12", "14", "default")
 MAX_RECENT_ACTIONS = 10
-#: Passive read of the optional onlinermm/BC250-Telemetry daemon's snapshot —
-#: mirrors bc250cc.infrastructure.telemetry.vrm_telemetry_reader.leer_telemetria_vrm()
-#: (not importable here: Decky only receives the files this plugin ships).
-#: Never starts, stops or configures that daemon; the file simply never
-#: appears without the physical I2C mod its project's hardware.md describes.
+#: Compatibility read for older installs using only onlinermm/BC250-Telemetry.
+#: The staged SDK reader first uses bc250d's shared bc250_vrm kernel sample;
+#: this file is used only when that kernel source is absent. This plugin never
+#: starts, stops or configures the external daemon.
 VRM_TELEMETRY_PATH = pathlib.Path("/run/apu_telemetry.json")
 VRM_TELEMETRY_MAX_AGE_SECONDS = 5.0
 VRM_RAIL_MEASUREMENTS = (
@@ -109,7 +110,7 @@ def _vrm_number(value: object) -> float | None:
         number = float(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return None
-    return None if number != number or number < 0 else number
+    return None if not math.isfinite(number) or number < 0 else number
 
 
 def _read_vrm_telemetry(path: pathlib.Path = VRM_TELEMETRY_PATH) -> dict[str, object]:
@@ -125,6 +126,11 @@ def _read_vrm_telemetry(path: pathlib.Path = VRM_TELEMETRY_PATH) -> dict[str, ob
     except (OSError, ValueError):
         return empty
     hardware = payload.get("hardware") if isinstance(payload, dict) else None
+    sources = payload.get("sources") if isinstance(payload, dict) else None
+    if isinstance(sources, dict) and sources.get("vrm") == "hwmon":
+        # Older telemetry versions can substitute zero for a failed current.
+        # Only the coordinated SDK reader can validate that kernel source.
+        return empty
     if not isinstance(hardware, dict):
         return empty
     result = dict(empty)
@@ -145,6 +151,28 @@ def _read_vrm_telemetry(path: pathlib.Path = VRM_TELEMETRY_PATH) -> dict[str, ob
         result[f"vrm_{rail}_temperature_c"] is not None for rail in ("cpu", "gpu")
     )
     return result
+
+
+@functools.lru_cache(maxsize=1)
+def _shared_vrm_reader():
+    """Load the protected standalone SDK reader staged with this plugin."""
+    source = PLUGIN_ROOT / "vrm_telemetry_reader.py"
+    if not source.is_file() or source.is_symlink():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("bc250_decky_vrm_reader", source)
+        if spec is None or spec.loader is None:
+            return None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.leer_telemetria_vrm
+    except (OSError, ImportError, AttributeError):
+        return None
+
+
+def _validated_vrm_telemetry() -> dict[str, object]:
+    reader = _shared_vrm_reader()
+    return reader() if reader is not None else _read_vrm_telemetry()
 
 
 def _apply_custom_profile_names(
@@ -1045,6 +1073,7 @@ class Plugin:
         )
 
     _CONTRACT_CACHE: tuple[tuple[int, int, int, int], tuple[str, str]] | None = None
+    _HELPER_PROTOCOL_CACHE: tuple[tuple[int, int, int, int], tuple[str, str]] | None = None
     _BC250D_SOCK_PATH = "/run/bc250d.sock"
     _bc250d_lock = threading.Lock()
     _bc250d_sock: socket.socket | None = None
@@ -1054,13 +1083,13 @@ class Plugin:
     def _try_bc250d(cls, *args: str, timeout: float = 10.0) -> dict | None:
         """Fast persistent Unix-socket RPC to `bc250d`; returns None if unavailable."""
         if not args or args[0] not in {
-            "ping", "gpu-profile", "gpu-safe-point", "gpu-range", "gpu-fixed", "gpu-resets",
-            "fan-channel", "fan-system", "fan-resume", "cu-mode", "cu-table",
-            "gddr6-sensors", "qam-sensors", "cpu-telemetry",
+            "ping", "gpu-range", "gpu-fixed", "gpu-resets",
+            "qam-sensors", "cpu-telemetry",
         }:
             return None
         line = " ".join(args) + "\n"
         encoded = line.encode("utf-8")
+        read_only = args[0] in {"ping", "gpu-resets", "gddr6-sensors", "qam-sensors", "cpu-telemetry"}
         with cls._bc250d_lock:
             for attempt in range(2):
                 if cls._bc250d_sock is None:
@@ -1075,12 +1104,17 @@ class Plugin:
                         cls._bc250d_rfile = None
                         return None
                 try:
+                    cls._bc250d_sock.settimeout(timeout)
                     cls._bc250d_sock.sendall(encoded)
                     reply = cls._bc250d_rfile.readline()
                     if not reply:
                         raise OSError("EOF")
                     data = json.loads(reply)
-                    return data if isinstance(data, dict) else None
+                    if isinstance(data, dict):
+                        return data
+                    if not read_only:
+                        return _failure("QUICK_ACCESS_TIMEOUT", "The daemon returned an invalid response; check the current state before retrying.")
+                    return None
                 except (OSError, ValueError):
                     try:
                         if cls._bc250d_rfile is not None:
@@ -1094,6 +1128,8 @@ class Plugin:
                         pass
                     cls._bc250d_rfile = None
                     cls._bc250d_sock = None
+                    if not read_only:
+                        return _failure("QUICK_ACCESS_TIMEOUT", "The daemon connection was lost; check the current state before retrying.")
                     if attempt == 1:
                         return None
         return None
@@ -1102,6 +1138,39 @@ class Plugin:
     def _contract_disagreement() -> str:
         """The contract problem's sentence; empty when everything agrees."""
         return Plugin._contract_problem()[1]
+
+    @staticmethod
+    def _helper_protocol_problem() -> tuple[str, str]:
+        """Check the protected helper before writes, without executing it.
+
+        A prior helper may predate its own shared-contract check. Cache by
+        file identity, so an upgrade or replacement invalidates the result.
+        """
+        try:
+            metadata = HELPER.lstat()
+            signature = (metadata.st_dev, metadata.st_ino, metadata.st_mtime_ns, metadata.st_size)
+            cached = Plugin._HELPER_PROTOCOL_CACHE
+            if cached is not None and cached[0] == signature:
+                return cached[1]
+            if metadata.st_size > 2 * 1024 * 1024:
+                raise ValueError("helper is too large")
+            tree = ast.parse(HELPER.read_bytes(), filename=str(HELPER))
+            versions = [
+                node.value.value for node in tree.body
+                if isinstance(node, ast.Assign)
+                and any(isinstance(target, ast.Name) and target.id == "HELPER_PROTOCOL" for target in node.targets)
+                and isinstance(node.value, ast.Constant) and type(node.value.value) is int
+            ]
+            if len(versions) != 1:
+                raise ValueError("helper protocol literal missing or ambiguous")
+            problem = ("", "") if versions[0] == HELPER_PROTOCOL else (
+                "QUICK_ACCESS_PROTOCOL_MISMATCH",
+                "BC250 Quick Access and the installed helper are different versions. Reinstall both from Desktop Mode.",
+            )
+        except (OSError, SyntaxError, ValueError):
+            return ("QUICK_ACCESS_COMPONENT_MISSING", "The protected helper protocol could not be verified.")
+        Plugin._HELPER_PROTOCOL_CACHE = (signature, problem)
+        return problem
 
     @staticmethod
     def _contract_problem() -> tuple[str, str]:
@@ -1174,7 +1243,10 @@ class Plugin:
     def _run(self, *args: str, timeout: int = 190) -> dict:
         action = args[0] if args else ""
         fast = self._try_bc250d(*args, timeout=min(float(timeout), 10.0))
-        if fast is not None:
+        if fast is not None and not (
+            action in {"qam-sensors", "cpu-telemetry"}
+            and fast.get("error_code") == "BC250-TELEMETRY-STALE"
+        ):
             return fast
         if not self._trusted_helper():
             return _failure(
@@ -1184,6 +1256,10 @@ class Plugin:
         code, disagreement = self._contract_problem()
         if disagreement:
             return _failure(code, disagreement)
+        if action != "status":
+            code, disagreement = self._helper_protocol_problem()
+            if disagreement:
+                return _failure(code, disagreement)
         try:
             result = subprocess.run(
                 [str(HELPER), *args], text=True, capture_output=True,
@@ -1228,18 +1304,27 @@ class Plugin:
         return result
 
     def _run_verified(self, *args: str, timeout: int = 190) -> dict:
-        action = args[0] if args else ""
-        if action in {
-            "gpu-profile", "gpu-safe-point", "gpu-range", "gpu-fixed",
-            "fan-channel", "fan-system", "fan-resume", "cu-mode", "cu-table",
-        }:
-            ping = self._try_bc250d("ping", timeout=1.0)
-            if isinstance(ping, dict) and ping.get("ok") is True:
-                return self._run(*args, timeout=timeout)
-        status = self._verified_status()
-        if status.get("ok") is False:
-            return status
-        return self._run(*args, timeout=timeout)
+        """Run one protected action without a second, unrelated full status scan.
+
+        ``_run`` checks the root-owned helper and its shared contract before
+        executing every write. The helper then validates and reads back the
+        specific operation. A separate ``status`` call here used to rescan CU
+        topology (including UMR) before every fan/CU action without adding a
+        safety check that the action path did not already perform.
+        """
+        result = self._run(*args, timeout=timeout)
+        if result.get("ok") is False:
+            return result
+        if "protocol" in result and (
+            type(result.get("protocol")) is not int
+            or result["protocol"] != HELPER_PROTOCOL
+        ):
+            return _failure(
+                "QUICK_ACCESS_PROTOCOL_MISMATCH",
+                "BC250 Quick Access helper response protocol is incompatible. "
+                "Reinstall BC250 Control Center from Desktop Mode.",
+            )
+        return result
 
     def _note_gpu_write(self, result: dict) -> dict:
         if result.get("ok") is not False and isinstance(result.get("gpu_range"), list):
@@ -1323,11 +1408,13 @@ class Plugin:
         if mm is None:
             try:
                 fd = os.open("/run/bc250d/telemetry.shm", os.O_RDONLY | os.O_CLOEXEC)
-                mm = mmap.mmap(fd, 4096, mmap.MAP_SHARED, mmap.PROT_READ)
-                cls._shm_fd = fd
-                cls._shm_mm = mm
+                try:
+                    mm = mmap.mmap(fd, 4096, mmap.MAP_SHARED, mmap.PROT_READ)
+                finally:
+                    os.close(fd)
             except OSError:
                 return None
+            cls._shm_mm = mm
         try:
             for _ in range(16):
                 magic, version, seq1, updated_ms, _dur, flags = hdr_struct.unpack_from(mm, 0)
@@ -1377,14 +1464,27 @@ class Plugin:
         return result
 
     async def gddr6_sensors(self) -> dict:
-        """Read the last per-chip GDDR6 sample, outside every write lock.
-
-        Same reasoning as cpu_telemetry(): this is a separate, independent
-        subprocess (its own advisory lock on the shared SMU/SMN interface),
-        never the SMU patch itself -- applying that patch stays desktop-only,
-        pkexec-gated. Polled on its own cadence since a cold read (git/stat
-        checks inside the reader) is slower than the other passive reads.
-        """
+        """Read fresh kernel samples from shared memory, with the legacy reader as fallback."""
+        shm = self._read_shm_fresh()
+        if shm is not None:
+            raw, _flags = shm
+            values = raw[-8:]  # Last eight signed fields in telemetry ABI v1.
+            if all(-40_000 <= value <= 120_000 and value % 2000 == 0 for value in values):
+                temperatures = [round(value / 1000, 1) for value in values]
+                hottest = max(range(8), key=values.__getitem__)
+                return {
+                    "ok": True,
+                    "protocol": HELPER_PROTOCOL,
+                    "source": "bc250d-shm",
+                    "gddr6_available": True,
+                    "gddr6_reason": "",
+                    "gddr6_chips": [
+                        {"chip": chip, "temperature_c": value} for chip, value in enumerate(temperatures)
+                    ],
+                    "gddr6_average_c": round(sum(values) / 8000, 1),
+                    "gddr6_hotspot_c": temperatures[hottest],
+                    "gddr6_hotspot_chip": hottest,
+                }
         result = await asyncio.to_thread(self._run, "gddr6-sensors", timeout=20)
         if result.get("ok") is False:
             return result
@@ -1423,9 +1523,14 @@ class Plugin:
         if shm is not None:
             raw, flags = shm
             unavail = -2147483648
-            oi = lambda v: None if v == unavail else v
-            ot = lambda v: None if v == unavail else round(v / 1000.0, 1)
-            ot10 = lambda v: None if v == unavail else round(v / 10.0, 1)
+            def oi(value):
+                return None if value == unavail else value
+
+            def ot(value):
+                return None if value == unavail else round(value / 1000.0, 1)
+
+            def ot10(value):
+                return None if value == unavail else round(value / 10.0, 1)
             core_count = raw[20]
             core_mhz = [oi(v) for v in raw[21:21 + min(core_count, 16)]]
             core_usage = [ot10(v) for v in raw[37:37 + min(core_count, 16)]]
@@ -1454,8 +1559,9 @@ class Plugin:
                 "vrm_mos_temperature_c": ot(raw[54]),
                 "nvme_temperature_c": ot(raw[55]),
                 "nvme_hotspot_temperature_c": ot(raw[56]),
+                "vrm_driver_present": bool(flags & (1 << 6)),
                 "vrm_available": bool(flags & (1 << 4)),
-                "vrm_source": "bc250d-shm" if (flags & (1 << 4)) else None,
+                "vrm_source": "kernel" if (flags & (1 << 6)) else None,
                 "vrm_input_voltage_v": None if raw[57] == unavail else round(raw[57] / 1000.0, 3),
                 "vrm_total_power_w": None if raw[58] == unavail else round(raw[58] / 1000.0, 2),
                 "vrm_cpu_temperature_c": ot(raw[59]),
@@ -1468,6 +1574,12 @@ class Plugin:
                 "vrm_gpu_power_w": None if raw[66] == unavail else round(raw[66] / 1000.0, 2),
                 "ace_busy_percent": ot10(raw[88]),
             }
+            if not snap.get("vrm_driver_present"):
+                # Older daemon snapshots reserve no VRM source bit; retain
+                # the validated SDK/daemon fallback for those installations.
+                vrm = await asyncio.to_thread(_validated_vrm_telemetry)
+                snap.update(vrm)
+                snap["vrm_source"] = "validated" if vrm.get("vrm_available") else None
             return snap
         result = await asyncio.to_thread(self._run, "qam-sensors", timeout=10)
         if result.get("ok") is False:
@@ -1482,7 +1594,8 @@ class Plugin:
         # a status() call cannot even acquire the helper lock while a write
         # holds it, so anything computed after that lock was previously
         # frozen for the same ~920s a cpu-detect can take.
-        result.update(await asyncio.to_thread(_read_vrm_telemetry))
+        if not result.get("vrm_driver_present"):
+            result.update(await asyncio.to_thread(_validated_vrm_telemetry))
         result.update(await asyncio.to_thread(self._cpu_usage_snapshot))
         # The same amdgpu counter the desktop's Performance › Async compute
         # view reads: busy share of the compute queues since the last poll.

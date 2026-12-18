@@ -1,5 +1,4 @@
 import pytest
-
 from bc250cc.shared import Operation, OperationState, Range
 
 

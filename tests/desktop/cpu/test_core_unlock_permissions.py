@@ -1,6 +1,8 @@
 import pytest
-
-from bc250cc.infrastructure.cpu.cpu_repository import CORE_UNLOCK_REPOSITORY, CPURepository
+from bc250cc.infrastructure.cpu.cpu_repository import (
+    CORE_UNLOCK_REPOSITORY,
+    CPURepository,
+)
 
 
 class _Repository(CPURepository):

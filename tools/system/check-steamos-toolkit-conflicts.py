@@ -17,8 +17,12 @@ if (not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o022
     raise SystemExit('ERROR: Privileged Toolkit runtime is not protected.')
 sys.path.insert(0, str(runtime))
 
-from bc250cc.infrastructure.distros.steamos.steamos_graphics_ownership import require_graphics_provider  # noqa: E402
-from bc250cc.infrastructure.distros.steamos.steamos_toolkit_conflicts import require_no_native_conflicts  # noqa: E402
+from bc250cc.infrastructure.distros.steamos.steamos_graphics_ownership import (  # noqa: E402
+    require_graphics_provider,
+)
+from bc250cc.infrastructure.distros.steamos.steamos_toolkit_conflicts import (  # noqa: E402
+    require_no_native_conflicts,
+)
 
 if __name__ == '__main__':
     if len(sys.argv) != 2:

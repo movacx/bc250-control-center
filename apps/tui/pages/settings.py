@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from bc250cc.application.system import daemon_service, quick_auth
+
 from apps.desktop.core.temperature_unit import UNITS, unit_symbol, use_unit
 from apps.desktop.i18n import LANGUAGE_OPTIONS
 

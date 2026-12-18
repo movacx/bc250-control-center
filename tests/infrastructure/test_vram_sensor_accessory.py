@@ -10,7 +10,6 @@ import shutil
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure import accessories
 from bc250cc.infrastructure.accessories import vram_sensor
 
@@ -147,6 +146,14 @@ def test_fedora_debian_and_ubuntu_install_their_own_dkms_and_header_packages():
         assert "linux-headers-$bc250_kernel" in apt_script
         assert "build-essential" in apt_script
         assert "pacman" not in apt_script
+
+
+def test_install_refuses_to_compete_with_the_external_gddr6_smu_collector():
+    script = vram_sensor.install_command("cachyos")
+    guard = "systemctl is-active --quiet bc250-memory.service"
+    assert guard in script
+    assert script.index(guard) < script.index("dkms install")
+    assert "Stop the external GDDR6 collector" in script
 
 
 def test_derivatives_map_into_supported_dkms_families(board):

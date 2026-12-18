@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.platform.packages.strategies.alpine_repository import AlpineRepository
 from bc250cc.platform.packages.strategies.arch_repository import (
     ArchRepository,

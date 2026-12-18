@@ -6,7 +6,6 @@ import subprocess
 import tarfile
 
 import pytest
-
 from bc250cc.infrastructure import steamos_real_toolkit as toolkit
 from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_recovery import (
     REVERT_ALL_STEPS,
@@ -277,7 +276,9 @@ def test_status_predicate_reports_an_absent_component_as_a_successful_check():
 
 
 def test_downloaded_python_failure_uses_isolated_host_python_without_replacing_it(tmp_path):
-    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import adapt_build_python
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+        adapt_build_python,
+    )
 
     deps = tmp_path / 'deps'
     (deps / 'usr/bin').mkdir(parents=True)
@@ -291,3 +292,32 @@ def test_downloaded_python_failure_uses_isolated_host_python_without_replacing_i
     assert result.stdout.strip() == '9.0'
     assert 'GLIBC_2.44' not in result.stderr
     assert 'exit 1' in python.read_text()  # Neither the downloaded nor system binary is overwritten.
+
+
+def test_audio_build_uses_parked_git_directory_for_full_build(tmp_path):
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+        adapt_audio_build_gitdir,
+    )
+
+    tree = tmp_path / 'kernel'
+    tree.mkdir()
+    subprocess.run(['git', 'init', '-q', str(tree)], check=True)
+    (tree / 'tracked').write_text('source\n')
+    subprocess.run(['git', '-C', str(tree), 'add', 'tracked'], check=True)
+    subprocess.run(['git', '-C', str(tree), '-c', 'user.name=Test', '-c',
+                    'user.email=test@example.invalid', 'commit', '-qm', 'source'], check=True)
+    parking = '''if [ -d "$TREE/.git" ]; then
+    mv "$TREE/.git" "$PARKED"
+    echo "parked $TREE/.git -> $PARKED"
+else
+    echo "already parked: $PARKED"
+fi
+'''
+    script = adapt_audio_build_gitdir(parking) + '\ngit --git-dir="$GITDIR" --work-tree="$TREE" diff --quiet HEAD -- .\n'
+    environment = {**os.environ, 'TREE': str(tree), 'PARKED': str(tree) + '-dot-git',
+                   'GITDIR': str(tree / '.git')}
+    result = subprocess.run(['bash', '-eu', '-c', script], env=environment,
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / 'kernel-dot-git').is_dir()
+    assert not (tree / '.git').exists()

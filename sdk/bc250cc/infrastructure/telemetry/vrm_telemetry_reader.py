@@ -21,20 +21,22 @@ what used to hang the board.
 
 This module never starts, stops or configures that daemon. It only reads a
 world-readable file that may or may not exist, matching the "telemetría
-rápida no debe iniciar servicios" boundary in docs/ARQUITECTURA_MVC.md.
+rápida no debe iniciar servicios" boundary in docs/ARCHITECTURE.md.
 
-The BC-250 kernel (linux-cachyos-bc250) carries its own driver for the same
-regulator, ``bc250_vrm``, which exposes the rails through hwmon. It claims the
-PMIC's address on every BC-250, so the daemon cannot open that bus there; when
-the daemon has nothing valid, the same rails are read from that hwmon device
-instead, and reported as coming from the kernel.
+When the kernel provides ``bc250_vrm``, its hwmon readings are preferred. That
+driver claims the PMIC address, so the external daemon cannot read the same
+bus on those systems. The daemon snapshot remains a fallback for systems
+without the kernel driver; its direct PMBus path may require the board's I2C
+modification.
 """
 from __future__ import annotations
 
 import fcntl
 import json
 import os
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +62,7 @@ SMU_RUN_LOCK = Path("/run/bc250-smu-run.lock")
 KERNEL_MEMORY_SECONDS = 15.0
 _memory_cache: dict[str, tuple[float, list[dict[str, Any]] | None]] = {}
 _kernel_cache: dict[str, tuple[float, dict[str, Any] | None]] = {}
+_sample_mutex = threading.RLock()
 
 #: Status bits the PMIC raises on its own. A warning is the rail asking for
 #: attention; a fault is the rail already outside its limits.
@@ -110,6 +113,7 @@ def _plausible(data: dict[str, Any]) -> bool:
 def _empty_result() -> dict[str, Any]:
     empty: dict[str, Any] = {
         "vrm_available": False,
+        "vrm_driver_present": False,
         "vrm_input_voltage_v": None,
         "vrm_total_power_w": None,
         "vrm_alerts": (),
@@ -118,6 +122,37 @@ def _empty_result() -> dict[str, Any]:
         for field, _source in _RAIL_MEASUREMENTS:
             empty[f"vrm_{rail}_{field}"] = None
     return empty
+
+
+def _native_kernel_vrm_snapshot(max_age: float) -> dict[str, Any] | None:
+    """Use bc250d's validated, shared kernel sample when it owns the PMIC.
+
+    The native daemon marks this source explicitly. Older daemon layouts leave
+    the reserved bit clear, so they continue through the compatibility reader
+    below instead of making empty SHM fields authoritative.
+    """
+    try:
+        from bc250cc.infrastructure.ipc.native_daemon import get_shm_reader
+
+        snapshot = get_shm_reader().read_snapshot()
+    except (ImportError, OSError, ValueError):
+        return None
+    if not isinstance(snapshot, dict) or not snapshot.get("vrm_driver_present"):
+        return None
+    updated_ms = snapshot.get("updated_unix_ms")
+    if not isinstance(updated_ms, (int, float)):
+        return None
+    age = time.time() - float(updated_ms) / 1000.0
+    if age < -1.0 or age > max(0.0, min(float(max_age), 2.0)):
+        return None
+    result = _empty_result()
+    for key in result:
+        if key.startswith("vrm_") and key in snapshot:
+            result[key] = snapshot[key]
+    result["vrm_source"] = "bc250d-shm"
+    result["vrm_available"] = bool(snapshot.get("vrm_available"))
+    result["vrm_alerts"] = ()
+    return result
 
 
 def kernel_vrm_driver_present(module: Path = KERNEL_VRM_MODULE) -> bool:
@@ -180,6 +215,53 @@ def _smu_run_in_progress(lock: Path) -> bool:
         os.close(fd)
 
 
+@contextmanager
+def _smu_sample_lock(lock: Path):
+    """Serialize one passive sensor read with other cooperating SMU users.
+
+    Create the coordination file when permitted (for example in the root
+    Decky process) so the first sensor sample cannot race its creation by a
+    CPU tuning run. An older unprivileged installation may lack permission to
+    create it in /run; retain its existing behavior in that case.
+    """
+    with _sample_mutex:
+        try:
+            fd = os.open(lock, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+        except FileNotFoundError:
+            try:
+                fd = os.open(lock, os.O_RDONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC | os.O_NOFOLLOW, 0o644)
+            except FileExistsError:
+                try:
+                    fd = os.open(lock, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+                except OSError:
+                    yield False
+                    return
+            except PermissionError:
+                yield True  # compatibility with older, unprivileged installs
+                return
+            except OSError:
+                yield False
+                return
+        except OSError:
+            yield False
+            return
+        try:
+            try:
+                # An exclusive lock also excludes the existing GDDR6 helper's
+                # shared lock. Shared sampling locks would let separate UI
+                # processes issue overlapping reads to the same SMU mailbox.
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                yield False
+                return
+            try:
+                yield True
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
+
 def _kernel_vrm_hardware(
     root: Path = HWMON_ROOT, *, run_lock: Path = SMU_RUN_LOCK
 ) -> dict[str, Any] | None:
@@ -189,13 +271,23 @@ def _kernel_vrm_hardware(
     are the driver's own: in0 is the 12 V input, in1/in2 the CPU and GPU rails.
     ``None`` when the driver has no device, that is, no regulator answered.
     """
+    # Returning a cached sample does not touch hwmon and must stay available
+    # while another cooperating client has the mailbox.
+    cached = _kernel_cache.get(str(root))
+    if cached is not None and time.monotonic() - cached[0] < _KERNEL_CACHE_SECONDS:
+        return cached[1]
+    with _smu_sample_lock(run_lock) as available:
+        if not available:
+            return None
+        return _kernel_vrm_hardware_locked(root)
+
+
+def _kernel_vrm_hardware_locked(root: Path) -> dict[str, Any] | None:
     key = str(root)
     now = time.monotonic()
     cached = _kernel_cache.get(key)
     if cached is not None and now - cached[0] < _KERNEL_CACHE_SECONDS:
         return cached[1]
-    if _smu_run_in_progress(run_lock):
-        return None  # not cached: the next ask, after the run, reads again
     device = _kernel_vrm_device(root)
     hardware: dict[str, Any] | None = None
     if device is not None:
@@ -213,6 +305,11 @@ def _kernel_vrm_hardware(
             plausible = _plausible(hardware[rail])
             valid = None not in (vin, vout, iout, temp, pout) and plausible
             hardware[rail]["valid"] = valid
+            # A failed channel must not erase other trustworthy measurements.
+            # Keep `valid` reserved for a complete rail (and total power).
+            hardware[rail]["partial"] = (
+                plausible and not valid and any(value is not None for value in (vin, vout, iout, temp, pout))
+            )
             if not plausible:
                 # Shown as "no reading", never as 797 °C; the probe says why.
                 hardware[rail]["implausible"] = True
@@ -243,38 +340,19 @@ def leer_telemetria_vrm(
     hwmon_root: Path = HWMON_ROOT,
     run_lock: Path = SMU_RUN_LOCK,
 ) -> dict[str, Any]:
-    """Return the CPU/GPU VRM rails reported by the external telemetry daemon.
+    """Return fresh CPU/GPU VRM readings from kernel hwmon or the daemon.
 
-    Every measurement is ``None`` when the daemon is not installed, not
-    running, reporting a stale sample, or the snapshot is unreadable. This
-    function never raises: a missing physical I2C mod (the common case) is an
-    expected, silent "not detected", not an error.
+    The kernel driver is preferred when it has registered a device. Otherwise
+    a valid external daemon snapshot is used. Missing drivers, stale snapshots
+    and unreadable values produce ``None`` measurements without raising; on
+    older daemon-only setups a physical I2C modification may be required.
     """
     result = _empty_result()
-    if path == DEFAULT_TELEMETRY_PATH and hwmon_root == HWMON_ROOT:
-        try:
-            from bc250cc.infrastructure.ipc.native_daemon import get_shm_reader
-
-            shm = get_shm_reader().read_snapshot()
-            if shm and (time.time() * 1000 - shm.get("updated_unix_ms", 0)) <= max_age * 1000:
-                if shm.get("vrm_available"):
-                    result.update({
-                        "vrm_available": True,
-                        "vrm_source": "bc250d-shm",
-                        "vrm_input_voltage_v": shm.get("vrm_input_voltage_v"),
-                        "vrm_total_power_w": shm.get("vrm_total_power_w"),
-                        "vrm_cpu_temperature_c": shm.get("vrm_cpu_temperature_c"),
-                        "vrm_cpu_voltage_v": shm.get("vrm_cpu_voltage_v"),
-                        "vrm_cpu_current_a": shm.get("vrm_cpu_current_a"),
-                        "vrm_cpu_power_w": shm.get("vrm_cpu_power_w"),
-                        "vrm_gpu_temperature_c": shm.get("vrm_gpu_temperature_c"),
-                        "vrm_gpu_voltage_v": shm.get("vrm_gpu_voltage_v"),
-                        "vrm_gpu_current_a": shm.get("vrm_gpu_current_a"),
-                        "vrm_gpu_power_w": shm.get("vrm_gpu_power_w"),
-                    })
-                    return result
-        except Exception:
-            pass
+    native = _native_kernel_vrm_snapshot(max_age)
+    if native is not None:
+        return native
+    # Read through the validated, lock-aware path below. Older daemon SHM
+    # snapshots contain incomplete hwmon fields and may publish invalid zeros.
     payload = _fresh_snapshot(path, max_age)
     hardware = payload.get("hardware") if isinstance(payload, dict) else None
     # The kernel driver whenever it has a device: BC250-Telemetry 0.4 only
@@ -283,9 +361,11 @@ def leer_telemetria_vrm(
     # it came from hwmon is that copy too. Rails the driver cannot read show
     # as unavailable, not as the daemon's zeros.
     kernel = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock)
+    driver_present = kernel is not None or _kernel_vrm_device(hwmon_root) is not None
+    result["vrm_driver_present"] = driver_present
     sources = payload.get("sources") if isinstance(payload, dict) else None
     republished = isinstance(sources, dict) and sources.get("vrm") == "hwmon"
-    if kernel is not None or republished or _kernel_vrm_device(hwmon_root) is not None:
+    if driver_present or republished:
         hardware = kernel
     elif not _has_valid_rail(hardware):
         hardware = None
@@ -296,7 +376,7 @@ def leer_telemetria_vrm(
     input_voltages: list[float] = []
     for rail in ("cpu", "gpu"):
         data = hardware.get(rail)
-        if not isinstance(data, dict) or not data.get("valid") or not _plausible(data):
+        if not isinstance(data, dict) or not (data.get("valid") or (hardware is kernel and data.get("partial"))) or not _plausible(data):
             continue
         for field, source in _RAIL_MEASUREMENTS:
             result[f"vrm_{rail}_{field}"] = _number(data.get(source))
@@ -311,8 +391,9 @@ def leer_telemetria_vrm(
     if hardware.get("total_power_valid"):
         result["vrm_total_power_w"] = _number(hardware.get("total_power"))
     result["vrm_alerts"] = tuple(alerts)
-    result["vrm_available"] = any(
-        result[f"vrm_{rail}_temperature_c"] is not None for rail in ("cpu", "gpu")
+    result["vrm_available"] = result["vrm_input_voltage_v"] is not None or any(
+        result[f"vrm_{rail}_{field}"] is not None
+        for rail in ("cpu", "gpu") for field, _source in _RAIL_MEASUREMENTS
     )
     return result
 
@@ -351,6 +432,7 @@ def sondear_telemetria_vrm(
     rails = {
         rail: {
             "valid": bool(hardware[rail]["valid"]),
+            "partial": bool(hardware[rail].get("partial")),
             "implausible": bool(hardware[rail].get("implausible")),
             "unresponsive": bool(hardware[rail].get("unresponsive")),
             **{key: _number(hardware[rail].get(key)) for key in ("vin", "vout", "iout", "pout", "temp")},
@@ -433,10 +515,14 @@ def _kernel_memory_chips(root: Path) -> list[dict[str, Any]]:
     now = time.monotonic()
     if kept is not None and now - at < KERNEL_MEMORY_SECONDS:
         return [dict(chip) for chip in kept]
-    if _smu_run_in_progress(SMU_RUN_LOCK):
-        return []
-    chips = _read_kernel_memory_chips(root)
-    _memory_cache[str(root)] = (now, chips)
+    with _smu_sample_lock(SMU_RUN_LOCK) as available:
+        if not available:
+            return []
+        at, kept = _memory_cache.get(str(root), (0.0, None))
+        if kept is not None and time.monotonic() - at < KERNEL_MEMORY_SECONDS:
+            return [dict(chip) for chip in kept]
+        chips = _read_kernel_memory_chips(root)
+        _memory_cache[str(root)] = (time.monotonic(), chips)
     return [dict(chip) for chip in chips]
 
 

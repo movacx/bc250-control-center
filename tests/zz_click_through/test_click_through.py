@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import pytest
+from bc250cc.application.container import ApplicationContainer
 from PyQt6 import sip
 from PyQt6.QtCore import QProcess, QThreadPool
 from PyQt6.QtGui import QDesktopServices
@@ -30,7 +31,6 @@ from PyQt6.QtWidgets import (
     QStackedWidget,
 )
 
-from bc250cc.application.container import ApplicationContainer
 from apps.desktop.app import ControlCenterWindow
 
 #: Buttons that end the session or hand control to something outside the app.

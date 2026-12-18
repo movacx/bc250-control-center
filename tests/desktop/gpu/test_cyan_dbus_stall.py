@@ -10,7 +10,6 @@ action failed with a bare "D-Bus unavailable".
 from __future__ import annotations
 
 import pytest
-
 from bc250cc.infrastructure.gpu.governors.governor_conflicts import CYAN_GOVERNOR
 from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 

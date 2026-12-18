@@ -10,9 +10,10 @@ from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 import pytest
-
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
+    gpu_points_above_module_limit,
+)
 from bc250cc.infrastructure.gpu import governor_toml as reader
-from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import gpu_points_above_module_limit
 
 ROOT = Path(__file__).resolve().parents[3]
 RELEASE = "6.18.50-valve2-1-neptune-618-gc7289a96b14d"

@@ -3,7 +3,6 @@ import shlex
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_recovery import (
     CTL_HANDOFF,
     CTL_PRELUDE,

@@ -8,7 +8,6 @@ drive rule that lets the system disk through, must never reach a user.
 from __future__ import annotations
 
 import pytest
-
 from bc250cc.domain.firmware.catalog import (
     ASROCK_AFU,
     DEFAULT_FAMILY,

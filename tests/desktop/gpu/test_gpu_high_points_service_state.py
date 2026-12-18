@@ -1,8 +1,18 @@
 from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 
 
-def test_high_point_toggle_is_a_configuration_only_action():
+def _repository(tmp_path):
+    config = tmp_path / "cyan.toml"
+    config.write_text("[frequency-range]\nmin = 1000\nmax = 1850\n\n"
+                      "[[safe-points]]\nfrequency = 2000\nvoltage = 960\n\n"
+                      "# [[safe-points]]\n# frequency = 2400\n# voltage = 1150\n")
     repository = GPURepository()
+    repository._cyan_runtime_config_path = lambda **_kwargs: config
+    return repository
+
+
+def test_high_point_toggle_is_a_configuration_only_action(tmp_path):
+    repository = _repository(tmp_path)
     repository._selected_gpu_governor = lambda: "cyan-skillfish-governor-smu"
     commands = []
 
@@ -19,8 +29,8 @@ def test_high_point_toggle_is_a_configuration_only_action():
     assert "live GPU range and Cyan service were not changed" in result
 
 
-def test_high_point_toggle_never_probes_or_restarts_an_already_active_governor():
-    repository = GPURepository()
+def test_high_point_toggle_never_probes_or_restarts_an_already_active_governor(tmp_path):
+    repository = _repository(tmp_path)
     repository._selected_gpu_governor = lambda: "cyan-skillfish-governor-smu"
     commands = []
 
@@ -40,8 +50,8 @@ def test_high_point_toggle_never_probes_or_restarts_an_already_active_governor()
     assert commands == []
 
 
-def test_disabling_high_points_requires_a_safe_live_range_first():
-    repository = GPURepository()
+def test_disabling_high_points_requires_a_safe_live_range_first(tmp_path):
+    repository = _repository(tmp_path)
     repository._selected_gpu_governor = lambda: "cyan-skillfish-governor-smu"
     commands = []
     ranges = {"Current": [(1000, 2400)]}
@@ -67,8 +77,8 @@ def test_disabling_high_points_requires_a_safe_live_range_first():
     assert commands == []
 
 
-def test_enabling_high_points_does_not_require_live_range_evidence():
-    repository = GPURepository()
+def test_enabling_high_points_does_not_require_live_range_evidence(tmp_path):
+    repository = _repository(tmp_path)
     repository._selected_gpu_governor = lambda: "cyan-skillfish-governor-smu"
     edited = []
 

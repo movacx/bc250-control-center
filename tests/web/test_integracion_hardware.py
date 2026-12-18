@@ -9,7 +9,10 @@ from apps.desktop.i18n import current_language, set_language
 from apps.tui.i18n import tr
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid, all_actions
-from apps.web.modulos import gpu, panel, rendimiento, unidades
+from apps.web.modules import compute_units as unidades
+from apps.web.modules import dashboard as panel
+from apps.web.modules import gpu
+from apps.web.modules import performance as rendimiento
 from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 

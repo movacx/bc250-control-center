@@ -14,7 +14,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import pacman_lock
 
 

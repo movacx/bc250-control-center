@@ -15,8 +15,8 @@ import os
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import bc250_opticlient, helixsr, opticlient_undo
+
 from apps.desktop.components.dashboard_widgets import game_matrix_rows
 
 

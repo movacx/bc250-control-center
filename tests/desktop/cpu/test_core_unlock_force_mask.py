@@ -18,9 +18,12 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from bc250cc.infrastructure.cpu.cpu_repository import (
+    CORE_UNLOCK_REPOSITORY,
+    CPURepository,
+)
 from PyQt6.QtWidgets import QDialog
 
-from bc250cc.infrastructure.cpu.cpu_repository import CORE_UNLOCK_REPOSITORY, CPURepository
 from apps.desktop.pages import cpu_smu
 from apps.desktop.pages.cpu_control_view import CoreUnlockState, CpuControlView
 from apps.desktop.pages.cpu_smu import CpuSmuPage

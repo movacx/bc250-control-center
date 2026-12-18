@@ -16,7 +16,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import radv_async_compute as radv
 from bc250cc.infrastructure.gpu.stack.radv_async_compute import (
     RADV_ASYNC_MESA_VERSION,

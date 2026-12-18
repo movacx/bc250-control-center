@@ -1,7 +1,6 @@
 """One action prepares the connection: only what is missing, in order, stopping at a failure."""
 
 import pytest
-
 from bc250cc.application.system import web_access, web_setup
 from bc250cc.shared.errors import ActionNeeded
 

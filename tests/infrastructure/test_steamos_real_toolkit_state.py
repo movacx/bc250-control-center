@@ -2,9 +2,10 @@
 import json
 
 import pytest
-
 from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import REPOSITORY
-from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_state import probe_real_toolkit
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_state import (
+    probe_real_toolkit,
+)
 
 REVISION = '0123456789abcdef0123456789abcdef01234567'
 
@@ -146,7 +147,9 @@ def test_a_removed_acpi_fix_is_not_installed_because_its_archive_was_kept(tmp_pa
 
 @pytest.mark.parametrize('assignment', ['export VK_DRIVER_FILES="/{icd}"', ' VK_DRIVER_FILES = /{icd}'])
 def test_probe_and_conflict_guard_recognize_the_same_assignment_forms(tmp_path, assignment):
-    from bc250cc.infrastructure.distros.steamos.steamos_graphics_ownership import graphics_conflicts
+    from bc250cc.infrastructure.distros.steamos.steamos_graphics_ownership import (
+        graphics_conflicts,
+    )
 
     icd, _ = _graphics(tmp_path)
     _write(tmp_path, 'etc/environment', assignment.format(icd=icd) + '\n')

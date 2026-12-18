@@ -223,6 +223,16 @@ fi
     return source.replace(boundary, boundary + '\n' + recovery, 1)
 
 
+def adapt_audio_build_gitdir(source: str) -> str:
+    """Keep Git pointed at the metadata after the upstream build parks it."""
+    boundary = '    mv "$TREE/.git" "$PARKED"\n    echo "parked $TREE/.git -> $PARKED"'
+    if source.count(boundary) > 1:
+        raise ValueError('Real Toolkit audio build parking contract is ambiguous')
+    if boundary not in source:
+        return source  # A different upstream version must retain its own logic.
+    return source.replace(boundary, boundary.replace('\n', '\n    GITDIR=$PARKED\n', 1), 1)
+
+
 def launch_command(action: str) -> str:
     """Use installed code under sudo, never import the desktop user's checkout."""
     action_for(action)
@@ -428,6 +438,9 @@ def prepare_snapshot(archive: Path, destination: Path, revision: str) -> Path:
             raise ValueError("Real Toolkit archive layout changed: " + str(_STANDALONE_MARKER) + " is missing")
         original = entrypoint.read_bytes()
         entrypoint.write_bytes(prepare_entrypoint(original))
+        audio_build = temporary / 'external/bc250-steamos/bc250-audio-fix/build.sh'
+        if audio_build.is_file():
+            audio_build.write_text(adapt_audio_build_gitdir(audio_build.read_text(encoding='utf-8')), encoding='utf-8')
         build_env = temporary / 'external/bc250-steamos/bc250-audio-fix/build-env.sh'
         if build_env.is_file():
             build_env.write_text(adapt_build_python(build_env.read_text(encoding='utf-8')), encoding='utf-8')

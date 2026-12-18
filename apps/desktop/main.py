@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import sys
 
+from bc250cc.application import ApplicationContainer
+from bc250cc.infrastructure.distros.steamos.steamos_rescue import ensure_steamos_rescue
+from bc250cc.infrastructure.security.polkit_session import ensure_graphical_polkit_agent
+from bc250cc.infrastructure.terminal.terminal_plan import set_translator
+from bc250cc.shared.logging_config import configure_logging
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 
-from bc250cc.application import ApplicationContainer
-from bc250cc.infrastructure.security.polkit_session import ensure_graphical_polkit_agent
-from bc250cc.infrastructure.distros.steamos.steamos_rescue import ensure_steamos_rescue
-from bc250cc.infrastructure.terminal.terminal_plan import set_translator
-from bc250cc.shared.logging_config import configure_logging
 from apps.desktop import ControlCenterWindow
 from apps.desktop.i18n import tr
 

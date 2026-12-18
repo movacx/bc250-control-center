@@ -28,6 +28,7 @@ from bc250cc.application.system.workflow_console import (
     TranscriptLog,
     terminal_sudo,
 )
+
 from apps.desktop.console.terminal_screen import TerminalScreen
 
 SCROLLBACK = 5000

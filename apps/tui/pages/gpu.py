@@ -14,6 +14,7 @@ from bc250cc.domain.gpu.voltage_profiles import (
     CUSTOM_VOLTAGE_MIN_MV,
     GOVERNOR_DEFAULT_VOLTAGES,
 )
+
 from apps.desktop.i18n import governor_fix_label
 
 from ..compact import terminal_form

@@ -2,8 +2,8 @@
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
+
 from apps.tui.runtime import Context
 from apps.web.actions import cpu_apply
 from apps.web.data import _cpu

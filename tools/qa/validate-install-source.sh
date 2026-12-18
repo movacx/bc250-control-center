@@ -41,11 +41,12 @@ required=(
   platform/provisioners/legacy/bc250_fan_engine.py
   platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip
   platform/provisioners/steamos/bc250_steamos_toolkit_runtime.zip
-  tools/development/generate_steamos_toolkit_runtime.py
+  tools/dev/generate_steamos_toolkit_runtime.py
   platform/desktop-entry/io.github.movacx.bc250-control-center.desktop
   platform/desktop-entry/io.github.movacx.bc250-control-center.metainfo.xml
   platform/polkit/io.github.movacx.bc250-control-center.policy
   platform/systemd/user/bc250-control-centerd.service
+  platform/systemd/tmpfiles.d/bc250-control-center.conf
   platform/provisioners/core-unlock/bc250-core-unlock-helper
   platform/provisioners/cpu-oc/bc250-cpu-smu-helper
   platform/provisioners/legacy/bc250-gddr6-temp-helper
@@ -71,6 +72,11 @@ required=(
   tools/install-local.sh
   tools/install-decky-quick-access.sh
   tools/uninstall-local.sh
+  tools/install/install-local.sh
+  tools/install/uninstall-local.sh
+  tools/install/install-tui.sh
+  tools/install/install-web.sh
+  tools/install/install-decky-quick-access.sh
   tools/maintenance/update-local.sh
   tools/lib/user-paths.sh
   packaging/bc250-package-maintenance
@@ -147,7 +153,9 @@ done
 
 for relative in \
   tools/install-local.sh tools/uninstall-local.sh tools/maintenance/update-local.sh \
-  tools/install-decky-quick-access.sh \
+  tools/install-decky-quick-access.sh tools/install-tui.sh tools/install-web.sh \
+  tools/install/install-local.sh tools/install/uninstall-local.sh \
+  tools/install/install-tui.sh tools/install/install-web.sh tools/install/install-decky-quick-access.sh \
   tools/qa/validate-install-source.sh tools/qa/smoke-install-layout.sh \
   tools/system/steamos-root.sh \
   tools/lib/user-paths.sh \
@@ -225,14 +233,16 @@ latest_release = metadata.find("./releases/release")
 if latest_release is None or latest_release.get("version") != version:
     raise SystemExit("ERROR: VERSION does not match the latest AppStream release")
 packaging_markers = {
-    "packaging/build-local-pkg.sh": "license = MIT",
-    "packaging/rpm/build-rpm.sh": "License:        MIT",
-    "packaging/deb/build-deb.sh": "Package: bc250-control-center",
+    "packaging/build-local-pkg.sh": ("license = MIT", "license = GPL-2.0-only"),
+    "packaging/rpm/build-rpm.sh": ("License:        MIT AND GPL-2.0-only",),
+    "packaging/deb/build-deb.sh": ("Package: bc250-control-center", "libc6 (>= $glibc_floor)"),
+    "packaging/stage-package-root.sh": ("daemon/LICENSE", "bc250d-LICENSE"),
 }
-for relative, marker in packaging_markers.items():
+for relative, markers in packaging_markers.items():
     source = (root / relative).read_text(encoding="utf-8")
-    if marker not in source:
-        raise SystemExit(f"ERROR: package license metadata does not match MIT: {relative}")
+    for marker in markers:
+        if marker not in source:
+            raise SystemExit(f"ERROR: package metadata in {relative} is missing {marker}")
 rpm_builder = (root / "packaging/rpm/build-rpm.sh").read_text(encoding="utf-8")
 for marker in (
     "python3-pyqt6",
@@ -288,6 +298,6 @@ for operation in (
         raise SystemExit(f"ERROR: Decky Quick Access bundle is stale or incomplete: {operation}")
 PY
 
-python3 -I "$PROJECT_ROOT/tools/development/generate_steamos_toolkit_runtime.py" --check
+python3 -I "$PROJECT_ROOT/tools/dev/generate_steamos_toolkit_runtime.py" --check
 
 echo "OK: BC250 installation source passed structure, syntax and vendor checks."

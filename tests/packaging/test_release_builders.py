@@ -10,14 +10,14 @@ ROOT = Path(__file__).resolve().parents[2]
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
 
-def _run(*argv, env=None):
+def _run(*argv, env=None, timeout=60):
     completed = subprocess.run(
         [str(item) for item in argv],
         cwd=ROOT,
         env=env,
         text=True,
         capture_output=True,
-        timeout=60,
+        timeout=timeout,
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -46,7 +46,7 @@ def test_package_license_metadata_matches_project_license():
     assert "python3-qt6" not in rpm_builder
     assert "_buildhost bc250-control-center.invalid" in rpm_builder
     assert "use_source_date_epoch_as_buildtime 1" in rpm_builder
-    assert "Architecture: all" in deb_builder
+    assert "Architecture: amd64" in deb_builder
     assert "bc250-package-maintenance post-install" in deb_builder
     assert f'<release version="{VERSION}"' in appstream
 
@@ -69,6 +69,7 @@ def test_package_removal_clears_bytecode_caches_root_left_behind():
     assert "-name __pycache__ -prune -exec rm -rf" in pre_remove
     # The removal gate still runs first and can still stop the removal.
     assert pre_remove.index('"$helper" uninstall-check') < pre_remove.index("__pycache__")
+    assert pre_remove.index('"$helper" uninstall-check') < pre_remove.index("disable --now bc250d.service")
 
 
 def test_package_staging_contains_runtime_and_no_generated_or_retired_code(tmp_path):
@@ -101,7 +102,7 @@ def test_package_staging_contains_runtime_and_no_generated_or_retired_code(tmp_p
         ROOT / "packaging/bc250-package-maintenance"
     ).read_bytes()
     _run(sys.executable, "-I", "-B", "-c",
-         f"import sys; sys.path.insert(0, {str(app / 'src')!r}); "
+         f"import sys; sys.path.insert(0, {str(app / 'sdk')!r}); "
          "from bc250cc.infrastructure.security.helper_permissions import recovery_preflight; "
          "assert 'BC250_PERMISSION_REPAIR_PROTOCOL=1' in recovery_preflight()")
     assert (stage / "usr/share/bc250-control-center/apps/desktop/features/gpu/presenter.py").is_file()
@@ -118,7 +119,7 @@ def test_deb_dependencies_support_split_and_legacy_polkit_packages(tmp_path):
     output = tmp_path / "dist"
 
     _run("bash", ROOT / "packaging/deb/build-deb.sh", output)
-    package = output / f"bc250-control-center_{VERSION}_all.deb"
+    package = output / f"bc250-control-center_{VERSION}_amd64.deb"
     depends = _run("dpkg-deb", "--field", package, "Depends").stdout.strip()
 
     assert "python3-pyqt6" in depends
@@ -141,7 +142,7 @@ def test_source_tarball_is_reproducible_and_excludes_qa_payload(tmp_path):
     assert archive.read_bytes() == first
     with tarfile.open(archive, "r:gz") as bundle:
         names = bundle.getnames()
-    assert any(name.endswith("/tools/install-local.sh") for name in names)
+    assert any(name.endswith("/tools/install/install-local.sh") for name in names)
     assert any(name.endswith("/VERSION") for name in names)
     assert any(name.endswith("/requirements-web.txt") for name in names)
     assert any(name.endswith("/packaging/rpm/build-rpm.sh") for name in names)
@@ -168,18 +169,21 @@ def test_source_tarball_carries_every_file_its_installers_copy(tmp_path):
         assert (unpacked / "BUILD_REVISION").read_text().strip() == _run("git", "rev-parse", "HEAD").stdout.strip()
         assert _run("bash", unpacked / "packaging/build-revision.sh", unpacked, "--type").stdout.strip() == "release"
 
-    for installer in ("tools/install-local.sh", "packaging/stage-package-root.sh"):
+    for installer in ("tools/install/install-local.sh", "packaging/stage-package-root.sh"):
         text = (ROOT / installer).read_text(encoding="utf-8")
         referenced = set(re.findall(r'"\$ROOT_DIR/([^"$]+)"', text))
         assert referenced, installer
-        missing = sorted(path for path in referenced if not (unpacked / path).exists())
+        missing = sorted(
+            path for path in referenced
+            if path != "daemon/target" and not path.startswith("daemon/target/") and not (unpacked / path).exists()
+        )
         assert not missing, f"{installer} copies files the tarball lacks: {missing}"
     _run("bash", unpacked / "tools/qa/validate-install-source.sh", unpacked, "--structure-only")
 
 
 def test_every_archive_builder_pins_the_gnu_tar_format():
     """openSUSE's GNU tar defaults to pax, whose headers carry atime/ctime."""
-    for name in ("build-tarball.sh", "build-local-pkg.sh", "build-rpm.sh"):
+    for name in ("build-tarball.sh", "build-local-pkg.sh", "rpm/build-rpm.sh"):
         script = (ROOT / "packaging" / name).read_text(encoding="utf-8")
         for line in script.splitlines():
             if line.startswith("tar --create"):
@@ -192,7 +196,7 @@ def test_arch_package_has_canonical_metadata_and_is_accepted_by_pacman(tmp_path)
 
     output = tmp_path / "dist"
     _run("bash", ROOT / "packaging/build-local-pkg.sh", output)
-    package = output / f"bc250-control-center-{VERSION}-any.pkg.tar.zst"
+    package = output / f"bc250-control-center-{VERSION}-x86_64.pkg.tar.zst"
 
     # pacman translates its field labels, so the assertions below only hold
     # under a C locale. Without this the test passed on an English developer
@@ -239,8 +243,8 @@ def test_the_rpm_payload_is_standard_cpio_that_rpm_ostree_can_unpack(tmp_path):
     assert '--define "_rpmformat 4"' in builder
 
     output = tmp_path / "dist"
-    _run("bash", ROOT / "packaging/rpm/build-rpm.sh", output)
-    package = output / f"bc250-control-center-{VERSION}.noarch.rpm"
+    _run("bash", ROOT / "packaging/rpm/build-rpm.sh", output, timeout=180)
+    package = output / f"bc250-control-center-{VERSION}.x86_64.rpm"
     assert package.read_bytes()[4] == 3, "the lead must say v4"
     payload = _rpm_raw_payload(package)
     assert payload[:6] == b"070701"

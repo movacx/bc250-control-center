@@ -1,13 +1,15 @@
 """Pruebas sin red ni Qt; también las descubre pytest cuando esté disponible."""
+import os
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid, all_actions
 from apps.web.data import Live
-from apps.web.modulos import panel
+from apps.web.modules import dashboard as panel
 from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
@@ -20,7 +22,8 @@ class PruebasPanel(unittest.TestCase):
         datos = Live(self.ctx).reading("dashboard")
         self.assertEqual([card["key"] for card in datos["cards"]], ["cpu", "gpu", "fans"])
         self.assertEqual(len(datos["cores"]), 8)
-        self.assertEqual(len(datos["components"]), 7)
+        self.assertEqual(len(datos["components"]), 8)
+        self.assertIn("board_sensors", {item["key"] for item in datos["components"]})
         self.assertEqual(len(datos["rails"]), 8)
         self.assertTrue(datos["repositories"])
         self.assertEqual(len(datos["links"]), 4)
@@ -28,8 +31,8 @@ class PruebasPanel(unittest.TestCase):
         self.assertEqual(self.ctx.service.llamadas, [])
 
     def test_se_importa_sin_qt(self):
-        codigo = "import sys, apps.web.modulos; sys.exit(any(n.startswith('PyQt6') for n in sys.modules))"
-        self.assertEqual(subprocess.run([sys.executable, "-c", codigo], timeout=60).returncode, 0)
+        codigo = "import sys, apps.web.modules; sys.exit(any(n.startswith('PyQt6') for n in sys.modules))"
+        self.assertEqual(subprocess.run([sys.executable, "-c", codigo], timeout=60, env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "sdk")}).returncode, 0)
 
     def test_rechaza_componentes_sin_ejecutar(self):
         for seleccion in ([], ["runtime", "evil"], ["runtime", "runtime"], ["umr"],
@@ -86,7 +89,7 @@ class PruebasPanel(unittest.TestCase):
 
     def test_actualizacion_sin_red(self):
         from bc250cc.domain.updates import UpdateStatus
-        with patch("bc250cc.infrastructure.reports.release_check.check_for_update", return_value=UpdateStatus("1.0", "2.0", reachable=True)):
+        with patch("bc250cc.application.system.updates.check_for_update", return_value=UpdateStatus("1.0", "2.0", reachable=True)):
             self.assertTrue(panel.actualizacion(None, {})["available"])
 
     def test_conflicto_requiere_consentimiento_explicito(self):
@@ -128,7 +131,7 @@ class PruebasPanel(unittest.TestCase):
         import ast
         from pathlib import Path
         original = ast.parse(Path("apps/desktop/core/gddr6_monitor.py").read_text())
-        modelo = ast.parse(Path("apps/web/modulos/panel_modelo_memoria.py").read_text())
+        modelo = ast.parse(Path("apps/web/modules/dashboard_memory_model.py").read_text())
         for nombre in ("Gddr6Reading", "Gddr6Chip", "firmware_blocker"):
             primero = next(item for item in original.body if getattr(item, "name", None) == nombre)
             segundo = next(item for item in modelo.body if getattr(item, "name", None) == nombre)

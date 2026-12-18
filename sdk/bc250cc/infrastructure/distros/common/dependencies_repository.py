@@ -13,11 +13,12 @@ from bc250cc.application.preparation.component_engine import (
     unavailable_components,
 )
 from bc250cc.infrastructure import memory_autoload, quick_auth
-from bc250cc.infrastructure.accessories import accessory_inventory
-from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
-    APU_TELEMETRY_DIRECTORY,
-    apu_telemetry_supported,
-    build_apu_telemetry_command,
+from bc250cc.infrastructure.accessories import accessory_inventory, vram_sensor
+from bc250cc.infrastructure.compute_units.cu_privileged_backend import (
+    GENERIC_CU_BACKEND,
+    STEAMOS_CU_BACKEND,
+    generic_cu_backend_status,
+    steamos_cu_backend_status,
 )
 from bc250cc.infrastructure.distros.bazzite.bazzite_async_compute import (
     build_bazzite_async_compute_command,
@@ -27,7 +28,9 @@ from bc250cc.infrastructure.distros.bazzite.bazzite_boot_messages import (
     build_bazzite_boot_messages_command,
     probe_bazzite_boot_messages,
 )
-from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import probe_bazzite_reboot_pending
+from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import (
+    probe_bazzite_reboot_pending,
+)
 from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import (
     build_bazzite_memory_tuning_command,
 )
@@ -39,40 +42,10 @@ from bc250cc.infrastructure.distros.bazzite.bazzite_smt import (
     build_bazzite_smt_command,
     probe_bazzite_smt,
 )
-from bc250cc.infrastructure.gpu.stack.bc250_fsr4 import (
-    build_fsr4_v3_uninstall_command,
-)
-from bc250cc.infrastructure.gpu.stack.bc250_opticlient import (
-    build_opticlient_install_command,
-    build_opticlient_releases_command,
-    build_opticlient_remove_command,
-    launch_opticlient,
-    opticlient_games,
-    opticlient_state,
-    select_opticlient_release,
-)
 from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
     build_cachyos_bc250_kernel_command,
     masta_bc250_stack_state,
     masta_bc250_stack_supported,
-)
-from bc250cc.infrastructure.compute_units.cu_privileged_backend import (
-    GENERIC_CU_BACKEND,
-    STEAMOS_CU_BACKEND,
-    generic_cu_backend_status,
-    steamos_cu_backend_status,
-)
-from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
-    managed_runtime_update_available,
-)
-from bc250cc.infrastructure.distros.debian.debian_kernel_upgrade import (
-    build_debian_kernel_command,
-    debian_kernel_upgrade_state,
-)
-from bc250cc.infrastructure.steam.decky_quick_access import (
-    build_bazzite_decky_bootstrap_command,
-    build_decky_bootstrap_command,
-    build_plugin_install_command,
 )
 from bc250cc.infrastructure.distros.common.dependencies_constants import (  # noqa: F401  (re-exported for callers and tests)
     CORE_UNLOCK_DIRECTORY,
@@ -101,7 +74,75 @@ from bc250cc.infrastructure.distros.common.dependencies_constants import (  # no
     STEAMOS_FIX_SUBDIRECTORY,
     STEAMOS_SMU_OC_REVIEWED_COMMIT,
 )
-from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
+from bc250cc.infrastructure.distros.common.hardware_identity import (
+    require_bc250_hardware,
+)
+from bc250cc.infrastructure.distros.common.hardware_tools import HARDWARE_ONLY
+from bc250cc.infrastructure.distros.common.preparation_workflow import (
+    PreparationContext,
+    build_preparation_command,
+    core_unlock_persistent_commands,
+    secure_cpu_checkout_command,
+)
+from bc250cc.infrastructure.distros.common.source_checkout import (
+    clone_or_update_commit,
+    clone_or_update_commit_with_archive,
+)
+from bc250cc.infrastructure.distros.common.tool_inventory import (
+    mark_component_installation,
+    select_cu_backend,
+)
+from bc250cc.infrastructure.distros.debian.debian_kernel_upgrade import (
+    build_debian_kernel_command,
+    debian_kernel_upgrade_state,
+)
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import (
+    SteamosDependenciesMixin,
+)
+from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
+    build_steamos_readonly_command,
+    probe_steamos_readonly,
+)
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+    STATE_ROOT as TOOLKIT_STATE_ROOT,
+)
+from bc250cc.infrastructure.distros.steamos.steamos_root_guard import (
+    RootReading,
+    session_summary,
+)
+from bc250cc.infrastructure.distros.steamos.steamos_shell import (
+    wrap_steamos_writable_command,
+)
+from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
+    managed_runtime_update_available,
+)
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
+    CYAN_GOVERNOR,
+    GOVERNOR_SPECS,
+    OBERON_GOVERNOR,
+    detect_incompatible_governors,
+    ensure_no_incompatible_governors,
+    normalize_governor_preference,
+    resolve_gpu_governor,
+)
+from bc250cc.infrastructure.gpu.governors.governor_install_shell import (
+    cyan_runtime_verification_command,
+    cyan_upstream_runtime_command,
+    oberon_install_command,
+)
+from bc250cc.infrastructure.gpu.gpu_driver_probe import gpu_driver_state
+from bc250cc.infrastructure.gpu.stack.bc250_fsr4 import (
+    build_fsr4_v3_uninstall_command,
+)
+from bc250cc.infrastructure.gpu.stack.bc250_opticlient import (
+    build_opticlient_install_command,
+    build_opticlient_releases_command,
+    build_opticlient_remove_command,
+    launch_opticlient,
+    opticlient_games,
+    opticlient_state,
+    select_opticlient_release,
+)
 from bc250cc.infrastructure.gpu.stack.directmesh import (
     build_directmesh_check_command,
     build_directmesh_install_command,
@@ -109,15 +150,6 @@ from bc250cc.infrastructure.gpu.stack.directmesh import (
     build_directmesh_uninstall_command,
     directmesh_state,
     select_directmesh_release,
-)
-from bc250cc.infrastructure.steam.external_tools.catalog import (
-    EXTERNAL_TOOL_DIRECTORIES,
-    EXTERNAL_TOOLS,
-    GitCheckoutReader,
-    build_external_checkout_inventory,
-)
-from bc250cc.infrastructure.steam.external_tools.quick_access_inventory import (
-    quick_access_inventory,
 )
 from bc250cc.infrastructure.gpu.stack.fedora_gfx1013 import build_fedora_gfx1013_command
 from bc250cc.infrastructure.gpu.stack.gfx1013_compute_policy import (
@@ -135,23 +167,6 @@ from bc250cc.infrastructure.gpu.stack.gfx1013_source import (
     gfx1013_source_state,
     gfx1013_source_supported,
 )
-from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
-    CYAN_GOVERNOR,
-    GOVERNOR_SPECS,
-    OBERON_GOVERNOR,
-    detect_incompatible_governors,
-    ensure_no_incompatible_governors,
-    normalize_governor_preference,
-    resolve_gpu_governor,
-)
-from bc250cc.infrastructure.gpu.governors.governor_install_shell import (
-    cyan_runtime_verification_command,
-    cyan_upstream_runtime_command,
-    oberon_install_command,
-)
-from bc250cc.infrastructure.gpu.gpu_driver_probe import gpu_driver_state
-from bc250cc.infrastructure.distros.common.hardware_identity import require_bc250_hardware
-from bc250cc.infrastructure.distros.common.hardware_tools import HARDWARE_ONLY
 from bc250cc.infrastructure.gpu.stack.helixsr import (
     add_helixsr_folder,
     add_optiscaler_folder,
@@ -183,7 +198,6 @@ from bc250cc.infrastructure.gpu.stack.helixsr import (
     update_helixsr_game,
     update_helixsr_scaler,
 )
-from bc250cc.infrastructure.memory.memory_runtime import read_memory_runtime_state
 from bc250cc.infrastructure.gpu.stack.mesa_desktop import (
     build_mesa_ppa_command,
     mesa_desktop_state,
@@ -192,40 +206,10 @@ from bc250cc.infrastructure.gpu.stack.opticlient_undo import (
     remove_opticlient_installation,
     restore_opticlient_backup,
 )
-from bc250cc.infrastructure.security.polkit_session import uses_sudo
-from bc250cc.infrastructure.distros.common.preparation_workflow import (
-    PreparationContext,
-    build_preparation_command,
-    core_unlock_persistent_commands,
-    secure_cpu_checkout_command,
-)
-from bc250cc.infrastructure.security.privileged_install_state import privileged_install_state
 from bc250cc.infrastructure.gpu.stack.radv_async_compute import (
     build_radv_async_command,
     radv_async_state,
     radv_async_supported,
-)
-from bc250cc.infrastructure.distros.common.source_checkout import (
-    clone_or_update_commit,
-    clone_or_update_commit_with_archive,
-)
-from bc250cc.infrastructure.steam.steam_launch_options import (
-    add_dll_override,
-    add_dll_override_to_library,
-)
-from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
-    build_steamos_readonly_command,
-    probe_steamos_readonly,
-)
-from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import STATE_ROOT as TOOLKIT_STATE_ROOT
-from bc250cc.infrastructure.distros.steamos.steamos_root_guard import RootReading, session_summary
-from bc250cc.infrastructure.distros.steamos.steamos_shell import wrap_steamos_writable_command
-from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION
-from bc250cc.infrastructure.ipc.system_setup import command as system_setup_command
-from bc250cc.infrastructure.ipc.system_setup import inventory as system_setup_inventory
-from bc250cc.infrastructure.distros.common.tool_inventory import (
-    mark_component_installation,
-    select_cu_backend,
 )
 from bc250cc.infrastructure.gpu.stack.vaapi_video import (
     build_vaapi_command,
@@ -233,10 +217,54 @@ from bc250cc.infrastructure.gpu.stack.vaapi_video import (
     vaapi_supported,
     vaapi_supported32,
 )
+from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION
+from bc250cc.infrastructure.ipc.system_setup import command as system_setup_command
+from bc250cc.infrastructure.ipc.system_setup import inventory as system_setup_inventory
+from bc250cc.infrastructure.memory.memory_runtime import read_memory_runtime_state
+from bc250cc.infrastructure.security.polkit_session import uses_sudo
+from bc250cc.infrastructure.security.privileged_install_state import (
+    privileged_install_state,
+)
+from bc250cc.infrastructure.steam.decky_quick_access import (
+    build_bazzite_decky_bootstrap_command,
+    build_decky_bootstrap_command,
+    build_plugin_install_command,
+)
+from bc250cc.infrastructure.steam.external_tools.catalog import (
+    EXTERNAL_TOOL_DIRECTORIES,
+    EXTERNAL_TOOLS,
+    GitCheckoutReader,
+    build_external_checkout_inventory,
+)
+from bc250cc.infrastructure.steam.external_tools.quick_access_inventory import (
+    quick_access_inventory,
+)
+from bc250cc.infrastructure.steam.steam_launch_options import (
+    add_dll_override,
+    add_dll_override_to_library,
+)
+from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
+    APU_TELEMETRY_DIRECTORY,
+    apu_telemetry_supported,
+    build_apu_telemetry_command,
+)
 from bc250cc.platform.init.services import detect_init_manager, openrc_preflight
 from bc250cc.platform.packages.strategies import create_os_repository
 from bc250cc.platform.packages.strategies.detector import read_os_release
 from bc250cc.shared.errors import ActionNeeded
+
+
+def _board_sensor_component_ready(
+    *, vrm_driver_loaded: bool, memory_driver_loaded: bool, bios_version: str
+) -> bool:
+    """Consider only sensors supported by this board's BIOS when reporting readiness.
+
+    Power telemetry is supported across BC-250 BIOS versions. The reviewed
+    GDDR6 SMU driver is deliberately gated to P3.00, so its absence on another
+    BIOS must not make a working power sensor look unprepared.
+    """
+    memory_supported = str(bios_version or "").strip().lower() in vram_sensor.SUPPORTED_BIOS
+    return bool(vrm_driver_loaded and (not memory_supported or memory_driver_loaded))
 
 
 class DependenciasRepository(SteamosDependenciesMixin):
@@ -949,13 +977,17 @@ class DependenciasRepository(SteamosDependenciesMixin):
             and steamos_kernel_commit == STEAMOS_REVIEWED_DRYHOPPED_COMMIT
         )
 
-        from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_state import probe_real_toolkit
+        from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_state import (
+            probe_real_toolkit,
+        )
         real_toolkit = probe_real_toolkit() if os_repository.info.family == 'steamos' else {}
         graphics = dict(real_toolkit.get('graphics') or {})
         proton = dict(real_toolkit.get('proton') or {})
         external_steamos_graphics = {'provider': real_toolkit.get('provider'),
                                      'radv': graphics, 'fsr4': proton}
-        from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import probe_steamos_graphics_runtime
+        from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
+            probe_steamos_graphics_runtime,
+        )
         alternative_graphics = probe_steamos_graphics_runtime() if os_repository.info.family == 'steamos' else {}
         external_radv, external_fsr4 = graphics, proton
         legacy_radv_detected, legacy_radv_commit = False, ''
@@ -1306,6 +1338,12 @@ class DependenciasRepository(SteamosDependenciesMixin):
             if init_manager.kind == 'openrc' else {}
         )
         selected_detection = governor_context['detected'].get(selected_governor, {})
+        try:
+            board_sensor_bios = Path('/sys/class/dmi/id/bios_version').read_text(
+                encoding='utf-8'
+            ).strip()
+        except OSError:
+            board_sensor_bios = ''
         component_capabilities = mark_component_installation(
             self._component_capabilities(os_info),
             {
@@ -1326,6 +1364,11 @@ class DependenciasRepository(SteamosDependenciesMixin):
                 'umr': bool(runtime_probe['umr']) and not runtime_probe['umr_broken'],
                 'cu_manager': cu_selection.exists,
                 'fan_pwm': Path('/sys/module/nct6687').is_dir(),
+                'board_sensors': _board_sensor_component_ready(
+                    vrm_driver_loaded=Path('/sys/module/bc250_vrm').is_dir(),
+                    memory_driver_loaded=Path('/sys/module/bc250_memory').is_dir(),
+                    bios_version=board_sensor_bios,
+                ),
             },
         )
         resultado = {
@@ -2020,13 +2063,17 @@ class DependenciasRepository(SteamosDependenciesMixin):
 
         if selected == CYAN_GOVERNOR:
             commands.extend([
-                'sudo rm -f /usr/local/bin/cyan-skillfish-governor-smu',
+                'sudo rm -f /usr/local/bin/cyan-skillfish-governor-smu /var/usrlocal/bin/cyan-skillfish-governor-smu',
                 'if [ ! -f /run/openrc/softlevel ]; then '
                 'sudo rm -f /etc/systemd/system/cyan-skillfish-governor-smu.service.d/90-bc250-control-center-upstream.conf; '
                 'sudo rmdir /etc/systemd/system/cyan-skillfish-governor-smu.service.d 2>/dev/null || true; '
                 'if [ -f /var/lib/bc250-control-center/cyan-governor/managed-fallback-unit ]; then '
-                'sudo rm -f /usr/local/lib/systemd/system/cyan-skillfish-governor-smu.service '
-                '/var/lib/bc250-control-center/cyan-governor/managed-fallback-unit; fi; fi',
+                'if grep -Fxq /etc/systemd/system/cyan-skillfish-governor-smu.service /var/lib/bc250-control-center/cyan-governor/managed-fallback-unit && '
+                'grep -Fxq "ExecStart=/var/usrlocal/bin/cyan-skillfish-governor-smu /etc/cyan-skillfish-governor-smu/config.toml" /etc/systemd/system/cyan-skillfish-governor-smu.service; then '
+                'sudo rm -f /etc/systemd/system/cyan-skillfish-governor-smu.service; fi; '
+                'if grep -Fxq /usr/local/lib/systemd/system/cyan-skillfish-governor-smu.service /var/lib/bc250-control-center/cyan-governor/managed-fallback-unit; then '
+                'sudo rm -f /usr/local/lib/systemd/system/cyan-skillfish-governor-smu.service; fi; '
+                'sudo rm -f /var/lib/bc250-control-center/cyan-governor/managed-fallback-unit; fi; fi',
             ])
         else:
             commands.extend([

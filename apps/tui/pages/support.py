@@ -8,6 +8,7 @@ from pathlib import Path
 from bc250cc.application.system.feedback import reports
 from bc250cc.shared import known_errors
 from bc250cc.shared.version import __version__
+
 from apps.desktop.core.diagnostic_history import (
     clear_history,
     current_wording,

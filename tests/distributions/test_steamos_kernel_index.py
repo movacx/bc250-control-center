@@ -66,7 +66,9 @@ def test_failed_reconstruction_keeps_existing_index(tmp_path, monkeypatch):
 
 def test_generated_workflow_recovers_corrupt_index_and_retries_drift(tmp_path):
     """Execute the application's generated build segment, without privileged actions."""
-    from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
+    from bc250cc.infrastructure.distros.steamos.dependencies_steamos import (
+        SteamosDependenciesMixin,
+    )
 
     class Repository(SteamosDependenciesMixin):
         def _tool_dir(self):
@@ -99,10 +101,19 @@ def test_generated_workflow_recovers_corrupt_index_and_retries_drift(tmp_path):
         '--work-tree="$PWD/valve-kernel" checkout -qf -- .\n'
     )
     command = Repository()._steamos_compatibility_stage_command(install=True)
-    start = command.index(f'/usr/bin/bash {audio}/fetch-sources.sh')
-    from bc250cc.infrastructure.distros.steamos.steamos_shell import steamos_writable_root_wrapper
-    end = command.index(f'/usr/bin/bash {steamos_writable_root_wrapper()}', start)
-    result = subprocess.run(['bash', '-Eeuo', 'pipefail', '-c', command[start:end]],
+    preflight = command.index(f' --preflight {tree}')
+    start = command.rfind('python3 ', 0, preflight)
+    end = command.index('if [ "$bc250_build_rc" != 0 ]', start)
+    segment = command[start:end]
+    # Exercise recovery and retry with a tiny build stub. The adapter's own
+    # reviewed-script checks are covered separately by its integration tests.
+    import re
+    segment, replaced = re.subn(
+        rf'python3 \S*/run-steamos-nofrl-compat\.py build {re.escape(str(audio))} [^\s;]+',
+        f'/usr/bin/bash {audio}/build.sh', segment,
+    )
+    assert replaced == 2
+    result = subprocess.run(['bash', '-Eeuo', 'pipefail', '-c', segment],
                             capture_output=True, text=True, env=os.environ.copy())
     assert result.returncode == 0, result.stdout + result.stderr
     assert 'Recovering the SteamOS kernel Git index' in result.stdout

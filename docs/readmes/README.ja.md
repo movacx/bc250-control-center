@@ -83,7 +83,7 @@ yay -S bc250-control-center-git
 Arch Linux、CachyOS、Manjaro：
 
 ```bash
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 ```
 
 Fedora、Nobara：
@@ -116,7 +116,7 @@ sudo steamos-readonly disable
 sudo pacman-key --init
 sudo pacman-key --populate archlinux holo
 sudo pacman -Syy
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 sudo steamos-readonly enable
 ```
 
@@ -132,11 +132,11 @@ sudo steamos-readonly enable
 
 ```bash
 # Bazzite / Fedora Atomic: replace a layered 1.19 package
-sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.noarch.rpm
+sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.x86_64.rpm
 systemctl reboot
 
 # A copy installed with install-local.sh: remove it, then install the package
-bash scripts/uninstall-local.sh
+bash tools/uninstall-local.sh
 ```
 
 ## はじめに
@@ -175,7 +175,7 @@ bc250-control-center-tui
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
 cd bc250-control-center
-bash scripts/install-tui.sh
+bash tools/install-tui.sh
 ```
 
 インストーラーはアプリケーションを `~/.local` に配置し、その Python 依存関係をチェックします。不足しているパッケージと保護されたハードウェア ヘルパーをインストールするために管理者の承認を要求します。 PyQt6 やデスクトップ ランチャーはインストールされません。 Bazzite/Fedora Atomic では、このスクリプトはシステム ヘルパーのインストールをスキップします。ヘルパーは、`rpm-ostree` を使用して RPM を介してインストールし、その後再起動する必要があります。
@@ -189,7 +189,7 @@ bash scripts/install-tui.sh
 `~/.local/bin` が `PATH` に含まれていれば、`bc250-control-center-tui` で起動できます。ソースからのインストールを更新するには、同じリポジトリで `git pull --ff-only` を実行し、インストーラーを再実行してください。アンインストール：
 
 ```bash
-bash scripts/install-tui.sh --uninstall
+bash tools/install-tui.sh --uninstall
 ```
 
 操作の出力は統合コンソールに表示されます。管理者パスワードは、要求に応じてそこに入力されます。 `Ctrl+C` は実行中のコマンドを中断します。完了後、コンソールには結果とログの場所が保持されます。
@@ -219,7 +219,7 @@ ssh -t user@board-ip bc250-control-center-tui
 ボードをブラウザーからのみ使用する場合は、リポジトリのディレクトリで次を実行してインストールします。
 
 ```bash
-bash scripts/install-web.sh
+bash tools/install-web.sh
 ```
 
 グラフィカルアプリをインストールせずにウェブアクセスを準備し、ローカルアドレス、キー、ペアリング用QRを表示します。サーバーはデスクトップのウィンドウとは独立して動作します。`bc250-control-center web setup` で起動し、`bc250-control-center web status` で接続情報を再表示できます。
@@ -254,7 +254,7 @@ Androidアプリはモバイル版ウェブと同じレイアウトを使用し�
 
 BC250 Quick Access は、Steam のゲームモードにあるクイックアクセスメニュー用のオプションのパネルです。GPU、Compute Units、CPU、ファン、VRAM の操作に加え、ゲームごとの GPU とファンのプロファイル、リアルタイムの async compute 表示を備えています。高度な設定はデスクトップアプリに残ります。
 
-ダッシュボードの **Decky** セクションからインストールしてください。Decky Loader が見つからない場合は一緒にインストールされます。アプリの他の部分が Decky をインストールすることはありません。詳細は[プラグインの README](../../integrations/decky/bc250-quick-access/README.md) を参照してください。
+ダッシュボードの **Decky** セクションからインストールしてください。Decky Loader が見つからない場合は一緒にインストールされます。アプリの他の部分が Decky をインストールすることはありません。詳細は[プラグインの README](../../apps/decky/README.md) を参照してください。
 
 ## 問題の報告
 
@@ -318,41 +318,17 @@ GitHub での issue も歓迎します。ディストリビューション、カ
 
 ```text
 bc250-control-center/
-├── src/bc250cc/              GUI を持たないコア
-│   ├── domain/               各モジュールのルールと上限（GPU、CPU、CU、ファン、ファームウェア…）
-│   ├── application/          これらのルールを組み合わせるユースケース
-│   ├── infrastructure/       システムへのアクセス：センサー、サービス、パッケージ、GitHub
-│   ├── platform/             ディストリビューションと起動システムの違い
-│   └── shared/               バージョン、パス、すべてのプロセスで共有される契約
-├── frontends/
-│   ├── desktop/              Qt によるデスクトップアプリ
-│   │   ├── pages/            モジュールごとに 1 ファイル（ダッシュボード、GPU、CPU、ファン、ファームウェア…）
-│   │   ├── components/       再利用できる UI の部品
-│   │   ├── onboarding/       初回画面とガイド付きツアー
-│   │   ├── console/          内蔵ターミナル
-│   │   ├── theme/            テーマ、スタイル、色、アイコン
-│   │   └── i18n/             30 言語への翻訳
-│   ├── tui/                  ターミナルインターフェース：curses 画面、ページ、操作コンソール
-│   ├── web/                  HTTPS バックエンド、検証済みのアクション ワーカー、ブラウザ インターフェイス
-│   │   ├── app/              ブラウザーとAndroid向けのKotlin Multiplatformクライアント
-│   │   └── dist/             Python によって提供され、パッケージで出荷されるコンパイルされたアセット
-│   └── cli.py                コマンドラインモード
-├── integrations/
-│   ├── decky/                ゲームモード用の Decky Quick Access プラグイン
-│   └── report-endpoint/      ユーザーが送信したレポート用のCloudflareエンドポイント
-├── privileged/               root で動く部分。分離され、レビュー済み
-│   ├── helpers/              特権タスクごとのヘルパー
-│   ├── lib/                  これらのヘルパーが共有するコード
-│   └── policies/             Polkit の権限
-├── packaging/                .pkg.tar.zst、.rpm、.deb パッケージと AUR の PKGBUILD
-├── scripts/
-│   ├── entrypoints/          デスクトップ、CLI、デーモン、TUI ランチャー
-│   ├── development/          Web 構築および開発ユーティリティ
-│   ├── system/               配布およびシステム準備のワークフロー
-│   └── qa/                   パッケージング、統合、流通のチェック
-├── assets/                   アイコン、スクリーンショット、Web ギャラリー
-├── docs/                     ドキュメント、サードパーティ通知、この README の翻訳
-└── tests/                    ユニット、サービス、デスクトップ、TUI、Web、およびパッケージングのチェック
+├── daemon/                   Rust hardware broker and telemetry
+├── sdk/bc250cc/              Application services, domain and system adapters
+├── sdk/contract/             Shared privileged contract
+├── apps/                     Desktop, terminal, web, CLI and Decky interfaces
+├── platform/                 System units, Polkit, distro scripts and helpers
+├── packaging/                Arch, RPM and Debian package builders
+├── tools/                    Installers, launchers, development and QA utilities
+├── cloud/                    Cloudflare report endpoint
+├── assets/                   Icons, screenshots and gallery
+├── docs/                     Documentation and third-party notices
+└── tests/                    Unit, integration and packaging checks
 ```
 
-レイヤ境界については [アーキテクチャ](../ARQUITECTURA_MVC.md) を、インターフェイスのエントリ ポイントと開発コマンドについては [フロントエンド](../../frontends/README.md) を参照してください。
+レイヤ境界については [アーキテクチャ](../ARCHITECTURE.md) を、インターフェイスのエントリ ポイントと開発コマンドについては [フロントエンド](../../apps/README.md) を参照してください。

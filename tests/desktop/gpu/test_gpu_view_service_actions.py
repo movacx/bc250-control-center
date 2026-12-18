@@ -5,8 +5,8 @@ Spanish ("reiniciar") and raises ValueError otherwise.  Raising inside a Qt
 slot aborts the process, so a mismatch here is a hard crash, not a no-op.
 """
 import pytest
-
 from bc250cc.application.gpu.service_action import plan_gpu_service_action
+
 from apps.desktop.pages.gpu_governor_integration import _SERVICE_ACTIONS
 from apps.desktop.pages.gpu_governor_view import GpuGovernorView
 

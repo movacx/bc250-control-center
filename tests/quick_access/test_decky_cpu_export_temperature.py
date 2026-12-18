@@ -19,8 +19,9 @@ from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.gpu.governors.governor_config_request import plan_governor_config_request
+from bc250cc.infrastructure.gpu.governors.governor_config_request import (
+    plan_governor_config_request,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "apps/decky/main.py"

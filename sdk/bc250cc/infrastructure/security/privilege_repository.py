@@ -21,7 +21,7 @@ from bc250cc.shared.failure_text import describe_failure
 class PrivilegeRepository:
     """Select the safest privileged execution path for the current session."""
 
-    # Keep this in lockstep with Resources/privileged/bc250-steamos-game-helper.
+    # Keep this in lockstep with platform/provisioners/steamos/bc250-steamos-game-helper.
     # Protocol 18 adds bounded NCT PWM duty re-writes after the automatic ->
     # manual transition.  Accepting protocol 16 would silently acknowledge a
     # PWM4 value which the controller can still discard during that settle.

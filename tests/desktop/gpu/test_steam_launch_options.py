@@ -13,7 +13,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import bc250_opticlient
 from bc250cc.infrastructure.steam.steam_launch_options import (
     SteamConfigError,

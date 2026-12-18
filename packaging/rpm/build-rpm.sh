@@ -8,7 +8,9 @@ VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 # RPM permits a tilde for pre-release ordering, but an unescaped tilde in
 # Bash's parameter-expansion replacement is expanded to $HOME. Keep it literal.
 RPM_VERSION="${VERSION/-/\~}"
-RPM_RELEASE="${BC250_RPM_RELEASE:-3}"
+# A rebuild of the same application version must have a higher RPM EVR or DNF
+# will report "already installed" and leave the old payload in place.
+RPM_RELEASE="${BC250_RPM_RELEASE:-4}"
 if [[ -n "${BC250_VERSION:-}" && "$BC250_VERSION" != "$VERSION" ]]; then
   echo "BC250_VERSION must match the release VERSION file ($VERSION)." >&2
   exit 64
@@ -62,10 +64,10 @@ Name:           bc250-control-center
 Version:        $RPM_VERSION
 Release:        $RPM_RELEASE%{?dist}
 Summary:        BC-250 monitoring, tuning and recovery control center
-License:        MIT
+License:        MIT AND GPL-2.0-only
 URL:            https://github.com/movacx/bc250-control-center
 Source0:        bc250-control-center-root.tar.gz
-BuildArch:      noarch
+BuildArch:      x86_64
 Requires:       python3 >= 3.11, python3-psutil, python3-pip >= 22.3, python3-pyqt6, qt6-qtsvg, openssl, ca-certificates, polkit, jq, diffutils
 Suggests:       git, lm_sensors, pciutils, stress, vulkan-tools
 
@@ -113,13 +115,13 @@ SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" rpmbuild -bb \
   "$work/top/SPECS/bc250-control-center.spec"
 # The file is named after the release alone (1.20.0, not 1.20.0-1); the
 # package revision stays inside the metadata, where the package manager needs it.
-built_rpm="$(find "$work/top/RPMS" -type f -name '*.noarch.rpm' -print -quit)"
-[[ -n "$built_rpm" ]] || { echo "rpmbuild produced no noarch package." >&2; exit 70; }
+built_rpm="$(find "$work/top/RPMS" -type f -name '*.x86_64.rpm' -print -quit)"
+[[ -n "$built_rpm" ]] || { echo "rpmbuild produced no x86_64 package." >&2; exit 70; }
 if rpm -qp --dbpath "$work/rpmdb" --requires "$built_rpm" 2>/dev/null | grep -q '^rpmlib(LargeFiles)'; then
   echo "rpmbuild wrote a payload rpm-ostree cannot unpack (rpmlib(LargeFiles)); Bazzite could not install it." >&2
   exit 70
 fi
-target="$OUTPUT_DIR/bc250-control-center-$VERSION.noarch.rpm"
+target="$OUTPUT_DIR/bc250-control-center-$VERSION.x86_64.rpm"
 cp -f -- "$built_rpm" "$target"
 (
   cd -- "$OUTPUT_DIR"

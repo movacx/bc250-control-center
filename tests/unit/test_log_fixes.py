@@ -11,7 +11,9 @@ def test_game_mode_accepts_cyan_compatibility_action_shape():
 
 
 def test_decky_bootstrap_prepares_jq_before_official_installer():
-    from bc250cc.infrastructure.steam.decky_quick_access import build_decky_bootstrap_command
+    from bc250cc.infrastructure.steam.decky_quick_access import (
+        build_decky_bootstrap_command,
+    )
 
     command = build_decky_bootstrap_command("/tmp/install-local.sh")
     assert "command -v jq" in command

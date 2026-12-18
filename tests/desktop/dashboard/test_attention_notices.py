@@ -10,9 +10,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import privileged_install_state as helpers_module
-from bc250cc.infrastructure.security.privileged_install_state import privileged_install_state
+from bc250cc.infrastructure.security.privileged_install_state import (
+    privileged_install_state,
+)
+
 from apps.desktop.core import attention
 from apps.desktop.core.attention import attention_items
 from apps.desktop.core.state import DashboardState

@@ -4,12 +4,11 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from PyQt6.QtCore import QSettings
-
 from bc250cc.infrastructure.persistence.config_paths import (
     legacy_qt_config_dir,
     ui_settings_path,
 )
+from PyQt6.QtCore import QSettings
 
 from ..i18n import normalize_language
 

@@ -83,7 +83,7 @@ yay -S bc250-control-center-git
 Arch Linux、CachyOS、Manjaro：
 
 ```bash
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 ```
 
 Fedora、Nobara：
@@ -116,7 +116,7 @@ sudo steamos-readonly disable
 sudo pacman-key --init
 sudo pacman-key --populate archlinux holo
 sudo pacman -Syy
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 sudo steamos-readonly enable
 ```
 
@@ -132,11 +132,11 @@ sudo steamos-readonly enable
 
 ```bash
 # Bazzite / Fedora Atomic: replace a layered 1.19 package
-sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.noarch.rpm
+sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.x86_64.rpm
 systemctl reboot
 
 # A copy installed with install-local.sh: remove it, then install the package
-bash scripts/uninstall-local.sh
+bash tools/uninstall-local.sh
 ```
 
 ## 快速开始
@@ -175,7 +175,7 @@ bc250-control-center-tui
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
 cd bc250-control-center
-bash scripts/install-tui.sh
+bash tools/install-tui.sh
 ```
 
 安装程序将应用程序放置在 `~/.local` 中并检查其 Python 依赖项。它请求管理员授权安装缺失的软件包和受保护的硬件助手。它不安装 PyQt6 或桌面启动器。在 Bazzite/Fedora Atomic 上，此脚本会跳过系统帮助程序安装；必须通过 RPM 使用 `rpm-ostree` 安装帮助程序，然后重新启动。
@@ -189,7 +189,7 @@ bash scripts/install-tui.sh
 如果 `~/.local/bin` 已在 `PATH` 中，请使用 `bc250-control-center-tui`。更新从源码安装的版本时，请在同一仓库运行 `git pull --ff-only`，然后重新运行安装脚本。卸载命令：
 
 ```bash
-bash scripts/install-tui.sh --uninstall
+bash tools/install-tui.sh --uninstall
 ```
 
 操作在集成控制台中显示其输出。根据要求输入管理员密码； `Ctrl+C` 中断正在运行的命令。控制台在完成后保留结果和日志位置。
@@ -219,7 +219,7 @@ ssh -t user@board-ip bc250-control-center-tui
 如果只通过浏览器使用主板，请在仓库目录中运行以下命令安装：
 
 ```bash
-bash scripts/install-web.sh
+bash tools/install-web.sh
 ```
 
 此操作无需图形桌面应用，即可准备网页访问，并显示本地地址、密钥和配对二维码。服务器独立于桌面窗口运行。使用 `bc250-control-center web setup` 启动服务，使用 `bc250-control-center web status` 再次查看连接信息。
@@ -254,7 +254,7 @@ Android 应用与手机网页采用相同的布局：仪表板、CPU、计算单
 
 BC250 Quick Access 是 Steam 游戏模式快速访问菜单中的可选面板。它提供 GPU、计算单元、CPU、风扇和 VRAM 控制，按游戏设置的 GPU 和风扇配置文件，以及实时的 async compute 读数。高级配置仍保留在桌面应用中。
 
-请从仪表盘的 **Decky** 部分安装。如果缺少 Decky Loader，它也会一并安装；应用中没有其他部分会安装 Decky。详情请参阅[插件 README](../../integrations/decky/bc250-quick-access/README.md)。
+请从仪表盘的 **Decky** 部分安装。如果缺少 Decky Loader，它也会一并安装；应用中没有其他部分会安装 Decky。详情请参阅[插件 README](../../apps/decky/README.md)。
 
 ## 报告问题
 
@@ -318,41 +318,17 @@ BC250 Quick Access 是 Steam 游戏模式快速访问菜单中的可选面板。
 
 ```text
 bc250-control-center/
-├── src/bc250cc/              核心部分，无图形界面
-│   ├── domain/               每个模块的规则和限制（GPU、CPU、CU、风扇、固件…）
-│   ├── application/          组合这些规则的用例
-│   ├── infrastructure/       系统访问：传感器、服务、软件包、GitHub
-│   ├── platform/             不同发行版和启动系统之间的差异
-│   └── shared/               所有进程共享的版本、路径和契约
-├── frontends/
-│   ├── desktop/              Qt 桌面应用
-│   │   ├── pages/            每个模块一个文件（仪表盘、GPU、CPU、风扇、固件…）
-│   │   ├── components/       可复用的界面组件
-│   │   ├── onboarding/       欢迎界面和引导教程
-│   │   ├── console/          内置终端
-│   │   ├── theme/            主题、样式、颜色和图标
-│   │   └── i18n/             30 种语言的翻译
-│   ├── tui/                  终端界面：curses屏幕、页面和操作控制台
-│   ├── web/                  HTTPS 后端、经过验证的操作人员和浏览器界面
-│   │   ├── app/              适用于浏览器和 Android 的 Kotlin Multiplatform 客户端
-│   │   └── dist/             由 Python 提供服务并以包形式提供的编译资源
-│   └── cli.py                命令行模式
-├── integrations/
-│   ├── decky/                用于游戏模式的 Decky Quick Access 插件
-│   └── report-endpoint/      用于用户提交报告的 Cloudflare 端点
-├── privileged/               以 root 运行的部分，隔离且经过审查
-│   ├── helpers/              每个特权任务对应一个辅助程序
-│   ├── lib/                  这些辅助程序共享的代码
-│   └── policies/             Polkit 权限
-├── packaging/                .pkg.tar.zst、.rpm 和 .deb 包，以及 AUR 的 PKGBUILD
-├── scripts/
-│   ├── entrypoints/          桌面、CLI、守护程序和 TUI 启动器
-│   ├── development/          Web 构建和开发实用程序
-│   ├── system/               分发和系统准备工作流程
-│   └── qa/                   包装、集成和分发检查
-├── assets/                   图标、截图和网页图库
-├── docs/                     文档、第三方声明以及本 README 的翻译
-└── tests/                    单位、服务、桌面、TUI、Web 和包装检查
+├── daemon/                   Rust hardware broker and telemetry
+├── sdk/bc250cc/              Application services, domain and system adapters
+├── sdk/contract/             Shared privileged contract
+├── apps/                     Desktop, terminal, web, CLI and Decky interfaces
+├── platform/                 System units, Polkit, distro scripts and helpers
+├── packaging/                Arch, RPM and Debian package builders
+├── tools/                    Installers, launchers, development and QA utilities
+├── cloud/                    Cloudflare report endpoint
+├── assets/                   Icons, screenshots and gallery
+├── docs/                     Documentation and third-party notices
+└── tests/                    Unit, integration and packaging checks
 ```
 
-有关层边界，请参阅 [Architecture](../ARQUITECTURA_MVC.md)，有关接口入口点和开发命令，请参阅 [Frontends](../../frontends/README.md)。
+有关层边界，请参阅 [Architecture](../ARCHITECTURE.md)，有关接口入口点和开发命令，请参阅 [Frontends](../../apps/README.md)。

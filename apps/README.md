@@ -12,7 +12,7 @@ hardware rules and system access remain under `sdk/bc250cc`.
 | CLI | `bc250-control-center-cli` | Command parser and non-graphical operations in `cli.py` |
 
 The optional Game Mode interface lives separately in
-[`integrations/decky`](../apps/decky/README.md).
+[`apps/decky`](../apps/decky/README.md).
 
 ## Terminal
 
@@ -40,12 +40,12 @@ Linux user and invoke installed privileged helpers through system authorization.
 Rebuild after changing its source:
 
 ```sh
-tools/development/build-web.sh
+tools/dev/build-web.sh
 ```
 
 The build requires a JDK; running the server requires Python and
 `requirements-web.txt` only. The built files are not committed: after a build,
-`tools/development/empaquetar_web.py` writes the archive to upload to the
+`tools/dev/package_web.py` writes the archive to upload to the
 `web-builds` release and records it in `web/web-build.json`, which is committed.
 Installers and packages download exactly that archive and verify it. See the [root README](../README.md#web-interface)
 for connection and authorization details.

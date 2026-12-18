@@ -7,23 +7,23 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-
 from bc250cc.application.fan.calibration import CalibrationResult
+
 from apps.tui.content import Panel
 from apps.tui.i18n import current_language, set_language, tr, tr_format
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid
-from apps.web.modulos import (
+from apps.web.modules import (
     acceso_remoto,
-    ajustes_adicionales,
-    caja_negra,
     configuracion,
     firmware,
-    procesos,
     soporte,
-    ventiladores,
 )
-from apps.web.modulos.ajustes_adicionales_compat import Action, Fila
+from apps.web.modules import additional_settings as ajustes_adicionales
+from apps.web.modules import blackbox as caja_negra
+from apps.web.modules import fans as ventiladores
+from apps.web.modules import processes as procesos
+from apps.web.modules.additional_settings_compat import Action, Fila
 from tools.qa.web.servicio_ejemplo import (
     PROCESOS,
     ConfiguracionEjemplo,
@@ -70,14 +70,14 @@ def test_firmware_traduce_pasos_y_aviso_codec(contexto, monkeypatch, espanol):
     monkeypatch.setattr(firmware, "almacen", Mock(return_value=None))
     monkeypatch.setattr(firmware, "catalogo", Mock(return_value=[]))
     monkeypatch.setattr(firmware, "servicio", Mock(return_value=True))
-    monkeypatch.setattr(firmware.lzma1, "available", Mock(return_value="detalle privado"))
+    monkeypatch.setattr(firmware, "logo_codec_error", Mock(return_value="detalle privado"))
     datos = firmware.leer(contexto, None)
     assert datos["logo_codec"] == tr(firmware.AVISO_CODEC)
     assert datos["steps"][0]["title"] == tr(firmware.PASOS["download"])
 
 
 def test_logo_rechaza_codec_ausente_antes_de_leer_archivo(monkeypatch, espanol):
-    monkeypatch.setattr(firmware.lzma1, "available", Mock(return_value="ruta interna"))
+    monkeypatch.setattr(firmware, "logo_codec_error", Mock(return_value="ruta interna"))
     leer = Mock(side_effect=AssertionError("No debe leer el logo"))
     monkeypatch.setattr(firmware.temporales, "leer", leer)
     familia = SimpleNamespace(logo_replaceable=True)

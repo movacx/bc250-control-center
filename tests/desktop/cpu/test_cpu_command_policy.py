@@ -1,5 +1,4 @@
 import pytest
-
 from bc250cc.infrastructure.cpu.cpu_command_policy import (
     build_detect_command,
     build_disable_command,

@@ -11,9 +11,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.application.system import web_access
 from bc250cc.infrastructure import web_devices
+
 from apps.web import actions, server
 
 KEY = "ABCD-EFGH"
@@ -764,7 +764,7 @@ def test_a_real_server_process_restarts_on_the_new_code(tmp_path):
     program = tmp_path / "program.py"
     program.write_text(textwrap.dedent(f"""
         import os, sys, threading, http.server
-        sys.path[:0] = {[str(Path("src").resolve()), str(Path(".").resolve())]!r}
+        sys.path[:0] = {[str(Path("sdk").resolve()), str(Path(".").resolve())]!r}
         from pathlib import Path
         from apps.web import server
         with open({str(marks)!r}, "a") as out:

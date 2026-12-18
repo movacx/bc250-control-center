@@ -105,7 +105,7 @@ read -r -d '' validation <<'EOF' || true
 set -euo pipefail
 mkdir -p /tmp/bc250-home
 bash /src/tools/qa/validate-install-source.sh /src
-QT_QPA_PLATFORM=offscreen PYTHONPATH=/src/src:/src python3 -c 'from PyQt6.QtWidgets import QApplication; from PyQt6.QtSvg import QSvgRenderer; import psutil; import apps.cli.cli'
+QT_QPA_PLATFORM=offscreen PYTHONPATH=/src/sdk:/src python3 -c 'from PyQt6.QtWidgets import QApplication; from PyQt6.QtSvg import QSvgRenderer; import psutil; import apps.cli.cli'
 HOME=/tmp/bc250-home PREFIX=/opt/bc250 bash /src/tools/install-local.sh
 BC250_QA_CONTAINER=1 bash /src/tools/qa/check-installed-helpers.sh /src
 test "$(cat /opt/bc250/share/bc250-control-center/VERSION)" = "$(cat /src/VERSION)"

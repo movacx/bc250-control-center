@@ -4,6 +4,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from bc250cc.shared.error_origins import caller_origin
+from bc250cc.shared.errors import ActionNeeded
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtWidgets import (
@@ -21,9 +23,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.shared.error_origins import caller_origin
-from bc250cc.shared.errors import ActionNeeded
 
 from .. import theme as theme_module
 from ..core.diagnostic_history import (

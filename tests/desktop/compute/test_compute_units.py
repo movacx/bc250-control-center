@@ -4,16 +4,16 @@ import stat
 import time
 from types import SimpleNamespace
 
-import pytest
-
 import bc250cc.infrastructure.compute_units.cu_repository as cu_repository_module
-import apps.desktop.pages.compute_units as compute_units_module
+import pytest
 from bc250cc.application.compute_units.operations import ComputeUnitsPreparationNeeded
 from bc250cc.infrastructure.compute_units.cu_repository import (
     QUICK_ACCESS_CU_RUNTIME_HELPER_PROTOCOL,
     CURepository,
 )
 from bc250cc.shared.operation_contract import OperationCancelled
+
+import apps.desktop.pages.compute_units as compute_units_module
 from apps.desktop.i18n import SUPPORTED_LANGUAGES, set_language, tr
 from apps.desktop.pages.compute_units import ComputeUnitsPage
 

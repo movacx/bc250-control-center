@@ -59,12 +59,12 @@ def clone_or_update_branch(repository_url, destination, branch) -> str:
         f"mkdir -p {qparent}; "
         f"if [ -d {qdest}/.git ]; then "
         + _clear_stale_lock(qdest)
-        + f"git -C {qdest} remote set-url origin {qurl}; "
-        f"git -C {qdest} fetch --depth 1 origin {qbranch}; "
-        f"git -C {qdest} checkout -B {qbranch} FETCH_HEAD; "
-        f"git -C {qdest} reset --hard FETCH_HEAD; "
+        + f"git -C {qdest} remote set-url origin {qurl} || exit $?; "
+        f"git -C {qdest} fetch --depth 1 origin {qbranch} || exit $?; "
+        f"git -C {qdest} checkout -B {qbranch} FETCH_HEAD || exit $?; "
+        f"git -C {qdest} reset --hard FETCH_HEAD || exit $?; "
         f"else rm -rf {qdest}; "
-        f"git clone --depth 1 --branch {qbranch} {qurl} {qdest}; fi; "
+        f"git clone --depth 1 --branch {qbranch} {qurl} {qdest} || exit $?; fi; "
         f'test "$(git -C {qdest} remote get-url origin)" = {qurl} || '
         f'{{ echo "ERROR: upstream origin mismatch: {_url}"; exit 29; }}; '
         f'echo "[INFO] Current upstream source: {_url} @ $(git -C {qdest} rev-parse HEAD)"'
@@ -81,15 +81,15 @@ def clone_or_update_commit(repository_url, destination, commit) -> str:
     return (
         f"mkdir -p {qparent}; "
         f"if [ ! -d {qdest}/.git ]; then "
-        f"rm -rf {qdest}; git clone --depth 1 {qurl} {qdest}; fi; "
+        f"rm -rf {qdest}; git clone --depth 1 {qurl} {qdest} || exit $?; fi; "
         + _clear_stale_lock(qdest)
-        + f"git -C {qdest} remote set-url origin {qurl}; "
-        f"git -C {qdest} fetch --depth 1 origin {qcommit}; "
+        + f"git -C {qdest} remote set-url origin {qurl} || exit $?; "
+        f"git -C {qdest} fetch --depth 1 origin {qcommit} || exit $?; "
         # Builders may deliberately patch a reviewed worktree before
         # compiling it (for example, Oberon's yaml-cpp pin).  A retry after a
         # partial build must start from the exact upstream tree again: plain
         # checkout leaves a tracked local edit intact when HEAD is unchanged.
-        f"git -C {qdest} checkout --detach --force FETCH_HEAD; "
+        f"git -C {qdest} checkout --detach --force FETCH_HEAD || exit $?; "
         f'test "$(git -C {qdest} rev-parse HEAD)" = {qcommit} || '
         f'{{ echo "ERROR: reviewed source revision was not checked out: {url}"; exit 29; }}; '
         f'echo "[INFO] Reviewed source: {url} @ {commit}"'

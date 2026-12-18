@@ -3,8 +3,8 @@ through the shared channel board and the root service policy."""
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.application.fan.board_actions import FanBoardError
+
 from apps.tui.runtime import describe_error
 from apps.web.actions import (
     Invalid,

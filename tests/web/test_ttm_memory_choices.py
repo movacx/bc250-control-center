@@ -5,7 +5,7 @@ import pytest
 
 from apps.tui.content import Choice
 from apps.tui.pages import extras as tui
-from apps.web.modulos import ajustes_adicionales_presentacion as web
+from apps.web.modules import additional_settings_presentation as web
 
 
 @pytest.mark.parametrize('frontend', [web, tui])

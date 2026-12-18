@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.application.preparation.component_engine import (
     UnknownComponentError,
     component_capabilities,
@@ -11,6 +10,7 @@ from bc250cc.application.preparation.component_engine import (
     verification_shell,
 )
 from bc250cc.platform.packages.strategies.detector import OSInfo
+
 from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
 
 

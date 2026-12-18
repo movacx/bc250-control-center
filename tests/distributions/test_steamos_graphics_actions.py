@@ -3,7 +3,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
     STEAMOS_GRAPHICS_ACTIONS,
     _graphics_status_report_command,
@@ -40,11 +39,11 @@ def test_steamos_graphics_actions_use_only_the_protected_backend(action, fragmen
     assert "/ResourceTools/" not in command
     if action == "status":
         assert "STAGE_REVIEWED_TREE" not in command
-        assert command.count("status-json") == 1
+        assert command.count(f"/usr/bin/bash {protected} status-json") == 1
         assert "graphics backend is not staged yet" in command
     else:
         assert "STAGE_REVIEWED_TREE" in command
-        assert command.count("status-json") == 1
+        assert command.count(f"/usr/bin/bash {protected} status-json") == 1
 
 
 def test_the_retired_fsr4_profile_is_refused_but_can_still_be_removed():
@@ -233,6 +232,7 @@ def test_toolkit_setup_runs_inside_the_writable_root_guard_with_a_pacman_db_prob
 
 def test_failed_mesa_setup_restores_readonly_and_preserves_the_error(tmp_path, monkeypatch):
     from bc250cc.infrastructure import steamos_graphics_runtime as runtime
+
     from tests.distributions.test_steamos_readonly_guard import _fake_environment
 
     env, state = _fake_environment(tmp_path, "enabled")
@@ -247,6 +247,9 @@ def test_failed_mesa_setup_restores_readonly_and_preserves_the_error(tmp_path, m
     script.write_text('test "$1" = setup || exit 99\n'
                       'test "$(steamos-readonly status)" = disabled || exit 98\n'
                       'echo "setup started"; exit 23\n')
+    module_status = tmp_path / "bc250-audio-fix" / "patch-driver.sh"
+    module_status.parent.mkdir()
+    module_status.write_text('test "$1" = status-json || exit 1\nprintf \'{"state":"ready"}\\n\'\n')
     os_release = tmp_path / "os-release"
     os_release.write_text("ID=steamos\n")
     command = runtime.build_steamos_graphics_command("install", backend_guard="true", script=script)
@@ -288,6 +291,9 @@ def test_graphics_status_shows_the_directmesh_release(tmp_path):
 
 @pytest.mark.parametrize("retry_status", [0, 29])
 def test_setup_repairs_only_the_reported_pgp_archives_once(tmp_path, retry_status):
+    import shutil
+    if not shutil.which("script"):
+        pytest.skip("the util-linux script command is required to record the PTY")
     from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
         _setup_with_keyring_repair,
     )

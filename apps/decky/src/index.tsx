@@ -36,7 +36,7 @@ import {
 } from "react-icons/fa";
 import { LuActivity, LuCpu, LuFan, LuGamepad2, LuGrid3X3, LuLayoutGrid, LuMemoryStick, LuMicrochip, LuSettings, LuSlidersHorizontal, LuTrash2 } from "react-icons/lu";
 import { tokens } from "./theme";
-// Generated from src/bc250cc/shared/error_catalog.py; rollup inlines it.
+// Generated from sdk/bc250cc/shared/error_catalog.py; rollup inlines it.
 import errorCatalog from "./generated/error_catalog.json";
 import { text } from "./i18n";
 
@@ -326,7 +326,7 @@ function ttmGib(pages: number | null | undefined, pageSize: number): number | nu
 
 // Which code a failure carries is decided by the generated catalogue, not
 // here. This used to be a chain of substring guesses that disagreed with
-// src/bc250cc/shared/error_catalog.py on eight of thirty-two markers, so the
+// sdk/bc250cc/shared/error_catalog.py on eight of thirty-two markers, so the
 // same fault reported one id in Game Mode and another on the Desktop and a
 // user quoting a code to support was quoting the wrong one.
 //
@@ -1277,8 +1277,7 @@ function CpuOcCard({ state }: { state: Status }) {
   return <DetailCard title={text.cpuOcTitle} status={active ? text.enabled : text.disabled} statusOn={Boolean(active)} rows={rows} />;
 }
 
-// Without the I2C modification a rail has nothing to report: one line, not
-// four rows of dashes.
+// A missing or unavailable sensor gets one line instead of four empty rows.
 function RailVrm({ state, label, tiles }: { state: Status; label: string; tiles: { label: string; value: string }[] }) {
   if (state.vrm_available) return <MetricGrid tiles={tiles} />;
   return <div style={{ alignItems: "center", border: `1px dashed ${tokens.colors.border}`, borderRadius: 6, color: tokens.colors.subtle, display: "flex", fontSize: 9, gap: 6, justifyContent: "space-between", marginBottom: 10, padding: "6px 8px" }}><b style={{ color: tokens.colors.text, fontSize: 9, whiteSpace: "nowrap" }}>{label}</b><span style={{ textAlign: "right" }}>{text.vrmUnavailable}</span></div>;

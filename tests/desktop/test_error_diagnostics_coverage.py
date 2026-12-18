@@ -26,7 +26,7 @@ import pytest
 
 from apps.desktop.core.error_diagnostics import _RULES, diagnose_error
 
-ROOTS = ("src", "frontends")
+ROOTS = ("sdk", "apps")
 MINIMUM_MESSAGE_LENGTH = 15
 GENERIC_CODES = frozenset({"BC250-GENERAL-001"})
 

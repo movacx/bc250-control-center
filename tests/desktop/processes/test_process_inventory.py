@@ -14,7 +14,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import process_inventory as inventory
 from bc250cc.infrastructure.telemetry.process_inventory import (
     DesktopIndex,
@@ -236,6 +235,9 @@ class FakeProcess:
             "create_time": created + pid, "cpu_times": Times(cpu, 0.0, 0.0, 0.0),
             "num_threads": threads, "status": status,
         }
+
+    def as_dict(self, attrs):
+        return {name: self.info.get(name) for name in attrs}
 
 
 class FakeSystem:

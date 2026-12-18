@@ -9,18 +9,15 @@ import time
 from pathlib import Path
 
 from bc250cc.domain.fan.headers import BC250_FAN_HEADERS
+from bc250cc.infrastructure.distros.steamos.steamos_shell import (
+    wrap_steamos_writable_command,
+)
 from bc250cc.infrastructure.fan.fan_transport import (
     PWMTransport,
     PWMTransportSignals,
     select_pwm_transport,
     validate_pwm_request,
 )
-from bc250cc.infrastructure.security.polkit_session import (
-    authorization_command,
-    normalize_polkit_error,
-    pkexec_argv,
-)
-from bc250cc.infrastructure.distros.steamos.steamos_shell import wrap_steamos_writable_command
 from bc250cc.infrastructure.fan.system_fan_control import (
     FAN_EXTERNAL_MESSAGE,
     downgrade_policy_to_v1,
@@ -28,6 +25,11 @@ from bc250cc.infrastructure.fan.system_fan_control import (
     is_legacy_helper_refusal,
     read_system_fan_control,
     running_fan_managers,
+)
+from bc250cc.infrastructure.security.polkit_session import (
+    authorization_command,
+    normalize_polkit_error,
+    pkexec_argv,
 )
 from bc250cc.platform.init.services import detect_init_manager
 
@@ -433,15 +435,9 @@ class FanRepository:
                     pkexec_present=bool(self._command_path('pkexec')),
                     python_present=bool(self._command_path('python3')),
                 ))
-        try:
-            from bc250cc.infrastructure.ipc.native_daemon import get_daemon_client
-
-            pct = max(20, min(100, round(valor * 100 / 255)))
-            fast = get_daemon_client().request("fan-channel", channel=pwm, target=pct)
-            if isinstance(fast, dict) and fast.get("ok") is True:
-                return self._resultado_pwm_con_lectura(pwm, valor, f"OK PWM {pwm} {valor} (bc250d)")
-        except Exception:
-            pass
+        # The legacy helper accepts exact raw PWM values. The daemon's
+        # percentage API both rounds them and lacks the helper's fan policy
+        # coordination, so use the protected path until it has parity.
         output = self._escribir_pwm_con_helper(pwm, valor)
         return self._resultado_pwm_con_lectura(pwm, valor, output)
 
@@ -469,17 +465,7 @@ class FanRepository:
                 self._write_pwm_attribute(enable, '2\n')
                 output = f'OK PWM {pwm} AUTO'
             else:
-                output = None
-                try:
-                    from bc250cc.infrastructure.ipc.native_daemon import get_daemon_client
-
-                    fast = get_daemon_client().request("fan-channel", channel=pwm, target="automatic")
-                    if isinstance(fast, dict) and fast.get("ok") is True:
-                        output = f'OK PWM {pwm} AUTO (bc250d)'
-                except Exception:
-                    output = None
-                if output is None:
-                    output = self._escribir_pwm_auto_con_helper(pwm)
+                output = self._escribir_pwm_auto_con_helper(pwm)
 
         confirmed = self._wait_for_pwm_state(pwm, enable=2)
         self.estado_herramientas_cache = None

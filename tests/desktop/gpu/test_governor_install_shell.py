@@ -5,7 +5,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure.distros.common.dependencies_repository import (
     CYAN_GOVERNOR_REPOSITORY,
     OBERON_REPOSITORY,
@@ -27,7 +26,7 @@ def _os_repository(tmp_path: Path, family: str):
     installer.write_text("#!/bin/bash\n", encoding="utf-8")
     return SimpleNamespace(
         info=SimpleNamespace(family=family, label=family.title()),
-        scripts_root=tmp_path / "scripts",
+        scripts_root=tmp_path / "tools",
     )
 
 
@@ -439,3 +438,50 @@ def test_bazzite_builds_in_the_hosts_fedora_release_and_checks_the_binary(tmp_pa
     assert ".bc250-builder" in command
     gate = command.index('grep -q "not found"')
     assert gate < command.index("/usr/local/bin/oberon-governor")
+
+
+def test_cyan_installer_failure_stops_before_runtime_verification(tmp_path):
+    repository = _os_repository(tmp_path, "bazzite")
+    installer = repository.scripts_root / "common/install-cyan-upstream-release.sh"
+    installer.write_text("#!/bin/bash\necho '[ERROR] read-only filesystem' >&2\nexit 73\n")
+    checkout = tmp_path / "cyan"
+    (checkout / "src").mkdir(parents=True)
+    (checkout / "src/gpu_frequency_fix.rs").write_text("// reviewed fixture\n")
+    command = cyan_upstream_runtime_command(
+        repository, destination=checkout, installer=installer,
+        checkout_command="true", reviewed_release="v0.4.15",
+    )
+    result = subprocess.run(["bash", "-c", command + '; echo should-not-run'],
+                            text=True, capture_output=True)
+    assert result.returncode == 73
+    assert "read-only filesystem" in result.stderr
+    assert "should-not-run" not in result.stdout
+
+
+def test_bazzite_cyan_paths_use_persistent_usrlocal_backing():
+    installer = Path("platform/distros/common/install-cyan-upstream-release.sh").read_text()
+    definitions = installer.split('SOURCE_DIR="${1:-}"', 1)[1].split('# v0.4.15:', 1)[0]
+    probe = definitions + '\nprintf "%s\\n" "$MANAGED_BINARY" "$PERFORMANCE_MODE" "$FALLBACK_UNIT"\n'
+    results = {}
+    for family in ('bazzite', 'fedora'):
+        result = subprocess.run(['bash', '-c', probe], text=True, capture_output=True,
+                                env={**os.environ, 'BC250_CYAN_TARGET_FAMILY': family}, check=True)
+        results[family] = result.stdout.splitlines()
+    assert results['bazzite'] == ['/var/usrlocal/bin/cyan-skillfish-governor-smu',
+                                  '/var/usrlocal/bin/cyan-skillfish-performance-mode',
+                                  '/etc/systemd/system/cyan-skillfish-governor-smu.service']
+    assert results['fedora'][0] == '/usr/local/bin/cyan-skillfish-governor-smu'
+
+
+@pytest.mark.parametrize(('distribution', 'expected'), [
+    ('ID=bazzite\nVARIANT_ID=bazzite\n', '/var/usrlocal/bin/cyan-skillfish-governor-smu'),
+    ('ID=fedora\nVARIANT_ID=workstation\n', '/usr/local/bin/cyan-skillfish-governor-smu'),
+])
+def test_cyan_verification_selects_same_binary_as_installer(tmp_path, distribution, expected):
+    os_release = tmp_path / 'os-release'
+    os_release.write_text(distribution)
+    prefix = cyan_runtime_verification_command().split('  test -x ', 1)[0]
+    command = prefix.replace('/etc/os-release', shlex.quote(str(os_release)))
+    result = subprocess.run(['bash', '-c', command + ' printf "%s" "$bc250_cyan_binary"'],
+                            text=True, capture_output=True, check=True)
+    assert result.stdout == expected

@@ -45,14 +45,13 @@ import tempfile
 import time
 from pathlib import Path
 
-from bc250cc.shared.errors import ActionNeeded
-
 from bc250cc.infrastructure.steam.steam_launch_options import (
     add_dll_override,
     installed_steam_game_folders,
     steam_libraries,
     steam_shortcut_game_folders,
 )
+from bc250cc.shared.errors import ActionNeeded
 
 HELIXSR_REPOSITORY = "https://github.com/lonewolf0622/HelixSR"
 
@@ -2680,7 +2679,11 @@ def update_helixsr_game(appid: str) -> dict:
     layout3 = _layout3()
     # OptiScaler Client's manual ids are not Steam ids. Keep the integration
     # and its INI instead of sending it to the standalone game bridge.
-    if layout3 and appid not in _optiscaler_records():
+    if layout3:
+        if appid in _optiscaler_records():
+            # 3.x ships a different DLSS DLL and cannot replace the 2.x FSR
+            # drop-in in place. Never put that DLL under the old FSR names.
+            raise RuntimeError("HelixSR 3 cannot update this legacy OptiScaler integration in place; its current HelixSR was kept. Remove the integration and use HelixSR Scaler setup to reinstall it.")
         record = _bridge_records().get(appid)
         return install_helixsr_bridge(appid, record.get("way", "fsr") if record else "fsr")
     state = helixsr_state()

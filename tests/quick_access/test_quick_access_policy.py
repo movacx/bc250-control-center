@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.domain.cpu import FREQUENCY_RANGE
 from bc250cc.infrastructure.steam.quick_access_policy import (
     CPU_QAM_FREQUENCIES,
@@ -341,8 +340,8 @@ def test_decky_theme_preserves_the_current_desktop_dark_orange_visual_concept():
 
 
 def test_decky_installer_is_explicit_and_does_not_install_decky_loader():
-    source = (ROOT / "tools/install-decky-quick-access.sh").read_text(encoding="utf-8")
-    local_installer = (ROOT / "tools/install-local.sh").read_text(encoding="utf-8")
+    source = (ROOT / "tools/install/install-decky-quick-access.sh").read_text(encoding="utf-8")
+    local_installer = (ROOT / "tools/install/install-local.sh").read_text(encoding="utf-8")
     assert 'install-decky-quick-access.sh" \\' in local_installer
     assert 'apps/decky/$decky_runtime' in local_installer
     assert 'for decky_runtime in plugin.json package.json main.py dist/index.js \\' in local_installer
@@ -382,11 +381,11 @@ def test_distribution_staging_includes_qam_without_development_dependencies():
     staging = (ROOT / "packaging/stage-package-root.sh").read_text(encoding="utf-8")
     assert 'apps/decky' in staging
     assert 'bc250-control-center-decky-install' in staging
-    assert 'bc250-quick-access/node_modules' in staging
+    assert 'apps/decky/node_modules' in staging
 
 
 def test_packaged_quick_access_installer_is_discoverable_from_immutable_builds():
-    source = (ROOT / "sdk/bc250cc/infrastructure/dependencias_repository.py").read_text(encoding="utf-8")
+    source = (ROOT / "sdk/bc250cc/infrastructure/distros/common/dependencies_repository.py").read_text(encoding="utf-8")
     assert "Path('/usr/bin/bc250-control-center-decky-install')" in source
 
 

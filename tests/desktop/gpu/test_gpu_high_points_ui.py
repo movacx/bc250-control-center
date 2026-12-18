@@ -1,9 +1,9 @@
 from pathlib import Path
 
+from bc250cc.infrastructure.gpu.governors.governor_toml import voltage_profile
 from PyQt6.QtWidgets import QDialog, QPushButton
 
 import apps.desktop.pages.gpu_governor as gpu_page_module
-from bc250cc.infrastructure.gpu.governors.governor_toml import voltage_profile
 from apps.desktop.i18n import translation_coverage
 from apps.desktop.pages.gpu_governor import GpuGovernorPage
 

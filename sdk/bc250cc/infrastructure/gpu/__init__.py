@@ -1,6 +1,7 @@
 """GPU infrastructure adapters."""
 
 import importlib as _importlib
+
 _GPU_SUBMODULES = {
     'bc250_fsr4': 'bc250cc.infrastructure.gpu.stack.bc250_fsr4',
     'bc250_opticlient': 'bc250cc.infrastructure.gpu.stack.bc250_opticlient',

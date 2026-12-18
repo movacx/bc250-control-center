@@ -1,4 +1,6 @@
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
 from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 
 

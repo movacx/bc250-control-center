@@ -3,15 +3,15 @@ import json
 from copy import deepcopy
 
 import pytest
-from PyQt6.QtCore import QSettings
-from PyQt6.QtWidgets import QDialog, QInputDialog
-
 from bc250cc.domain.fan import engine
 from bc250cc.domain.fan.profile_exchange import (
     channel_profiles_document,
     imported_profile_updates,
     parse_channel_profiles_document,
 )
+from PyQt6.QtCore import QSettings
+from PyQt6.QtWidgets import QDialog, QInputDialog
+
 from apps.desktop.pages import fans as module
 from apps.desktop.pages import fans_widgets
 from tests.desktop.fans.test_fan_page import make_page, select

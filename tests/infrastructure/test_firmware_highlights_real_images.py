@@ -13,7 +13,6 @@ import re
 from pathlib import Path
 
 import pytest
-
 from bc250cc.domain.firmware import boot_logo
 from bc250cc.domain.firmware.catalog import FAMILIES_BY_KEY, FIRMWARE_FAMILIES
 from bc250cc.infrastructure.firmware import lzma1

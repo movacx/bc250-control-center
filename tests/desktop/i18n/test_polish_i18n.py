@@ -25,7 +25,10 @@ def test_polish_is_a_complete_supported_language_option():
     assert normalize_language("pl_PL.UTF-8") == "pl"
     assert normalize_language("Polski") == "pl"
     assert normalize_language("Polish") == "pl"
-    assert all(mapping.get("pl", "").strip() for mapping in _EXACT.values())
+    from apps.desktop.i18n.locale_catalog import load_locale_catalog
+    polish = load_locale_catalog("pl")
+    assert all((mapping.get("pl") or polish.get(source, "")).strip()
+               for source, mapping in _EXACT.items())
 
 
 def test_polish_catalog_preserves_format_placeholders():

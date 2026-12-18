@@ -83,7 +83,7 @@ yay -S bc250-control-center-git
 Arch Linux, CachyOS, Manjaro:
 
 ```bash
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 ```
 
 Fedora, Nobara:
@@ -116,7 +116,7 @@ sudo steamos-readonly disable
 sudo pacman-key --init
 sudo pacman-key --populate archlinux holo
 sudo pacman -Syy
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 sudo steamos-readonly enable
 ```
 
@@ -132,11 +132,11 @@ sudo steamos-readonly enable
 
 ```bash
 # Bazzite / Fedora Atomic: replace a layered 1.19 package
-sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.noarch.rpm
+sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.x86_64.rpm
 systemctl reboot
 
 # A copy installed with install-local.sh: remove it, then install the package
-bash scripts/uninstall-local.sh
+bash tools/uninstall-local.sh
 ```
 
 ## Первые шаги
@@ -175,7 +175,7 @@ bc250-control-center-tui
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
 cd bc250-control-center
-bash scripts/install-tui.sh
+bash tools/install-tui.sh
 ```
 
 Установщик помещает приложение в `~/.local` и проверяет его зависимости Python. Он запрашивает разрешение администратора для установки недостающих пакетов и защищенных аппаратных помощников. Он не устанавливает PyQt6 или программу запуска на рабочем столе. В Bazzite/Fedora Atomic этот сценарий пропускает установку системного помощника; помощники необходимо установить через RPM с помощью `rpm-ostree`, после чего следует перезагрузка.
@@ -189,7 +189,7 @@ bash scripts/install-tui.sh
 Если `~/.local/bin` уже есть в `PATH`, используйте `bc250-control-center-tui`. Чтобы обновить установку из исходников, выполните `git pull --ff-only` в том же репозитории и снова запустите установщик. Для удаления:
 
 ```bash
-bash scripts/install-tui.sh --uninstall
+bash tools/install-tui.sh --uninstall
 ```
 
 Операции отображают свои выходные данные во встроенной консоли. Пароли администратора туда вводятся по запросу; `Ctrl+C` прерывает выполняемую команду. Консоль сохраняет результат и местоположение журнала после завершения.
@@ -219,7 +219,7 @@ ssh -t user@board-ip bc250-control-center-tui
 Если плата используется только через браузер, выполните установку из каталога репозитория:
 
 ```bash
-bash scripts/install-web.sh
+bash tools/install-web.sh
 ```
 
 Это подготовит веб-доступ без графического приложения и покажет локальный адрес, ключ и QR-код сопряжения. Сервер работает независимо от окна настольного приложения. Используйте `bc250-control-center web setup` для запуска и `bc250-control-center web status` для повторного просмотра данных подключения.
@@ -254,7 +254,7 @@ bash scripts/install-web.sh
 
 BC250 Quick Access — необязательная панель в меню быстрого доступа игрового режима Steam. Она даёт управление GPU, Compute Units, CPU, вентиляторами и VRAM, профили GPU и вентиляторов для каждой игры, а также показания async compute в реальном времени. Расширенная настройка остаётся в настольном приложении.
 
-Установите его из раздела **Decky** на панели. Decky Loader тоже установится, если его нет; больше ничто в приложении Decky не устанавливает. Подробности — в [README плагина](../../integrations/decky/bc250-quick-access/README.md).
+Установите его из раздела **Decky** на панели. Decky Loader тоже установится, если его нет; больше ничто в приложении Decky не устанавливает. Подробности — в [README плагина](../../apps/decky/README.md).
 
 ## Сообщения о проблемах
 
@@ -318,41 +318,17 @@ BC250 Quick Access — необязательная панель в меню б�
 
 ```text
 bc250-control-center/
-├── src/bc250cc/              Ядро без графического интерфейса
-│   ├── domain/               Правила и пределы каждого модуля (GPU, CPU, CU, вентиляторы, прошивка…)
-│   ├── application/          Сценарии использования, объединяющие эти правила
-│   ├── infrastructure/       Доступ к системе: датчики, службы, пакеты, GitHub
-│   ├── platform/             Различия между дистрибутивами и системами загрузки
-│   └── shared/               Версия, пути и контракты, общие для всех процессов
-├── frontends/
-│   ├── desktop/              Настольное приложение на Qt
-│   │   ├── pages/            Один файл на модуль (панель, GPU, CPU, вентиляторы, прошивка…)
-│   │   ├── components/       Переиспользуемые части интерфейса
-│   │   ├── onboarding/       Экран приветствия и экскурсия
-│   │   ├── console/          Встроенный терминал
-│   │   ├── theme/            Темы, стили, цвета и значки
-│   │   └── i18n/             Переводы на 30 языков
-│   ├── tui/                  Интерфейс терминала: экран curses, страницы и консоль управления.
-│   ├── web/                  Серверная часть HTTPS, проверенные рабочие действия и интерфейс браузера
-│   │   ├── app/              Клиент Kotlin Multiplatform для браузеров и Android
-│   │   └── dist/             Скомпилированные ресурсы, обслуживаемые Python и поставляемые в пакетах.
-│   └── cli.py                Режим командной строки
-├── integrations/
-│   ├── decky/                Плагин Decky Quick Access для игрового режима
-│   └── report-endpoint/      Конечная точка Cloudflare для отчетов, отправляемых пользователями
-├── privileged/               То, что работает от root: изолировано и проверено
-│   ├── helpers/              Один помощник на каждую привилегированную задачу
-│   ├── lib/                  Код, общий для этих помощников
-│   └── policies/             Разрешения Polkit
-├── packaging/                Пакеты .pkg.tar.zst, .rpm и .deb и PKGBUILD для AUR
-├── scripts/
-│   ├── entrypoints/          Рабочий стол, интерфейс командной строки, демон и средства запуска TUI
-│   ├── development/          Утилиты для веб-сборки и разработки
-│   ├── system/               Рабочие процессы распределения и подготовки системы
-│   └── qa/                   Проверка упаковки, интеграции и распространения
-├── assets/                   Значки, скриншоты и веб-галерея
-├── docs/                     Документация, уведомления о сторонних компонентах и переводы этого README
-└── tests/                    Проверка единиц, услуг, настольных компьютеров, TUI, Интернета и упаковки
+├── daemon/                   Rust hardware broker and telemetry
+├── sdk/bc250cc/              Application services, domain and system adapters
+├── sdk/contract/             Shared privileged contract
+├── apps/                     Desktop, terminal, web, CLI and Decky interfaces
+├── platform/                 System units, Polkit, distro scripts and helpers
+├── packaging/                Arch, RPM and Debian package builders
+├── tools/                    Installers, launchers, development and QA utilities
+├── cloud/                    Cloudflare report endpoint
+├── assets/                   Icons, screenshots and gallery
+├── docs/                     Documentation and third-party notices
+└── tests/                    Unit, integration and packaging checks
 ```
 
-См. [Architecture](../ARQUITECTURA_MVC.md) для границ слоев и [Frontends](../../frontends/README.md) для точек входа в интерфейс и команд разработки.
+См. [Architecture](../ARCHITECTURE.md) для границ слоев и [Frontends](../../apps/README.md) для точек входа в интерфейс и команд разработки.

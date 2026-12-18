@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from bc250cc.infrastructure.distros.steamos.steamos_alternative import ALTERNATIVE_ACTIONS
+from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
+    ALTERNATIVE_ACTIONS,
+)
 from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
     ACTIONS,
     DIRECT_ACTIONS,

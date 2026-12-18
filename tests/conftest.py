@@ -5,9 +5,32 @@ from __future__ import annotations
 import atexit
 import os
 import shutil
+import socket
 import tempfile
 
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def _block_live_hardware_daemon(monkeypatch):
+    """Tests may use temporary sockets, but must never command the host broker."""
+    real_socket = socket.socket
+    real_open = os.open
+
+    class IsolatedSocket(real_socket):
+        def connect(self, address):
+            if address == "/run/bc250d.sock":
+                raise ConnectionRefusedError("live bc250d is disabled in tests")
+            return super().connect(address)
+
+    monkeypatch.setattr(socket, "socket", IsolatedSocket)
+
+    def isolated_open(path, *args, **kwargs):
+        if os.fsdecode(path) == "/run/bc250d/telemetry.shm":
+            raise FileNotFoundError("live bc250d telemetry is disabled in tests")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", isolated_open)
 
 # Files the tests create get the same modes everywhere. Ubuntu gives desktop
 # users umask 002, so a payload the test wrote came out group-writable and the

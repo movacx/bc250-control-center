@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _helper(name):
-    loader = SourceFileLoader(name.replace('-', '_') + '_coexistence', str(ROOT / 'platform/provisioners/legacy' / name))
+    loader = SourceFileLoader(name.replace('-', '_') + '_coexistence', str(ROOT / 'platform/provisioners' / ('steamos' if name == 'bc250-steamos-game-helper' else 'legacy') / name))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)

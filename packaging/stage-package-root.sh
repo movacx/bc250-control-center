@@ -33,7 +33,10 @@ install -d -m755 \
   "$DESTDIR/usr/share/polkit-1/actions"
 
 cp -a -- "$ROOT_DIR/sdk" "$DESTDIR/usr/share/bc250-control-center/sdk"
-cp -a -- "$ROOT_DIR/apps" "$DESTDIR/usr/share/bc250-control-center/apps"
+install -d "$DESTDIR/usr/share/bc250-control-center/apps"
+tar -C "$ROOT_DIR/apps" --exclude='./decky/node_modules' --exclude='./web/app' \
+  --exclude='__pycache__' --exclude='*.pyc' --exclude='*.pyo' -cf - . \
+  | tar -C "$DESTDIR/usr/share/bc250-control-center/apps" -xf -
 cp -a -- "$ROOT_DIR/platform" "$DESTDIR/usr/share/bc250-control-center/platform"
 cp -a -- "$ROOT_DIR/assets" "$DESTDIR/usr/share/bc250-control-center/assets"
 cp -a -- "$ROOT_DIR/tools/system" "$DESTDIR/usr/share/bc250-control-center/tools/system"
@@ -64,7 +67,9 @@ find "$DESTDIR/usr/share/bc250-control-center/sdk" "$DESTDIR/usr/share/bc250-con
 
 install -m644 "$ROOT_DIR/README.md" "$DESTDIR/usr/share/doc/bc250-control-center/README.md"
 install -m644 "$ROOT_DIR/LICENSE" "$DESTDIR/usr/share/doc/bc250-control-center/LICENSE"
+install -m644 "$ROOT_DIR/daemon/LICENSE" "$DESTDIR/usr/share/doc/bc250-control-center/bc250d-LICENSE"
 install -m644 "$ROOT_DIR/docs/THIRD_PARTY_NOTICES.md" "$DESTDIR/usr/share/doc/bc250-control-center/THIRD_PARTY_NOTICES.md"
+install -m644 "$ROOT_DIR/docs/DYNAMIC_UMA_512.md" "$DESTDIR/usr/share/doc/bc250-control-center/DYNAMIC_UMA_512.md"
 install -D -m644 "$ROOT_DIR/packaging/arch/50-bc250-system-setup-uninstall.hook" \
   "$DESTDIR/usr/share/libalpm/hooks/50-bc250-system-setup-uninstall.hook"
 install -m644 "$ROOT_DIR/VERSION" "$DESTDIR/usr/share/bc250-control-center/VERSION"
@@ -73,7 +78,7 @@ install -m644 "$ROOT_DIR/requirements-web.txt" "$DESTDIR/usr/share/bc250-control
 for launcher in bc250-control-center bc250-control-center-cli bc250-control-center-tui bc250-control-centerd; do
   install -m755 "$ROOT_DIR/tools/entrypoints/$launcher" "$DESTDIR/usr/bin/$launcher"
 done
-install -m755 "$ROOT_DIR/tools/install-decky-quick-access.sh" \
+install -m755 "$ROOT_DIR/tools/install/install-decky-quick-access.sh" \
   "$DESTDIR/usr/bin/bc250-control-center-decky-install"
 install -m755 \
   "$ROOT_DIR/tools/system/bc250-gpu-voltage-lab.sh" \
@@ -93,12 +98,25 @@ install -m644 \
 install -m644 \
   "$ROOT_DIR/platform/systemd/user/bc250-control-centerd.service" \
   "$DESTDIR/usr/lib/systemd/user/bc250-control-centerd.service"
-if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT_DIR/daemon/Cargo.toml" ]; then
-  cargo build --release --manifest-path "$ROOT_DIR/daemon/Cargo.toml"
-  install -Dm755 "$ROOT_DIR/daemon/target/release/bc250d" "$DESTDIR/usr/libexec/bc250-control-center/bc250d"
-  install -Dm755 "$ROOT_DIR/daemon/target/release/bc250ctl" "$DESTDIR/usr/bin/bc250ctl"
-  install -Dm644 "$ROOT_DIR/platform/systemd/system/bc250d.service" "$DESTDIR/usr/lib/systemd/system/bc250d.service"
+if [[ "$(uname -m)" != x86_64 ]]; then
+  echo "ERROR: BC-250 packages must be built on x86_64." >&2
+  exit 69
 fi
+if [[ -n "${BC250_NATIVE_BIN_DIR:-}" ]]; then
+  native_bin_dir="$BC250_NATIVE_BIN_DIR"
+else
+  if ! command -v cargo >/dev/null 2>&1 || [[ ! -f "$ROOT_DIR/daemon/Cargo.toml" ]]; then
+    echo "ERROR: Rust cargo and daemon sources are required to build the package." >&2
+    exit 69
+  fi
+  native_target_dir="$ROOT_DIR/daemon/target"
+  cargo build --locked --release --target-dir "$native_target_dir" --manifest-path "$ROOT_DIR/daemon/Cargo.toml"
+  native_bin_dir="$native_target_dir/release"
+fi
+install -Dm755 "$native_bin_dir/bc250d" "$DESTDIR/usr/libexec/bc250-control-center/bc250d"
+install -Dm755 "$native_bin_dir/bc250ctl" "$DESTDIR/usr/bin/bc250ctl"
+install -Dm644 "$ROOT_DIR/platform/systemd/system/bc250d.service" "$DESTDIR/usr/lib/systemd/system/bc250d.service"
+install -Dm644 "$ROOT_DIR/platform/systemd/tmpfiles.d/bc250-control-center.conf" "$DESTDIR/usr/lib/tmpfiles.d/bc250-control-center.conf"
 install -m644 \
   "$ROOT_DIR/platform/polkit/io.github.movacx.bc250-control-center.policy" \
   "$DESTDIR/usr/share/polkit-1/actions/io.github.movacx.bc250-control-center.policy"

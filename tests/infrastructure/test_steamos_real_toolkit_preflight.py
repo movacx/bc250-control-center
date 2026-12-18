@@ -98,3 +98,13 @@ def test_unprivileged_root_probe_distinguishes_unknown_from_missing(tmp_path, mo
         lines = runtime.preflight('verify', root=tmp_path, home=tmp_path)
         assert lines[-1].label == 'SteamOS read-only mode'
         assert lines[-1].blocks is blocks
+
+
+def test_steamos_398_nofrl_kernel_is_not_misclassified_as_unsupported(tmp_path, monkeypatch):
+    _checks(monkeypatch)
+    monkeypatch.setattr(provider, 'known_combined_failure', lambda _kernel: False)
+    kernel = '7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed'
+    lines = runtime.preflight('combined-install', root=tmp_path, home=tmp_path, kernel=kernel)
+    check = next(line for line in lines if line.label == 'Kernel')
+    assert check.blocks is False
+    assert check.result == kernel

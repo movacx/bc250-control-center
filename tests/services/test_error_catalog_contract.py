@@ -13,7 +13,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
 
@@ -274,6 +273,7 @@ _AUDITED = {
 @pytest.mark.parametrize(("message", "code"), _AUDITED.items())
 def test_audited_messages_get_the_same_right_code_everywhere(message, code):
     from bc250cc.shared import error_catalog
+
     from apps.desktop.core.error_diagnostics import diagnose_error
 
     assert (error_catalog.for_marker(message) or error_catalog.GENERAL_FAILURE).code == code
@@ -349,3 +349,14 @@ def test_diagnostics_printed_after_the_error_do_not_hide_it(tmp_path: Path) -> N
     assert "BC250-FAN-001" in output
     assert "BC250-DBUS-001" not in output
     assert "Cyan" not in output
+
+
+def test_pacman_removal_dependency_conflict_has_actionable_diagnosis():
+    """R-c7bda5fa was a dependent package, not a missing repository."""
+    from bc250cc.shared.error_catalog import for_marker
+    text = ("error: failed to prepare transaction (could not satisfy dependencies)\n"
+            ":: removing bc250-dual-audio breaks dependency 'bc250-dual-audio' "
+            "required by linux-cachyos-bc250-meta")
+    entry = for_marker(text)
+    assert entry.code == 'BC250-PKG-004'
+    assert 'remov' in entry.action.lower() and 'depend' in entry.action.lower()

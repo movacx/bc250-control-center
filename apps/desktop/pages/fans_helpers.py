@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bc250cc.application.fan import board_view
 from PyQt6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -9,8 +10,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.application.fan import board_view
 
 from ..core.temperature_unit import format_temperature
 

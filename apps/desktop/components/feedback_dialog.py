@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import re
 
+from bc250cc.application.system.feedback import reports as form
+from bc250cc.shared.version import application_version
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QAbstractScrollArea,
@@ -29,9 +31,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.application.system.feedback import reports as form
-from bc250cc.shared.version import application_version
 
 from ..core.diagnostic_history import record_diagnosis
 from ..core.error_diagnostics import diagnose_error, explain_code

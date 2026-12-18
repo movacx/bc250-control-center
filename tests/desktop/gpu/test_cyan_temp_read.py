@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import binary_understands
+from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
+    binary_understands,
+)
+
 from apps.desktop.pages.gpu_governor_view import GpuGovernorView, GpuViewState
 
 

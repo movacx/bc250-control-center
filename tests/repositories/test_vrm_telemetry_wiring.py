@@ -100,3 +100,34 @@ def test_the_nuvoton_fallback_is_labelled_as_the_channel_it_really_is(tmp_path, 
     assert result["vrm_source"] == "nct"
     assert result["vrm_cpu_temperature_c"] is None
     assert result["vrm_gpu_temperature_c"] is None
+
+
+def test_voltage_is_not_hidden_when_rail_temperatures_are_unavailable(monkeypatch):
+    repository = _repository_with_hwmons([])
+    monkeypatch.setattr(sistema_repository_module, "leer_telemetria_vrm", lambda: {
+        "vrm_available": True, "vrm_cpu_voltage_v": 0.78,
+        "vrm_cpu_temperature_c": None, "vrm_gpu_temperature_c": None,
+    })
+    result = repository.temperaturas_auxiliares(max_age=0.0)
+    assert result["vrm_source"] == "pmbus"
+    assert result["vrm_cpu_voltage_v"] == 0.78
+    assert result["vrm_temperature_c"] is None
+
+
+def test_live_sensor_refresh_reuses_the_slower_diagnostic_probe(monkeypatch):
+    repository = _repository_with_hwmons([])
+    current = [20.0]
+    calls = []
+    monkeypatch.setattr(sistema_repository_module.time, "monotonic", lambda: current[0])
+    monkeypatch.setattr(sistema_repository_module, "leer_telemetria_vrm", lambda: {})
+    monkeypatch.setattr(
+        sistema_repository_module,
+        "sondear_telemetria_vrm",
+        lambda: calls.append(True) or {"daemon": "kernel", "rails": {}},
+    )
+
+    repository.temperaturas_auxiliares(max_age=1.0)
+    current[0] += 2.0  # live cache expired, five-second diagnostic cache remains fresh
+    repository.temperaturas_auxiliares(max_age=1.0)
+
+    assert len(calls) == 1

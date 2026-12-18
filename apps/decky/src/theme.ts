@@ -1,6 +1,6 @@
 export const tokens = {
   colors: {
-    // Mirrors the Desktop application's dark palette (frontends/desktop/theme).
+    // Mirrors the Desktop application's dark palette (apps/desktop/theme).
     // Orange is the one brand accent, reused exactly as the desktop uses it
     // for selection and primary actions. Amber is a second, deliberately
     // different hue reserved only for "pending change" / "needs attention" —

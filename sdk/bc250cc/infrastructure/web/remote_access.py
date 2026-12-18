@@ -13,7 +13,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from bc250cc.infrastructure.security.polkit_session import normalize_polkit_error, pkexec_argv
+from bc250cc.infrastructure.security.polkit_session import (
+    normalize_polkit_error,
+    pkexec_argv,
+)
 from bc250cc.platform.init.services import detect_init_manager
 
 UNITS = ("sshd.service", "ssh.service")

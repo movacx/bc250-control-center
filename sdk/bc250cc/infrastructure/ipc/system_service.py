@@ -6,17 +6,21 @@ import subprocess
 from pathlib import Path
 
 import psutil
-
 from bc250cc.application.compute_units.operations import ComputeUnitsPreparationNeeded
 from bc250cc.application.system.process_termination_policy import (
     ProcessIdentity,
     authorize_process_termination,
 )
-from bc250cc.domain.common.proceso import Proceso
 from bc250cc.domain.common.performance import Rendimiento
-from bc250cc.infrastructure.distros.common.hardware_identity import require_bc250_hardware
+from bc250cc.domain.common.proceso import Proceso
+from bc250cc.infrastructure.distros.common.hardware_identity import (
+    require_bc250_hardware,
+)
 from bc250cc.infrastructure.distros.common.hardware_tools import hardware_tools
-from bc250cc.infrastructure.security.polkit_session import normalize_polkit_error, pkexec_argv
+from bc250cc.infrastructure.security.polkit_session import (
+    normalize_polkit_error,
+    pkexec_argv,
+)
 from bc250cc.shared.failure_text import describe_failure
 
 logger = logging.getLogger(__name__)
@@ -46,7 +50,9 @@ def _graphical_authorization() -> bool:
     The update then asks in a window instead of the terminal, which a person
     driving the board with a controller could not type into.
     """
-    from bc250cc.infrastructure.security.polkit_session import ensure_graphical_polkit_agent
+    from bc250cc.infrastructure.security.polkit_session import (
+        ensure_graphical_polkit_agent,
+    )
 
     try:
         return bool(ensure_graphical_polkit_agent().ready)
@@ -109,7 +115,9 @@ class SistemaService:
     def _process_inventory(self):
         inventory = getattr(self, '_inventory', None)
         if inventory is None:
-            from bc250cc.infrastructure.telemetry.process_inventory import ProcessInventory
+            from bc250cc.infrastructure.telemetry.process_inventory import (
+                ProcessInventory,
+            )
 
             inventory = self._inventory = ProcessInventory(uid=self.uid, own_pid=self.pid_actual)
         return inventory
@@ -520,7 +528,9 @@ class SistemaService:
 
     def diagnostico_completo(self):
         """Every section a problem report attaches, as (title, text) pairs."""
-        from bc250cc.infrastructure.reports.report_attachments import collect_attachments
+        from bc250cc.infrastructure.reports.report_attachments import (
+            collect_attachments,
+        )
 
         return collect_attachments()
 
@@ -582,7 +592,9 @@ class SistemaService:
         return self.repo.gestionar_real_toolkit_steamos(action)
 
     def gestionar_alternativa_steamos(self, action: str):
-        from bc250cc.infrastructure.distros.steamos.steamos_alternative import run_alternative
+        from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
+            run_alternative,
+        )
 
         return run_alternative(self.repo, action)
 

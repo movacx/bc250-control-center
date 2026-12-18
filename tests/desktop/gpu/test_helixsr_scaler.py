@@ -13,8 +13,8 @@ import json
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import helixsr
+
 from apps.desktop.components.dashboard_widgets import game_matrix_rows
 from tests.desktop.gpu.test_helixsr import _release_2, _steam_game, home  # noqa: F401 - fixture
 

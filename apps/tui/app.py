@@ -80,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
         set_embedded_terminal_launcher,
         set_translator,
     )
+
     from apps.desktop.core.temperature_unit import use_unit
 
     from . import preferences

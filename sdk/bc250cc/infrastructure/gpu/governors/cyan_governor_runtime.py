@@ -18,6 +18,7 @@ CYAN_METRICS_FIX_FAILURE_MARKERS = (
 )
 CYAN_METRICS_FIX_FAILURE_MARKER = CYAN_METRICS_FIX_FAILURE_MARKERS[0]
 CYAN_MANAGED_BINARY = Path("/usr/local/bin/cyan-skillfish-governor-smu")
+CYAN_ATOMIC_MANAGED_BINARY = Path("/var/usrlocal/bin/cyan-skillfish-governor-smu")
 CYAN_PACKAGED_BINARY = Path("/usr/bin/cyan-skillfish-governor-smu")
 CYAN_SERVICE = "cyan-skillfish-governor-smu.service"
 CYAN_CONFIG = Path("/etc/cyan-skillfish-governor-smu/config.toml")
@@ -32,7 +33,7 @@ CYAN_LEGACY_STATE_FILES = ("runtime-revision", "upstream-commit", "patcher-sha25
 
 def managed_runtime_update_available(
     state_dir: Path = CYAN_STATE_DIR,
-    managed_binary: Path = CYAN_MANAGED_BINARY,
+    managed_binary: Path | None = None,
 ) -> bool:
     """Whether Prepare would replace the Cyan binary Control Center manages.
 
@@ -42,7 +43,8 @@ def managed_runtime_update_available(
     distribution or by upstream's own installer is never flagged.
     """
     try:
-        if not managed_binary.is_file():
+        binaries = (managed_binary,) if managed_binary is not None else (CYAN_MANAGED_BINARY, CYAN_ATOMIC_MANAGED_BINARY)
+        if not any(binary.is_file() for binary in binaries):
             return False
         if any((state_dir / name).exists() for name in CYAN_LEGACY_STATE_FILES):
             return True
@@ -267,7 +269,7 @@ def detect_cyan_runtime_identity(repository) -> dict[str, object]:
 
     managed_release = read_state("release")
     legacy_patched = any((CYAN_STATE_DIR / name).exists() for name in CYAN_LEGACY_STATE_FILES)
-    managed = service_path == str(CYAN_MANAGED_BINARY)
+    managed = service_path in {str(CYAN_MANAGED_BINARY), str(CYAN_ATOMIC_MANAGED_BINARY)}
     return {
         "init_manager": manager,
         "binary_path": service_path,
@@ -321,7 +323,7 @@ def detect_cyan_frequency_fix_runtime(repository) -> dict[str, object]:
             service_path = parse_systemd_exec_path(stdout)
 
     candidates: list[str] = []
-    for candidate in (service_path, str(CYAN_MANAGED_BINARY), str(CYAN_PACKAGED_BINARY)):
+    for candidate in (service_path, str(CYAN_MANAGED_BINARY), str(CYAN_ATOMIC_MANAGED_BINARY), str(CYAN_PACKAGED_BINARY)):
         if candidate and candidate not in candidates:
             candidates.append(candidate)
     resolver = getattr(repository, "_command_path", None)
@@ -344,7 +346,7 @@ def detect_cyan_frequency_fix_runtime(repository) -> dict[str, object]:
         "service_path": service_path,
         "binary_path": authoritative,
         "supports_frequency_fix": authoritative_support,
-        "managed_override": service_path == str(CYAN_MANAGED_BINARY),
+        "managed_override": service_path in {str(CYAN_MANAGED_BINARY), str(CYAN_ATOMIC_MANAGED_BINARY)},
         "init_manager": manager,
         "candidates": inspected,
     }

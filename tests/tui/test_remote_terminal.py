@@ -1,7 +1,7 @@
 """TUI-only remote ownership: privacy, permissions and independent SSH policy."""
 import pytest
-
 from bc250cc.application.system import remote_access, web_access
+
 from apps.tui.pages.remote import RemoteAccessPage
 
 from .fakes import FakeUI, make_context
@@ -407,7 +407,7 @@ def test_one_action_offers_everything_a_phone_still_needs(isolated_remote_access
 def test_the_linux_console_gets_a_qr_of_coloured_spaces(monkeypatch):
     """Its font draws ▀ and ▄ as bars: there every module is two spaces with a background."""
     from apps.tui.pages.remote import qr_rows, qr_width
-    from apps.web.comenzar import dibujar_qr
+    from apps.web.bootstrap import dibujar_qr
 
     from .test_screen import make_screen
 
@@ -428,7 +428,7 @@ def test_the_linux_console_gets_a_qr_of_coloured_spaces(monkeypatch):
 def test_web_setup_says_how_big_the_terminal_must_be_instead_of_breaking_the_qr(monkeypatch, capsys):
     import os
 
-    from apps.web import comenzar
+    from apps.web import bootstrap as comenzar
 
     monkeypatch.setenv("TERM", "linux")
     monkeypatch.setattr(comenzar.sys.stdout, "isatty", lambda: True)

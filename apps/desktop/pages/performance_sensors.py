@@ -15,6 +15,17 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from bc250cc.infrastructure.telemetry.sensor_inventory import (
+    CLOCK,
+    CURRENT,
+    DATA,
+    FAN,
+    POWER,
+    RATE,
+    TEMPERATURE,
+    USAGE,
+    VOLTAGE,
+)
 from PyQt6.QtCore import (
     QAbstractItemModel,
     QModelIndex,
@@ -53,18 +64,6 @@ from PyQt6.QtWidgets import (
     QTreeView,
     QVBoxLayout,
     QWidget,
-)
-
-from bc250cc.infrastructure.telemetry.sensor_inventory import (
-    CLOCK,
-    CURRENT,
-    DATA,
-    FAN,
-    POWER,
-    RATE,
-    TEMPERATURE,
-    USAGE,
-    VOLTAGE,
 )
 
 from ..components.chart_axes import range_axis

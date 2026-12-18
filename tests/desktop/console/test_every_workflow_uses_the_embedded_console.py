@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(".").resolve()
-SOURCE_TREES = (Path("src"), Path("frontends"))
+SOURCE_TREES = (Path("sdk"), Path("apps"))
 TERMINAL_REPOSITORY = Path("sdk/bc250cc/infrastructure/terminal/terminal_repository.py")
 TERMINAL_PLAN = Path("sdk/bc250cc/infrastructure/terminal/terminal_plan.py")
 # The one deliberate exception: the console's own "Open terminal" button, which
@@ -43,7 +43,8 @@ def _python_files() -> list[Path]:
         if not tree.is_dir():  # pragma: no cover - packaging layouts
             pytest.skip(f"{tree} is not present in this checkout")
         files.extend(
-            path for path in tree.rglob("*.py") if "__pycache__" not in path.parts
+            path for path in tree.rglob("*.py")
+            if not {"__pycache__", "node_modules", "dist"}.intersection(path.parts)
         )
     return sorted(files)
 
@@ -211,6 +212,10 @@ def test_the_list_of_modules_that_even_mention_a_terminal_is_closed():
         "sdk/bc250cc/infrastructure/telemetry/process_inventory.py",
         # Processes that must never be offered for termination.
         "sdk/bc250cc/infrastructure/ipc/system_service.py",
+        # Package registry includes a module named "terminal"; it starts nothing.
+        "sdk/bc250cc/infrastructure/__init__.py",
+        # Registry entry for the web black-box page, not the BlackBox terminal.
+        "apps/web/modules/__init__.py",
     }
     mentions = {
         str(path)

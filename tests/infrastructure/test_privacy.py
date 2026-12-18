@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from bc250cc.infrastructure import privacy, system_diagnostics
 
 

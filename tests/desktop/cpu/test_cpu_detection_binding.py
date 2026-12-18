@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
 

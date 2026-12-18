@@ -19,7 +19,6 @@ import re
 from pathlib import Path
 
 import pytest
-
 from bc250cc.platform.packages.strategies.arch_repository import ArchRepository
 from bc250cc.platform.packages.strategies.base_repository import BaseOSRepository
 

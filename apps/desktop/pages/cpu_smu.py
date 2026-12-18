@@ -4,6 +4,9 @@ import logging
 import time
 from datetime import datetime
 
+from bc250cc.application.cpu.core_unlock import chosen_mask, record_attempt
+from bc250cc.domain.cpu import FREQUENCY_RANGE
+from bc250cc.shared.failure_text import describe_failure
 from PyQt6.QtCore import QProcess, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QIntValidator, QTextCursor
 from PyQt6.QtWidgets import (
@@ -22,10 +25,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.application.cpu.core_unlock import chosen_mask, record_attempt
-from bc250cc.domain.cpu import FREQUENCY_RANGE
-from bc250cc.shared.failure_text import describe_failure
 
 from ..components.async_tools import AsyncRefresh, BackgroundExecutor
 from ..components.buttons import WrappingButton as QPushButton

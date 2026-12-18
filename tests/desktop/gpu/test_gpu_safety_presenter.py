@@ -1,6 +1,6 @@
 import pytest
-
 from bc250cc.application.gpu.safety import present_gpu_safety
+
 from apps.desktop.pages.gpu_governor import DynamicSafetyNotice
 
 

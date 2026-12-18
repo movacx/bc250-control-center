@@ -1,7 +1,7 @@
 import pytest
+from bc250cc.application.gpu.service_action import plan_gpu_service_action
 from PyQt6.QtWidgets import QDialog
 
-from bc250cc.application.gpu.service_action import plan_gpu_service_action
 from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 

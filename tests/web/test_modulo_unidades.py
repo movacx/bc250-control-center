@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from apps.tui.i18n import tr
 from apps.web.actions import Invalid, all_actions
-from apps.web.modulos import unidades
+from apps.web.modules import compute_units as unidades
 from tools.qa.web.servicio_ejemplo import CU, ConfiguracionEjemplo, ServicioEjemplo
 
 

@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
     GDDR6_MEMORY_TEMP_DIRECTORY,
     GDDR6_MEMORY_TEMP_REPOSITORY,
@@ -292,7 +291,9 @@ def test_the_real_seam_reads_the_public_telemetry_file(tmp_path, monkeypatch):
     import json
 
     from bc250cc.infrastructure import gddr6_memory_temp_repository as module
-    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_memoria_telemetria
+    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
+        leer_memoria_telemetria,
+    )
 
     published = tmp_path / "apu_telemetry.json"
     published.write_text(json.dumps({"memory": {"valid": False, "status": "starting"}}))

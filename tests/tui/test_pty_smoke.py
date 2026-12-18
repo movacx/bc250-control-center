@@ -29,7 +29,7 @@ def test_the_program_draws_its_sidebar_on_a_real_terminal_and_quits_with_q(tmp_p
     if pid == 0:  # child
         os.environ.update(TERM="xterm-256color", LANG="C.UTF-8", HOME=str(tmp_path),
                           XDG_CONFIG_HOME=str(tmp_path / "config"), XDG_STATE_HOME=str(tmp_path / "state"),
-                          PYTHONPATH=f"{ROOT}/src:{ROOT}", COLUMNS="100", LINES="30")
+                          PYTHONPATH=f"{ROOT}/sdk:{ROOT}", COLUMNS="100", LINES="30")
         os.chdir(ROOT)
         os.execv(sys.executable, [sys.executable, "-m", "apps.tui", "--lang", "en"])
     import fcntl

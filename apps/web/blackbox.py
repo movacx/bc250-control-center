@@ -5,6 +5,7 @@ import threading
 import time
 
 from bc250cc.application.system.privacy import redact_machine
+
 from apps.desktop.core.diagnosis_groups import TABS, section_group
 
 COLUMNS = (("Time", "time"), ("GPU clock", "clock"), ("GPU load", "busy"),

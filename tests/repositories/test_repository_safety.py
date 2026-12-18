@@ -1,11 +1,14 @@
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 from bc250cc.infrastructure.compute_units.cu_repository import CURepository
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
-from bc250cc.infrastructure.gpu.governors.governor_conflicts import GovernorConflictError
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
+    GovernorConflictError,
+)
 from bc250cc.infrastructure.gpu.governors.governor_toml import (
     GOVERNOR_DEFAULT_SAFE_POINTS,
     voltage_profile,
@@ -570,14 +573,14 @@ def test_external_numeric_values_cannot_be_injected_into_privileged_commands():
 
 
 def test_40cu_reference_is_not_an_installed_or_cloned_dependency():
-    dependency_source = Path("sdk/bc250cc/infrastructure/dependencias_repository.py").read_text(encoding="utf-8")
+    dependency_source = Path("sdk/bc250cc/infrastructure/distros/common/dependencies_repository.py").read_text(encoding="utf-8")
     # Inspect only packaging/install source. Generated package trees and binary
     # archives can legitimately embed the README/third-party notices and are not
     # installer instructions.
     ignored_parts = {"out", "pkg", "src", "release", "packages"}
     install_sources = "\n".join(
         path.read_text(encoding="utf-8", errors="ignore")
-        for root in ("scripts", "packaging")
+        for root in ("tools", "packaging")
         for path in Path(root).rglob("*")
         if path.is_file()
         and not ignored_parts.intersection(path.parts)
@@ -589,10 +592,10 @@ def test_40cu_reference_is_not_an_installed_or_cloned_dependency():
 
 def test_core_unlock_is_an_official_cloned_dependency():
     dependency_source = "\n".join(
-        Path(f"sdk/bc250cc/infrastructure/{name}.py").read_text(encoding="utf-8")
-        for name in ("dependencias_repository", "dependencias_constants")
+        Path(f"sdk/bc250cc/infrastructure/distros/common/{name}.py").read_text(encoding="utf-8")
+        for name in ("dependencies_repository", "dependencies_constants")
     )
-    manifest_source = Path("sdk/bc250cc/infrastructure/external_tools/catalog.py").read_text(encoding="utf-8")
+    manifest_source = Path("sdk/bc250cc/infrastructure/steam/external_tools/catalog.py").read_text(encoding="utf-8")
     assert "https://github.com/rw-r-r-0644/bc250-core-unlock" in manifest_source
     assert 'EXTERNAL_TOOLS["core_unlock"].upstream' in dependency_source
     assert "_hardware_source_checkout_command(CORE_UNLOCK_REPOSITORY" in dependency_source
@@ -612,9 +615,9 @@ def test_steamos_fixes_are_installed_only_when_running_kernel_is_not_ready(tmp_p
     assert 'awk -v release="$running_release"' in command
     assert 'installed, metrics and compute aware' in command
     assert "--cg" not in command
-    # The toolkit's own build.sh runs unchanged: since v0.38 it takes its
-    # tools from the installed SteamOS channel (GLIBC_2.44 on 3.9.5).
-    user_build = f"/usr/bin/bash {tmp_path}/bc250-steamos/bc250-audio-fix/build.sh ||"
+    # The adapter runs upstream build.sh as the user and repairs the parked
+    # Git path for supported kernels, including nofrl releases.
+    user_build = f"run-steamos-nofrl-compat.py build {tmp_path}/bc250-steamos/bc250-audio-fix"
     assert user_build in command
     assert "build-bc250cc.sh ||" not in command
     from bc250cc.infrastructure.distros.steamos.steamos_amdgpu_backend import (
@@ -647,7 +650,7 @@ def test_changed_40cu_output_format_produces_clear_error():
 def test_community_credits_remain_and_reference_only_projects_do_not_become_dependencies():
     readme = Path("README.md").read_text(encoding="utf-8")
     notices = Path("docs/THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
-    dependency_source = Path("sdk/bc250cc/infrastructure/dependencias_repository.py").read_text(
+    dependency_source = Path("sdk/bc250cc/infrastructure/distros/common/dependencies_repository.py").read_text(
         encoding="utf-8"
     )
 
@@ -660,12 +663,12 @@ def test_community_credits_remain_and_reference_only_projects_do_not_become_depe
         assert project in readme or project in notices
     assert "DryhoppedIPA/bc250-gfx1013-fix" not in dependency_source
     # Real Toolkit is now an explicitly authorized provider, not reference-only.
-    from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
     from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
         REPOSITORY,
         REVISION,
         valid_revision,
     )
+    from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 
     spec = EXTERNAL_TOOLS['steamos_real_toolkit']
     assert spec.upstream == REPOSITORY

@@ -188,6 +188,7 @@ def test_distribution_options_are_correct_before_inventory_arrives(qtbot, monkey
     from types import SimpleNamespace
 
     from bc250cc.platform.packages.strategies import detector
+
     from apps.desktop.components.system_setup_controls import (
         BAZZITE_MEMORY_OPTIONS,
         MEMORY_OPTIONS,

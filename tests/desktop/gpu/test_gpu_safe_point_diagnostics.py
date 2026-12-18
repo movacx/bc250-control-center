@@ -1,4 +1,5 @@
 from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
+
 from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
 
 

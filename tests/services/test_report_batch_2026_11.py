@@ -9,7 +9,6 @@ import tomllib
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import (
     bazzite_async_compute,
     bazzite_memory_tuning,
@@ -165,7 +164,9 @@ def test_a_grub_package_without_a_menu_is_not_taken_for_the_boot_loader(tmp_path
 
 def _bazzite_removal(tmp_path: Path, status: str) -> subprocess.CompletedProcess:
     """Run the real uninstall script against stand-ins for the system's commands."""
-    from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+    from bc250cc.infrastructure.distros.common.dependencies_repository import (
+        DependenciasRepository,
+    )
 
     calls = []
 

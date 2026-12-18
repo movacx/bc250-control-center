@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.platform.init.services import (
     InitManagerState,
     detect_init_manager,
@@ -218,7 +217,7 @@ def test_cyan_preparation_does_not_enable_openrc_persistence_implicitly():
 def test_openrc_service_property_mapping_does_not_need_systemctl():
     source = (
         Path(__file__).resolve().parents[2]
-        / 'sdk/bc250cc/infrastructure/sistema_repository.py'
+        / 'sdk/bc250cc/infrastructure/persistence/system_repository.py'
     ).read_text(encoding='utf-8')
     method = source.split('    def _service_prop(self, servicio, prop):', 1)[1].split('\n    def _command_path', 1)[0]
 

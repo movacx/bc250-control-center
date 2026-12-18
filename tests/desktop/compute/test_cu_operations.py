@@ -1,7 +1,6 @@
 import json
 
 import pytest
-
 from bc250cc.infrastructure.compute_units.cu_operations import (
     plan_cu_mask_operations,
     validate_cu_masks,

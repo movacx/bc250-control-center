@@ -4,7 +4,9 @@ import os
 import subprocess
 
 from bc250cc.infrastructure import memory_autoload as autoload
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
 from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION as OPTION
 
 

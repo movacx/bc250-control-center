@@ -1,5 +1,4 @@
 import pytest
-
 from bc250cc.infrastructure.fan.fan_repository import FanRepository
 from bc250cc.infrastructure.fan.fan_transport import (
     PWMTransport,

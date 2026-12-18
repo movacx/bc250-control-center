@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from bc250cc.infrastructure.telemetry.process_inventory import ProcessRecord
 from PyQt6.QtWidgets import QDialog
 
-from bc250cc.infrastructure.telemetry.process_inventory import ProcessRecord
 from apps.desktop.pages import processes as page_module
 from apps.desktop.pages.processes import ProcessesPage, build_entries
 

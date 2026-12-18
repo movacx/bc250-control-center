@@ -24,6 +24,7 @@ from bc250cc.shared.operation_contract import (
     OperationCancelled,
     OperationExit,
 )
+
 from apps.desktop.i18n import set_language, tr
 from apps.tui.runtime import Context, describe_error, describe_result
 from apps.web.actions import Invalid, all_actions

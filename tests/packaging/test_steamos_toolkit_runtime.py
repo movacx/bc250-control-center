@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_generated_runtime_matches_current_sources_and_has_no_application_facade():
-    generator = runpy.run_path(str(ROOT / 'tools/development/generate_steamos_toolkit_runtime.py'))
+    generator = runpy.run_path(str(ROOT / 'tools/dev/generate_steamos_toolkit_runtime.py'))
     artifact = ROOT / 'platform/provisioners/steamos/bc250_steamos_toolkit_runtime.zip'
     assert artifact.read_bytes() == generator['build_payload']()
     with zipfile.ZipFile(artifact) as archive:
@@ -47,16 +47,18 @@ def test_both_installed_entrypoints_import_only_the_standalone_runtime(tmp_path)
 
 
 def test_local_install_and_uninstall_use_the_same_protected_files_as_packages():
-    local = (ROOT / 'tools/install-local.sh').read_text()
+    local = (ROOT / 'tools/install/install-local.sh').read_text()
     package = (ROOT / 'packaging/stage-package-root.sh').read_text()
-    uninstall = (ROOT / 'tools/uninstall-local.sh').read_text()
+    uninstall = (ROOT / 'tools/install/uninstall-local.sh').read_text()
     for name in ['bc250-steamos-toolkit', 'bc250-steamos-toolkit-check', 'bc250_steamos_toolkit_runtime.zip']:
         assert name in local and name in package and name in uninstall
     assert '"$SYSTEM_STEAMOS_TOOLKIT_RUNTIME"' in local
 
 
 def test_cached_checker_stays_importable_after_global_helper_removal(tmp_path):
-    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_runtime import cache_guard_runtime
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_runtime import (
+        cache_guard_runtime,
+    )
 
     installed, cached = tmp_path / 'installed', tmp_path / 'cached'
     (installed / 'lib').mkdir(parents=True)
@@ -110,24 +112,27 @@ def test_local_uninstall_opens_the_steamos_root_for_its_own_helpers_and_closes_i
     Without it every helper was kept as a "read-only system file" and the closing
     message blamed a system package that does not exist.
     """
-    uninstall = (ROOT / 'tools/uninstall-local.sh').read_text()
+    uninstall = (ROOT / 'tools/install/uninstall-local.sh').read_text()
     unlock = uninstall.index('bc250_steamos_unlock_root')
     assert uninstall.index('trap steamos_uninstall_restore EXIT') < unlock
     assert unlock < uninstall.index('remove_managed_privileged_file "$APP_DIR/platform/provisioners/legacy/bc250-fan-pwm-helper"')
-    assert 'STEAMOS_ROOT_HELPER="$SCRIPT_DIR/system/steamos-root.sh"' in uninstall
+    assert 'STEAMOS_ROOT_HELPER="$APP_DIR/platform/distros/common/steamos-root.sh"' in uninstall
+    assert 'STEAMOS_ROOT_HELPER="$SCRIPT_DIR/../../platform/distros/common/steamos-root.sh"' in uninstall
     assert 'bc250_steamos_restore_root "$status"' in uninstall
     # Only when there is something of ours to remove, never for a dry run or a package.
     assert '"$KEEP_PRIVILEGED" -eq 0 && "$DRY_RUN" -eq 0' in uninstall
     assert '! package_owner "$SYSTEM_PRIV_HELPER"' in uninstall
     assert 'they are on a read-only system file system' in uninstall
     # The helper it sources is shipped next to it by the local installer.
-    installer = (ROOT / 'tools/install-local.sh').read_text()
+    installer = (ROOT / 'tools/install/install-local.sh').read_text()
     assert 'cp -a -- "$ROOT_DIR/tools/system" "$APP_STAGE/tools/system"' in installer
     assert (ROOT / 'tools/system/steamos-root.sh').is_file()
 
 
 def test_the_launcher_and_the_installed_checker_agree_on_the_refusal_status():
-    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import CONFLICT_STATUS
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+        CONFLICT_STATUS,
+    )
 
     checker = (ROOT / 'tools/system/check-steamos-toolkit-conflicts.py').read_text()
     assert f'raise SystemExit({CONFLICT_STATUS})' in checker

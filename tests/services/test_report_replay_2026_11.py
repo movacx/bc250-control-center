@@ -14,10 +14,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import system_setup
 from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
+
 from apps.desktop.core.error_diagnostics import diagnose_error
 
 
@@ -389,6 +389,7 @@ def test_a_real_failure_after_a_yes_is_still_diagnosed(tmp_path):
 
 def test_failures_that_had_no_code_of_their_own():
     from bc250cc.shared import error_catalog
+
     from apps.desktop.core.error_diagnostics import diagnose_error
 
     for text, code in (
@@ -441,3 +442,10 @@ def test_combined_install_attributes_only_its_bundled_python_to_the_toolkit(tmp_
     other_dependency = AUDIO_GLIBC.replace("deps/usr/lib/python3.14", "deps/usr/lib/other")
     detail = other_dependency + "\nSteamOS Real Toolkit combined-install failed."
     assert _code(_terminal(detail, tmp_path)) == diagnose_error(detail).code == "BC250-RUNTIME-001"
+
+
+def test_bazzite_cyan_readonly_install_is_reported_as_filesystem_error(tmp_path):
+    # R-eef854c2: preserve the real install failure rather than the later,
+    # misleading "binary missing" message.
+    detail = "install: cannot create regular file '/usr/local/bin/cyan-skillfish-governor-smu': Read-only file system"
+    assert _code(_terminal(detail, tmp_path)) == 'BC250-PERM-001'

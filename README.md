@@ -2,6 +2,8 @@
 
 Set up, tune and monitor the AMD BC-250 on Linux from the desktop, a terminal or a web browser.
 
+See [what changed in version 2.0.0](docs/releases/2.0.0.md).
+
 It covers the GPU governor, CPU tuning, Compute Units, fans, memory, BIOS update media, upscaling and system preparation for the supported distributions. The interfaces share application services, hardware limits and privileged helpers. An optional Decky plugin brings the everyday controls to Steam's Game Mode.
 
 <p align="center">
@@ -44,7 +46,7 @@ hardware work.
 
 ## Features
 
-- Dashboard with CPU, GPU, cooling, per-core load, GDDR6 temperature per chip, installed BIOS and power rails (the rails are read through bc250_vrm or the optional I2C modification)
+- Dashboard with CPU, GPU, cooling, per-core load, GDDR6 temperature per chip, installed BIOS and power rails (using the `bc250_vrm` kernel driver when available, with the optional I²C-modified telemetry daemon as a fallback)
 - Performance charts for CPU, GPU, VRAM, RAM, disk and network, with a sensor view and CSV export
 - GPU governor management (Cyan, with Oberon as an alternative), safe frequency ranges and a voltage laboratory
 - CPU tuning through the SMU, stability test and optional core unlock
@@ -87,7 +89,7 @@ Download the package for your distribution from the [latest release](https://git
 Arch Linux, CachyOS, Manjaro:
 
 ```bash
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 ```
 
 Fedora, Nobara:
@@ -120,7 +122,7 @@ sudo steamos-readonly disable
 sudo pacman-key --init
 sudo pacman-key --populate archlinux holo
 sudo pacman -Syy
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 sudo steamos-readonly enable
 ```
 
@@ -131,17 +133,26 @@ The `pacman-key` and `pacman -Syy` lines refresh the keyring and the package dat
 
 The application checks for new releases, shows the changelog, verifies the package checksum and installs the update with the system package manager.
 
+For a source-based local installation, rerun `bash tools/install-local.sh` from the new checkout. Installing the system daemon requires Rust and `cargo`; if either the tool or daemon sources are missing, the installer stops and restores the previous application. Existing user configuration and data are retained. A user-only TUI installation without administrator access can still run without installing the system helpers.
+
 **SteamOS:** a SteamOS system update removes packages installed into the system, including this one. After a system update, run **Reinstall BC250 Control Center** from the Desktop Mode menu, then run Prepare BC250 system again. SteamOS asks for the password of the `deck` user; set one with `passwd` if you have not done so.
+
+Before removing a package, run the installation's
+`/usr/libexec/bc250-control-center/bc250-system-setup-helper uninstall-check`
+with administrator privileges. It lists managed settings that need restoration
+before the package manager starts its transaction. In **About → Recovery before
+system updates**, save a snapshot if you want to compare supported configuration
+files after the update.
 
 **Upgrading from 1.19:** the 1.19 updater cannot install packages. Install the current release once by hand; later versions update themselves.
 
 ```bash
 # Bazzite / Fedora Atomic: replace a layered 1.19 package
-sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.noarch.rpm
+sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.x86_64.rpm
 systemctl reboot
 
 # A copy installed with install-local.sh: remove it, then install the package
-bash scripts/uninstall-local.sh
+bash tools/uninstall-local.sh
 ```
 
 ## Getting started
@@ -180,7 +191,7 @@ Clone the repository and run the installer as your normal user:
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
 cd bc250-control-center
-bash scripts/install-tui.sh
+bash tools/install-tui.sh
 ```
 
 The installer places the application in `~/.local` and checks its Python
@@ -200,7 +211,7 @@ To update a source installation, run `git pull --ff-only` in the same checkout
 and rerun the installer. To remove it:
 
 ```bash
-bash scripts/install-tui.sh --uninstall
+bash tools/install-tui.sh --uninstall
 ```
 
 Operations display their output in the integrated console. Administrator
@@ -230,7 +241,7 @@ Replace `user` and `board-ip` with the board's Linux account and address.
 For a board used only through a browser, install from the checkout with:
 
 ```bash
-bash scripts/install-web.sh
+bash tools/install-web.sh
 ```
 
 This prepares web access without the graphical desktop application and shows
@@ -292,7 +303,7 @@ APK, uninstall that development copy before installing the release APK.
 
 BC250 Quick Access is an optional panel for the Quick Access menu in Steam's Game Mode. It provides GPU, Compute Unit, CPU, fan and VRAM controls, per-game GPU and fan profiles, and live async compute readings. Advanced configuration stays in the desktop application.
 
-Install it from the **Decky** section of the Dashboard. Decky Loader is installed as well if it is missing; nothing else in the application installs Decky. See the [plugin README](integrations/decky/bc250-quick-access/README.md) for details.
+Install it from the **Decky** section of the Dashboard. Decky Loader is installed as well if it is missing; nothing else in the application installs Decky. See the [plugin README](apps/decky/README.md) for details.
 
 ## Reporting problems
 
@@ -356,42 +367,18 @@ This project builds on the work of the BC-250 community. The projects below belo
 
 ```text
 bc250-control-center/
-├── src/bc250cc/              The core, with no graphical interface
-│   ├── domain/               Rules and limits for each module (GPU, CPU, CU, fans, firmware…)
-│   ├── application/          Use cases that combine those rules
-│   ├── infrastructure/       System access: sensors, services, packages, GitHub
-│   ├── platform/             Differences between distributions and boot systems
-│   └── shared/               Version, paths and contracts shared by every process
-├── frontends/
-│   ├── desktop/              Qt desktop application
-│   │   ├── pages/            One file per module (dashboard, GPU, CPU, fans, firmware…)
-│   │   ├── components/       Reusable interface pieces
-│   │   ├── onboarding/       Welcome screen and guided tour
-│   │   ├── console/          Built-in terminal
-│   │   ├── theme/            Themes, styles, colors and icons
-│   │   └── i18n/             Translations into 30 languages
-│   ├── tui/                  Terminal interface: curses screen, pages and operation console
-│   ├── web/                  HTTPS backend, validated action workers and browser interface
-│   │   ├── app/              Kotlin Multiplatform client for browsers and Android
-│   │   └── dist/             Compiled assets served by Python and shipped in packages
-│   └── cli.py                Command-line mode
-├── integrations/
-│   ├── decky/                Decky Quick Access plugin for Game Mode
-│   └── report-endpoint/      Cloudflare endpoint for user-submitted reports
-├── privileged/               What runs as root, isolated and reviewed
-│   ├── helpers/              One helper per privileged task
-│   ├── lib/                  Code shared by those helpers
-│   └── policies/             Polkit permissions
-├── packaging/                .pkg.tar.zst, .rpm and .deb packages, and the AUR PKGBUILD
-├── scripts/
-│   ├── entrypoints/          Desktop, CLI, daemon and TUI launchers
-│   ├── development/          Web build and development utilities
-│   ├── system/               Distribution and system preparation workflows
-│   └── qa/                   Packaging, integration and distribution checks
-├── assets/                   Icons, screenshots and the web gallery
-├── docs/                     Documentation, third-party notices and README translations
-└── tests/                    Unit, service, desktop, TUI, web and packaging checks
+├── daemon/                   Rust hardware broker and telemetry
+├── sdk/bc250cc/              Application services, domain and system adapters
+├── sdk/contract/             Shared privileged contract
+├── apps/                     Desktop, terminal, web, CLI and Decky interfaces
+├── platform/                 System units, Polkit, distro scripts and helpers
+├── packaging/                Arch, RPM and Debian package builders
+├── tools/                    Installers, launchers, development and QA utilities
+├── cloud/                    Cloudflare report endpoint
+├── assets/                   Icons, screenshots and gallery
+├── docs/                     Documentation and third-party notices
+└── tests/                    Unit, integration and packaging checks
 ```
 
-See [Architecture](docs/ARQUITECTURA_MVC.md) for layer boundaries and
-[Frontends](frontends/README.md) for interface entry points and development commands.
+See [Architecture](docs/ARCHITECTURE.md) for layer boundaries and
+[Frontends](apps/README.md) for interface entry points and development commands.

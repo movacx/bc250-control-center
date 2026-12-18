@@ -177,6 +177,9 @@ def _entry(en: str, es: str, pt: str, ru: str, uk: str, de: str) -> tuple[str, d
 # Exact translations cover Settings, About, repositories, history, daemon controls,
 # navigation, shared dialogs and the most visible labels across every interface module.
 _EXACT = dict([
+    ('The package manager could not satisfy a dependency.', {"es": 'El gestor de paquetes no pudo satisfacer una dependencia.', "pl": 'Menedżer pakietów nie może spełnić zależności.'}),
+    ('A required package may be unavailable, or an installed package may depend on the package being removed.', {"es": 'Puede faltar un paquete necesario, o uno instalado puede depender del paquete que se intenta quitar.', "pl": 'Wymagany pakiet może być niedostępny lub zainstalowany pakiet może zależeć od usuwanego pakietu.'}),
+    ('Read the named packages in the output. For a removal, check which installed package depends on it before deciding whether to remove that package. For an installation, check the enabled repositories.', {"es": 'Revisa los paquetes indicados en la salida. Al quitar uno, comprueba qué paquete instalado depende de él antes de decidir si lo eliminas. Para una instalación, revisa los repositorios habilitados.', "pl": 'Sprawdź pakiety wskazane w komunikacie. Przed usunięciem sprawdź, który zainstalowany pakiet od niego zależy. Podczas instalacji sprawdź włączone repozytoria.'}),
     _entry("Settings", "Configuración", "Configurações", "Настройки", "Налаштування", "Einstellungen"),
     _entry("General", "General", "Geral", "Общие", "Загальні", "Allgemein"),
     _entry("Appearance", "Apariencia", "Aparência", "Оформление", "Вигляд", "Darstellung"),
@@ -1537,14 +1540,14 @@ def translation_coverage(strings: Iterable[str], languages: Iterable[str] | None
         languages if languages is not None
         else (code for code in COMPLETE_LOCALES if code != "en")
     )
-    missing: dict[str, list[str]] = {}
-    for source in strings:
-        if not re.search(r"[A-Za-z]{3}", source):
-            continue
-        # Catalog membership is the coverage signal. Some correct translations
-        # are spelled exactly like English (for example French/Dutch
-        # "Microcode"), so string inequality would report false fallbacks.
-        unresolved = [lang for lang in languages if source not in load_locale_catalog(lang)]
-        if unresolved:
-            missing[source] = unresolved
-    return missing
+    sources = tuple(dict.fromkeys(source for source in strings if re.search(r"[A-Za-z]{3}", source)))
+    missing: dict[str, list[str]] = {source: [] for source in sources}
+    # Visit each catalog once: the process cache is intentionally smaller than
+    # the language set, so a source-first loop would reload it for every string.
+    # Membership, not inequality with English, is the coverage signal.
+    for lang in languages:
+        catalog = load_locale_catalog(lang)
+        for source in sources:
+            if source not in catalog:
+                missing[source].append(lang)
+    return {source: unresolved for source, unresolved in missing.items() if unresolved}

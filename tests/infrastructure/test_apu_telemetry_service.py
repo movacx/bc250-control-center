@@ -7,8 +7,16 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import apu_telemetry_service as service
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
+from bc250cc.infrastructure.steam.external_tools.catalog import (
+    EXTERNAL_TOOL_DIRECTORIES,
+    EXTERNAL_TOOL_LIFECYCLES,
+    EXTERNAL_TOOLS,
+    LifecycleAction,
+)
 from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
     APU_TELEMETRY_DIRECTORY,
     APU_TELEMETRY_REVIEWED_COMMIT,
@@ -17,13 +25,6 @@ from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
     apu_telemetry_state,
     apu_telemetry_supported,
     build_apu_telemetry_command,
-)
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
-from bc250cc.infrastructure.steam.external_tools.catalog import (
-    EXTERNAL_TOOL_DIRECTORIES,
-    EXTERNAL_TOOL_LIFECYCLES,
-    EXTERNAL_TOOLS,
-    LifecycleAction,
 )
 
 

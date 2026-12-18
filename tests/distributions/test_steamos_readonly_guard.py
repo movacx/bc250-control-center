@@ -4,7 +4,9 @@ import os
 import subprocess
 from pathlib import Path
 
-from bc250cc.infrastructure.distros.steamos.steamos_shell import steamos_writable_root_wrapper
+from bc250cc.infrastructure.distros.steamos.steamos_shell import (
+    steamos_writable_root_wrapper,
+)
 
 WRAPPER = Path(
     "platform/distros/common/with-steamos-writable-root.sh"

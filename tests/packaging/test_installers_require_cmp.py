@@ -29,7 +29,7 @@ def _path_without_cmp(tmp_path: Path) -> str:
 
 def test_decky_installer_names_the_missing_tool_instead_of_a_false_mismatch(tmp_path):
     result = subprocess.run(
-        [shutil.which("bash"), str(ROOT / "tools/install-decky-quick-access.sh")],
+        [shutil.which("bash"), str(ROOT / "tools/install/install-decky-quick-access.sh")],
         env={"PATH": _path_without_cmp(tmp_path), "HOME": str(tmp_path)},
         capture_output=True, text=True, timeout=30, check=False,
     )
@@ -45,9 +45,9 @@ def test_packages_declare_diffutils():
 
 
 def test_the_local_installer_only_requires_cmp_when_it_installs_helpers():
-    installer = (ROOT / "tools/install-local.sh").read_text(encoding="utf-8")
+    installer = (ROOT / "tools/install/install-local.sh").read_text(encoding="utf-8")
     assert '[[ "${BC250_SKIP_PRIVILEGED_HELPER:-0}" != "1" ]] && ! command -v cmp' in installer
-    assert os.access(ROOT / "tools/install-local.sh", os.R_OK)
+    assert os.access(ROOT / "tools/install/install-local.sh", os.R_OK)
 
 
 def _fake_package_manager(tmp_path: Path, *, installs: bool) -> tuple[str, Path]:
@@ -81,7 +81,7 @@ def _fake_package_manager(tmp_path: Path, *, installs: bool) -> tuple[str, Path]
 
 def _run_local_installer(tmp_path: Path, path: str, **extra: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [shutil.which("bash"), str(ROOT / "tools/install-local.sh")],
+        [shutil.which("bash"), str(ROOT / "tools/install/install-local.sh")],
         env={"PATH": path, "HOME": str(tmp_path), **extra},
         capture_output=True, text=True, timeout=60, check=False,
     )

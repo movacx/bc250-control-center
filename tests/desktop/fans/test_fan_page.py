@@ -3,10 +3,10 @@
 from copy import deepcopy
 
 import pytest
+from bc250cc.application.fan.channels import FanChannelsService
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QDialog
 
-from bc250cc.application.fan.channels import FanChannelsService
 from apps.desktop.pages import fans as fans_module
 
 

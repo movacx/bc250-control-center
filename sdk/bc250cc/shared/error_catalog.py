@@ -124,7 +124,7 @@ _CODES: tuple[ErrorCode, ...] = (
         "A helper, device node, configuration file, or immutable system path has ownership or permission settings that do not allow this operation.",
         "Reinstall this version so its helpers are in place. On Bazzite or SteamOS, finish any pending deployment and restart before retrying.",
         exit_statuses=(11, 13, 14, 15, 16, 17, 71, 77),
-        markers=("QUICK_ACCESS_PRIVILEGE",),
+        markers=("QUICK_ACCESS_PRIVILEGE", "cyan-skillfish-governor-smu': Read-only file system"),
     ),
     ErrorCode(
         "BC250-PERM-002",
@@ -183,9 +183,9 @@ _CODES: tuple[ErrorCode, ...] = (
     # found", zypper/apk "unable to satisfy": the package is not there.
     ErrorCode(
         "BC250-PKG-004",
-        "A required package is not available from the enabled repositories.",
-        "The package, or one of its dependencies, is not published for this distribution or release, or the repository that provides it is not enabled.",
-        "Read the package named in the output. Enable the repository that provides it, or report the workflow with this code so the package list can be fixed.",
+        "The package manager could not satisfy a dependency.",
+        "A required package may be unavailable, or an installed package may depend on the package being removed.",
+        "Read the named packages in the output. For a removal, check which installed package depends on it before deciding whether to remove that package. For an installation, check the enabled repositories.",
         markers=('nothing provides', 'has unmet dependencies', 'Unmet dependencies', 'unable to satisfy dependency', 'could not satisfy dependencies', 'error: target not found',
                  # rpm-ostree, for a layered package the repositories no longer carry (R-506fdded).
                  'Packages not found', 'Could not depsolve transaction',),

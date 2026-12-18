@@ -1,6 +1,9 @@
 from pathlib import Path
 
-from bc250cc.infrastructure.gpu.governors.governor_conflicts import CYAN_GOVERNOR, OBERON_GOVERNOR
+from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
+    CYAN_GOVERNOR,
+    OBERON_GOVERNOR,
+)
 from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 from bc250cc.infrastructure.gpu.gpu_state import (
     GpuDeviceEvidence,

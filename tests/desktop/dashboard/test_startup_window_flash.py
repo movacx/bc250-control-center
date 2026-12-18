@@ -51,7 +51,7 @@ class StartupWindowFlashTest(unittest.TestCase):
                 for widget in widgets:
                     widget.close()
         ''')
-        env = {**os.environ, 'QT_QPA_PLATFORM': 'offscreen', 'PYTHONPATH': str(ROOT / 'src')}
+        env = {**os.environ, 'QT_QPA_PLATFORM': 'offscreen', 'PYTHONPATH': str(ROOT / 'sdk')}
         result = subprocess.run([sys.executable, '-c', program], cwd=ROOT, env=env,
                                 capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

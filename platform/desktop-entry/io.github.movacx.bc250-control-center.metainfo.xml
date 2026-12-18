@@ -32,6 +32,9 @@
   </categories>
   <url type="homepage">https://github.com/movacx/bc250-control-center</url>
   <releases>
+    <release version="2.0.0" date="2026-12-13">
+      <description><p>Reorganización de BC250 Control Center y mejoras de compatibilidad y telemetría.</p></description>
+    </release>
     <release version="1.23.1" date="2026-11-30">
       <description>
         <p>La entrada de la terminal integrada solo aparece con la navegación por mando activada y un mando conectado. DirectMesh muestra ahora las líneas de su compilación y un estado periódico mientras construye Mesa; su desinstalación espera una compilación activa y explica el bloqueo. En Bazzite, el límite TTM puede esperar hasta quince minutos a que rpm-ostree termine de preparar el deployment. La máscara 0x7E vuelve al selector de núcleos de CPU: se comprueba que sea exactamente la de la placa antes de desbloquear temporalmente o instalar la persistencia.</p>

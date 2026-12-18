@@ -5,7 +5,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import helper_permissions, terminal_repository
 from bc250cc.infrastructure.terminal.terminal_repository import (
     TerminalLaunchResult,

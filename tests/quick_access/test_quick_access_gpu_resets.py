@@ -10,7 +10,6 @@ import types
 from pathlib import Path
 
 import pytest
-
 from bc250cc.domain.gpu.reset_log import summarize
 
 ROOT = Path(__file__).resolve().parents[2]

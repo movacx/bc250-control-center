@@ -153,6 +153,7 @@ def test_diagnosis_names_title_hint_desktop_code_and_exit_status(monkeypatch):
 def _trusted(module, monkeypatch):
     monkeypatch.setattr(module.Plugin, "_trusted_helper", staticmethod(lambda: True))
     monkeypatch.setattr(module.Plugin, "_contract_problem", staticmethod(lambda: ("", "")))
+    monkeypatch.setattr(module.Plugin, "_helper_protocol_problem", staticmethod(lambda: ("", "")))
 
 
 def test_a_missing_helper_is_component_missing(monkeypatch):

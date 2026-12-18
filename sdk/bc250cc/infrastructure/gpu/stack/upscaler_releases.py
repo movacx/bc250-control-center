@@ -78,7 +78,7 @@ def _fetch(url: str, limit: int) -> list | None:
         "Accept": "application/vnd.github+json", "User-Agent": USER_AGENT,
     })
     try:
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:  # noqa: S310 - fixed https URL
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:  # nosec B310 - exact GitHub API HTTPS allowlist checked above
             if not str(response.geturl()).startswith("https://"):
                 return None
             body = response.read(limit + 1)

@@ -13,7 +13,6 @@ import hashlib
 import re
 
 import pytest
-
 from bc250cc.domain.firmware.catalog import (
     FAMILIES_BY_KEY,
     FIRMWARE_FAMILIES,

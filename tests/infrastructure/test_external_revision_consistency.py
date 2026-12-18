@@ -13,7 +13,11 @@ from bc250cc.infrastructure.distros.common.dependencies_repository import (
     STEAMOS_SMU_OC_REVIEWED_COMMIT,
     DependenciasRepository,
 )
-from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
+from bc250cc.infrastructure.distros.common.tool_inventory import (
+    STANDARD_CU_URL,
+    STEAMOS_CU_URL,
+)
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import REPOSITORY
 from bc250cc.infrastructure.gpu.stack.gfx1013_compute_policy import (
     GFX1013_REVIEWED_COMMIT,
     GFX1013_UPSTREAM,
@@ -21,8 +25,7 @@ from bc250cc.infrastructure.gpu.stack.gfx1013_compute_policy import (
     STEAMOS_GFX1013_BACKEND,
     STEAMOS_GFX1013_BACKEND_REVISION,
 )
-from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import REPOSITORY
-from bc250cc.infrastructure.distros.common.tool_inventory import STANDARD_CU_URL, STEAMOS_CU_URL
+from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 
 
 def test_dependency_orchestrator_uses_manifest_provenance():

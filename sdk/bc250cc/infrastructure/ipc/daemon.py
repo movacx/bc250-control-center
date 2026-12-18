@@ -23,15 +23,15 @@ from bc250cc.domain.fan.persistence import (
     fan_curve_percent_for_temp,
     plan_persistent_fan,
 )
-from bc250cc.infrastructure.persistence.activity_journal import activity_journal
-from bc250cc.infrastructure.persistence.profile_bundle import ProfileBundleRepository
-from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 from bc250cc.infrastructure.fan.system_fan_control import (
     build_system_fan_policy,
     read_system_fan_control,
     system_fan_control_owns_fan,
 )
 from bc250cc.infrastructure.ipc.system_service import SistemaService
+from bc250cc.infrastructure.persistence.activity_journal import activity_journal
+from bc250cc.infrastructure.persistence.profile_bundle import ProfileBundleRepository
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 
 
 class BC250ControlCenterDaemon:

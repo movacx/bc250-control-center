@@ -3,14 +3,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.application.recovery import service as recovery_facade
-from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 from bc250cc.infrastructure.persistence import recovery_engine
 from bc250cc.infrastructure.persistence.recovery_engine import (
     RecoverySnapshotRepository,
 )
+from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 from bc250cc.platform.init.services import InitManagerState
+
 from apps.cli.cli import HeadlessHost, main
 
 

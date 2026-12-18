@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from bc250cc.application.system import web_access
+
 from apps.tui.content import Choice, Panel
 from apps.tui.i18n import set_language
 from apps.tui.layout import Glyphs, build_layout

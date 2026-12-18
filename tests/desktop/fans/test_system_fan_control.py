@@ -18,16 +18,15 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-
 from bc250cc.domain.fan import engine
 from bc250cc.infrastructure import system_fan_control
-from bc250cc.infrastructure.ipc.daemon import BC250ControlCenterDaemon
 from bc250cc.infrastructure.fan.system_fan_control import (
     build_system_fan_policy,
     policy_digest,
     read_system_fan_control,
     system_fan_control_owns_fan,
 )
+from bc250cc.infrastructure.ipc.daemon import BC250ControlCenterDaemon
 
 ROOT = Path(__file__).resolve().parents[3]
 HELPER = ROOT / "platform" / "provisioners" / "legacy" / "bc250-fan-pwm-helper"

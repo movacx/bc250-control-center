@@ -15,7 +15,9 @@ from bc250cc.infrastructure.firmware.board import (
 )
 from bc250cc.infrastructure.reports.report_attachments import collect_attachments
 from bc250cc.infrastructure.reports.report_identity import report_identity
-from bc250cc.infrastructure.telemetry.system_diagnostics import kernel_log_needs_password
+from bc250cc.infrastructure.telemetry.system_diagnostics import (
+    kernel_log_needs_password,
+)
 from bc250cc.infrastructure.telemetry.system_snapshot import _os_release as os_release
 from bc250cc.infrastructure.telemetry.system_snapshot import system_snapshot
 

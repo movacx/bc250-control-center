@@ -83,7 +83,7 @@ Pobierz pakiet dla swojej dystrybucji z [najnowszego wydania](https://github.com
 Arch Linux, CachyOS, Manjaro:
 
 ```bash
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 ```
 
 Fedora, Nobara:
@@ -116,7 +116,7 @@ sudo steamos-readonly disable
 sudo pacman-key --init
 sudo pacman-key --populate archlinux holo
 sudo pacman -Syy
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 sudo steamos-readonly enable
 ```
 
@@ -132,11 +132,11 @@ Aplikacja sprawdza nowe wydania, pokazuje listę zmian, weryfikuje sumę kontrol
 
 ```bash
 # Bazzite / Fedora Atomic: replace a layered 1.19 package
-sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.noarch.rpm
+sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.x86_64.rpm
 systemctl reboot
 
 # A copy installed with install-local.sh: remove it, then install the package
-bash scripts/uninstall-local.sh
+bash tools/uninstall-local.sh
 ```
 
 ## Pierwsze kroki
@@ -175,7 +175,7 @@ Sklonuj repozytorium i uruchom instalator jako zwykły użytkownik:
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
 cd bc250-control-center
-bash scripts/install-tui.sh
+bash tools/install-tui.sh
 ```
 
 Instalator umieszcza aplikację w `~/.local` i sprawdza jej zależności w języku Python. Żąda autoryzacji administratora w celu zainstalowania brakujących pakietów i chronionych pomocników sprzętowych. Nie instaluje PyQt6 ani programu uruchamiającego na komputerze. W Bazzite/Fedora Atomic ten skrypt pomija instalację pomocnika systemowego; pomocniki muszą zostać zainstalowane poprzez RPM z `rpm-ostree`, po czym następuje ponowne uruchomienie.
@@ -189,7 +189,7 @@ Uruchom interfejs:
 Jeśli `~/.local/bin` jest już w `PATH`, użyj `bc250-control-center-tui`. Aby zaktualizować instalację ze źródeł, wykonaj `git pull --ff-only` w tym samym repozytorium i ponownie uruchom instalator. Aby odinstalować:
 
 ```bash
-bash scripts/install-tui.sh --uninstall
+bash tools/install-tui.sh --uninstall
 ```
 
 Operacje wyświetlają swoje dane wyjściowe w zintegrowanej konsoli. Hasła administratora są tam wprowadzane na żądanie; `Ctrl+C` przerywa wykonywanie polecenia. Konsola zachowuje wynik i lokalizację dziennika po zakończeniu.
@@ -219,7 +219,7 @@ Zastąp `user` i `board-ip` kontem i adresem Linux płytki.
 Aby korzystać z płyty wyłącznie przez przeglądarkę, zainstaluj z katalogu repozytorium:
 
 ```bash
-bash scripts/install-web.sh
+bash tools/install-web.sh
 ```
 
 Przygotowuje to dostęp webowy bez aplikacji graficznej i pokazuje lokalny adres, klucz oraz kod QR parowania. Serwer działa niezależnie od okna aplikacji graficznej. Uruchom go przez `bc250-control-center web setup`; `bc250-control-center web status` ponownie wyświetla dane połączenia.
@@ -254,7 +254,7 @@ Pobierz APK z załączników wydania i zezwól na instalację, gdy Android o to 
 
 BC250 Quick Access to opcjonalny panel w menu szybkiego dostępu Trybu Gry Steam. Zapewnia sterowanie GPU, Compute Units, CPU, wentylatorami i VRAM, profile GPU i wentylatorów dla poszczególnych gier oraz odczyty async compute na żywo. Zaawansowana konfiguracja pozostaje w aplikacji desktopowej.
 
-Zainstaluj ją z sekcji **Decky** na pulpicie. Decky Loader zostanie zainstalowany, jeśli go brakuje; żadna inna część aplikacji nie instaluje Decky. Szczegóły znajdziesz w [README wtyczki](../../integrations/decky/bc250-quick-access/README.md).
+Zainstaluj ją z sekcji **Decky** na pulpicie. Decky Loader zostanie zainstalowany, jeśli go brakuje; żadna inna część aplikacji nie instaluje Decky. Szczegóły znajdziesz w [README wtyczki](../../apps/decky/README.md).
 
 ## Zgłaszanie problemów
 
@@ -318,41 +318,17 @@ Ten projekt opiera się na pracy społeczności BC-250. Poniższe projekty nale�
 
 ```text
 bc250-control-center/
-├── src/bc250cc/              Rdzeń, bez interfejsu graficznego
-│   ├── domain/               Reguły i limity każdego modułu (GPU, CPU, CU, wentylatory, firmware…)
-│   ├── application/          Przypadki użycia łączące te reguły
-│   ├── infrastructure/       Dostęp do systemu: czujniki, usługi, pakiety, GitHub
-│   ├── platform/             Różnice między dystrybucjami i systemami rozruchu
-│   └── shared/               Wersja, ścieżki i kontrakty wspólne dla wszystkich procesów
-├── frontends/
-│   ├── desktop/              Aplikacja desktopowa w Qt
-│   │   ├── pages/            Jeden plik na moduł (pulpit, GPU, CPU, wentylatory, firmware…)
-│   │   ├── components/       Wielokrotnego użytku elementy interfejsu
-│   │   ├── onboarding/       Ekran powitalny i przewodnik
-│   │   ├── console/          Zintegrowany terminal
-│   │   ├── theme/            Motywy, style, kolory i ikony
-│   │   └── i18n/             Tłumaczenia na 30 języków
-│   ├── tui/                  Interfejs terminala: ekran curses, strony i konsola operacyjna
-│   ├── web/                  Backend HTTPS, sprawdzone procesy robocze i interfejs przeglądarki
-│   │   ├── app/              Klient Kotlin Multiplatform dla przeglądarek i Androida
-│   │   └── dist/             Skompilowane zasoby obsługiwane przez Python i dostarczane w paczkach
-│   └── cli.py                Tryb wiersza poleceń
-├── integrations/
-│   ├── decky/                Wtyczka Decky Quick Access dla Trybu Gry
-│   └── report-endpoint/      Punkt końcowy Cloudflare dla raportów przesyłanych przez użytkowników
-├── privileged/               To, co działa jako root: odizolowane i sprawdzone
-│   ├── helpers/              Jeden pomocnik na zadanie uprzywilejowane
-│   ├── lib/                  Kod wspólny dla tych pomocników
-│   └── policies/             Uprawnienia Polkit
-├── packaging/                Pakiety .pkg.tar.zst, .rpm i .deb oraz PKGBUILD dla AUR
-├── scripts/
-│   ├── entrypoints/          Programy uruchamiające pulpit, CLI, demony i TUI
-│   ├── development/          Narzędzia do tworzenia i programowania stron internetowych
-│   ├── system/               Przepływy pracy związane z dystrybucją i przygotowaniem systemu
-│   └── qa/                   Kontrole pakowania, integracji i dystrybucji
-├── assets/                   Ikony, zrzuty ekranu i galeria internetowa
-├── docs/                     Dokumentacja, uwagi o komponentach firm trzecich i tłumaczenia tego README
-└── tests/                    Kontrole jednostek, usług, komputerów stacjonarnych, TUI, sieci i opakowań
+├── daemon/                   Rust hardware broker and telemetry
+├── sdk/bc250cc/              Application services, domain and system adapters
+├── sdk/contract/             Shared privileged contract
+├── apps/                     Desktop, terminal, web, CLI and Decky interfaces
+├── platform/                 System units, Polkit, distro scripts and helpers
+├── packaging/                Arch, RPM and Debian package builders
+├── tools/                    Installers, launchers, development and QA utilities
+├── cloud/                    Cloudflare report endpoint
+├── assets/                   Icons, screenshots and gallery
+├── docs/                     Documentation and third-party notices
+└── tests/                    Unit, integration and packaging checks
 ```
 
-Zobacz [Architektura](../ARQUITECTURA_MVC.md), aby zapoznać się z granicami warstw i [Frontends](../../frontends/README.md), aby zapoznać się z punktami wejścia interfejsu i poleceniami programistycznymi.
+Zobacz [Architektura](../ARCHITECTURE.md), aby zapoznać się z granicami warstw i [Frontends](../../apps/README.md), aby zapoznać się z punktami wejścia interfejsu i poleceniami programistycznymi.

@@ -9,9 +9,9 @@ click, and again when the choice did not change anything on screen.
 from __future__ import annotations
 
 from PyQt6.QtCore import QSettings
-from PyQt6.QtWidgets import QMainWindow
+from PyQt6.QtWidgets import QMainWindow, QWidget
 
-from apps.desktop.app import ControlCenterWindow
+from apps.desktop.app import ControlCenterWindow, _LazyPagesMapping
 from apps.desktop.core.preferences import UiPreferences
 
 
@@ -22,7 +22,7 @@ class ThemedWindow(ControlCenterWindow):
         self._gamemode_session = False
         self.settings = settings
         self.preferences = UiPreferences(settings)
-        self.pages = {}
+        self.pages = _LazyPagesMapping({}, {})
         self.restyles = []
 
     def _system_theme(self) -> str:
@@ -57,6 +57,17 @@ def test_a_choice_that_changes_nothing_is_not_restyled(qtbot, tmp_path):
 
     window._apply_appearance("light", "blue", "comfortable")
     assert len(window.restyles) == 2
+
+
+def test_new_lazy_page_inherits_current_density(qtbot, tmp_path, monkeypatch):
+    window = _window(qtbot, tmp_path)
+    page = QWidget()
+    qtbot.addWidget(page)
+    applied = []
+    monkeypatch.setattr("apps.desktop.app.apply_layout_density", lambda widget: applied.append(widget))
+    monkeypatch.setattr("apps.desktop.app.current_language", lambda: "en")
+    window._on_lazy_page_created("cpu", page)
+    assert applied == [page]
 
 
 def test_quick_clicks_apply_once_after_the_click_has_painted(qtbot, tmp_path):

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from bc250cc.infrastructure.ipc.system_setup import KERNEL_OPTIONS, MEMORY_SENSOR_OPTION
 from PyQt6.QtCore import QSettings
 
-from bc250cc.infrastructure.ipc.system_setup import KERNEL_OPTIONS, MEMORY_SENSOR_OPTION
 from apps.desktop.components.dashboard_widgets import PreparationSidebar
 from apps.desktop.i18n import tr
 from apps.desktop.pages.settings import SettingsPage

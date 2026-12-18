@@ -26,16 +26,21 @@ SUBID_FUNCTION_NAME = "bc250_podman_subids"
 #: a rootful one mounts sysfs as root and anything else is left alone.
 FUNCTION = f"""{FUNCTION_NAME}() {{
   [ "$1" = podman ] || return 0
-  command -v unshare >/dev/null 2>&1 || return 0
-  # Without user namespaces the answer is another one: leave it to Podman to say so.
-  unshare -Urmn true >/dev/null 2>&1 || return 0
   local probe
-  probe="$(mktemp -d)" || return 0
-  if ! unshare -Urmn mount -t sysfs sysfs "$probe" >/dev/null 2>&1; then
-    echo "[INFO] Something is mounted over /sys (the governor's gpu_metrics overlay), so a container cannot get its own: using the host network." >&2
-    echo "--network=host"
+  if command -v unshare >/dev/null 2>&1 && unshare -Urmn true >/dev/null 2>&1; then
+    probe="$(mktemp -d)" || return 0
+    if ! unshare -Urmn mount -t sysfs sysfs "$probe" >/dev/null 2>&1; then
+      echo "[INFO] Something is mounted over /sys (the governor's gpu_metrics overlay), so a container cannot get its own: using the host network." >&2
+      rmdir "$probe" 2>/dev/null || true
+      echo "--network=host"
+      return 0
+    fi
+    rmdir "$probe" 2>/dev/null || true
   fi
-  rmdir "$probe" 2>/dev/null || true
+  if ! command -v pasta >/dev/null 2>&1 && command -v slirp4netns >/dev/null 2>&1; then
+    echo "[INFO] pasta is missing; using the installed slirp4netns backend." >&2
+    echo "--network=slirp4netns"
+  fi
 }}"""
 
 #: Shell function: stops a rootless build, with the commands that fix it, when
@@ -87,7 +92,7 @@ def setup_lines(podman: str = "podman") -> tuple[str, str]:
     """
     return FUNCTIONS, (
         f"{SUBID_FUNCTION_NAME} {podman} || exit 1; "
-        f'{VARIABLE}="$({FUNCTION_NAME} {podman})"'
+        f'{VARIABLE}="$({FUNCTION_NAME} {podman})" || exit 1'
     )
 
 
@@ -97,8 +102,11 @@ def setup_lines(podman: str = "podman") -> tuple[str, str]:
 #: started. The ``vfs`` storage driver needs nothing from the filesystem; it is
 #: slower and larger, so it is used only when the default driver cannot start.
 PICK_PODMAN = (
-    "bc250_podman=podman; podman info >/dev/null 2>&1 || bc250_podman='sudo podman'; "
-    "if ! $bc250_podman info >/dev/null 2>&1 && $bc250_podman --storage-driver vfs info >/dev/null 2>&1; then "
+    "bc250_podman=(podman); bc250_podman_mode=podman; "
+    'if ! "${bc250_podman[@]}" info >/dev/null 2>&1; then '
+    'bc250_podman=(podman --storage-driver vfs --root "$bc250_stage/vfs" --runroot "$bc250_stage/runroot"); '
+    'if "${bc250_podman[@]}" info >/dev/null 2>&1; then '
     "echo \"[INFO] This filesystem cannot hold overlay container storage (btrfs without overlay support): "
-    "building with the slower vfs storage driver.\"; bc250_podman=\"$bc250_podman --storage-driver vfs\"; fi"
+    "building with isolated vfs storage.\"; "
+    "else bc250_podman=(sudo podman); bc250_podman_mode=rootful; fi; fi"
 )

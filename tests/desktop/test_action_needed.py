@@ -8,9 +8,9 @@ windows with a code, so users reported them as bugs.
 from __future__ import annotations
 
 import pytest
-
 from bc250cc.infrastructure import helixsr
 from bc250cc.shared.errors import ActionNeeded
+
 from apps.desktop.components import widgets
 from apps.desktop.core import raw_errors
 

@@ -36,6 +36,26 @@ def test_low_level_failures_have_stable_specific_diagnostics(message, context, c
     assert diagnose_error(message, context=context).code == code
 
 
+def test_mirror_timeout_is_not_misclassified_as_keyring_failure():
+    message = ("Checking keyring and package integrity\n"
+               "error: failed retrieving file 'package.pkg.tar.zst' from mirror: "
+               "Connection timed out after 10000 milliseconds")
+    assert diagnose_error(message, context="Power delivery readings").code == "BC250-NET-001"
+
+
+def test_mirror_404_is_not_misclassified_as_keyring_failure():
+    message = ("Checking keyring and package integrity\n"
+               "error: failed retrieving file 'package.pkg.tar.zst' from mirror: "
+               "The requested URL returned error: 404\n"
+               "error: failed to commit transaction (failed to retrieve some files)")
+    assert diagnose_error(message).code == "BC250-PKG-005"
+
+
+def test_steamos_readonly_package_database_is_identified():
+    message = "error: failed to init transaction (unable to lock database)\nerror: could not lock database: Read-only file system"
+    assert diagnose_error(message, context="Prepare BC250 SteamOS compatibility").code == "BC250-IMMUTABLE-002"
+
+
 @pytest.mark.parametrize(
     ("message", "code"),
     (
@@ -237,9 +257,9 @@ def test_a_missing_umr_on_steamos_has_steps_but_no_command():
 
 
 def test_a_missing_umr_is_an_error_window_with_its_command_and_the_report_button(qtbot, monkeypatch):
+    from bc250cc.shared.errors import ActionNeeded
     from PyQt6.QtWidgets import QApplication, QPushButton
 
-    from bc250cc.shared.errors import ActionNeeded
     from apps.desktop.core import error_diagnostics
 
     monkeypatch.setattr(error_diagnostics, "_os_family", lambda: "bazzite")
@@ -254,9 +274,9 @@ def test_a_missing_umr_is_an_error_window_with_its_command_and_the_report_button
 
 
 def test_only_the_missing_umr_keeps_the_error_window_among_the_refusals(qtbot, monkeypatch):
+    from bc250cc.shared.errors import ActionNeeded
     from PyQt6.QtWidgets import QPushButton
 
-    from bc250cc.shared.errors import ActionNeeded
     from apps.desktop.core import raw_errors
 
     monkeypatch.setattr("apps.desktop.components.widgets.record_window_error", lambda *a, **k: None)

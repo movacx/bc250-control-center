@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from bc250cc.infrastructure import report_attachments as attachments
 from bc250cc.infrastructure import system_diagnostics as diag
+
 from apps.web import actions, server
 from apps.web.blackbox import MAX_ROWS, BlackBox
 

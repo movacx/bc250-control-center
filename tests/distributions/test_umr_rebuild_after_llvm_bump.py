@@ -16,8 +16,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "platform/distros"

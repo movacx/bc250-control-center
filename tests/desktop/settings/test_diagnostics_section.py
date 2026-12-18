@@ -10,12 +10,12 @@ from __future__ import annotations
 import json
 
 import pytest
-from PyQt6.QtCore import QSettings
-from PyQt6.QtWidgets import QApplication
-
 from bc250cc.infrastructure import diagnostic_journal as journal
 from bc250cc.infrastructure import system_snapshot as snapshot_module
 from bc250cc.infrastructure.terminal.terminal_repository import TerminalLaunchResult
+from PyQt6.QtCore import QSettings
+from PyQt6.QtWidgets import QApplication
+
 from apps.desktop.components.widgets import InfoDialog
 from apps.desktop.core import diagnostic_history
 from apps.desktop.core.diagnostic_history import (

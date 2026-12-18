@@ -8,11 +8,18 @@ import tempfile
 import time
 from pathlib import Path
 
-from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import probe_bazzite_reboot_pending
-from bc250cc.infrastructure.compute_units.cu_dashboard import clean_dashboard, parse_dashboard
-from bc250cc.infrastructure.compute_units.cu_kernel_unlock import kernel_cu_unlock_active
+from bc250cc.infrastructure.compute_units.cu_dashboard import (
+    clean_dashboard,
+    parse_dashboard,
+)
+from bc250cc.infrastructure.compute_units.cu_kernel_unlock import (
+    kernel_cu_unlock_active,
+)
 from bc250cc.infrastructure.compute_units.cu_operations import (
     plan_cu_mask_operations,
+)
+from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import (
+    probe_bazzite_reboot_pending,
 )
 from bc250cc.infrastructure.distros.common.hardware_tools import hardware_tools
 from bc250cc.infrastructure.security.polkit_session import pkexec_argv
@@ -784,22 +791,6 @@ class CURepository:
 
 
     def _ejecutar_tabla_cu(self, masks, *, save_boot=False):
-        if not save_boot and len(masks) == 4:
-            try:
-                from bc250cc.infrastructure.ipc.native_daemon import get_daemon_client
-
-                fast = get_daemon_client().request(
-                    "cu-table",
-                    arg0=masks[0], arg1=masks[1], arg2=masks[2], arg3=masks[3],
-                )
-                if isinstance(fast, dict) and fast.get("ok") is True:
-                    estado = self._estado_cu_base()
-                    estado["masks"] = list(masks)
-                    estado["active_cus"] = fast.get("cu_active_cus", sum(int(m).bit_count() * 2 for m in masks))
-                    estado["source"] = "bc250d"
-                    return estado
-            except Exception:
-                pass
         # Removals are intentionally applied first so a partial failure cannot
         # leave a board at an unexpectedly larger CU topology.
         operations = plan_cu_mask_operations(masks, save_boot=save_boot)

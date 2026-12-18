@@ -31,7 +31,100 @@ def _backend_module(monkeypatch):
     return module
 
 
-def test_backend_refuses_an_incompatible_helper_before_hardware_operation(monkeypatch):
+@pytest.mark.parametrize("operation", [
+    ("fan-system", "quiet"), ("fan-channel", "1", "50"), ("fan-resume",),
+    ("gpu-profile", "oberon-1850"), ("gpu-safe-point", "2100"),
+    ("gddr6-sensors",),
+    ("cu-mode", "32"), ("cu-table", "7", "7", "7", "7"),
+])
+def test_policy_sensitive_operations_use_protected_helper(monkeypatch, operation):
+    module = _backend_module(monkeypatch)
+    monkeypatch.setattr(module.socket, "socket", lambda *_a, **_k: pytest.fail("unexpected daemon access"))
+    assert module.Plugin._try_bc250d(*operation) is None
+
+
+def test_shared_vrm_reader_supplies_monitor_snapshot(monkeypatch):
+    module = _backend_module(monkeypatch)
+    plugin = module.Plugin()
+    raw = [-2147483648] * 90
+    raw[20] = 0
+    monkeypatch.setattr(plugin, "_read_shm_fresh", lambda: (raw, 0))
+    monkeypatch.setattr(module, "_shared_vrm_reader", lambda: object())
+    monkeypatch.setattr(module, "_validated_vrm_telemetry", lambda: {
+        "vrm_available": True, "vrm_cpu_current_a": 12.4,
+        "vrm_gpu_current_a": 9.1, "vrm_total_power_w": 20.0,
+    })
+    sample = asyncio.run(plugin.monitor_snapshot())
+    assert sample["vrm_available"] is True
+    assert sample["vrm_cpu_current_a"] == 12.4
+    assert sample["vrm_gpu_current_a"] == 9.1
+    assert sample["vrm_total_power_w"] == 20.0
+
+
+def test_native_vrm_sample_is_used_without_a_second_reader(monkeypatch):
+    module = _backend_module(monkeypatch)
+    plugin = module.Plugin()
+    raw = [-2147483648] * 90
+    raw[20] = 0
+    raw[57:67] = [11_860, 14_160, 53_000, 830, 0, 250, 55_000, 794, 17_500, 13_910]
+    monkeypatch.setattr(plugin, "_read_shm_fresh", lambda: (raw, (1 << 4) | (1 << 6)))
+    monkeypatch.setattr(module, "_validated_vrm_telemetry", lambda: pytest.fail("must reuse native snapshot"))
+
+    sample = asyncio.run(plugin.monitor_snapshot())
+
+    assert sample["vrm_driver_present"] is True
+    assert sample["vrm_available"] is True
+    assert sample["vrm_cpu_current_a"] == 0.0
+    assert sample["vrm_gpu_current_a"] == 17.5
+    assert sample["vrm_total_power_w"] == 14.16
+
+
+def test_missing_shared_reader_rejects_old_hwmon_zeros(monkeypatch, tmp_path):
+    module = _backend_module(monkeypatch)
+    snapshot = tmp_path / "telemetry.json"
+    snapshot.write_text(json.dumps({"sources": {"vrm": "hwmon"}, "hardware": {
+        "cpu": {"valid": True, "temp": 50, "iout": 0},
+    }}))
+    fallback = module._read_vrm_telemetry(snapshot)
+    assert fallback["vrm_available"] is False
+    assert fallback["vrm_cpu_current_a"] is None
+    assert module._vrm_number(float("inf")) is None
+
+    plugin = module.Plugin()
+    raw = [-2147483648] * 90
+    raw[20] = 0
+    raw[61] = 0  # an older daemon claimed a zero current
+    monkeypatch.setattr(plugin, "_read_shm_fresh", lambda: (raw, 1 << 4))
+    monkeypatch.setattr(module, "_validated_vrm_telemetry", lambda: fallback)
+    sample = asyncio.run(plugin.monitor_snapshot())
+    assert sample["vrm_available"] is False
+    assert sample["vrm_cpu_current_a"] is None
+
+
+def test_old_helper_is_rejected_before_a_write_and_rechecked_after_upgrade(monkeypatch, tmp_path):
+    module = _backend_module(monkeypatch)
+    helper = tmp_path / "helper.py"
+    helper.write_text("HELPER_PROTOCOL = 20\n", encoding="utf-8")
+    monkeypatch.setattr(module, "HELPER", helper)
+    monkeypatch.setattr(module.Plugin, "_trusted_helper", staticmethod(lambda: True))
+    monkeypatch.setattr(module.Plugin, "_contract_problem", staticmethod(lambda: ("", "")))
+    monkeypatch.setattr(module.subprocess, "run", lambda *_a, **_k: pytest.fail("old helper must not execute"))
+    parser = module.ast.parse
+    parses = []
+    monkeypatch.setattr(module.ast, "parse", lambda *args, **kwargs: parses.append(1) or parser(*args, **kwargs))
+    result = module.Plugin()._run("fan-system", "quiet")
+    assert result["error_code"] == "QUICK_ACCESS_PROTOCOL_MISMATCH"
+    assert module.Plugin()._run("fan-system", "quiet")["error_code"] == "QUICK_ACCESS_PROTOCOL_MISMATCH"
+    assert len(parses) == 1
+
+    replacement = tmp_path / "replacement"
+    replacement.write_text(f"HELPER_PROTOCOL = {module.HELPER_PROTOCOL}\n", encoding="utf-8")
+    replacement.replace(helper)
+    assert module.Plugin._helper_protocol_problem() == ("", "")
+    assert len(parses) == 2
+
+
+def test_backend_rejects_an_incompatible_action_response_protocol(monkeypatch):
     module = _backend_module(monkeypatch)
     plugin = module.Plugin()
     calls: list[tuple[str, ...]] = []
@@ -45,25 +138,23 @@ def test_backend_refuses_an_incompatible_helper_before_hardware_operation(monkey
 
     assert result["ok"] is False
     assert "protocol is incompatible" in result["error"]
-    assert calls == [("status",)]
+    assert calls == [("gpu-profile", "gaming")]
 
 
-def test_backend_checks_protocol_then_delegates_named_operation(monkeypatch):
+def test_backend_delegates_action_without_a_redundant_full_status_scan(monkeypatch):
     module = _backend_module(monkeypatch)
     plugin = module.Plugin()
     calls: list[tuple[str, ...]] = []
 
     def fake_run(*args, **_kwargs):
         calls.append(args)
-        if args == ("status",):
-            return {"ok": True, "protocol": module.HELPER_PROTOCOL}
         return {"ok": True, "gpu_range": [1000, 1850]}
 
     monkeypatch.setattr(plugin, "_run", fake_run)
     result = plugin._run_verified("gpu-profile", "gaming", timeout=30)
 
     assert result == {"ok": True, "gpu_range": [1000, 1850]}
-    assert calls == [("status",), ("gpu-profile", "gaming")]
+    assert calls == [("gpu-profile", "gaming")]
 
 
 def test_backend_gpu_profile_skips_the_redundant_full_status_preflight(monkeypatch):

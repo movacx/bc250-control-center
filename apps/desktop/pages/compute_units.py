@@ -5,6 +5,15 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
+from bc250cc.application.compute_units.operations import ComputeUnitsPreparationNeeded
+from bc250cc.application.gpu.telemetry import TelemetryText, present_gpu_telemetry
+from bc250cc.shared.errors import ActionNeeded
+from bc250cc.shared.failure_text import describe_failure
+from bc250cc.shared.operation_contract import (
+    CANCELLED_MESSAGE,
+    OperationCancelled,
+    OperationExit,
+)
 from PyQt6.QtCore import (
     QEasingCurve,
     QPropertyAnimation,
@@ -26,16 +35,6 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QVBoxLayout,
     QWidget,
-)
-
-from bc250cc.application.compute_units.operations import ComputeUnitsPreparationNeeded
-from bc250cc.application.gpu.telemetry import TelemetryText, present_gpu_telemetry
-from bc250cc.shared.errors import ActionNeeded
-from bc250cc.shared.failure_text import describe_failure
-from bc250cc.shared.operation_contract import (
-    CANCELLED_MESSAGE,
-    OperationCancelled,
-    OperationExit,
 )
 
 from ..components.async_tools import AsyncRefresh, BackgroundExecutor

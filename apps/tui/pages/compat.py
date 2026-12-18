@@ -13,6 +13,7 @@ from typing import Any
 from bc250cc.application.preparation import toolkit_rows
 from bc250cc.application.preparation.steamos_providers import ALTERNATIVE_ACTIONS
 from bc250cc.application.system import accessory_rows, kernel_option_rows
+
 from apps.desktop.core import compatibility_dialogs as dialogs
 
 from ..content import Choice, Info, Panel

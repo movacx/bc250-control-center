@@ -46,6 +46,7 @@ DEFAULT_RECOVERY_SOURCES = (
     "/usr/libexec/bc250-control-center/steamos-amdgpu-backend/bc250-storage.sh",
     "/usr/libexec/bc250-control-center/steamos-amdgpu-backend/.bc250-control-center-reviewed-revision",
     "/usr/local/lib/systemd/system/cyan-skillfish-governor-smu.service",
+    "/etc/systemd/system/cyan-skillfish-governor-smu.service",
     "/var/lib/bc250-control/helper/bc250-storage.sh",
     "/etc/atomic-update.conf.d/bc250-amdgpu.conf",
     "/etc/atomic-update.conf.d/bc250-storage.conf",

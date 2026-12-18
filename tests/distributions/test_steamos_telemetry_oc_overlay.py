@@ -2,8 +2,12 @@ import runpy
 import subprocess
 from pathlib import Path
 
-from bc250cc.infrastructure.gpu.governors.governor_toml import GOVERNOR_DEFAULT_SAFE_POINTS
-from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import build_steamos_compatibility_command
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
+    build_steamos_compatibility_command,
+)
+from bc250cc.infrastructure.gpu.governors.governor_toml import (
+    GOVERNOR_DEFAULT_SAFE_POINTS,
+)
 
 OVERLAY = Path("tools/system/prepare-steamos-telemetry-oc-overlay.py")
 

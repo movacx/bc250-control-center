@@ -34,7 +34,7 @@ def _write_fake_sudo(path: Path) -> None:
 
 def _prepare_project(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     project = tmp_path / "project"
-    (project / "scripts").mkdir(parents=True)
+    (project / "tools").mkdir(parents=True)
     plugin = project / "apps/decky"
     shutil.copytree(
         ROOT / "apps/decky",
@@ -46,17 +46,23 @@ def _prepare_project(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     shutil.copy2(ROOT / "platform/provisioners/legacy/bc250-quick-access-helper", helper_source)
     helper_source.chmod(0o755)
     cpu_helper_source = project / "platform/provisioners/cpu-oc/bc250-cpu-smu-helper"
+    cpu_helper_source.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "platform/provisioners/cpu-oc/bc250-cpu-smu-helper", cpu_helper_source)
     cpu_helper_source.chmod(0o755)
     cpu_vendor_source = project / "platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip"
-    cpu_vendor_source.parent.mkdir(parents=True)
+    cpu_vendor_source.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip", cpu_vendor_source)
     governor_helper_source = project / "platform/provisioners/governor-config/bc250-governor-config-helper"
+    governor_helper_source.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "platform/provisioners/governor-config/bc250-governor-config-helper", governor_helper_source)
     governor_helper_source.chmod(0o755)
     governor_editor_source = project / "platform/provisioners/governor-config/governor_toml.py"
     governor_editor_source.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "platform/provisioners/governor-config/governor_toml.py", governor_editor_source)
+
+    sensor_reader = project / "sdk/bc250cc/infrastructure/telemetry/vrm_telemetry_reader.py"
+    sensor_reader.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "sdk/bc250cc/infrastructure/telemetry/vrm_telemetry_reader.py", sensor_reader)
 
     helper_dest = tmp_path / "protected/bc250-quick-access-helper"
     helper_dest.parent.mkdir(parents=True)
@@ -67,7 +73,7 @@ def _prepare_project(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     governor_editor_dest = tmp_path / "protected/lib/governor_toml.py"
     shutil.copy2(governor_helper_source, governor_helper_dest)
     shutil.copy2(governor_editor_source, governor_editor_dest)
-    source = (ROOT / "tools/install-decky-quick-access.sh").read_text(encoding="utf-8")
+    source = (ROOT / "tools/install/install-decky-quick-access.sh").read_text(encoding="utf-8")
     # The transaction fixture uses a complete temporary protected-helper tree.
     # Do not let the host running pytest (for example Bazzite) select the
     # immutable-host deployment branch for this isolated mutable fixture.
@@ -95,7 +101,8 @@ def _prepare_project(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
         'GOVERNOR_EDITOR_DEST="/usr/libexec/bc250-control-center/lib/governor_toml.py"',
         f'GOVERNOR_EDITOR_DEST="{governor_editor_dest}"',
     )
-    script = project / "tools/install-decky-quick-access.sh"
+    script = project / "tools/install/install-decky-quick-access.sh"
+    script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text(source, encoding="utf-8")
     script.chmod(0o755)
 
@@ -187,7 +194,11 @@ def test_decky_installer_commits_user_plugin_and_fixed_helper_atomically(tmp_pat
         "main.py",
         "package.json",
         "plugin.json",
+        "vrm_telemetry_reader.py",
     ]
+    assert (existing / "vrm_telemetry_reader.py").read_bytes() == (
+        ROOT / "sdk/bc250cc/infrastructure/telemetry/vrm_telemetry_reader.py"
+    ).read_bytes()
     assert helper_dest.read_bytes() == helper_source.read_bytes()
     assert (tmp_path / "protected/bc250-cpu-smu-helper").read_bytes() == (
         ROOT / "platform/provisioners/cpu-oc/bc250-cpu-smu-helper"

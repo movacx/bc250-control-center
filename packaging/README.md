@@ -3,12 +3,12 @@
 These scripts create reviewable artifacts only; they never install packages,
 modify the host, publish a release, or invoke hardware helpers.
 
-- `tools/build-tarball.sh [output-dir]` creates a deterministic source archive.
-- `tools/build-local-pkg.sh [output-dir]` creates an Arch-compatible local package.
-- `tools/build-rpm.sh [output-dir]` creates the single noarch RPM used by
+- `packaging/build-tarball.sh [output-dir]` creates a deterministic source archive.
+- `packaging/build-local-pkg.sh [output-dir]` creates an Arch-compatible local package.
+- `packaging/rpm/build-rpm.sh [output-dir]` creates the single x86_64 RPM used by
   Fedora, Nobara and Bazzite/Fedora Atomic.
-- `tools/build-deb.sh [output-dir]` creates the Ubuntu/Debian `all` package.
-- `tools/build-release.sh [output-dir]` runs all four into `dist/<version>/`
+- `packaging/deb/build-deb.sh [output-dir]` creates the Ubuntu/Debian `amd64` package.
+- `packaging/build-release.sh [output-dir]` runs all four into `dist/<version>/`
   and writes `SHA256SUMS.txt`: the files a GitHub release carries. Without
   `dpkg-deb` it runs only that tool in a local `debian:trixie` podman image.
 

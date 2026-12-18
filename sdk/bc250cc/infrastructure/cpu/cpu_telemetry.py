@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import platform
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -41,9 +42,6 @@ def _compact_cache_size(value):
         if kib >= 1024 and kib % 1024 == 0:
             return f'{kib // 1024}M'
     return raw
-
-
-from functools import lru_cache
 
 
 @lru_cache(maxsize=2)

@@ -1,7 +1,6 @@
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.application.system.process_termination_policy import (
     ProcessIdentity,
     authorize_process_termination,

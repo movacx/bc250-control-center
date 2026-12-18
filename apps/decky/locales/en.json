@@ -226,7 +226,7 @@
   "vramPending": "Change pending",
   "vramRebootRequired": "Takes effect after your next reboot.",
   "vramUnavailable": "VRAM partitioning is unavailable on this system.",
-  "vrmUnavailable": "Not detected · requires the I2C hardware mod.",
+  "vrmUnavailable": "Not detected · check the power sensor guide.",
   "yes": "Yes",
   "serviceStarting": "Starting or failing to start · retrying",
   "governorStopped": "The governor service is not running. Use Enable service below.",

@@ -40,9 +40,12 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 
-from bc250cc.infrastructure.web import container_network
 from bc250cc.infrastructure.distros.common.source_checkout import clone_or_update_commit
-from bc250cc.infrastructure.distros.steamos.steamos_readonly import STEAMOS_PASSWORD_GUARD
+from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
+    STEAMOS_PASSWORD_GUARD,
+)
+from bc250cc.infrastructure.web import container_network
+
 from .vrm_telemetry_reader import KERNEL_VRM_MODULE
 
 APU_TELEMETRY_UPSTREAM = "https://github.com/onlinermm/BC250-Telemetry"

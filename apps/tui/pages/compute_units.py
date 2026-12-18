@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from bc250cc.domain.compute_units import WgpMaskTable
+
 from apps.desktop.core.cu_balance import engine_balance
 from apps.desktop.i18n import count_label
 

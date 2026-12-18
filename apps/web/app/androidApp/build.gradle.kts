@@ -20,8 +20,8 @@ android {
         applicationId = "org.bc250.controlcenter"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 12300
-        versionName = "1.23.1"
+        versionCode = 20000
+        versionName = "2.0.0"
     }
     packaging {
         resources {

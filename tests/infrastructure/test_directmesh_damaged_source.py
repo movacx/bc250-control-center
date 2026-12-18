@@ -7,7 +7,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import directmesh
 from bc250cc.infrastructure.gpu.stack.directmesh import _damaged_source_check
 

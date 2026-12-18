@@ -36,6 +36,7 @@ from bc250cc.shared.contract import (
     CPU_TEMPERATURE_RANGE,
     CPU_VID_RANGE,
 )
+
 from apps.tui.i18n import tr, tr_format
 from apps.tui.pages.cpu import PROFILES as CPU_PROFILES
 from apps.tui.pages.cpu import valid_profile
@@ -395,7 +396,7 @@ ACTIONS = {
 
 def all_actions() -> dict:
     """This list and the ones of the page modules, which import from here."""
-    from apps.web.modulos import ACCIONES
+    from apps.web.modules import ACCIONES
 
     return {**ACTIONS, **ACCIONES}
 

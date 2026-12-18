@@ -13,11 +13,6 @@ import threading
 from dataclasses import replace
 
 import pytest
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QColor, QImage, QPainter
-from PyQt6.QtWidgets import QDialog
-
-import apps.desktop.pages.firmware as firmware_module
 from bc250cc.domain.firmware.boot_logo import check_logo_jpeg
 from bc250cc.domain.firmware.catalog import FAMILIES_BY_KEY, FIRMWARE_FAMILIES
 from bc250cc.domain.firmware.usb import UsbDrive, UsbPartition
@@ -29,6 +24,11 @@ from bc250cc.infrastructure.firmware.preparation import (
     steps_for,
 )
 from bc250cc.infrastructure.firmware.store import FirmwareStore
+from PyQt6.QtCore import QRect
+from PyQt6.QtGui import QColor, QImage, QPainter
+from PyQt6.QtWidgets import QDialog
+
+import apps.desktop.pages.firmware as firmware_module
 from apps.desktop.i18n import localize_widget_tree, set_language, tr
 from apps.desktop.pages.firmware import FirmwarePage
 

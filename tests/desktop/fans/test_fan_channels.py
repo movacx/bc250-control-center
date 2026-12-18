@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from bc250cc.application.fan.channels import FanChannelsService
 from bc250cc.domain.fan import channels as model
 from bc250cc.infrastructure.fan.system_fan_control import (

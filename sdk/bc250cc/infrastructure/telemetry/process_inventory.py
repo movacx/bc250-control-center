@@ -42,7 +42,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import psutil
-
 from bc250cc.domain.common.proceso import Proceso
 
 PROC = Path("/proc")

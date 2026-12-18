@@ -117,6 +117,7 @@ def render(args):
     window, ctx = Window(width, height), make_context()
     if args.live:  # this machine's own readings; loading a page only reads
         from bc250cc.application import ApplicationContainer
+
         from apps.tui.runtime import record_metrics
         container = ApplicationContainer.production()
         ctx.service, ctx.settings, ctx.activity = container.system_service, container.settings_service, container.activity_service

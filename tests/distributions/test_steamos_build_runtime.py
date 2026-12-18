@@ -14,12 +14,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.distros.common.dependencies_constants import (
     STEAMOS_FIX_DIRECTORY,
     STEAMOS_FIX_SUBDIRECTORY,
 )
-from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import (
+    SteamosDependenciesMixin,
+)
 from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
     LEGACY_BUILD_ADAPTER_FILES,
     SUPPORTED_KERNEL_BASES,
@@ -27,7 +28,9 @@ from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
     build_dependencies_command,
     retire_build_adapter_command,
 )
-from bc250cc.infrastructure.distros.steamos.steamos_amdgpu_backend import STEAMOS_AMDGPU_AUDIO_FIX_ROOT
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu_backend import (
+    STEAMOS_AMDGPU_AUDIO_FIX_ROOT,
+)
 from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared.error_catalog import for_marker
 
@@ -64,7 +67,7 @@ def _fake_upstream_step(path, body):
     path.chmod(0o755)
 
 
-def test_upstream_build_scripts_run_unchanged_and_in_order(tmp_path):
+def test_reviewed_build_scripts_and_compatibility_adapter_run_in_order(tmp_path):
     command = Repository(tmp_path)._steamos_compatibility_stage_command(install=True)
     audio = _audio(tmp_path)
     protected = STEAMOS_AMDGPU_AUDIO_FIX_ROOT
@@ -73,7 +76,7 @@ def test_upstream_build_scripts_run_unchanged_and_in_order(tmp_path):
         command.index(f"sudo /usr/bin/bash {protected}/ensure-build-prereqs.sh"),
         command.index(f"/usr/bin/bash {audio}/fetch-build-deps.sh"),
         command.index(f"/usr/bin/bash {audio}/fetch-sources.sh"),
-        command.index(f"/usr/bin/bash {audio}/build.sh"),
+        command.index(f"run-steamos-nofrl-compat.py build {audio} {protected}"),
         command.index(f"sudo /usr/bin/bash {protected}/install.sh"),
     ]
     assert order == sorted(order)
@@ -201,6 +204,7 @@ def test_this_steamos_3_9_5_host_is_steamos_for_every_alternative_check(tmp_path
 
 @pytest.mark.parametrize(("release", "accepted"), [
     (REAL_KERNEL, True),
+    ("7.2.15-valve1-nofrl-1-neptune-72-g904927b2f2ed", True),
     ("6.18.53-valve1-1-neptune-618", True),
     ("7.3.4-1.425-cachyos-bc250", False),
 ])

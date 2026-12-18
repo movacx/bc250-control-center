@@ -14,10 +14,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import (
+    RPM_OSTREE_IDLE_WAIT,
+)
 from bc250cc.platform.init.services import detect_init_manager
 from bc250cc.platform.packages.strategies.detector import detect_os_info
-
-from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import RPM_OSTREE_IDLE_WAIT
 
 _CONNECTIVITY_PACKAGES = {
     "arch": ("linux-firmware", "usbutils", "iw", "bluez", "bluez-utils"),

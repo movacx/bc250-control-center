@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from bc250cc.infrastructure import steamos_real_toolkit
+from bc250cc.infrastructure.distros.bazzite.bazzite_async_compute import (
+    BAZZITE_ASYNC_COMPUTE_REPOSITORY,
+)
+from bc250cc.infrastructure.gpu.stack.radv_async_compute import (
+    RADV_ASYNC_REVIEWED_COMMIT,
+)
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIntValidator
 from PyQt6.QtWidgets import (
@@ -18,12 +25,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.infrastructure import steamos_real_toolkit
-from bc250cc.infrastructure.distros.bazzite.bazzite_async_compute import (
-    BAZZITE_ASYNC_COMPUTE_REPOSITORY,
-)
-from bc250cc.infrastructure.gpu.stack.radv_async_compute import RADV_ASYNC_REVIEWED_COMMIT
 
 from ..components.buttons import WrappingButton as QPushButton
 from ..components.dialogs import enable_adaptive_dialog
@@ -516,6 +517,7 @@ class DependencyPreparationDialog(QDialog):
             ("umr", "UMR database", True, True),
             ("cu_manager", "40CU manager", True, True),
             ("fan_pwm", "NCT sensors and PWM", True, True),
+            ("board_sensors", "Power and VRAM sensors", False, True),
         )
         family = str(self.tools.get("os_family") or "")
         debian_family = family in {"debian", "ubuntu"}

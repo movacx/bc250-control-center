@@ -6,8 +6,9 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 
-use bc250d::telemetry::{I32_UNAVAILABLE, SHM_PATH, SOCKET_PATH};
+use bc250d::hardware::sensors::now_unix_ms;
 use bc250d::shm::read_shm_snapshot;
+use bc250d::telemetry::{I32_UNAVAILABLE, SHM_PATH, SOCKET_PATH};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -34,6 +35,10 @@ fn main() {
     }
     if args[0] == "telemetry" {
         match read_shm_snapshot(Path::new(SHM_PATH)) {
+            Ok((_, _, ts, _)) if ts == 0 || now_unix_ms().abs_diff(ts) > 2_500 => {
+                eprintln!("{{\"ok\":false,\"error_code\":\"BC250-TELEMETRY-STALE\",\"error\":\"The telemetry sampler has no fresh reading.\"}}");
+                std::process::exit(1);
+            }
             Ok((p, flags, ts, dur_us)) => {
                 let opt = |v: i32| if v == I32_UNAVAILABLE { "null".to_string() } else { v.to_string() };
                 println!(

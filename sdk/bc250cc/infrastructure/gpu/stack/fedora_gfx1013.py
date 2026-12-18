@@ -12,11 +12,12 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.common.source_checkout import clone_or_update_commit
+
 from .gfx1013_compute_policy import (
     GFX1013_REVIEWED_COMMIT,
     GFX1013_UPSTREAM,
 )
-from bc250cc.infrastructure.distros.common.source_checkout import clone_or_update_commit
 
 _ACTIONS = frozenset({"install", "status", "uninstall", "boot-patched", "activate"})
 #: Upstream's marker of an installed release; ``install.sh`` refuses a second.

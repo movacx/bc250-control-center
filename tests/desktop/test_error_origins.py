@@ -13,8 +13,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QLabel, QPushButton
-
 from bc250cc.infrastructure import diagnostic_journal as journal
 from bc250cc.shared import error_origins
 from bc250cc.shared.error_origins import (
@@ -26,6 +24,8 @@ from bc250cc.shared.error_origins import (
     raise_site,
     section_of,
 )
+from PyQt6.QtWidgets import QApplication, QLabel, QPushButton
+
 from apps.desktop.components.async_tools import _FunctionTask
 from apps.desktop.components.widgets import InfoDialog
 from apps.desktop.core import diagnostic_history, raw_errors
@@ -100,7 +100,7 @@ def test_a_module_that_changes_section_keeps_the_codes_it_had(tmp_path, monkeypa
     ("path", "key"),
     (
         ("/home/a/.local/share/bc250-control-center/sdk/bc250cc/infrastructure/gpu/stack/helixsr.py",
-         "bc250cc/infrastructure/helixsr.py"),
+         "bc250cc/infrastructure/gpu/stack/helixsr.py"),
         ("/opt/x/apps/desktop/pages/gpu_governor.py", "apps/desktop/pages/gpu_governor.py"),
         ("/usr/lib/python3/json/decoder.py", ""),
     ),
@@ -127,7 +127,7 @@ def test_modules_fall_into_the_section_of_the_app_they_serve(key, section):
 
 def test_a_nested_callback_reports_the_function_that_started_it():
     assert outer_function("GpuGovernorPage._install.<locals>.failed") == "GpuGovernorPage._install"
-    origin = error_origins.origin_for("bc250cc/infrastructure/helixsr.py", "install_helixsr_game")
+    origin = error_origins.origin_for("bc250cc/infrastructure/gpu/stack/helixsr.py", "install_helixsr_game")
     assert origin.code.startswith("UPS-") and origin.code != "UPS-0000"
 
 
@@ -141,7 +141,7 @@ def test_the_raise_site_is_the_innermost_function_of_ours():
     with pytest.raises(Exception) as caught:
         _raise_from_backend()
     site = raise_site(caught.value)
-    assert site.module == "bc250cc/infrastructure/problem_report.py"
+    assert site.module == "bc250cc/infrastructure/reports/problem_report.py"
     assert site.function == "submit" and site.line > 0
     assert site.code.startswith("DIAG-")
 
@@ -154,7 +154,7 @@ def test_the_raw_error_keeps_the_type_and_hides_the_home_folder(monkeypatch, tmp
         _raise_from_backend()
     text = format_raw(caught.value)
     assert "ReportError: A required answer is empty." in text
-    assert 'File "bc250cc/infrastructure/problem_report.py"' in text
+    assert 'File "bc250cc/infrastructure/reports/problem_report.py"' in text
     # This test file is not ours to shorten; its home part still goes.
     assert str(ROOT.parent) not in text and f'File "~/{ROOT.name}/tests/' in text
 

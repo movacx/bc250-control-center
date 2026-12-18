@@ -9,7 +9,6 @@ from __future__ import annotations
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure import kernel_headers as headers
 
 KERNEL = "7.3.4-arch1-2"

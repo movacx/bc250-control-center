@@ -11,12 +11,18 @@ from bc250cc.domain.gpu.oberon import (
     require_oberon_safe_profile,
 )
 from bc250cc.domain.telemetry import voltage_mv
-from bc250cc.infrastructure.telemetry.apu_telemetry import collect_apu_telemetry
+from bc250cc.infrastructure.distros.common.hardware_identity import (
+    amdgpu_blocked_by_cmdline,
+    amdgpu_blocked_message,
+    require_bc250_hardware,
+)
+from bc250cc.infrastructure.distros.common.hardware_tools import hardware_tools
 from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
     detect_cyan_frequency_fix_runtime,
     detect_cyan_metrics_fix_runtime,
     detect_cyan_runtime_identity,
 )
+from bc250cc.infrastructure.gpu.governors.cyan_gpu_engine import CyanGpuEngine
 from bc250cc.infrastructure.gpu.governors.governor_config_request import (
     find_governor_config_helper,
     missing_governor_config_helper_message,
@@ -30,7 +36,6 @@ from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
     normalize_governor_preference,
     resolve_gpu_governor,
 )
-from bc250cc.infrastructure.gpu.governors.cyan_gpu_engine import CyanGpuEngine
 from bc250cc.infrastructure.gpu.governors.governor_toml import (
     CUSTOM_VOLTAGE_MAX_MV,
     CUSTOM_VOLTAGE_MIN_MV,
@@ -48,13 +53,8 @@ from bc250cc.infrastructure.gpu.gpu_state import (
     GpuGovernorEvidence,
     build_gpu_state_snapshot,
 )
-from bc250cc.infrastructure.distros.common.hardware_identity import (
-    amdgpu_blocked_by_cmdline,
-    amdgpu_blocked_message,
-    require_bc250_hardware,
-)
-from bc250cc.infrastructure.distros.common.hardware_tools import hardware_tools
 from bc250cc.infrastructure.security.polkit_session import pkexec_argv
+from bc250cc.infrastructure.telemetry.apu_telemetry import collect_apu_telemetry
 from bc250cc.infrastructure.telemetry.telemetry_policy import (
     daemon_governor_probe_budget,
     run_daemon_governor_probe,

@@ -107,6 +107,7 @@ def test_every_reason_the_service_gives_is_translated(tmp_path):
         _BLOCKED_FAMILIES,
         apu_telemetry_supported,
     )
+
     from apps.desktop.i18n.locale_catalog import COMPLETE_LOCALES, LOCALE_DIRECTORY
 
     reasons = {

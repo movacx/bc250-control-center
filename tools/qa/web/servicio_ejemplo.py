@@ -14,6 +14,7 @@ RAIZ = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(RAIZ / "sdk"), str(RAIZ)]
 
 from bc250cc.infrastructure.telemetry.process_inventory import ProcessRecord  # noqa: E402
+
 from tests.tui.fakes import FANS, GPU_STATE, METRICS  # noqa: E402
 
 METRICAS = deepcopy(METRICS)
@@ -117,7 +118,7 @@ class ServicioEjemplo:
         return {"service_active": "active", "current_min": 1000, "current_max": 1850}
 
     def estado_herramientas_bc250(self):
-        from apps.web.modulos.panel import CLAVES
+        from apps.web.modules.dashboard import CLAVES
         return {"os_family": "bazzite", "os_label": "Bazzite", "bios_version": "P3.00",
                 "prepare_components": {key: {"available": True, "installed": key in ("runtime", "governor"),
                                              "selected": True} for key in CLAVES},

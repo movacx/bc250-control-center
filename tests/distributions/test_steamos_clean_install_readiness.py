@@ -100,14 +100,18 @@ def test_explicit_steamos_compatibility_action_is_separate_and_pinned(tmp_path, 
     repository = _repository(tmp_path, monkeypatch)
     command = repository.preparar_compatibilidad_steamos()
 
-    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import launch_command
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+        launch_command,
+    )
     assert command == launch_command('combined-install')
     assert 'keyboardspecialist' not in command
     assert 'ResourceTools' not in command
 
 
 def test_alternative_kernel_uses_the_protected_reviewed_backend(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.distros.steamos.steamos_alternative import run_alternative
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
+        run_alternative,
+    )
 
     repository = _repository(tmp_path, monkeypatch)
     command = run_alternative(repository, 'kernel-install')
@@ -121,7 +125,9 @@ def test_alternative_kernel_uses_the_protected_reviewed_backend(tmp_path, monkey
 
 
 def test_alternative_graphics_status_never_clones_or_switches_provider(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.distros.steamos.steamos_alternative import run_alternative
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
+        run_alternative,
+    )
 
     repository = _repository(tmp_path, monkeypatch)
     command = run_alternative(repository, 'graphics-status')
@@ -133,8 +139,9 @@ def test_alternative_graphics_status_never_clones_or_switches_provider(tmp_path,
 
 def test_alternative_kernel_preserves_control_center_frequency_guard(tmp_path, monkeypatch):
     import pytest
-
-    from bc250cc.infrastructure.distros.steamos.steamos_alternative import run_alternative
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
+        run_alternative,
+    )
     from bc250cc.shared.errors import ActionNeeded
 
     repository = _repository(tmp_path, monkeypatch)
@@ -145,7 +152,9 @@ def test_alternative_kernel_preserves_control_center_frequency_guard(tmp_path, m
 
 
 def test_stock_kernel_recovery_is_scoped_and_never_adopts_unknown_modules(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.distros.steamos.steamos_alternative import run_alternative
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
+        run_alternative,
+    )
 
     repository = _repository(tmp_path, monkeypatch)
     command = run_alternative(repository, 'kernel-rollback')
@@ -170,7 +179,9 @@ def test_stock_kernel_recovery_stops_when_the_protected_backend_is_untrusted(tmp
 
 
 def test_steamos_graphics_status_uses_real_toolkit_verification(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import launch_command
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+        launch_command,
+    )
     repository = _repository(tmp_path, monkeypatch)
     assert repository.gestionar_graficos_steamos('status') == launch_command('verify')
 
@@ -231,7 +242,7 @@ def test_steamos_fan_source_is_pinned_and_root_guarded():
 
 
 def test_install_local_restores_steamos_root_state_on_exit():
-    source = Path("tools/install-local.sh").read_text(encoding="utf-8")
+    source = Path("tools/install/install-local.sh").read_text(encoding="utf-8")
     assert "steamos-root.sh" in source
     assert "bc250_steamos_unlock_root" in source
     assert "bc250_steamos_restore_root" in source
@@ -296,7 +307,7 @@ def test_steamos_cyan_uses_verified_release_instead_of_aur_package_layer():
 
 
 def test_install_local_helper_window_does_not_refresh_pacman_when_gui_deps_exist():
-    source = Path("tools/install-local.sh").read_text(encoding="utf-8")
+    source = Path("tools/install/install-local.sh").read_text(encoding="utf-8")
     helper = source.split("install_privileged_pwm_components() {", 1)[1]
     steamos_window = helper.split("if is_steamos_install_local; then", 1)[1].split("\n  fi\n", 1)[0]
     assert "bc250_steamos_unlock_root" in steamos_window

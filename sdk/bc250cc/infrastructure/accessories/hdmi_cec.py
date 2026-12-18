@@ -41,8 +41,11 @@ import os
 import shlex
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
+    STEAMOS_PASSWORD_GUARD,
+)
 from bc250cc.infrastructure.web import container_network
-from bc250cc.infrastructure.distros.steamos.steamos_readonly import STEAMOS_PASSWORD_GUARD
+
 from ._shared import (
     UNIT_DIRECTORY,
     command_output,
@@ -304,8 +307,8 @@ _COLLECT = (
 def _container_storage_lines() -> list[str]:
     """Budget extraction, Rust build files and temporary image copies before pulling."""
     return [
-        'bc250_graphroot="$($bc250_podman info --format \'{{.Store.GraphRoot}}\')"',
-        'bc250_df=df; case "$bc250_podman" in "sudo podman"*) bc250_df="sudo df";; esac',
+        'bc250_graphroot="$("${bc250_podman[@]}" info --format \'{{.Store.GraphRoot}}\')"',
+        'bc250_df=df; if [[ "${bc250_podman[0]}" == sudo ]]; then bc250_df="sudo df"; fi',
         'for bc250_storage in "$bc250_graphroot" "$bc250_stage" "${TMPDIR:-/var/tmp}"; do',
         '  bc250_free="$($bc250_df -Pk -- "$bc250_storage" | awk \'END {print $4}\')"',
         '  case "$bc250_free" in ""|*[!0-9]*) echo "ERROR: Cannot check free space on $bc250_storage"; exit 74;; esac',
@@ -325,7 +328,7 @@ def _container_lines(family: str) -> list[str]:
     )) + " || { tail -20 /tmp/apt.log; exit 31; }; " + "; ".join((
         "set -e",
         "mkdir -p /tmp/src",
-        *_fetch_lines("/tmp/src"),
+        *_fetch_lines("/tmp/src"),  # nosec B108 - path is inside the disposable build container
         f"cd /tmp/src && {CARGO}",
         _COLLECT.format(out="/out"),
     ))
@@ -342,8 +345,8 @@ def _container_lines(family: str) -> list[str]:
         'mkdir -p "$bc250_stage/out"',
         container_network.PICK_PODMAN,
         *_container_storage_lines(),
-        *container_network.setup_lines('"$bc250_podman"'),
-        f'$bc250_podman run --rm $bc250_net --pull=missing -v "$bc250_stage/out":/out:Z {BUILD_IMAGE} bash -c {shlex.quote(build)}',
+        *container_network.setup_lines('"$bc250_podman_mode"'),
+        f'"${{bc250_podman[@]}}" run --rm $bc250_net --pull=missing -v "$bc250_stage/out":/out:Z {BUILD_IMAGE} bash -c {shlex.quote(build)}',
     ]
 
 

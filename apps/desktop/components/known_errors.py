@@ -1,6 +1,9 @@
 """Searchable support articles with distribution-specific commands."""
 from __future__ import annotations
 
+from bc250cc.platform.packages.strategies.detector import detect_os_info
+from bc250cc.shared import known_errors
+from bc250cc.shared.version import __version__
 from PyQt6.QtCore import QObject, QSignalBlocker, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QButtonGroup,
@@ -13,10 +16,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.platform.packages.strategies.detector import detect_os_info
-from bc250cc.shared import known_errors
-from bc250cc.shared.version import __version__
 
 from ..i18n import current_language, tr, tr_format
 from .buttons import WrappingButton as QPushButton

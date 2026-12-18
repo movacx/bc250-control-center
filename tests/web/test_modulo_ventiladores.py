@@ -3,11 +3,11 @@ import json
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.application.fan.calibration import CalibrationResult
+
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid, all_actions
-from apps.web.modulos import ventiladores
+from apps.web.modules import fans as ventiladores
 from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 

@@ -1,6 +1,6 @@
+from bc250cc.platform.init.services import InitManagerState
 from PyQt6.QtWidgets import QLabel
 
-from bc250cc.platform.init.services import InitManagerState
 from apps.desktop.pages import fans, fans_widgets
 
 

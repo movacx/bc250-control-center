@@ -56,14 +56,17 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Mapping
 
-from bc250cc.infrastructure.web import container_network
 from bc250cc.infrastructure.accessories._shared import download_and_verify
-from bc250cc.infrastructure.distros.common.hardware_identity import amdgpu_blocked_by_cmdline, amdgpu_blocked_message
+from bc250cc.infrastructure.distros.common.hardware_identity import (
+    amdgpu_blocked_by_cmdline,
+    amdgpu_blocked_message,
+)
 from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
     STEAMOS_PACMAN_INSTALL,
     STEAMOS_PASSWORD_GUARD,
     STEAMOS_VAR_SPACE_GUARD,
 )
+from bc250cc.infrastructure.web import container_network
 
 UPSTREAM = "https://github.com/simpmix/bc250-encoding-decoding-fix"
 VERSION = "0.5.2"
@@ -455,8 +458,12 @@ def _install(family: str) -> str:
         f"mkdir -p {cache}",
         'echo "== Building in a Fedora container (a few minutes; nothing is installed yet) =="',
         container_network.PICK_PODMAN,
-        *container_network.setup_lines('"$bc250_podman"'),
-        f'$bc250_podman run --rm $bc250_net --pull=missing -v "$bc250_stage/src":/src:ro,Z -v "$bc250_stage/out":/out:Z '
+        *(
+            ['if [[ "$bc250_podman_mode" == podman ]] && ! command -v pasta >/dev/null && ! command -v slirp4netns >/dev/null; then sudo apt-get install -y slirp4netns; fi']
+            if family in {"debian", "ubuntu"} else []
+        ),
+        *container_network.setup_lines('"$bc250_podman_mode"'),
+        f'"${{bc250_podman[@]}}" run --rm $bc250_net --pull=missing -v "$bc250_stage/src":/src:ro,Z -v "$bc250_stage/out":/out:Z '
         f"{BUILD_IMAGE} bash -c {shlex.quote(build)}",
         'test -s "$bc250_stage/out/bc250_drv_video.so" || { echo "ERROR: the build produced no driver."; exit 31; }',
         'echo "== Checking the new driver before switching it on =="',
@@ -553,8 +560,8 @@ def _install32(family: str) -> str:
         f"mkdir -p {cache}",
         'echo "== Building the 32-bit driver in a Fedora container (a few minutes; nothing is installed yet) =="',
         container_network.PICK_PODMAN,
-        *container_network.setup_lines('"$bc250_podman"'),
-        f'$bc250_podman run --rm $bc250_net --pull=missing -v "$bc250_stage/src":/src:ro,Z -v "$bc250_stage/out":/out:Z '
+        *container_network.setup_lines('"$bc250_podman_mode"'),
+        f'"${{bc250_podman[@]}}" run --rm $bc250_net --pull=missing -v "$bc250_stage/src":/src:ro,Z -v "$bc250_stage/out":/out:Z '
         f"-v {shlex.quote(str(PROBE32_SOURCE))}:/probe.c:ro,Z {BUILD_IMAGE} bash -c {shlex.quote(build)}",
         'test -s "$bc250_stage/out/bc250_drv_video.so" || { echo "ERROR: the build produced no driver."; exit 31; }',
         'echo "== Checking the 32-bit driver before switching it on =="',

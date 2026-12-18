@@ -269,11 +269,10 @@ def test_non_steamos_uses_the_same_startup_range_persistence_action(qtbot):
 # looked as if it had not been, edits vanished while being typed, scrolling the
 # table changed voltages, and Custom offered a curve older than the one on disk.
 
+from bc250cc.domain.gpu.voltage_profiles import voltage_profile  # noqa: E402
 from PyQt6.QtCore import QPoint, QPointF, Qt  # noqa: E402
 from PyQt6.QtGui import QWheelEvent  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
-
-from bc250cc.domain.gpu.voltage_profiles import voltage_profile  # noqa: E402
 
 #: The curve the board carries with the +2000 MHz points switched off.
 _UP_TO_2000 = (500, 1000, 1175, 1500, 1600, 1700, 1850, 2000)

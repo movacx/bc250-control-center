@@ -19,6 +19,7 @@ from bc250cc.application.preparation.gpu_dependency_plan import (
     build_gpu_dependency_plan,
 )
 from bc250cc.shared.contract import vram_size_choices
+
 from apps.desktop.core.upscaling_rows import game_matrix_rows
 
 from ..content import Buttons, Choice, Field, Info, Note, Panel

@@ -4,7 +4,6 @@ import subprocess
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import web_network, web_tls
 
 

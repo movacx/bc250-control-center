@@ -4,7 +4,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.reports.self_update import _rpm_ostree_install
 
 DEPSOLVE = ("error: Could not depsolve transaction; 1 problem detected:\n Problem: conflicting requests\n"

@@ -6,7 +6,7 @@ from apps.desktop.core.performance_model import KIND_FILTERS, PerformanceRecorde
 from apps.desktop.core.performance_views import views_for
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid
-from apps.web.modulos import rendimiento
+from apps.web.modules import performance as rendimiento
 from tools.qa.web.servicio_ejemplo import (
     ConfiguracionEjemplo,
     InventarioSensoresEjemplo,

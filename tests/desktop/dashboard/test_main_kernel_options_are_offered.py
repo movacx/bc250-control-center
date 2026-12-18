@@ -2,7 +2,6 @@
 request builder and a row in Additional settings for each of them."""
 
 import pytest
-
 from bc250cc.infrastructure.ipc.system_setup import (
     CU_UNLOCK_OPTION,
     HDMI21_OFF_OPTION,
@@ -11,6 +10,7 @@ from bc250cc.infrastructure.ipc.system_setup import (
     RELINK_OFF_OPTION,
     SCHED_POLICY_OPTION,
 )
+
 from apps.desktop.components.dashboard_widgets import PreparationSidebar
 from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 

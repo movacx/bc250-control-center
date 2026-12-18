@@ -18,11 +18,11 @@ def test_it_is_hidden_where_it_is_not_supported(qtbot):
 
 
 def test_a_reason_turns_the_install_off_and_is_shown(qtbot):
-    from bc250cc.infrastructure.accessories.real_sleep import REASON_CORES
+    from bc250cc.infrastructure.accessories.real_sleep import REASON_CONFLICT
 
-    sidebar, buttons = _row(qtbot, state="not-installed", reason=REASON_CORES)
+    sidebar, buttons = _row(qtbot, state="not-installed", reason=REASON_CONFLICT)
     assert not buttons["install"].isEnabled()
-    assert sidebar._accessory_notes["real_sleep"].text() == REASON_CORES
+    assert sidebar._accessory_notes["real_sleep"].text() == REASON_CONFLICT
 
 
 def test_installed_it_offers_the_other_mode_and_remove(qtbot):

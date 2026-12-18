@@ -2,7 +2,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.platform.packages.strategies.base_repository import BaseOSRepository
 from bc250cc.platform.packages.strategies.detector import OSInfo
 from bc250cc.shared.operation_contract import parse_result_line

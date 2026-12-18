@@ -4,8 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from bc250cc.application.system import accessory_rows
+from bc250cc.infrastructure.distros.bazzite.bazzite_async_compute import (
+    BAZZITE_ASYNC_COMPUTE_ICD,
+)
+from bc250cc.infrastructure.gpu.stack.radv_async_compute import RADV_ASYNC_LAUNCH_OPTION
+from bc250cc.infrastructure.ipc.system_setup import CU_UNLOCK_THERMAL_NOTE
 from PyQt6.QtCore import (
     Qt,
+    QTimer,
 )
 from PyQt6.QtWidgets import (
     QBoxLayout,
@@ -20,11 +27,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from PyQt6.QtWidgets import QPushButton as IconButton
-
-from bc250cc.application.system import accessory_rows
-from bc250cc.infrastructure.distros.bazzite.bazzite_async_compute import BAZZITE_ASYNC_COMPUTE_ICD
-from bc250cc.infrastructure.gpu.stack.radv_async_compute import RADV_ASYNC_LAUNCH_OPTION
-from bc250cc.infrastructure.ipc.system_setup import CU_UNLOCK_THERMAL_NOTE
 
 from ..core.feature_visibility import (
     FSR4_UI_ENABLED,
@@ -81,6 +83,8 @@ class PreparationPagesMixin:
         self.component_cards: dict[str, PreparationComponentCard] = {}
         for index, (key, title, detail) in enumerate(self.COMPONENTS):
             card = PreparationComponentCard(key, title, detail)
+            if key == "board_sensors":
+                card.checkbox.setChecked(False)
             card.setProperty("gamepadHorizontalIndex", index)
             card.checkbox.toggled.connect(self._sync_components)
             self.component_cards[key] = card
@@ -723,6 +727,11 @@ class PreparationPagesMixin:
             tr("Copy Steam launch option")
         )
         self.steamos_fsr4_copy_button.setToolTip(tr("Copy Steam launch option"))
+        self.steamos_fsr4_copy_restore_timer = QTimer(self.steamos_fsr4_copy_button)
+        self.steamos_fsr4_copy_restore_timer.setSingleShot(True)
+        self.steamos_fsr4_copy_restore_timer.timeout.connect(
+            self._restore_steamos_fsr4_copy_button
+        )
         self.steamos_fsr4_copy_button.clicked.connect(
             self._copy_steamos_fsr4_launch_option
         )
@@ -1281,6 +1290,9 @@ class PreparationPagesMixin:
         self.fsr4_copy_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.fsr4_copy_button.setToolTip(tr("Copy Steam launch option"))
         self.fsr4_copy_button.setAccessibleName(tr("Copy Steam launch option"))
+        self.fsr4_copy_restore_timer = QTimer(self.fsr4_copy_button)
+        self.fsr4_copy_restore_timer.setSingleShot(True)
+        self.fsr4_copy_restore_timer.timeout.connect(self._restore_fsr4_copy_button)
         self.fsr4_copy_button.clicked.connect(self._copy_fsr4_launch_option)
         launch_row.addWidget(self.fsr4_copy_button)
         # Into every Steam game at once, while a game still lacks it.
@@ -1809,7 +1821,11 @@ class PacmanLockCardMixin:
 
     def refresh_pacman_lock(self, state: Mapping | None = None) -> dict:
         """Read the lock (or take ``state``) and show it; returns what was shown."""
-        from bc250cc.infrastructure.distros.common.pacman_lock import FREE, IN_USE, STALE
+        from bc250cc.infrastructure.distros.common.pacman_lock import (
+            FREE,
+            IN_USE,
+            STALE,
+        )
 
         try:
             current = dict(state) if state is not None else dict(_pacman_lock_probe())

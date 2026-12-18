@@ -226,7 +226,7 @@
   "vramPending": "Alteração pendente",
   "vramRebootRequired": "Aplicado após a próxima reinicialização.",
   "vramUnavailable": "O particionamento de VRAM não está disponível neste sistema.",
-  "vrmUnavailable": "Não detectado · requer a modificação de hardware I2C.",
+  "vrmUnavailable": "Não detectado · consulte o guia do sensor de alimentação.",
   "yes": "Sim",
   "serviceStarting": "A iniciar ou a falhar ao iniciar · a tentar de novo",
   "governorStopped": "O serviço do governor não está em execução. Use Ativar serviço abaixo.",

@@ -7,7 +7,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import vaapi_video as vaapi
 
 
@@ -291,7 +290,7 @@ def test_steamos_gets_signed_packages_with_the_protection_put_back_and_room_chec
 def test_a_driver_that_is_already_there_only_gets_its_libraries_back():
     command = vaapi.build_vaapi_command("install32", family="steamos")
     assert "its libraries are back" in command
-    assert command.index("its libraries are back") < command.index("podman run")
+    assert command.index("its libraries are back") < command.index('"${bc250_podman[@]}" run')
 
 
 def test_the_64_bit_update_says_it_drops_the_32_bit_driver_and_writes_the_path_without_it():

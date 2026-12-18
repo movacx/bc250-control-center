@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 from bc250cc.domain.updates import UpdateStatus
+
 from apps.tui import support
 from apps.tui.pages import build_pages
 from apps.tui.screen import Screen

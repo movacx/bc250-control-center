@@ -302,7 +302,10 @@ class CyanGpuEngine:
 
         # Fast-path via persistent bc250d socket (0 busctl spawns) when running.
         try:
-            from bc250cc.infrastructure.ipc.native_daemon import get_daemon_client
+            from bc250cc.infrastructure.ipc.native_daemon import (
+                DaemonOutcomeUnknown,
+                get_daemon_client,
+            )
 
             fast = get_daemon_client().request("gpu-range", min=minimum, max=maximum)
             if isinstance(fast, dict) and fast.get("ok") is True and fast.get("gpu_range") == [minimum, maximum]:
@@ -332,6 +335,8 @@ class CyanGpuEngine:
                     thermal_recovery=thermal_recovery,
                     hardware_verification=verification,
                 )
+        except DaemonOutcomeUnknown:
+            raise
         except Exception:
             pass
 
@@ -386,7 +391,10 @@ class CyanGpuEngine:
             )
 
         try:
-            from bc250cc.infrastructure.ipc.native_daemon import get_daemon_client
+            from bc250cc.infrastructure.ipc.native_daemon import (
+                DaemonOutcomeUnknown,
+                get_daemon_client,
+            )
 
             fast = get_daemon_client().request("gpu-fixed", freq=frequency)
             if isinstance(fast, dict) and fast.get("ok") is True:
@@ -417,6 +425,8 @@ class CyanGpuEngine:
                     thermal_recovery=thermal_recovery,
                     hardware_verification=verification,
                 )
+        except DaemonOutcomeUnknown:
+            raise
         except Exception:
             pass
 

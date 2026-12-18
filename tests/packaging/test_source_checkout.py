@@ -3,8 +3,9 @@ import subprocess
 import tarfile
 
 import pytest
-
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
 from bc250cc.infrastructure.distros.common.source_checkout import (
     SourceCheckoutError,
     clone_or_update,
@@ -80,6 +81,26 @@ def test_reviewed_commit_checkout_discards_interrupted_tracked_build_edits(tmp_p
     command = clone_or_update_commit(URL, tmp_path / "tool", COMMIT)
 
     assert "checkout --detach --force FETCH_HEAD" in command
+
+
+@pytest.mark.parametrize("builder,args", [(clone_or_update_commit, (COMMIT,)),
+                                          (clone_or_update_branch, ("main",))])
+def test_checkout_stops_before_using_stale_fetch_head(tmp_path, builder, args):
+    destination = tmp_path / "tool"
+    (destination / ".git").mkdir(parents=True)
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    git = bindir / "git"
+    git.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$BC250_GIT_LOG"\n'
+                   'case "$*" in *" fetch "*) echo "Could not resolve host" >&2; exit 7;; esac\n')
+    git.chmod(0o755)
+    log = tmp_path / "git.log"
+    result = subprocess.run(["bash", "-c", builder(URL, destination, *args)],
+                            env=os.environ | {"PATH": f"{bindir}:{os.environ['PATH']}", "BC250_GIT_LOG": str(log)},
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 7
+    assert "Could not resolve host" in result.stderr
+    assert " checkout " not in log.read_text()
 
 
 def test_moving_branch_checkout_reasserts_official_origin_and_upstream_head(tmp_path):

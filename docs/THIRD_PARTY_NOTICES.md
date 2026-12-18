@@ -23,14 +23,19 @@ AMD, Radeon, NVIDIA, DLSS, Steam, SteamOS and the other names used here are trad
 
 ## 1. Distributed with BC250 Control Center
 
+The application's native `bc250d` and `bc250ctl` components use GPL-2.0-only.
+The source and license are in `daemon/`; binary packages include the license
+as `bc250d-LICENSE`.
+
 | Component | Version | License | Location in this repository |
 |---|---|---|---|
-| [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc) | Commit `17294cb`, with two audited local patches (see below) | MIT | `privileged/lib/bc250_smu_oc_vendor.zip` (contains `LICENSE`, `UPSTREAM_COMMIT` and `BC250CC_PATCHES`) |
-| [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix) | Release `v1.1.1` early CPIO, SHA-256 checked | MIT | `privileged/lib/acpi_payload.py` (license in the file header) |
+| [BC-250 dynamic UMA scanout patch](https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch) | Commit `d087f068baf80fddea9e7a7041b41f1556966b0a` | GPL-2.0-only kernel patch | `platform/kernel-patches/dynamic-uma/` (original patch and license notice) |
+| [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc) | Commit `17294cb`, with two audited local patches (see below) | MIT | `platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip` (contains `LICENSE`, `UPSTREAM_COMMIT` and `BC250CC_PATCHES`) |
+| [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix) | Release `v1.1.1` early CPIO, SHA-256 checked | MIT | `platform/provisioners/system/acpi_payload.py` (license in the file header) |
 | [BC250-Telemetry](https://github.com/onlinermm/BC250-Telemetry) photos | The four photos of `hardware.md`, resized and without camera metadata | MIT | `assets/telemetry-i2c/` (license in `LICENSE`) |
-| [@decky/api](https://github.com/SteamDeckHomebrew/loader-api) | 1.1.3 | LGPL-2.1 | Bundled in `integrations/decky/bc250-quick-access/dist/index.js` |
-| [react-icons](https://github.com/react-icons/react-icons) | 5.7.0 | MIT; Font Awesome Free icons under CC BY 4.0, Lucide icons under ISC | Bundled in `integrations/decky/bc250-quick-access/dist/index.js` |
-| [Nayuki QR Code generator](https://github.com/nayuki/QR-Code-generator) | Commit `bcfe1b0` | MIT | `src/bc250cc/_vendor/qrcodegen.py`, including its original license notice |
+| [@decky/api](https://github.com/SteamDeckHomebrew/loader-api) | 1.1.3 | LGPL-2.1 | Bundled in `apps/decky/dist/index.js` |
+| [react-icons](https://github.com/react-icons/react-icons) | 5.7.0 | MIT; Font Awesome Free icons under CC BY 4.0, Lucide icons under ISC | Bundled in `apps/decky/dist/index.js` |
+| [Nayuki QR Code generator](https://github.com/nayuki/QR-Code-generator) | Commit `bcfe1b0` | MIT | `sdk/bc250cc/_vendor/qrcodegen.py`, including its original license notice |
 
 **bc250_smu_oc local patches.** The mailbox polls at 1 ms intervals for up to five seconds and reports a timeout if the firmware has yet to answer. This follows the [keyboardspecialist mailbox timeout patch](https://github.com/keyboardspecialist/bc250-steamos/blob/0d567d3264faae02006b7324caf4b76fbc2b15c6/smu-oc-patches/0004-time-based-mailbox-timeout.patch) (Unlicense). The frequency patch lowers the minimum to 3100 MHz and starts detection at the requested frequency for below-stock targets. Upstream supplies the PCI configuration lock across the complete `0xB8`/`0xBC` transaction. The root helper checks the payload SHA-256 and upstream commit against the reviewed build.
 
@@ -137,7 +142,7 @@ Listed for provenance or compatibility research. None of these is downloaded, bu
 ## 5. License notes
 
 - **MIT and public-domain components distributed with the application** carry their original notices in the locations listed in [section 1](#1-distributed-with-bc250-control-center).
-- **@decky/api (LGPL-2.1)** is bundled unmodified in the Decky plugin. Its source is available from its upstream project, and the plugin's own source is in `integrations/decky/bc250-quick-access/src`, so the plugin can be rebuilt against a modified version of the library.
+- **@decky/api (LGPL-2.1)** is bundled unmodified in the Decky plugin. Its source is available from its upstream project, and the plugin's own source is in `apps/decky/src`, so the plugin can be rebuilt against a modified version of the library.
 - **GPL and LGPL software other than @decky/api** (OptiScaler Client, HelixSR Scaler, bc250-encoding-decoding-fix, linux-cec, nct6687d, linux-cachyos-bc250) is never redistributed. It is downloaded from its upstream location and, where needed, built on the user's computer.
 - **Projects without a license grant** (bc250-cu-live-manager and its SteamOS port, and the reviewed revision of bc250-fsr4) are only fetched from their upstream repositories at the user's request and never redistributed.
 - **HelixSR** is used under the HelixSR Freeware License, which allows running the release unmodified. The network files that its setup derives from NVIDIA's DLSS DLL are created on, and stay on, the user's computer.
@@ -147,7 +152,7 @@ Listed for provenance or compatibility research. None of these is downloaded, bu
 
 [Nayuki QR Code generator](https://github.com/nayuki/QR-Code-generator) (MIT),
 commit `bcfe1b018cec5f1f91b5705eca5bb4cdd34e9f8d`, is distributed in
-`src/bc250cc/_vendor/qrcodegen.py`. Its original copyright and permission notice
+`sdk/bc250cc/_vendor/qrcodegen.py`. Its original copyright and permission notice
 are preserved; a file-level Ruff exemption was added and trailing whitespace removed. It generates the
 Remote access pairing QR locally, with no network service or additional Python
 package. The pinned source URL is in `QRCODEGEN_UPSTREAM` beside it.

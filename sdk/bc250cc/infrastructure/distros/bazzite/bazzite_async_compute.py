@@ -143,7 +143,7 @@ def build_bazzite_async_compute_command(action: str) -> str:
         return "\n".join(commands)
 
     required_commands = (
-        "curl sha256sum tar lspci sort sudo"
+        "curl sha256sum tar lspci sort sudo findmnt"
         if action == "install"
         else "curl sha256sum tar sudo"
     )
@@ -164,6 +164,11 @@ def build_bazzite_async_compute_command(action: str) -> str:
             '  test "$(cat "$bc250_device/vendor")" = 0x1002 && test "$(cat "$bc250_device/device")" = 0x13fe && bc250_found=1 && break',
             "done",
             'test "$bc250_found" = 1 || { echo "ERROR: AMD BC-250 PCI device 1002:13fe was not found."; exit 64; }',
+            'for bc250_target in /usr/local/lib /usr/local/share /usr/local/bin; do',
+            '  bc250_mount="$bc250_target"; test -e "$bc250_mount" || bc250_mount=/usr/local',
+            '  bc250_mount_options="$(findmnt --noheadings --output OPTIONS --target "$bc250_mount")" || { echo "ERROR: Could not inspect $bc250_mount before installing the Bazzite RADV payload."; exit 69; }',
+            '  case ",$bc250_mount_options," in *,ro,*) echo "ERROR: $bc250_target is on a read-only file system. This upstream RADV release needs writable /usr/local directories. Use stock RADV on this image or install an image that supports the optional per-game driver."; exit 68 ;; esac',
+            'done',
             'bc250_kernel="$(uname -r)"',
             'case "$bc250_kernel" in *-ogc*) ;; *) echo "ERROR: v0.3.1 was tested only with the Bazzite OGC kernel."; exit 64 ;; esac',
             'bc250_kernel_base="${bc250_kernel%%-*}"',

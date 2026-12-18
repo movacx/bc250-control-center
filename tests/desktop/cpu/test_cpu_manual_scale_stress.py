@@ -19,11 +19,11 @@ import signal
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.cpu.cpu_command_policy import (
     CPUScaleTarget,
     build_verify_scale_command,
 )
+
 from apps.desktop.pages.cpu_control_view import CpuControlView, CpuTuningState
 from apps.desktop.pages.cpu_smu import CpuSmuPage
 

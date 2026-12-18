@@ -25,7 +25,6 @@ import time
 import urllib.error
 
 import pytest
-
 from bc250cc.domain.updates import (
     MAX_VERSION_TEXT_BYTES,
     UpdateStatus,

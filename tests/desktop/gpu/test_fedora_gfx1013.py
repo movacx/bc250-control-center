@@ -4,7 +4,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import fedora_gfx1013
 from bc250cc.infrastructure.gpu.stack.fedora_gfx1013 import (
     build_fedora_gfx1013_command,

@@ -21,7 +21,7 @@ def load(path):
 
 
 fetch_web = load("tools/lib/fetch_web.py")
-packer = load("tools/development/empaquetar_web.py")
+packer = load("tools/dev/package_web.py")
 
 
 def archive(*members):

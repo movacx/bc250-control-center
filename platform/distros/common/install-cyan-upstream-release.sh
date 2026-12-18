@@ -23,6 +23,7 @@ trap cleanup_cyan_root EXIT
 SOURCE_DIR="${1:-}"
 SERVICE="cyan-skillfish-governor-smu.service"
 CONFIG="/etc/cyan-skillfish-governor-smu/config.toml"
+target_family="${BC250_CYAN_TARGET_FAMILY:-unknown}"
 MANAGED_BINARY="/usr/local/bin/cyan-skillfish-governor-smu"
 DROPIN_DIR="/etc/systemd/system/${SERVICE}.d"
 DROPIN="${DROPIN_DIR}/90-bc250-control-center-upstream.conf"
@@ -32,6 +33,14 @@ FALLBACK_UNIT="/usr/local/lib/systemd/system/${SERVICE}"
 FALLBACK_UNIT_MARKER="${STATE_DIR}/managed-fallback-unit"
 DBUS_POLICY="/etc/dbus-1/system.d/com.cyanskillfish.Governor.conf"
 PERFORMANCE_MODE="/usr/local/bin/cyan-skillfish-performance-mode"
+# Atomic desktops may have /usr/local itself on the read-only deployment.
+# Use its persistent backing directory directly, retaining the usual SELinux
+# labeling and leaving the distribution-managed /usr tree untouched.
+if [[ "$target_family" == "bazzite" ]]; then
+  MANAGED_BINARY="/var/usrlocal/bin/cyan-skillfish-governor-smu"
+  PERFORMANCE_MODE="/var/usrlocal/bin/cyan-skillfish-performance-mode"
+  FALLBACK_UNIT="/etc/systemd/system/${SERVICE}"
+fi
 # v0.4.15: upstream's unit binds Cyan to this device, which only its udev rule
 # creates once amdgpu has registered the GPU.
 GPU_DEVICE_UNIT="dev-cyan_skillfish_gpu.device"
@@ -620,8 +629,6 @@ if [[ -n "${BC250_CYAN_RELEASE_TAG:-}" && "$BC250_CYAN_RELEASE_TAG" != "$REVIEWE
 fi
 release_tag="$REVIEWED_RELEASE_TAG"
 info "Using Control Center reviewed Cyan release $release_tag"
-target_family="${BC250_CYAN_TARGET_FAMILY:-unknown}"
-
 release_runs_here() {
   # The official binary links against the host's glibc.
   local version

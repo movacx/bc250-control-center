@@ -2,7 +2,6 @@ import math
 from dataclasses import replace
 
 import pytest
-
 from bc250cc.domain.fan.engine import ChannelMemory
 from bc250cc.domain.fan.persistence import (
     FanControlMemory,

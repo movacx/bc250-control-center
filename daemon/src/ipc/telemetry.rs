@@ -23,7 +23,7 @@ pub struct TelemetryHeader {
     pub seq: AtomicU64,          // Even = stable, Odd = writer active
     pub updated_unix_ms: u64,
     pub sample_duration_us: u32,
-    pub flags: u32,              // bit 0: bc250_present, bit 1: cyan_active, bit 2: oberon_active, bit 3: dbus_ok, bit 4: vrm_ok, bit 5: gddr6_ok
+    pub flags: u32,              // bits 0..5: BC-250/Cyan/Oberon/D-Bus/VRM/GDDR6; bit 6: bc250_vrm hwmon device registered
 }
 
 #[repr(C)]

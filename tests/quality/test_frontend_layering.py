@@ -1,6 +1,6 @@
 """Layering ratchet: the interface reaches the system through ``application``.
 
-``docs/ARQUITECTURA_MVC.md`` describes Desktop -> application -> infrastructure,
+``docs/ARCHITECTURE.md`` describes Desktop -> application -> infrastructure,
 but older pages import ``bc250cc.infrastructure`` directly. Those files are
 listed below so they can be migrated one by one; a new file may not join them,
 and a migrated one must leave the list.

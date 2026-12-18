@@ -13,7 +13,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import accessories
 from bc250cc.infrastructure.accessories import _shared, openlinkhub, thermalright
 

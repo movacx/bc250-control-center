@@ -6,6 +6,7 @@ from bc250cc.infrastructure.gpu.governors.governor_toml import (
     GOVERNOR_DEFAULT_SAFE_POINTS,
     voltage_profile,
 )
+
 from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 

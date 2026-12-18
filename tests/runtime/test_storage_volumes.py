@@ -5,9 +5,11 @@ from __future__ import annotations
 from collections import namedtuple
 
 import pytest
-
+from bc250cc.infrastructure.memory.storage_volumes import (
+    decode_udev_label,
+    list_real_disks,
+)
 from bc250cc.infrastructure.telemetry.sensor_inventory import SensorInventory
-from bc250cc.infrastructure.memory.storage_volumes import decode_udev_label, list_real_disks
 
 Part = namedtuple("Part", "device mountpoint fstype opts")
 Usage = namedtuple("Usage", "total used free percent")

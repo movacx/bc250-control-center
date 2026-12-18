@@ -4,14 +4,62 @@
 //! multiple redundant file/subprocess probes across Desktop, Web, TUI, and Decky.
 
 use std::collections::HashMap;
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Read;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::telemetry::{I32_UNAVAILABLE, TelemetryPayload, U32_UNAVAILABLE};
+use crate::sys::{flock, LOCK_EX, LOCK_NB, LOCK_UN};
+use crate::telemetry::{I32_UNAVAILABLE, TelemetryPayload};
+
+/// Recheck hwmon/PCI device paths every ten seconds. Drivers can appear after
+/// daemon startup when the user prepares optional board sensors or reloads a
+/// kernel module; keeping only the startup paths made those sensors invisible
+/// until the next daemon restart.
+const DEVICE_REDISCOVERY_TICKS: u32 = 20; // 20 × 500 ms sampler interval
+const HWMON_ROOT: &str = "/sys/class/hwmon";
+const VRM_SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
+const SMU_RUN_LOCK: &str = "/run/bc250-smu-run.lock";
+const O_NOFOLLOW: i32 = 0x20000;
+const O_NONBLOCK: i32 = 0o4000;
+
+#[derive(Clone, Copy)]
+struct VrmSample {
+    vin_mv: i32,
+    total_power_mw: i32,
+    cpu_temp_millic: i32,
+    cpu_vout_mv: i32,
+    cpu_iout_ma: i32,
+    cpu_power_mw: i32,
+    gpu_temp_millic: i32,
+    gpu_vout_mv: i32,
+    gpu_iout_ma: i32,
+    gpu_power_mw: i32,
+}
+
+impl Default for VrmSample {
+    fn default() -> Self {
+        Self {
+            vin_mv: I32_UNAVAILABLE,
+            total_power_mw: I32_UNAVAILABLE,
+            cpu_temp_millic: I32_UNAVAILABLE,
+            cpu_vout_mv: I32_UNAVAILABLE,
+            cpu_iout_ma: I32_UNAVAILABLE,
+            cpu_power_mw: I32_UNAVAILABLE,
+            gpu_temp_millic: I32_UNAVAILABLE,
+            gpu_vout_mv: I32_UNAVAILABLE,
+            gpu_iout_ma: I32_UNAVAILABLE,
+            gpu_power_mw: I32_UNAVAILABLE,
+        }
+    }
+}
 
 pub struct HardwareCollector {
     is_bc250: bool,
+    hwmon_root: PathBuf,
+    rediscovery_ticks: u32,
     amdgpu_dev: Option<PathBuf>,
     amdgpu_hwmon: Option<PathBuf>,
     cpu_hwmon: Option<PathBuf>,
@@ -21,8 +69,11 @@ pub struct HardwareCollector {
     nct_pwm_paths: [Option<PathBuf>; 5],
     nct_pwm_enable_paths: [Option<PathBuf>; 5],
     nct_fan_input_paths: [Option<PathBuf>; 5],
-    nvme_hwmon: Option<PathBuf>,
-    vrm_hwmon: Option<PathBuf>,
+    nvme_inputs: Vec<(PathBuf, bool)>,
+    bc250_vrm_hwmon: Option<PathBuf>,
+    vrm_sample: VrmSample,
+    vrm_sample_at: Option<Instant>,
+    smu_run_lock: PathBuf,
     cpu_freq_paths: Vec<PathBuf>,
     has_cpufreq: Option<bool>,
     cpufreq_check_ticks: u32,
@@ -43,6 +94,8 @@ impl HardwareCollector {
             .collect();
         let mut collector = Self {
             is_bc250: is_bc250_dmi(),
+            hwmon_root: PathBuf::from(HWMON_ROOT),
+            rediscovery_ticks: 0,
             amdgpu_dev: None,
             amdgpu_hwmon: None,
             cpu_hwmon: None,
@@ -52,8 +105,11 @@ impl HardwareCollector {
             nct_pwm_paths: [None, None, None, None, None],
             nct_pwm_enable_paths: [None, None, None, None, None],
             nct_fan_input_paths: [None, None, None, None, None],
-            nvme_hwmon: None,
-            vrm_hwmon: None,
+            nvme_inputs: Vec::new(),
+            bc250_vrm_hwmon: None,
+            vrm_sample: VrmSample::default(),
+            vrm_sample_at: None,
+            smu_run_lock: PathBuf::from(SMU_RUN_LOCK),
             cpu_freq_paths,
             has_cpufreq: None,
             cpufreq_check_ticks: 0,
@@ -71,6 +127,7 @@ impl HardwareCollector {
     }
 
     pub fn rediscover_hwmon(&mut self) {
+        let previous_vrm_hwmon = self.bc250_vrm_hwmon.clone();
         self.amdgpu_dev = find_bc250_pci_device();
         self.amdgpu_hwmon = None;
         self.cpu_hwmon = None;
@@ -80,19 +137,33 @@ impl HardwareCollector {
         self.nct_pwm_paths = [None, None, None, None, None];
         self.nct_pwm_enable_paths = [None, None, None, None, None];
         self.nct_fan_input_paths = [None, None, None, None, None];
-        self.nvme_hwmon = None;
-        self.vrm_hwmon = None;
+        self.nvme_inputs.clear();
+        self.bc250_vrm_hwmon = None;
 
-        if let Ok(entries) = fs::read_dir("/sys/class/hwmon") {
+        if let Ok(entries) = fs::read_dir(&self.hwmon_root) {
             let mut dirs: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
             dirs.sort();
             for dir in dirs {
                 let name = read_trimmed(&dir.join("name")).to_ascii_lowercase();
+                if name == "bc250_vrm" && self.bc250_vrm_hwmon.is_none() {
+                    self.bc250_vrm_hwmon = Some(dir.clone());
+                }
                 match name.as_str() {
                     "amdgpu" if self.amdgpu_hwmon.is_none() => self.amdgpu_hwmon = Some(dir),
                     "k10temp" | "zenpower" if self.cpu_hwmon.is_none() => self.cpu_hwmon = Some(dir),
-                    "nvme" if self.nvme_hwmon.is_none() => self.nvme_hwmon = Some(dir),
-                    "bc250_vrm" if self.vrm_hwmon.is_none() => self.vrm_hwmon = Some(dir),
+                    n if n.starts_with("nvme") => {
+                        if let Ok(inputs) = fs::read_dir(dir) {
+                            for input in inputs.flatten() {
+                                let name = input.file_name();
+                                let name = name.to_string_lossy();
+                                if let Some(channel) = name.strip_prefix("temp").and_then(|v| v.strip_suffix("_input")) {
+                                    if channel.parse::<u32>().is_ok() {
+                                        self.nvme_inputs.push((input.path(), channel == "1"));
+                                    }
+                                }
+                            }
+                        }
+                    }
                     n if (n.starts_with("nct668") || n.starts_with("nct67") || n.starts_with("nct"))
                         && self.nct_hwmon.is_none() =>
                     {
@@ -122,9 +193,14 @@ impl HardwareCollector {
                 }
             }
         }
+        if previous_vrm_hwmon != self.bc250_vrm_hwmon {
+            self.vrm_sample = VrmSample::default();
+            self.vrm_sample_at = None;
+        }
     }
 
     pub fn sample(&mut self, flags: &mut u32) -> TelemetryPayload {
+        self.refresh_device_paths_if_due();
         let mut p = TelemetryPayload::default();
         if self.amdgpu_dev.is_some() || self.is_bc250 {
             *flags |= 1 << 0; // bc250_present
@@ -199,27 +275,87 @@ impl HardwareCollector {
             }
         }
 
-        // NVMe temperatures
-        if let Some(hw) = &self.nvme_hwmon {
-            p.nvme_temp_millic = read_i32(&hw.join("temp1_input")).unwrap_or(I32_UNAVAILABLE);
-            p.nvme_hotspot_millic = read_i32(&hw.join("temp2_input")).unwrap_or(I32_UNAVAILABLE);
+        // Same live maxima as the Python fallback, across all NVMe devices.
+        for (path, composite) in &self.nvme_inputs {
+            let field = if *composite { &mut p.nvme_temp_millic } else { &mut p.nvme_hotspot_millic };
+            *field = (*field).max(read_bounded_i32(path, 1, 130_000));
+        }
+
+        self.sample_vrm(&mut p, flags);
+        if self.is_bc250 {
+            p.gddr6_chip_millic = read_gddr6_relay(Path::new("/run/bc250d/gddr6-sample"), now_unix_ms())
+                .unwrap_or([I32_UNAVAILABLE; 8]);
         }
 
         // Memory (/proc/meminfo)
         sample_meminfo(&mut p);
 
-        // VRM telemetry (/run/apu_telemetry.json or bc250_vrm)
-        if sample_vrm_json(&mut p) || self.sample_vrm_hwmon(&mut p) {
-            *flags |= 1 << 4;
-        }
-
-        // CU cached snapshot (/run/bc250-control-center/cu-live-state.json)
-        sample_cu_snapshot(&mut p);
+        // CU snapshots require validation by the protected helper/SDK.
 
         // DRM fdinfo GPU/ACE busy (fallback when kernel omits gpu_busy_percent)
         self.sample_fdinfo(&mut p);
 
         p
+    }
+
+    fn refresh_device_paths_if_due(&mut self) {
+        self.rediscovery_ticks += 1;
+        if self.rediscovery_ticks >= DEVICE_REDISCOVERY_TICKS {
+            self.rediscovery_ticks = 0;
+            self.rediscover_hwmon();
+        }
+    }
+
+    fn sample_vrm(&mut self, p: &mut TelemetryPayload, flags: &mut u32) {
+        let Some(device) = self.bc250_vrm_hwmon.as_ref() else { return };
+        *flags |= 1 << 6; // bc250_vrm device registered; the driver owns the PMIC address
+
+        let now = Instant::now();
+        let fresh = self.vrm_sample_at.is_some_and(|at| now.duration_since(at) < VRM_SAMPLE_INTERVAL);
+        if !fresh {
+            match read_vrm_hwmon_coordinated(device, &self.smu_run_lock) {
+                Some(sample) => {
+                    self.vrm_sample = sample;
+                    self.vrm_sample_at = Some(now);
+                }
+                None => {
+                    // Do not keep displaying an old rail sample while a
+                    // tuning run owns the shared SMU coordination lock.
+                    self.vrm_sample = VrmSample::default();
+                    self.vrm_sample_at = None;
+                }
+            }
+        }
+
+        let sample = self.vrm_sample;
+        p.vrm_vin_mv = sample.vin_mv;
+        p.vrm_total_power_mw = sample.total_power_mw;
+        p.vrm_cpu_temp_millic = sample.cpu_temp_millic;
+        p.vrm_cpu_vout_mv = sample.cpu_vout_mv;
+        p.vrm_cpu_iout_ma = sample.cpu_iout_ma;
+        p.vrm_cpu_power_mw = sample.cpu_power_mw;
+        p.vrm_gpu_temp_millic = sample.gpu_temp_millic;
+        p.vrm_gpu_vout_mv = sample.gpu_vout_mv;
+        p.vrm_gpu_iout_ma = sample.gpu_iout_ma;
+        p.vrm_gpu_power_mw = sample.gpu_power_mw;
+
+        let has_reading = [
+            sample.vin_mv,
+            sample.total_power_mw,
+            sample.cpu_temp_millic,
+            sample.cpu_vout_mv,
+            sample.cpu_iout_ma,
+            sample.cpu_power_mw,
+            sample.gpu_temp_millic,
+            sample.gpu_vout_mv,
+            sample.gpu_iout_ma,
+            sample.gpu_power_mw,
+        ]
+        .iter()
+        .any(|value| *value != I32_UNAVAILABLE);
+        if has_reading {
+            *flags |= 1 << 4; // vrm_ok
+        }
     }
 
     fn sample_cpu_stat_and_freqs(&mut self, p: &mut TelemetryPayload) {
@@ -312,31 +448,6 @@ impl HardwareCollector {
         if freq_cnt > 0 {
             p.cpu_avg_freq_mhz = (freq_sum / freq_cnt) as i32;
         }
-    }
-
-    fn sample_vrm_hwmon(&self, p: &mut TelemetryPayload) -> bool {
-        let Some(hw) = &self.vrm_hwmon else {
-            return false;
-        };
-        let mut any = false;
-        if let Some(t) = read_i32(&hw.join("temp1_input")) {
-            p.vrm_cpu_temp_millic = t;
-            any = true;
-        }
-        if let Some(t) = read_i32(&hw.join("temp2_input")) {
-            p.vrm_gpu_temp_millic = t;
-            any = true;
-        }
-        if let Some(v) = read_i32(&hw.join("in0_input")) {
-            p.vrm_vin_mv = v;
-        }
-        if let Some(v) = read_i32(&hw.join("in1_input")) {
-            p.vrm_cpu_vout_mv = v;
-        }
-        if let Some(v) = read_i32(&hw.join("in2_input")) {
-            p.vrm_gpu_vout_mv = v;
-        }
-        any
     }
 
     fn sample_fdinfo(&mut self, p: &mut TelemetryPayload) {
@@ -491,98 +602,6 @@ fn sample_meminfo(p: &mut TelemetryPayload) {
     }
 }
 
-fn sample_vrm_json(p: &mut TelemetryPayload) -> bool {
-    let path = Path::new("/run/apu_telemetry.json");
-    let Ok(meta) = fs::metadata(path) else { return false };
-    let Ok(mtime) = meta.modified() else { return false };
-    let age = SystemTime::now().duration_since(mtime).unwrap_or_default().as_secs_f64();
-    if age > 5.0 {
-        return false;
-    }
-    let Ok(text) = fs::read_to_string(path) else { return false };
-    // Fast scalar extraction without full DOM parser
-    let mut ok = false;
-    if let Some(v) = extract_json_f64(&text, "\"total_power\":") {
-        p.vrm_total_power_mw = (v * 1000.0).round() as i32;
-        ok = true;
-    }
-    if let Some(cpu_sec) = slice_json_section(&text, "\"cpu\":") {
-        if let Some(t) = extract_json_f64(cpu_sec, "\"temp\":") {
-            p.vrm_cpu_temp_millic = (t * 1000.0).round() as i32;
-            ok = true;
-        }
-        if let Some(v) = extract_json_f64(cpu_sec, "\"vout\":") {
-            p.vrm_cpu_vout_mv = (v * 1000.0).round() as i32;
-        }
-        if let Some(i) = extract_json_f64(cpu_sec, "\"iout\":") {
-            p.vrm_cpu_iout_ma = (i * 1000.0).round() as i32;
-        }
-        if let Some(w) = extract_json_f64(cpu_sec, "\"pout\":") {
-            p.vrm_cpu_power_mw = (w * 1000.0).round() as i32;
-        }
-        if let Some(vin) = extract_json_f64(cpu_sec, "\"vin\":") {
-            p.vrm_vin_mv = (vin * 1000.0).round() as i32;
-        }
-    }
-    if let Some(gpu_sec) = slice_json_section(&text, "\"gpu\":") {
-        if let Some(t) = extract_json_f64(gpu_sec, "\"temp\":") {
-            p.vrm_gpu_temp_millic = (t * 1000.0).round() as i32;
-            ok = true;
-        }
-        if let Some(v) = extract_json_f64(gpu_sec, "\"vout\":") {
-            p.vrm_gpu_vout_mv = (v * 1000.0).round() as i32;
-        }
-        if let Some(i) = extract_json_f64(gpu_sec, "\"iout\":") {
-            p.vrm_gpu_iout_ma = (i * 1000.0).round() as i32;
-        }
-        if let Some(w) = extract_json_f64(gpu_sec, "\"pout\":") {
-            p.vrm_gpu_power_mw = (w * 1000.0).round() as i32;
-        }
-    }
-    ok
-}
-
-fn slice_json_section<'a>(text: &'a str, key: &str) -> Option<&'a str> {
-    let idx = text.find(key)?;
-    let rest = &text[idx + key.len()..];
-    let end = rest.find('}').unwrap_or(rest.len());
-    Some(&rest[..end])
-}
-
-fn extract_json_f64(text: &str, key: &str) -> Option<f64> {
-    let idx = text.find(key)?;
-    let rest = text[idx + key.len()..].trim_start();
-    let end = rest
-        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
-        .unwrap_or(rest.len());
-    rest[..end].parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0)
-}
-
-fn sample_cu_snapshot(p: &mut TelemetryPayload) {
-    let Ok(text) = fs::read_to_string("/run/bc250-control-center/cu-live-state.json") else {
-        return;
-    };
-    if let Some(v) = extract_json_f64(&text, "\"active_cus\":") {
-        p.cu_active = v as i32;
-    }
-    if let Some(v) = extract_json_f64(&text, "\"total_cus\":") {
-        p.cu_total = v as i32;
-    }
-    if let Some(idx) = text.find("\"masks\":") {
-        let rest = &text[idx..];
-        if let (Some(a), Some(b)) = (rest.find('['), rest.find(']')) {
-            let nums: Vec<u32> = rest[a + 1..b]
-                .split(',')
-                .filter_map(|s| s.trim().parse::<u32>().ok())
-                .collect();
-            if nums.len() == 4 {
-                p.cu_masks = [nums[0], nums[1], nums[2], nums[3]];
-            }
-        }
-    }
-    let _ = U32_UNAVAILABLE;
-}
-
 fn discover_drm_fdinfo_paths() -> Vec<(String, PathBuf)> {
     let mut found = Vec::new();
     let Ok(proc_entries) = fs::read_dir("/proc") else { return found };
@@ -606,9 +625,227 @@ fn discover_drm_fdinfo_paths() -> Vec<(String, PathBuf)> {
     found
 }
 
+// The protected reader owns the SMU transaction and the governor checks.
+// The sampler only consumes its atomic, root-written result.
+fn read_gddr6_relay(path: &Path, now_ms: u64) -> Option<[i32; 8]> {
+    let file = OpenOptions::new().read(true).custom_flags(O_NOFOLLOW | O_NONBLOCK).open(path).ok()?;
+    let metadata = file.metadata().ok()?;
+    if !metadata.is_file() || metadata.uid() != 0 || metadata.mode() & 0o022 != 0 || metadata.len() > 160 {
+        return None;
+    }
+    let mut content = String::new();
+    file.take(161).read_to_string(&mut content).ok()?;
+    parse_gddr6_relay(&content, now_ms)
+}
+
+fn parse_gddr6_relay(content: &str, now_ms: u64) -> Option<[i32; 8]> {
+    let mut fields = content.split_whitespace();
+    let timestamp: u64 = fields.next()?.parse().ok()?;
+    if timestamp == 0 || now_ms.abs_diff(timestamp) > 5_000 {
+        return None;
+    }
+    let mut chips = [I32_UNAVAILABLE; 8];
+    for chip in &mut chips {
+        let value: i32 = fields.next()?.parse().ok()?;
+        if !(-40_000..=120_000).contains(&value) || value % 2_000 != 0 {
+            return None;
+        }
+        *chip = value;
+    }
+    fields.next().is_none().then_some(chips)
+}
+
+fn read_vrm_hwmon_coordinated(device: &Path, run_lock: &Path) -> Option<VrmSample> {
+    with_sensor_lock(run_lock, || read_vrm_hwmon(device))
+}
+
+fn with_sensor_lock<T>(run_lock: &Path, read: impl FnOnce() -> T) -> Option<T> {
+    let lock = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(O_NOFOLLOW)
+        .open(run_lock)
+        .ok()?;
+    // VRM PMBus reads share the board's sensor/mailbox path with the SMU
+    // temperature reader. The exclusive lock serializes both samplers and
+    // excludes CPU tuning's whole-run lock.
+    if unsafe { flock(lock.as_raw_fd(), LOCK_EX | LOCK_NB) } != 0 {
+        return None;
+    }
+    let sample = read();
+    unsafe { flock(lock.as_raw_fd(), LOCK_UN); }
+    Some(sample)
+}
+
+fn read_vrm_hwmon(device: &Path) -> VrmSample {
+    let mut sample = VrmSample {
+        vin_mv: read_bounded_i32(&device.join("in0_input"), 9_000, 14_000),
+        ..VrmSample::default()
+    };
+    sample.cpu_vout_mv = read_bounded_i32(&device.join("in1_input"), 200, 1_800);
+    sample.cpu_iout_ma = read_bounded_i32(&device.join("curr1_input"), 0, 120_000);
+    sample.cpu_temp_millic = read_bounded_i32(&device.join("temp1_input"), 1_000, 150_000);
+    sample.cpu_power_mw = read_power_mw(&device.join("power1_input"));
+    sample.gpu_vout_mv = read_bounded_i32(&device.join("in2_input"), 200, 1_800);
+    sample.gpu_iout_ma = read_bounded_i32(&device.join("curr2_input"), 0, 120_000);
+    sample.gpu_temp_millic = read_bounded_i32(&device.join("temp2_input"), 1_000, 150_000);
+    sample.gpu_power_mw = read_power_mw(&device.join("power2_input"));
+    if sample.cpu_power_mw != I32_UNAVAILABLE && sample.gpu_power_mw != I32_UNAVAILABLE {
+        sample.total_power_mw = sample.cpu_power_mw.checked_add(sample.gpu_power_mw).unwrap_or(I32_UNAVAILABLE);
+    }
+    sample
+}
+
+fn read_bounded_i32(path: &Path, min: i32, max: i32) -> i32 {
+    read_i32(path)
+        .filter(|value| (min..=max).contains(value))
+        .unwrap_or(I32_UNAVAILABLE)
+}
+
+fn read_power_mw(path: &Path) -> i32 {
+    // hwmon power*_input is in µW. Preserve milliwatt precision in SHM.
+    read_i32(path)
+        .filter(|value| (0..=250_000_000).contains(value))
+        .map(|microwatts| (microwatts + 500) / 1_000)
+        .unwrap_or(I32_UNAVAILABLE)
+}
+
 pub fn now_unix_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn gddr6_relay_requires_a_fresh_complete_plausible_sample() {
+        let sample = "15000 42000 44000 46000 48000 50000 52000 54000 56000";
+        assert_eq!(super::parse_gddr6_relay(sample, 18_000).unwrap()[7], 56_000);
+        assert!(super::parse_gddr6_relay(sample, 20_001).is_none());
+        assert!(super::parse_gddr6_relay(sample, 9_999).is_none());
+        assert!(super::parse_gddr6_relay(sample.trim_end_matches(" 56000"), 18_000).is_none());
+        assert!(super::parse_gddr6_relay(&sample.replace("56000", "470000"), 18_000).is_none());
+    }
+    use super::{read_vrm_hwmon, read_vrm_hwmon_coordinated, HardwareCollector, DEVICE_REDISCOVERY_TICKS};
+    use crate::sys::{flock, LOCK_EX, LOCK_NB, LOCK_UN};
+    use crate::telemetry::I32_UNAVAILABLE;
+    use std::fs::{self, File};
+    use std::os::unix::io::AsRawFd;
+    use std::path::PathBuf;
+
+    #[test]
+    fn discovers_a_hwmon_device_loaded_after_daemon_start() {
+        let root = std::env::temp_dir().join(format!(
+            "bc250-hwmon-rediscovery-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+
+        let mut collector = HardwareCollector::new();
+        collector.hwmon_root = PathBuf::from(&root);
+        collector.rediscover_hwmon();
+        assert!(collector.amdgpu_hwmon.is_none());
+
+        let device = root.join("hwmon7");
+        fs::create_dir_all(&device).unwrap();
+        fs::write(device.join("name"), "amdgpu\n").unwrap();
+
+        for _ in 1..DEVICE_REDISCOVERY_TICKS {
+            collector.refresh_device_paths_if_due();
+        }
+        assert!(collector.amdgpu_hwmon.is_none());
+        collector.refresh_device_paths_if_due();
+        assert_eq!(collector.amdgpu_hwmon.as_deref(), Some(device.as_path()));
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reads_and_scales_bc250_vrm_hwmon_values_and_rejects_outliers() {
+        let root = std::env::temp_dir().join(format!("bc250-vrm-values-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        for (name, value) in [
+            ("in0_input", "11860"), ("in1_input", "830"), ("curr1_input", "12300"),
+            ("temp1_input", "53000"), ("power1_input", "249000"),
+            ("in2_input", "794"), ("curr2_input", "17500"), ("temp2_input", "55000"),
+            ("power2_input", "13912500"),
+        ] {
+            fs::write(root.join(name), value).unwrap();
+        }
+        fs::write(root.join("curr2_input"), "130000").unwrap();
+
+        let sample = read_vrm_hwmon(&root);
+        assert_eq!(sample.vin_mv, 11_860);
+        assert_eq!(sample.cpu_vout_mv, 830);
+        assert_eq!(sample.cpu_iout_ma, 12_300);
+        assert_eq!(sample.cpu_temp_millic, 53_000);
+        assert_eq!(sample.cpu_power_mw, 249);
+        assert_eq!(sample.gpu_vout_mv, 794);
+        assert_eq!(sample.gpu_iout_ma, I32_UNAVAILABLE);
+        assert_eq!(sample.gpu_temp_millic, 55_000);
+        assert_eq!(sample.gpu_power_mw, 13_913);
+        assert_eq!(sample.total_power_mw, 14_162);
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn vrm_sampler_skips_the_bus_when_the_smu_lock_is_held() {
+        let root = std::env::temp_dir().join(format!("bc250-vrm-lock-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let device = root.join("hwmon7");
+        fs::create_dir_all(&device).unwrap();
+        let lock_path = root.join("smu.lock");
+        let lock = File::create(&lock_path).unwrap();
+        assert_eq!(unsafe { flock(lock.as_raw_fd(), LOCK_EX | LOCK_NB) }, 0);
+
+        assert!(read_vrm_hwmon_coordinated(&device, &lock_path).is_none());
+
+        unsafe { flock(lock.as_raw_fd(), LOCK_UN); }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn collector_publishes_the_validated_vrm_sample_and_reuses_it_for_one_second() {
+        let root = std::env::temp_dir().join(format!("bc250-vrm-publish-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let device = root.join("hwmon7");
+        fs::create_dir_all(&device).unwrap();
+        for (name, value) in [
+            ("in0_input", "11860"), ("in1_input", "830"), ("curr1_input", "12300"),
+            ("temp1_input", "53000"), ("power1_input", "249000"),
+            ("in2_input", "794"), ("curr2_input", "17500"), ("temp2_input", "55000"),
+            ("power2_input", "13912500"),
+        ] {
+            fs::write(device.join(name), value).unwrap();
+        }
+        let lock = root.join("smu.lock");
+        File::create(&lock).unwrap();
+        let mut collector = HardwareCollector::new();
+        collector.bc250_vrm_hwmon = Some(device.clone());
+        collector.smu_run_lock = lock;
+        let mut payload = crate::telemetry::TelemetryPayload::default();
+        let mut flags = 0;
+
+        collector.sample_vrm(&mut payload, &mut flags);
+        assert_ne!(flags & (1 << 4), 0);
+        assert_ne!(flags & (1 << 6), 0);
+        assert_eq!(payload.vrm_vin_mv, 11_860);
+        assert_eq!(payload.vrm_cpu_iout_ma, 12_300);
+        assert_eq!(payload.vrm_gpu_power_mw, 13_913);
+
+        fs::write(device.join("curr2_input"), "0\n").unwrap();
+        let mut cached = crate::telemetry::TelemetryPayload::default();
+        let mut cached_flags = 0;
+        collector.sample_vrm(&mut cached, &mut cached_flags);
+        assert_eq!(cached.vrm_gpu_iout_ma, 17_500);
+
+        fs::remove_dir_all(root).unwrap();
+    }
 }

@@ -72,7 +72,7 @@ def test_the_terminal_interface_imports_without_qt():
         "from apps.tui.pages import build_pages; build_pages()\n"
     )
     result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True,
-                            env={"PYTHONPATH": f"{ROOT}/src:{ROOT}", "PATH": "/usr/bin"}, check=False)
+                            env={"PYTHONPATH": f"{ROOT}/sdk:{ROOT}", "PATH": "/usr/bin"}, check=False)
     assert result.returncode == 0, result.stderr
 
 
@@ -93,6 +93,6 @@ def test_the_tui_entrypoint_and_main_launcher_dispatch_to_the_same_module():
 
 def test_a_non_interactive_start_explains_itself_instead_of_crashing(tmp_path):
     result = subprocess.run([sys.executable, "-m", "apps.tui"], cwd=ROOT, capture_output=True, text=True,
-                            stdin=subprocess.DEVNULL, env={"PYTHONPATH": f"{ROOT}/src:{ROOT}", "PATH": "/usr/bin",
+                            stdin=subprocess.DEVNULL, env={"PYTHONPATH": f"{ROOT}/sdk:{ROOT}", "PATH": "/usr/bin",
                                                           "HOME": str(tmp_path)}, check=False)
     assert result.returncode == 2 and "interactive terminal" in result.stderr

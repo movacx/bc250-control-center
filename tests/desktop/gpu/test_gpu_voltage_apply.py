@@ -1,9 +1,9 @@
 import pytest
+from bc250cc.application.gpu.voltage_apply import plan_voltage_apply
+from bc250cc.infrastructure.gpu.governors.governor_toml import voltage_profile
 from PyQt6.QtWidgets import QDialog
 
 import apps.desktop.pages.gpu_governor as gpu_page_module
-from bc250cc.application.gpu.voltage_apply import plan_voltage_apply
-from bc250cc.infrastructure.gpu.governors.governor_toml import voltage_profile
 from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 

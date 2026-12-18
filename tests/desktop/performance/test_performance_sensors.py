@@ -9,8 +9,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QModelIndex, Qt
-
 from bc250cc.infrastructure.telemetry.sensor_inventory import (
     GROUP_CPU,
     SensorInventory,
@@ -18,6 +16,8 @@ from bc250cc.infrastructure.telemetry.sensor_inventory import (
     cpu_topology,
     discover_hwmon,
 )
+from PyQt6.QtCore import QModelIndex, Qt
+
 from apps.desktop.core.performance_views import (
     VIEW_BY_KEY,
     available_views,
@@ -61,6 +61,10 @@ def board_sysfs(tmp_path):
     _write(hwmon / "hwmon2" / "fan2_label", "Pump Fan\n")
     _write(hwmon / "hwmon2" / "temp4_input", "0\n")
     _write(hwmon / "hwmon2" / "temp4_label", "PCH\n")
+    _write(hwmon / "hwmon3" / "name", "bc250_memory\n")
+    for index in range(1, 9):
+        _write(hwmon / "hwmon3" / f"temp{index}_input", f"{51000 + index * 1000}\n")
+        _write(hwmon / "hwmon3" / f"temp{index}_label", f"Memory {index}\n")
     cpu = tmp_path / "cpu"
     for number, core in ((0, 0), (1, 0), (2, 4), (3, 4)):
         _write(cpu / f"cpu{number}" / "topology" / "core_id", f"{core}\n")
@@ -83,6 +87,7 @@ def test_hwmon_channels_are_discovered_with_their_kernel_labels(board_sysfs):
     labels = {channel.key: (channel.label, channel.kind, channel.unit) for channel in channels}
     assert labels["hwmon/k10temp/temp1"] == ("Tctl", "temperature", "°C")
     assert labels["hwmon/amdgpu/freq1"] == ("sclk", "clock", "MHz")
+    assert next(channel for channel in channels if channel.key == "hwmon/bc250_memory/temp1").group == "gddr6"
     # The average is the steadier power reading, and only one is listed.
     assert [key for key in labels if key.startswith("hwmon/amdgpu/power")] == ["hwmon/amdgpu/power1"]
     assert cpu_topology(board_sysfs / "cpu") == [[0, 1], [2, 3]]
@@ -101,11 +106,17 @@ def test_the_inventory_reads_every_part_and_names_the_cpu(board_sysfs):
     assert readings["hwmon/k10temp/temp1"].device == "AMD BC-250"
     assert readings["hwmon/amdgpu/freq1"].value == pytest.approx(1850.0)
     assert readings["hwmon/amdgpu/power1"].value == pytest.approx(45.0)
+    assert readings["hwmon/bc250_memory/temp1"].group == "gddr6"
+    assert readings["hwmon/bc250_memory/temp1"].device == "GDDR6 memory (kernel)"
     assert readings["cpu/core0/clock"].value == pytest.approx(3400.0)
     assert readings["cpu/core1/clock"].value == pytest.approx(1400.0)
     assert readings["cpu/core0/t0/usage"].value == pytest.approx(50.0)
     assert readings["gpu/vram_percent"].value == pytest.approx(50.0)
-    assert readings["gddr6/hotspot"].value == pytest.approx(46.0)
+    assert "gddr6/hotspot" not in readings  # kernel readings win over the SMU fallback
+    gddr6_series = VIEW_BY_KEY["vram.gddr6"].series(list(readings.values()))
+    assert [(series.name, series.value) for series in gddr6_series] == [
+        (f"Memory {index}", 51.0 + index) for index in range(1, 9)
+    ]
     assert readings["hwmon/nct6686/fan2"].value == pytest.approx(3100.0)
 
 
@@ -251,7 +262,8 @@ def test_each_view_picks_its_series_from_the_same_list(board_sysfs):
     assert names["gpu.clock"] == ["SCLK"]
     assert names["gpu.power"] == ["PPT"]
     assert names["cpu.temperature"] == ["Tctl"]
-    assert "vram.gddr6" not in available_views(readings)
+    assert "vram.gddr6" in available_views(readings)
+    assert names["vram.gddr6"] == [f"Memory {index}" for index in range(1, 9)]
     assert [view.key for view in views_for("cpu")][0] == "cpu"
 
 

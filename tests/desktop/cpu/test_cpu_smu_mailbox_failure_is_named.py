@@ -10,8 +10,8 @@ to reinstall the application. Nothing was wrong with the install.
 from __future__ import annotations
 
 import pytest
-
 from bc250cc.shared.failure_text import describe_failure
+
 from apps.desktop.core.error_diagnostics import diagnose_error
 
 # The helper's catch-all exit status for an exception raised by bc250_smu.

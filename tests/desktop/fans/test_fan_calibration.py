@@ -3,7 +3,6 @@
 from dataclasses import FrozenInstanceError
 
 import pytest
-
 from bc250cc.application.fan.calibration import CalibrationStep, calibrate
 
 

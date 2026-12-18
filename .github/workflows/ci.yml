@@ -19,6 +19,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  native:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the Rust daemon and its protocol tests
+        run: cargo test --locked --manifest-path daemon/Cargo.toml
+
   tests:
     runs-on: ubuntu-latest
     strategy:

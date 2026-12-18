@@ -37,7 +37,7 @@ sys.path.insert(0, str(ROOT / "sdk"))
 
 from bc250cc.shared import contract  # noqa: E402
 
-GENERATOR = ROOT / "tools" / "development" / "generate_contract.py"
+GENERATOR = ROOT / "tools" / "dev" / "generate_contract.py"
 PYTHON_ARTEFACT = ROOT / "sdk" / "contract" / "bc250_contract.py"
 PANEL_ARTEFACT = (
     ROOT / "apps" / "decky"
@@ -59,7 +59,7 @@ def consumers() -> list[Path]:
     """Found by content, so a fourth consumer inherits every check below."""
     found = [
         path
-        for path in sorted(HELPERS.iterdir())
+        for path in sorted(HELPERS.rglob("bc250-*-helper"))
         if path.is_file() and not path.is_symlink() and path.name != "README.md"
         and "bc250_contract" in path.read_text(encoding="utf-8", errors="ignore")
     ]
@@ -82,7 +82,7 @@ def test_the_generated_artefacts_match_their_source():
         if not path.is_file() or path.read_text(encoding="utf-8") != text
     ]
     assert stale == [], (
-        "these are out of date — run tools/development/generate_contract.py: "
+        "these are out of date — run tools/dev/generate_contract.py: "
         + ", ".join(stale)
     )
 
@@ -192,7 +192,7 @@ def test_the_desktop_expects_the_protocol_the_helper_publishes():
         QUICK_ACCESS_CU_RUNTIME_HELPER_PROTOCOL,
     )
 
-    helper = (HELPERS / "bc250-quick-access-helper").read_text(encoding="utf-8")
+    helper = (HELPERS / "legacy" / "bc250-quick-access-helper").read_text(encoding="utf-8")
     declared = [
         node.value.value
         for node in ast.parse(helper).body
@@ -219,7 +219,7 @@ def test_every_interface_offers_the_same_cpu_frequencies():
 
 
 def test_the_helper_and_the_contract_agree_about_oberon():
-    helper = (HELPERS / "bc250-quick-access-helper").read_text(encoding="utf-8")
+    helper = (HELPERS / "legacy" / "bc250-quick-access-helper").read_text(encoding="utf-8")
     block = helper[helper.index("OBERON_QAM_PROFILES = {"):]
     block = block[: block.index("}") + 1]
     offered = sorted(ast.literal_eval(block.split("=", 1)[1]).values())

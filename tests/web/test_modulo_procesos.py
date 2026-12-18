@@ -6,7 +6,7 @@ import pytest
 
 from apps.tui.runtime import Context
 from apps.web.actions import Invalid
-from apps.web.modulos import procesos
+from apps.web.modules import processes as procesos
 from tools.qa.web.servicio_ejemplo import (
     PROCESOS,
     ConfiguracionEjemplo,

@@ -4,16 +4,26 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 from apps.tui.content import Choice, Heading, Note, Panel
 from apps.tui.layout import Glyphs, build_page
 from apps.tui.palette import choices_of, matches
-from apps.tui.screen import outcome_of
+from apps.tui.screen import Screen, outcome_of
 
 from .test_screen import make_screen, press
 
 ROOT = Path(__file__).resolve().parents[2]
 GLYPHS = Glyphs.for_terminal(unicode_ok=True)
+
+
+def test_shell_runs_core_unlock_argument_vectors_without_nesting_them():
+    calls = []
+    console = SimpleNamespace(run=lambda argv: calls.append(argv) or 0)
+    screen = SimpleNamespace(active_console=console)
+    command = ["sudo", "--", "/usr/libexec/bc250-control-center/bc250-core-unlock-helper", "--reboot"]
+    assert Screen.shell(screen, command) == ""
+    assert calls == [command]
 
 
 def lines(layout):
@@ -36,7 +46,7 @@ def test_every_page_builds_without_qt(tmp_path):
         "        page.build(ctx, data, tab, FakeUI())\n"
     )
     result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True,
-                            env={"PYTHONPATH": f"{ROOT}/src:{ROOT}", "PATH": "/usr/bin", "HOME": str(tmp_path)}, check=False)
+                            env={"PYTHONPATH": f"{ROOT}/sdk:{ROOT}", "PATH": "/usr/bin", "HOME": str(tmp_path)}, check=False)
     assert result.returncode == 0, result.stderr
 
 
@@ -71,11 +81,13 @@ def test_the_palette_opens_a_section():
 
 def test_details_take_a_wide_screen_and_a_box_on_a_narrow_one():
     window, screen = make_screen(height=40, width=150)
+    screen.ctx.state("system")["os"] = ("arch", "Arch Linux")
     screen.goto("extras")
     screen._focus("content")
     screen.draw()
     assert "Upstream CPU idle" in window.text()
     window, screen = make_screen(height=24, width=80)
+    screen.ctx.state("system")["os"] = ("arch", "Arch Linux")
     screen.goto("extras")
     screen._focus("content")
     screen.draw()
@@ -113,6 +125,7 @@ def test_one_action_at_a_time_and_the_list_remembers_it():
 def test_a_refusal_is_not_a_failure():
     from bc250cc.shared.errors import ActionNeeded
     from bc250cc.shared.operation_contract import OperationCancelled
+
     from apps.tui.console import Console
 
     for error, expected in ((OperationCancelled(), "cancelled"), (ActionNeeded("Prepare first."), "stopped"),

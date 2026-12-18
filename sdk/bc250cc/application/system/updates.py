@@ -6,7 +6,10 @@ it was installed (package, AUR, source archive, or a manual note).
 """
 
 from bc250cc.infrastructure.distros.common.install_source import detect_install_source
-from bc250cc.infrastructure.reports.release_check import RELEASES_PAGE_URL, check_for_update
+from bc250cc.infrastructure.reports.release_check import (
+           RELEASES_PAGE_URL,
+           check_for_update,
+)
 from bc250cc.infrastructure.reports.self_update import (
            UpdateError,
            download_asset,

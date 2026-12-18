@@ -4,7 +4,6 @@ import math
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.persistence.configuracion_local import ConfiguracionLocal
 
 

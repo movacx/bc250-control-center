@@ -10,7 +10,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import blackbox, blackbox_control
 from bc250cc.shared.errors import ActionNeeded
 

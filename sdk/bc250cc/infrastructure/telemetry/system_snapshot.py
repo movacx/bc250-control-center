@@ -17,8 +17,11 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.common.install_source import (
+    UpdateChannel,
+    detect_install_source,
+)
 from bc250cc.infrastructure.gpu.gpu_reset_log import read_gpu_resets
-from bc250cc.infrastructure.distros.common.install_source import UpdateChannel, detect_install_source
 from bc250cc.shared.version import application_version
 
 UNKNOWN = "—"

@@ -14,8 +14,8 @@ advice that must never be given for a value the interface itself offered.
 from __future__ import annotations
 
 import pytest
-
 from bc250cc.shared import error_catalog
+
 from apps.desktop.core.error_diagnostics import diagnose_error
 
 CODE = "BC250-CPUTOOL-001"

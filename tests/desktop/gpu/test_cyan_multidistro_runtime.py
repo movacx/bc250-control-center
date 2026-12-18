@@ -16,9 +16,8 @@ def test_cyan_is_installed_as_upstream_publishes_it():
     assert 'REVIEWED_RELEASE_TAG="v0.4.15"' in source
     assert 'REVIEWED_COMMIT="34cea69cdf617d1ad05edc71c4c61df501a13c8e"' in source
     assert 'REVIEWED_ARCHIVE_SHA256="69e6a9eb485cce7db98a7e03189d68c30b987dbcac6e810c428ea170778f0822"' in source
-    main = source.split('target_family="${BC250_CYAN_TARGET_FAMILY:-unknown}"', 1)[1]
-    assert main.index("elif release_runs_here; then") < main.index("install_release")
-    assert main.index("install_release") < main.index("build_upstream_source")
+    decision = source.split("elif release_runs_here; then", 1)[1].split("\nfi\n", 1)[0]
+    assert decision.index('install_release "$release_tag"') < decision.index("build_upstream_source")
 
 
 @pytest.mark.parametrize("glibc,expected", (("2.41", 0), ("2.39", 0), ("2.36", 1), ("2.35", 1)))

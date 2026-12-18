@@ -20,10 +20,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-INSTALL_LOCAL = ROOT / "tools" / "install-local.sh"
-UNINSTALL_LOCAL = ROOT / "tools" / "uninstall-local.sh"
+INSTALL_LOCAL = ROOT / "tools" / "install" / "install-local.sh"
+UNINSTALL_LOCAL = ROOT / "tools" / "install" / "uninstall-local.sh"
 STAGE_PACKAGE = ROOT / "packaging" / "stage-package-root.sh"
-DROPIN = ROOT / "packaging" / "common" / "91-bc250-control-center-overlay-preflight.conf"
+DROPIN = ROOT / "platform" / "systemd" / "system" / "91-bc250-control-center-overlay-preflight.conf"
 PREFLIGHT = "/usr/libexec/bc250-control-center/bc250-cyan-overlay-preflight"
 
 
@@ -40,7 +40,7 @@ def test_the_drop_in_exists_as_a_file_both_installers_can_use():
 def test_the_drop_in_runs_the_preflight_before_cyan_starts():
     content = _text(DROPIN)
     assert "[Service]" in content
-    assert f"ExecStartPre={PREFLIGHT}" in content
+    assert "ExecStartPre=" in content and f"exec {PREFLIGHT}" in content
 
 
 def test_the_drop_in_says_who_manages_it():
@@ -90,16 +90,16 @@ def test_the_uninstaller_knows_about_the_drop_in():
 
 def test_every_helper_the_package_ships_is_one_that_exists():
     text = _text(STAGE_PACKAGE)
-    block = text[text.index("for helper in") : text.index("do", text.index("for helper in"))]
+    block = text[text.index("for helper_pair in") : text.index("; do", text.index("for helper_pair in"))]
     named = {
-        line.strip().rstrip("\\").strip().rstrip(";").strip()
+        Path(line.strip().rstrip("\\").strip().rstrip(";").strip().strip('"')).name
         for line in block.splitlines()[1:]
         if line.strip().rstrip("\\").strip().rstrip(";").strip()
     }
     present = {
         path.name
         for path in (ROOT / "platform" / "provisioners").rglob("bc250-*")
-        if path.is_file() and path.name != "README.md"
+        if path.is_file() and not path.suffix and "__pycache__" not in path.parts
     }
     assert named <= present, sorted(named - present)
 
@@ -111,7 +111,7 @@ def test_the_package_ships_every_helper_that_exists():
     present = {
         path.name
         for path in (ROOT / "platform" / "provisioners").rglob("bc250-*")
-        if path.is_file() and path.name != "README.md"
+        if path.is_file() and not path.suffix and "__pycache__" not in path.parts
     }
     missing = sorted(name for name in present if name not in text)
     assert missing == [], f"these helpers are never packaged: {missing}"
@@ -130,7 +130,7 @@ def test_the_local_installer_installs_every_helper_that_exists():
     present = {
         path.name
         for path in (ROOT / "platform" / "provisioners").rglob("bc250-*")
-        if path.is_file() and path.name != "README.md"
+        if path.is_file() and not path.suffix and "__pycache__" not in path.parts
     }
     missing = sorted(name for name in present if name not in text)
     assert missing == [], f"the local installer never installs these: {missing}"
@@ -142,7 +142,7 @@ def test_whatever_the_local_installer_places_the_uninstaller_removes():
     present = {
         path.name
         for path in (ROOT / "platform" / "provisioners").rglob("bc250-*")
-        if path.is_file() and path.name != "README.md"
+        if path.is_file() and not path.suffix and "__pycache__" not in path.parts
     }
     orphans = sorted(
         name for name in present if name in install and name not in uninstall

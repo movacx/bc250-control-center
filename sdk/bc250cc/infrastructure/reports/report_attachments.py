@@ -218,7 +218,10 @@ def _running_now() -> str:
     except Exception as error:  # noqa: BLE001 - a report section never fails the report
         lines.append(f"pacman lock: not read ({type(error).__name__})")
     try:
-        from bc250cc.infrastructure.distros.steamos import steamos_real_toolkit, steamos_root_guard
+        from bc250cc.infrastructure.distros.steamos import (
+            steamos_real_toolkit,
+            steamos_root_guard,
+        )
 
         session = steamos_root_guard.read_session(steamos_real_toolkit.STATE_ROOT)
         if session:
@@ -260,7 +263,9 @@ def _upstream_logs() -> str:
     paths = [Path.home() / ".cache/directmesh-build/build.log", Path.home() / ".cache/directmesh-build/setup.log",
              Path.home() / ".local/share/HelixSR/last-failed-build.log"]
     try:
-        from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import STATE_ROOT
+        from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+            STATE_ROOT,
+        )
 
         paths += sorted((STATE_ROOT / "last-failure").glob("*.log"), key=_mtime, reverse=True)[:2]
     except OSError:
@@ -341,7 +346,9 @@ def _core_unlock() -> str:
     nothing is changed; what cannot be read is said to be unavailable.
     """
     try:
-        from bc250cc.infrastructure.cpu.core_unlock_persistence import detect_core_unlock_persistence
+        from bc250cc.infrastructure.cpu.core_unlock_persistence import (
+            detect_core_unlock_persistence,
+        )
 
         cores = set()
         for topology in Path("/sys/devices/system/cpu").glob("cpu[0-9]*/topology"):
@@ -358,7 +365,10 @@ def _core_unlock() -> str:
     lines += [f"{key}: {value}" for key, value in state.items()]
     # The mask is readable only as root: what the tools already said about it.
     from bc250cc.infrastructure.cpu.core_unlock_attempts import recent_attempts
-    from bc250cc.infrastructure.cpu.core_unlock_persistence import BOOT_SERVICE_STATE, BOOT_SERVICE_UNIT
+    from bc250cc.infrastructure.cpu.core_unlock_persistence import (
+        BOOT_SERVICE_STATE,
+        BOOT_SERVICE_UNIT,
+    )
 
     started = re.findall(r"^ExecStart=.*$", diag._read(BOOT_SERVICE_UNIT, 6000), re.M)
     if started:

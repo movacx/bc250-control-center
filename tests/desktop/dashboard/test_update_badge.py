@@ -184,13 +184,19 @@ def _lookup(published: str, available: bool, source=None):
 
 
 def _aur_source(helper: str = "paru", package: str = "bc250-control-center-git"):
-    from bc250cc.infrastructure.distros.common.install_source import InstallSource, UpdateChannel
+    from bc250cc.infrastructure.distros.common.install_source import (
+        InstallSource,
+        UpdateChannel,
+    )
 
     return InstallSource(UpdateChannel.AUR, package=package, manager="pacman", helper=helper)
 
 
 def _package_source(manager: str = "rpm"):
-    from bc250cc.infrastructure.distros.common.install_source import InstallSource, UpdateChannel
+    from bc250cc.infrastructure.distros.common.install_source import (
+        InstallSource,
+        UpdateChannel,
+    )
 
     return InstallSource(UpdateChannel.PACKAGE, package="bc250-control-center", manager=manager)
 

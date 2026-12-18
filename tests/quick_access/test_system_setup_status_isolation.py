@@ -27,7 +27,7 @@ def test_a_root_only_steamos_boot_menu_does_not_break_the_status(monkeypatch):
 
 
 def test_every_status_section_is_isolated():
-    helper = (LIB.parent / "helpers" / "bc250-system-setup-helper").read_text(encoding="utf-8")
+    helper = (LIB / "bc250-system-setup-helper").read_text(encoding="utf-8")
     for name in ("memory_section", "acpi.status", "telemetry.status", "kernel_args.status",
                  "vram.status", "ttm.status"):
         assert f"section(lambda: {name}" in helper or f"section({name})" in helper, name

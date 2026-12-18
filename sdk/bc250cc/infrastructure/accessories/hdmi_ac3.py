@@ -33,7 +33,10 @@ import shlex
 import shutil
 from pathlib import Path
 
-from bc250cc.infrastructure.distros.steamos.steamos_readonly import STEAMOS_PASSWORD_GUARD
+from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
+    STEAMOS_PASSWORD_GUARD,
+)
+
 from ._shared import command_output, shell_header
 
 REFERENCE = "https://github.com/keyboardspecialist/bc250-steamos/tree/main/hdmi-ac3"

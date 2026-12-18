@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from bc250cc.infrastructure import problem_report as reports
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QLabel
 
-from bc250cc.infrastructure import problem_report as reports
 from apps.desktop.pages.settings import SentReportsList, SettingsPage
 
 

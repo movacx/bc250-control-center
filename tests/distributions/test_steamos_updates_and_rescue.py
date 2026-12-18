@@ -15,14 +15,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.distros.common.install_source import InstallSource, UpdateChannel
-from bc250cc.infrastructure.reports.self_update import (
-    ReleaseAsset,
-    UpdatePlan,
-    install_command,
-    parse_release,
-    plan_update,
+from bc250cc.infrastructure.distros.common.install_source import (
+    InstallSource,
+    UpdateChannel,
 )
 from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
     build_steamos_readonly_command,
@@ -34,6 +29,13 @@ from bc250cc.infrastructure.distros.steamos.steamos_rescue import (
     ensure_steamos_rescue,
     is_steamos,
     rescue_script,
+)
+from bc250cc.infrastructure.reports.self_update import (
+    ReleaseAsset,
+    UpdatePlan,
+    install_command,
+    parse_release,
+    plan_update,
 )
 
 

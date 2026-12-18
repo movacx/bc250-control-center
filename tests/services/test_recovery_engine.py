@@ -4,9 +4,8 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
 import bc250cc.infrastructure.persistence.recovery_engine as recovery
+import pytest
 from bc250cc.infrastructure.persistence.recovery_engine import (
     RecoverySnapshotRepository,
     _source_changed_during_copy,

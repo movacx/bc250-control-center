@@ -74,7 +74,9 @@ def test_the_package_list_follows_the_bazzite_preparation_script():
     import re
     from pathlib import Path
 
-    from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import PREPARED_PACKAGES
+    from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import (
+        PREPARED_PACKAGES,
+    )
 
     script = (
         Path(__file__).resolve().parents[2]

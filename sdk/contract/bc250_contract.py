@@ -1,6 +1,6 @@
 """Generated from sdk/bc250cc/shared/contract.py. Do not edit.
 
-Run tools/development/generate_contract.py after changing the contract; a
+Run tools/dev/generate_contract.py after changing the contract; a
 test byte-compares this file against the generator's output.
 
 This module is loaded by absolute path and executed as root by helpers running

@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_native_package_dependencies_do_not_force_a_web_server_version():
     for filename, pattern in (
-        ('build-deb.sh', r'^Depends: (.+)$'),
-        ('build-rpm.sh', r'^Requires: +(.+)$'),
+        ('deb/build-deb.sh', r'^Depends: (.+)$'),
+        ('rpm/build-rpm.sh', r'^Requires: +(.+)$'),
         ('build-local-pkg.sh', r'^depend = (.+)$'),
     ):
         source = (ROOT / 'packaging' / filename).read_text()
@@ -48,7 +48,7 @@ def test_a_failed_gui_dependency_recheck_keeps_the_installed_application(tmp_pat
     environment = {**os.environ, 'PATH': f'{bindir}:{os.environ["PATH"]}', 'HOME': str(home),
                    'PREFIX': str(prefix), 'BC250_SKIP_PRIVILEGED_HELPER': '1',
                    'BC250_SKIP_DEPENDENCY_INSTALL': '0', 'BC250_INSTALL_PROFILE': 'desktop'}
-    result = subprocess.run(['bash', str(ROOT / 'tools/install-local.sh')], env=environment,
+    result = subprocess.run(['bash', str(ROOT / 'tools/install/install-local.sh')], env=environment,
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 2, result.stdout + result.stderr
     assert 'No installed application code was replaced' in result.stderr

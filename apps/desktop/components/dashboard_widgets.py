@@ -8,6 +8,12 @@ import textwrap
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from bc250cc.application.preparation.distribution_rows import distribution_group
+from bc250cc.application.system import accessory_rows, kernel_option_rows
+from bc250cc.infrastructure.ipc.system_setup import (
+    CU_UNLOCK_OPTION,
+)
+from bc250cc.infrastructure.terminal.terminal_repository import TerminalRepository
 from PyQt6.QtCore import (
     QEvent,
     QPoint,
@@ -41,13 +47,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from PyQt6.QtWidgets import QPushButton as IconButton
-
-from bc250cc.application.preparation.distribution_rows import distribution_group
-from bc250cc.application.system import accessory_rows, kernel_option_rows
-from bc250cc.infrastructure.ipc.system_setup import (
-    CU_UNLOCK_OPTION,
-)
-from bc250cc.infrastructure.terminal.terminal_repository import TerminalRepository
 
 from .. import theme
 from ..core import upscaling_rows
@@ -2246,6 +2245,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         ("umr", "UMR database", "Required for 40CU."),
         ("cu_manager", "40CU manager", "CU routing and restore."),
         ("fan_pwm", "NCT sensors and PWM", "Fan control route."),
+        ("board_sensors", "Power and VRAM sensors", "Kernel drivers and sensor readings; VRAM needs a supported BIOS."),
     )
 
     def __init__(
@@ -3494,6 +3494,14 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setAccessibleName(tr(action))
         button.setToolTip(tr(action))
+        restore_timer = QTimer(button)
+        restore_timer.setSingleShot(True)
+
+        def restore() -> None:
+            button.setText("⧉")
+            button.setToolTip(tr(action))
+
+        restore_timer.timeout.connect(restore)
 
         def copy() -> None:
             clipboard = QApplication.clipboard()
@@ -3502,11 +3510,10 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             button.setText("✓")
             button.setToolTip(tr("Copied"))
 
-            def restore() -> None:
-                button.setText("⧉")
-                button.setToolTip(tr(action))
-
-            QTimer.singleShot(1600, restore)
+            # Tie the delayed callback to the button's lifetime. A detached
+            # singleShot can fire after its row is rebuilt and raise from a
+            # deleted C++ widget in Qt's event loop.
+            restore_timer.start(1600)
 
         button.clicked.connect(copy)
         row_layout.addWidget(button)
@@ -3521,7 +3528,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             clipboard.setText(self._fsr4_launch_option)
         self.fsr4_copy_button.setText(tr("Copied"))
         self.fsr4_copy_button.setToolTip(tr("Copied"))
-        QTimer.singleShot(1600, self._restore_fsr4_copy_button)
+        self.fsr4_copy_restore_timer.start(1600)
 
     def _restore_fsr4_copy_button(self) -> None:
         self.fsr4_copy_button.setText(tr("Copy"))
@@ -3535,7 +3542,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             clipboard.setText(self._steamos_fsr4_launch_option)
         self.steamos_fsr4_copy_button.setText("✓")
         self.steamos_fsr4_copy_button.setToolTip(tr("Copied"))
-        QTimer.singleShot(1600, self._restore_steamos_fsr4_copy_button)
+        self.steamos_fsr4_copy_restore_timer.start(1600)
 
     def _restore_steamos_fsr4_copy_button(self) -> None:
         self.steamos_fsr4_copy_button.setText("⧉")

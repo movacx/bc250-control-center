@@ -32,11 +32,8 @@ from http import HTTPStatus
 from itertools import product
 from pathlib import Path
 
-from cheroot.ssl.builtin import BuiltinSSLAdapter
-from cheroot.wsgi import Server as WsgiServer
-
 from bc250cc.application import ApplicationContainer
-from bc250cc.application.system import web_access, web_network, web_pairing
+from bc250cc.application.system import quick_auth, web_access, web_network, web_pairing
 from bc250cc.application.system import web_announcement as web_mdns
 from bc250cc.application.system import web_sessions as web_devices
 from bc250cc.application.system.privacy import redact_machine
@@ -44,8 +41,10 @@ from bc250cc.application.system.workflow_console import (
     TERMINAL_AUTH_ENV,
     set_translator,
 )
-from bc250cc.infrastructure import quick_auth
 from bc250cc.shared.errors import BoundaryError
+from cheroot.ssl.builtin import BuiltinSSLAdapter
+from cheroot.wsgi import Server as WsgiServer
+
 from apps.desktop.i18n import (
     LANGUAGE_OPTIONS,
     SUPPORTED_LANGUAGES,
@@ -60,7 +59,7 @@ from apps.web.arguments import argument_parser
 from apps.web.blackbox import BlackBox
 from apps.web.console_session import ConsoleSession
 from apps.web.data import PAGES, Live, performance
-from apps.web.modulos import AJUSTES, CONSULTAS, LECTURAS
+from apps.web.modules import AJUSTES, CONSULTAS, LECTURAS
 from apps.web.network import LanMonitor
 
 web_access.require_supported_version()

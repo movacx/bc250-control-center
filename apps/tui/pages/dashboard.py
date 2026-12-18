@@ -9,6 +9,7 @@ from bc250cc.application.fan import board_view
 from bc250cc.application.preparation.component_engine import component_capabilities
 from bc250cc.domain.telemetry import voltage_mv
 from bc250cc.shared.version import __version__
+
 from apps.desktop.core import compatibility_dialogs as dialogs
 from apps.desktop.core.dashboard_presenter import FAN_OWNER_LABELS
 
@@ -50,6 +51,7 @@ COMPONENTS = (
     ("umr", "UMR database"),
     ("cu_manager", "40CU manager"),
     ("fan_pwm", "NCT sensors and PWM"),
+    ("board_sensors", "Power and VRAM sensors"),
 )
 MEDIUM_SECONDS = 15.0
 SLOW_SECONDS = 60.0
@@ -361,7 +363,7 @@ class DashboardPage(Page):
         family, name = os_family(ctx)
         capabilities = component_capabilities(type("Info", (), {"family": family})())
         debian = family in ("debian", "ubuntu")  # there UMR may build LLVM: an explicit choice, as on the desktop
-        selected = state.setdefault("selected", {key for key, _label in COMPONENTS if not debian or key in ("runtime", "governor")})
+        selected = state.setdefault("selected", {key for key, _label in COMPONENTS if key != "board_sensors" and (not debian or key in ("runtime", "governor"))})
         tools = data.get("tools") or {}
         capabilities = tools.get("prepare_components") or capabilities
         installed = {"governor": tools.get("governor_pkg"), "umr": tools.get("umr"), "cu_manager": tools.get("cu_manager_exists"),

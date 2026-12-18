@@ -28,7 +28,7 @@ the desktop side would break that while adding four layout permutations of
 
 The two root processes read a generated copy of this file instead
 (``sdk/contract/bc250_contract.py``, produced by
-``tools/development/generate_contract.py``). Keep this module importing
+``tools/dev/generate_contract.py``). Keep this module importing
 nothing outside the standard library and declaring nothing but data and pure
 functions — the generated copy is ``exec``'d as root.
 """

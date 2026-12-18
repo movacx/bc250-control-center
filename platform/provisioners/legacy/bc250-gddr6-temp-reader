@@ -958,6 +958,30 @@ def read_kernel_driver(*, chips_wanted: bool = True, root: pathlib.Path | None =
     return relay
 
 
+def publish_kernel_sample(sample: dict) -> None:
+    """Relay one complete, coordinated sample to bc250d without another bus read."""
+    chips = sample.get("chips", [])
+    if [entry["chip"] for entry in chips] != list(range(8)):
+        return
+    directory = pathlib.Path("/run/bc250d")
+    temporary = None
+    try:
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            return
+        with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=directory, delete=False) as stream:
+            temporary = pathlib.Path(stream.name)
+            temperatures = " ".join(str(int(entry["temperature_c"] * 1000)) for entry in chips)
+            stream.write(f"{time.time_ns() // 1_000_000} {temperatures}\n")
+        temporary.replace(directory / "gddr6-sample")
+    except OSError:
+        pass  # The legacy reader works on installations without bc250d.
+    finally:
+        if temporary is not None:
+            with contextlib.suppress(OSError):
+                temporary.unlink(missing_ok=True)
+
+
 def _do_read(
     repository: pathlib.Path,
     uid: int,
@@ -1001,6 +1025,7 @@ def _do_read(
                 )
             else:
                 payload.update(read_kernel_driver(chips_wanted=chips_wanted))
+                publish_kernel_sample(payload)
         print(json.dumps(payload))
         return 0
     try:

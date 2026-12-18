@@ -19,6 +19,10 @@ TELEMETRY_SHM_SIZE = 4096
 I32_UNAVAILABLE = -2147483648
 U32_UNAVAILABLE = 0xFFFFFFFF
 
+
+class DaemonOutcomeUnknown(RuntimeError):
+    """The request may have been applied; repeating it is unsafe."""
+
 _HEADER_STRUCT = struct.Struct("<IIQQII")
 _SEQ_STRUCT = struct.Struct("<Q")
 _PAYLOAD_STRUCT = struct.Struct("<16i4iI16i16i4i10i15i2i4Ii4I8i")
@@ -140,17 +144,8 @@ def _decode_payload(
         "gpu_gtt_used_mib": _opt_i32(gtt_u),
         "gpu_gtt_total_mib": _opt_i32(gtt_t),
         "gpu_performance_enabled": None if perf < 0 else bool(perf),
-        "cpu_frequency_mhz": _opt_i32(cpu_freq),
-        "cpu_temperature_c": _opt_temp_c(cpu_temp),
-        "cpu_voltage_mv": _opt_i32(cpu_volt),
-        "cpu_usage_percent": _opt_tenths(cpu_usage_x10),
-        "cpu_logical_count": cpu_count,
-        "cpu_core_mhz": [_opt_i32(v) for v in core_mhz[:cpu_count]],
-        "cpu_core_usage_percent": [_opt_tenths(v) for v in core_usage_x10[:cpu_count]],
-        "board_temperature_c": _opt_temp_c(board_t),
-        "vrm_mos_temperature_c": _opt_temp_c(vrm_mos_t),
-        "nvme_temperature_c": _opt_temp_c(nvme_t),
-        "nvme_hotspot_temperature_c": _opt_temp_c(nvme_hot_t),
+        "vrm_driver_present": bool(flags & 64),
+        "vrm_source": "kernel" if flags & 64 else None,
         "vrm_available": bool(flags & 16),
         "vrm_input_voltage_v": None if vin_mv == I32_UNAVAILABLE else round(vin_mv / 1000.0, 3),
         "vrm_total_power_w": None if tot_mw == I32_UNAVAILABLE else round(tot_mw / 1000.0, 2),
@@ -162,6 +157,17 @@ def _decode_payload(
         "vrm_gpu_voltage_v": None if g_v == I32_UNAVAILABLE else round(g_v / 1000.0, 3),
         "vrm_gpu_current_a": None if g_i == I32_UNAVAILABLE else round(g_i / 1000.0, 2),
         "vrm_gpu_power_w": None if g_p == I32_UNAVAILABLE else round(g_p / 1000.0, 2),
+        "cpu_frequency_mhz": _opt_i32(cpu_freq),
+        "cpu_temperature_c": _opt_temp_c(cpu_temp),
+        "cpu_voltage_mv": _opt_i32(cpu_volt),
+        "cpu_usage_percent": _opt_tenths(cpu_usage_x10),
+        "cpu_logical_count": cpu_count,
+        "cpu_core_mhz": [_opt_i32(v) for v in core_mhz[:cpu_count]],
+        "cpu_core_usage_percent": [_opt_tenths(v) for v in core_usage_x10[:cpu_count]],
+        "board_temperature_c": _opt_temp_c(board_t),
+        "vrm_mos_temperature_c": _opt_temp_c(vrm_mos_t),
+        "nvme_temperature_c": _opt_temp_c(nvme_t),
+        "nvme_hotspot_temperature_c": _opt_temp_c(nvme_hot_t),
         "fan_pwm_duty": [_opt_i32(v) for v in fan_duty],
         "fan_pwm_enable": [_opt_i32(v) for v in fan_enable],
         "fan_rpm": [_opt_i32(v) for v in fan_rpm],
@@ -209,6 +215,7 @@ class NativeDaemonClient:
         """Send one finite request over persistent socket; returns None if daemon unavailable."""
         payload = json.dumps({"op": op, **{k: str(v) for k, v in kwargs.items()}}, separators=(",", ":")) + "\n"
         encoded = payload.encode("utf-8")
+        read_only = op in {"ping", "qam-sensors", "cpu-telemetry", "cu-status", "gddr6-sensors", "gpu-resets"}
         with self._lock:
             for attempt in range(2):
                 if self._sock is None:
@@ -226,11 +233,19 @@ class NativeDaemonClient:
                     line = self._rfile.readline()
                     if not line:
                         self._reset_unlocked()
+                        if not read_only:
+                            raise DaemonOutcomeUnknown(f"No response to {op}; check its state before retrying.")
                         continue
                     data = json.loads(line)
-                    return data if isinstance(data, dict) else None
+                    if isinstance(data, dict):
+                        return data
+                    if not read_only:
+                        raise DaemonOutcomeUnknown(f"Invalid response to {op}; check its state before retrying.")
+                    return None
                 except (OSError, ValueError):
                     self._reset_unlocked()
+                    if not read_only:
+                        raise DaemonOutcomeUnknown(f"Connection lost during {op}; check its state before retrying.") from None
                     if attempt == 1:
                         return None
         return None
@@ -238,7 +253,7 @@ class NativeDaemonClient:
 
 _SINGLETON_LOCK = threading.Lock()
 _SHM_READERS: dict[str, NativeShmReader] = {}
-_DAEMON_CLIENTS: dict[str, NativeDaemonClient] = {}
+_DAEMON_CLIENTS: dict[tuple[str, float], NativeDaemonClient] = {}
 
 
 def get_shm_reader(path: str = SHM_PATH) -> NativeShmReader:
@@ -254,8 +269,9 @@ def get_shm_reader(path: str = SHM_PATH) -> NativeShmReader:
 def get_daemon_client(socket_path: str = SOCKET_PATH, timeout: float = 5.0) -> NativeDaemonClient:
     """Return a shared thread-safe persistent NativeDaemonClient for ``socket_path``."""
     with _SINGLETON_LOCK:
-        client = _DAEMON_CLIENTS.get(socket_path)
+        key = (socket_path, timeout)
+        client = _DAEMON_CLIENTS.get(key)
         if client is None:
             client = NativeDaemonClient(socket_path=socket_path, timeout=timeout)
-            _DAEMON_CLIENTS[socket_path] = client
+            _DAEMON_CLIENTS[key] = client
         return client

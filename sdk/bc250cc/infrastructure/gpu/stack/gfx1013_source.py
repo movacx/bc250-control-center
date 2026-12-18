@@ -22,8 +22,9 @@ import re
 import shlex
 from pathlib import Path
 
-from .gfx1013_compute_policy import GFX1013_REVIEWED_COMMIT, GFX1013_UPSTREAM
 from bc250cc.infrastructure.distros.common.source_checkout import clone_or_update_commit
+
+from .gfx1013_compute_policy import GFX1013_REVIEWED_COMMIT, GFX1013_UPSTREAM
 
 SCRIPT = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-gfx1013-source.sh"
 LIB_DIR = Path("/usr/lib/bc250cc-gfx1013")

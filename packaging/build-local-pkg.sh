@@ -32,8 +32,9 @@ url = https://github.com/movacx/bc250-control-center
 builddate = $SOURCE_DATE_EPOCH
 packager = BC250 Control Center local reproducible builder
 size = $installed_size
-arch = any
+arch = x86_64
 license = MIT
+license = GPL-2.0-only
 depend = python>=3.11
 depend = bash
 depend = python-pyqt6
@@ -56,7 +57,7 @@ optdepend = vulkan-tools: Vulkan capability diagnostics
 EOF
 # The file is named after the release alone (1.20.0, not 1.20.0-1); the
 # package revision stays inside the metadata, where the package manager needs it.
-target="$OUTPUT_DIR/bc250-control-center-$VERSION-any.pkg.tar.zst"
+target="$OUTPUT_DIR/bc250-control-center-$VERSION-x86_64.pkg.tar.zst"
 temporary="$target.tmp.$$"
 # Pacman looks up .PKGINFO by its exact archive-root name. Archiving `.` would
 # prefix every member with `./` (including `./.PKGINFO`), which libalpm treats

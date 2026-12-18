@@ -520,7 +520,8 @@ def validate_fan_daemon_identity(
         return 'origin PID is not inside bc250-control-centerd.service'
     daemon_command = (
         'bc250-control-centerd' in cmdline
-        or '-m bc250cc.infrastructure.daemon' in cmdline
+        or '-m bc250cc.infrastructure.ipc.daemon' in cmdline
+        or '-m bc250cc.infrastructure.daemon' in cmdline  # Previous release during upgrade.
     )
     if not daemon_command:
         return 'origin command is not the BC250 Control Center daemon'

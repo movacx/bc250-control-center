@@ -2,10 +2,12 @@ import os
 import subprocess
 from pathlib import Path
 
-import pytest
-
 import bc250cc.infrastructure.terminal.terminal_repository as terminal_repository
-from bc250cc.infrastructure.terminal.terminal_plan import terminal_candidates, workflow_wrapper
+import pytest
+from bc250cc.infrastructure.terminal.terminal_plan import (
+    terminal_candidates,
+    workflow_wrapper,
+)
 from bc250cc.infrastructure.terminal.terminal_repository import (
     TerminalLaunchResult,
     TerminalRepository,

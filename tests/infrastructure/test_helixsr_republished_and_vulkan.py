@@ -10,7 +10,6 @@ import subprocess
 import sys
 
 import pytest
-
 from bc250cc.infrastructure import helixsr
 from bc250cc.infrastructure.gpu.stack.helixsr import ActionNeeded
 

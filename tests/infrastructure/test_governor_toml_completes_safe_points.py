@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.gpu import governor_toml as desktop
 
 ROOT = Path(__file__).resolve().parents[2]

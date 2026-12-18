@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from html import escape
 from typing import Callable, Iterable
 
+from bc250cc.infrastructure.telemetry.sensor_inventory import SensorInventory
 from PyQt6 import sip
 from PyQt6.QtCore import QPointF, QRect, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (
@@ -35,8 +36,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.infrastructure.telemetry.sensor_inventory import SensorInventory
 
 from ..components.async_tools import AsyncRefresh
 from ..components.chart_axes import (

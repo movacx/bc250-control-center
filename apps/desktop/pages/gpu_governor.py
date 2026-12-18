@@ -4,19 +4,6 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (
-    QApplication,
-    QDialog,
-    QFileDialog,
-    QGridLayout,
-    QScrollArea,
-    QSizePolicy,
-    QStackedWidget,
-    QVBoxLayout,
-    QWidget,
-)
-
 from bc250cc.application.gpu.diagnostics import (
     DiagnosticText,
 )
@@ -54,6 +41,18 @@ from bc250cc.infrastructure.gpu.governors.governor_toml import (
 from bc250cc.infrastructure.ipc.system_setup import (
     CU_UNLOCK_OPTION,
     CU_UNLOCK_THERMAL_NOTE,
+)
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QFileDialog,
+    QGridLayout,
+    QScrollArea,
+    QSizePolicy,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..components.async_tools import AsyncRefresh, BackgroundExecutor
@@ -2402,7 +2401,9 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
 
     def _add_fsr4_steam_option_to_library(self, *, dialog_parent: QWidget | None) -> None:
         """The same option for every installed Steam game, asked for on Reddit."""
-        from bc250cc.infrastructure.steam.steam_launch_options import installed_steam_games
+        from bc250cc.infrastructure.steam.steam_launch_options import (
+            installed_steam_games,
+        )
 
         games = installed_steam_games()
         confirmation = ConfirmDialog(
@@ -2446,7 +2447,9 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
         if not games:
             # This page may not hold the dashboard's latest tools read yet;
             # the list is only a few small files away.
-            from bc250cc.infrastructure.gpu.stack.bc250_opticlient import opticlient_games
+            from bc250cc.infrastructure.gpu.stack.bc250_opticlient import (
+                opticlient_games,
+            )
 
             games = opticlient_games()
         game = next(
@@ -2864,7 +2867,9 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
 
 
     def _manage_steamos_alternative(self, action: str, *, dialog_parent=None) -> None:
-        from bc250cc.infrastructure.distros.steamos.steamos_alternative import ALTERNATIVE_ACTIONS
+        from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
+            ALTERNATIVE_ACTIONS,
+        )
 
         if action not in ALTERNATIVE_ACTIONS:
             raise ValueError('Unknown SteamOS alternative action.')
@@ -2894,7 +2899,9 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
         )
 
     def _manage_real_toolkit(self, action: str, *, dialog_parent=None) -> None:
-        from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import action_for
+        from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+            action_for,
+        )
 
         from ..components.real_toolkit import action_question
 

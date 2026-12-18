@@ -41,13 +41,12 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Callable
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QWidget
-
 from bc250cc.domain.gpu.oberon import (
     OBERON_DESKTOP_PROFILES,
     OBERON_REFERENCE_VOLTAGE_MV,
 )
+from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QWidget
 
 from ..core.decky_export_feedback import (
     export_and_check_plugin,

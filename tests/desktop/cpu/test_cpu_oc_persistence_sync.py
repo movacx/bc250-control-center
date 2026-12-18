@@ -1,9 +1,9 @@
 from pathlib import Path
 
-import pytest
-
 import bc250cc.infrastructure.cpu.cpu_oc_config as cpu_oc_config
+import pytest
 from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
+
 from apps.desktop.pages.cpu_smu import CpuSmuPage
 
 

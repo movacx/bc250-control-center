@@ -147,7 +147,7 @@ def _is_recorder(argv: list[str]) -> bool:
         return False
     if "-m" in argv:
         position = argv.index("-m")
-        if position + 1 < len(argv) and argv[position + 1] == "bc250cc.infrastructure.telemetry.blackbox":
+        if position + 1 < len(argv) and argv[position + 1] in {"bc250cc.infrastructure.telemetry.blackbox", "bc250cc.infrastructure.blackbox"}:
             return True
     return argv[-1] == "black-box" and any(
         part in os.path.basename(argument) for argument in argv[:-1] for part in _RECORDER_PROGRAMS

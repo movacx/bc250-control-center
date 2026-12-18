@@ -3,8 +3,8 @@
 linux-cachyos-bc250 carries ``bc250_vrm``, a driver for the same regulator that
 registers an hwmon device when a wired VRM answers. Its client sits at the
 PMIC's address on every BC-250, so BC250-Telemetry's daemon is refused the bus
-there. When the daemon has nothing valid, the dashboard reads the same rails
-from hwmon, in the driver's units: mV, mA, m°C and µW.
+there. The native daemon reads the rails from hwmon and publishes validated
+values through shared memory, in the driver's units: mV, mA, m°C and µW.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import vrm_telemetry_reader as reader
 from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
     MARKER,
@@ -75,6 +74,84 @@ def test_the_kernels_rails_are_read_in_their_own_units(tmp_path):
     assert result["vrm_total_power_w"] == pytest.approx(9.984)
 
 
+def test_fresh_native_daemon_sample_is_the_shared_kernel_source(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from bc250cc.infrastructure.ipc import native_daemon
+
+    sample = {
+        "updated_unix_ms": int(time.time() * 1000),
+        "vrm_driver_present": True,
+        "vrm_available": True,
+        "vrm_input_voltage_v": 11.86,
+        "vrm_total_power_w": 14.16,
+        "vrm_cpu_temperature_c": 53.0,
+        "vrm_cpu_voltage_v": 0.83,
+        "vrm_cpu_current_a": 0.0,
+        "vrm_cpu_power_w": 0.25,
+        "vrm_gpu_temperature_c": 55.0,
+        "vrm_gpu_voltage_v": 0.794,
+        "vrm_gpu_current_a": 17.5,
+        "vrm_gpu_power_w": 13.91,
+    }
+    monkeypatch.setattr(native_daemon, "get_shm_reader", lambda: SimpleNamespace(read_snapshot=lambda: sample))
+    monkeypatch.setattr(reader, "_kernel_vrm_hardware", lambda *args, **kwargs: pytest.fail("should use shared sample"))
+
+    result = leer_telemetria_vrm(tmp_path / "missing.json", hwmon_root=tmp_path / "no-hwmon")
+
+    assert result["vrm_source"] == "bc250d-shm"
+    assert result["vrm_available"] is True
+    assert result["vrm_cpu_current_a"] == 0.0
+    assert result["vrm_gpu_current_a"] == pytest.approx(17.5)
+    assert result["vrm_gpu_power_w"] == pytest.approx(13.91)
+
+
+def test_native_driver_presence_keeps_failed_shared_sample_authoritative(monkeypatch):
+    from types import SimpleNamespace
+
+    from bc250cc.infrastructure.ipc import native_daemon
+
+    sample = {
+        "updated_unix_ms": int(time.time() * 1000),
+        "vrm_driver_present": True,
+        "vrm_available": False,
+        "vrm_input_voltage_v": None,
+        "vrm_total_power_w": None,
+    }
+    monkeypatch.setattr(native_daemon, "get_shm_reader", lambda: SimpleNamespace(read_snapshot=lambda: sample))
+    monkeypatch.setattr(reader, "_kernel_vrm_hardware", lambda *args, **kwargs: pytest.fail("must not duplicate failed read"))
+
+    result = leer_telemetria_vrm()
+
+    assert result["vrm_source"] == "bc250d-shm"
+    assert result["vrm_available"] is False
+    assert result["vrm_total_power_w"] is None
+
+
+def test_shared_memory_decoder_maps_reserved_vrm_metrics_and_driver_flag():
+    from bc250cc.infrastructure.ipc.native_daemon import (
+        _PAYLOAD_STRUCT,
+        I32_UNAVAILABLE,
+        _decode_payload,
+    )
+
+    values = [I32_UNAVAILABLE] * 101
+    values[20] = 8  # unsigned logical CPU count
+    values[84:88] = [0, 0, 0, 0]  # unsigned CU masks
+    values[89:93] = [0, 0, 0, 0]  # unsigned memory counters
+    values[57:67] = [11_860, 14_160, 53_000, 830, 0, 250, 55_000, 794, 17_500, 13_910]
+    raw = _PAYLOAD_STRUCT.unpack(_PAYLOAD_STRUCT.pack(*values))
+
+    snapshot = _decode_payload(raw, (1 << 4) | (1 << 6), int(time.time() * 1000), 500)
+
+    assert snapshot["vrm_driver_present"] is True
+    assert snapshot["vrm_available"] is True
+    assert snapshot["vrm_source"] == "kernel"
+    assert snapshot["vrm_input_voltage_v"] == pytest.approx(11.86)
+    assert snapshot["vrm_cpu_current_a"] == 0.0
+    assert snapshot["vrm_gpu_power_w"] == pytest.approx(13.91)
+
+
 def test_the_probe_says_the_kernel_answered(tmp_path):
     _driver(tmp_path / "hwmon")
     probe = sondear_telemetria_vrm(tmp_path / "absent.json", hwmon_root=tmp_path / "hwmon")
@@ -121,7 +198,8 @@ def test_a_glitched_rail_is_marked_invalid_and_the_other_still_reads(tmp_path):
     assert probe["total_power_valid"] is False
     result = leer_telemetria_vrm(tmp_path / "absent.json", hwmon_root=tmp_path / "hwmon")
     assert result["vrm_cpu_voltage_v"] == pytest.approx(0.78)
-    assert result["vrm_gpu_voltage_v"] is None
+    assert result["vrm_gpu_voltage_v"] == pytest.approx(0.65)
+    assert result["vrm_gpu_current_a"] is None
 
 
 def test_repeated_asks_in_one_refresh_read_the_hardware_once(tmp_path, monkeypatch):
@@ -190,7 +268,7 @@ def test_nothing_is_read_from_the_vrm_driver_while_a_cpu_tuning_run_has_the_smu(
     assert reader._kernel_vrm_hardware(tmp_path / "hwmon", run_lock=lock) is not None
 
 
-def test_a_sample_in_flight_does_not_count_as_a_run(tmp_path):
+def test_a_sample_in_flight_prevents_overlapping_vrm_read(tmp_path):
     import fcntl
     import os
 
@@ -198,7 +276,59 @@ def test_a_sample_in_flight_does_not_count_as_a_run(tmp_path):
     lock = tmp_path / "run.lock"
     fd = _hold(lock, fcntl.LOCK_SH)  # the GDDR6 helpers take it shared
     try:
-        assert reader._kernel_vrm_hardware(tmp_path / "hwmon", run_lock=lock) is not None
+        assert reader._kernel_vrm_hardware(tmp_path / "hwmon", run_lock=lock) is None
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+    assert reader._kernel_vrm_hardware(tmp_path / "hwmon", run_lock=lock) is not None
+
+
+def test_vrm_read_holds_the_run_lock_until_hwmon_reads_finish(tmp_path, monkeypatch):
+    import fcntl
+    import os
+
+    _driver(tmp_path / "hwmon")
+    lock = tmp_path / "run.lock"
+    lock.touch()
+    original = reader._attribute
+    checked = []
+
+    def check_lock(*args):
+        fd = os.open(lock, os.O_RDWR)
+        try:
+            with pytest.raises(BlockingIOError):
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            checked.append(True)
+        finally:
+            os.close(fd)
+        return original(*args)
+
+    monkeypatch.setattr(reader, "_attribute", check_lock)
+    assert reader._kernel_vrm_hardware(tmp_path / "hwmon", run_lock=lock) is not None
+    assert checked
+
+
+def test_first_vrm_sample_creates_coordination_file_when_permitted(tmp_path):
+    _driver(tmp_path / "hwmon")
+    lock = tmp_path / "run.lock"
+    assert not lock.exists()
+    assert reader._kernel_vrm_hardware(tmp_path / "hwmon", run_lock=lock) is not None
+    assert lock.is_file()
+
+
+def test_cached_vrm_sample_is_available_without_touching_busy_hardware(tmp_path, monkeypatch):
+    import fcntl
+    import os
+
+    _driver(tmp_path / "hwmon")
+    lock = tmp_path / "run.lock"
+    lock.touch()
+    first = reader._kernel_vrm_hardware(tmp_path / "hwmon", run_lock=lock)
+    assert first is not None
+    fd = _hold(lock, fcntl.LOCK_EX)
+    try:
+        monkeypatch.setattr(reader, "_attribute", lambda *_args: pytest.fail("unexpected hwmon read"))
+        assert reader._kernel_vrm_hardware(tmp_path / "hwmon", run_lock=lock) == first
     finally:
         fcntl.flock(fd, fcntl.LOCK_UN)
         os.close(fd)
@@ -263,7 +393,9 @@ def test_the_kernel_driver_wins_over_the_daemons_republished_copy(tmp_path):
     import json
     import time
 
-    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_telemetria_vrm
+    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
+        leer_telemetria_vrm,
+    )
 
     _driver(tmp_path / "hwmon")
     snapshot = tmp_path / "apu_telemetry.json"
@@ -279,7 +411,9 @@ def test_a_driver_that_lost_its_currents_is_not_replaced_by_the_daemons_zeros(tm
     import json
     import time
 
-    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_telemetria_vrm
+    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
+        leer_telemetria_vrm,
+    )
 
     _driver(tmp_path / "hwmon", attributes={"curr1_input": None, "curr2_input": None,
                                              "power1_input": None, "power2_input": None})
@@ -289,13 +423,36 @@ def test_a_driver_that_lost_its_currents_is_not_replaced_by_the_daemons_zeros(tm
         "cpu": rail, "gpu": rail, "total_power": 0.0, "total_power_valid": True}}))
     result = leer_telemetria_vrm(snapshot, hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
     assert result["vrm_total_power_w"] is None and result["vrm_cpu_current_a"] is None
+    assert result["vrm_available"] is True
+    assert result["vrm_cpu_temperature_c"] == pytest.approx(45.0)
+    assert result["vrm_cpu_voltage_v"] == pytest.approx(0.78)
+    assert result["vrm_input_voltage_v"] == pytest.approx(12.22)
+
+
+def test_voltage_remains_available_when_both_temperature_channels_fail(tmp_path):
+    _driver(tmp_path / "hwmon", attributes={"temp1_input": None, "temp2_input": None})
+    result = leer_telemetria_vrm(tmp_path / "none.json", hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
+    assert result["vrm_available"] is True
+    assert result["vrm_cpu_temperature_c"] is None
+    assert result["vrm_cpu_voltage_v"] == pytest.approx(0.78)
+
+
+def test_input_voltage_remains_available_when_all_rail_channels_fail(tmp_path):
+    names = ("in1", "in2", "curr1", "curr2", "power1", "power2", "temp1", "temp2")
+    _driver(tmp_path / "hwmon", attributes={f"{name}_input": None for name in names})
+    result = leer_telemetria_vrm(tmp_path / "none.json", hwmon_root=tmp_path / "hwmon", run_lock=tmp_path / "lock")
+    assert result["vrm_available"] is True
+    assert result["vrm_input_voltage_v"] == pytest.approx(12.22)
+    assert result["vrm_cpu_current_a"] is None
 
 
 def test_a_hwmon_copy_without_the_driver_is_not_shown(tmp_path):
     import json
     import time
 
-    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_telemetria_vrm
+    from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
+        leer_telemetria_vrm,
+    )
 
     (tmp_path / "hwmon").mkdir()
     snapshot = tmp_path / "apu_telemetry.json"

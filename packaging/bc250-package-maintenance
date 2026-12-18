@@ -60,10 +60,20 @@ case "${1:-}" in
     # whose legacy mvc/ tree was not tracked consistently.
     rm -rf -- /usr/share/bc250-control-center/mvc
     if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+      # Create the boot lock during upgrades too; this is harmless when it
+      # already exists and does not interrupt an active user's lock.
+      if command -v systemd-tmpfiles >/dev/null 2>&1; then
+        systemd-tmpfiles --create /usr/lib/tmpfiles.d/bc250-control-center.conf || \
+          echo "WARNING: the SMU coordination file could not be initialized." >&2
+      fi
       systemctl daemon-reload >/dev/null 2>&1 || true
       if systemctl cat bc250d.service >/dev/null 2>&1; then
-        systemctl enable bc250d.service >/dev/null 2>&1 || true
-        systemctl restart bc250d.service >/dev/null 2>&1 || true
+        if ! systemctl enable bc250d.service; then
+          echo "WARNING: bc250d could not be enabled at startup; check systemctl status bc250d.service." >&2
+        fi
+        if ! systemctl restart bc250d.service; then
+          echo "WARNING: bc250d could not be started; hardware controls may use their existing fallback. Check systemctl status bc250d.service." >&2
+        fi
       fi
     fi
     # The account installing this may use the hardware helpers without its
@@ -83,12 +93,12 @@ case "${1:-}" in
     repair_permissions
     ;;
   pre-remove)
-    if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
-      systemctl disable --now bc250d.service >/dev/null 2>&1 || true
-    fi
     helper=/usr/libexec/bc250-control-center/bc250-system-setup-helper
     if [[ -x "$helper" ]]; then
       "$helper" uninstall-check
+    fi
+    if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+      systemctl disable --now bc250d.service >/dev/null 2>&1 || true
     fi
     # The rules that let one account run these helpers without its password.
     rm -f -- /etc/sudoers.d/zz-bc250-control-center /etc/polkit-1/rules.d/49-bc250-control-center.rules \

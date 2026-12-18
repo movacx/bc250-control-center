@@ -8,8 +8,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
-from bc250cc.infrastructure.distros.steamos.steamos_shell import steamos_writable_root_wrapper
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import (
+    SteamosDependenciesMixin,
+)
+from bc250cc.infrastructure.distros.steamos.steamos_shell import (
+    steamos_writable_root_wrapper,
+)
 
 
 class Repository(SteamosDependenciesMixin):

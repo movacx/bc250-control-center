@@ -13,7 +13,6 @@ import os
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import gpu_fdinfo
 from bc250cc.infrastructure.gpu.gpu_fdinfo import DrmFdinfoSampler, busy_percent
 

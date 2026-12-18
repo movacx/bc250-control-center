@@ -17,12 +17,16 @@ import json
 import os
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.common.hardware_identity import is_bc250_platform
+from bc250cc.infrastructure.distros.common.preparation_workflow import (
+    secure_checkout_command,
+)
+from bc250cc.infrastructure.security.polkit_session import pkexec_argv
 from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 from bc250cc.infrastructure.telemetry.gddr6_memory_temp_trust import REVIEWED_REVISION
-from bc250cc.infrastructure.distros.common.hardware_identity import is_bc250_platform
-from bc250cc.infrastructure.security.polkit_session import pkexec_argv
-from bc250cc.infrastructure.distros.common.preparation_workflow import secure_checkout_command
-from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import leer_memoria_telemetria
+from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
+    leer_memoria_telemetria,
+)
 
 GDDR6_MEMORY_TEMP_REPOSITORY = EXTERNAL_TOOLS["gddr6_memory_temp"].upstream
 GDDR6_MEMORY_TEMP_DIRECTORY = "bc250-memory-temperature"

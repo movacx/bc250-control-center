@@ -40,7 +40,7 @@ def test_keyboard_journey_reaches_remote_and_every_resource_on_a_real_pty(tmp_pa
     if pid == 0:
         os.environ.update(TERM=terminal, LANG='C.UTF-8', HOME=str(tmp_path),
                           XDG_CONFIG_HOME=str(tmp_path / 'config'), XDG_STATE_HOME=str(tmp_path / 'state'),
-                          XDG_DATA_HOME=str(tmp_path / 'data'), PYTHONPATH=f'{ROOT}/src:{ROOT}')
+                          XDG_DATA_HOME=str(tmp_path / 'data'), PYTHONPATH=f'{ROOT}/sdk:{ROOT}')
         os.chdir(ROOT)
         os.execv(sys.executable, [sys.executable, '-m', 'apps.tui', '--lang', 'en', '--theme', 'mono'])
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', height, width, 0, 0))
@@ -100,7 +100,7 @@ def test_mouse_sgr_opens_remote_and_pinned_settings_on_an_actual_terminal(tmp_pa
     if pid == 0:
         os.environ.update(TERM='xterm-256color', LANG='C.UTF-8', HOME=str(tmp_path),
                           XDG_CONFIG_HOME=str(tmp_path / 'config'), XDG_STATE_HOME=str(tmp_path / 'state'),
-                          XDG_DATA_HOME=str(tmp_path / 'data'), PYTHONPATH=f'{ROOT}/src:{ROOT}')
+                          XDG_DATA_HOME=str(tmp_path / 'data'), PYTHONPATH=f'{ROOT}/sdk:{ROOT}')
         os.chdir(ROOT)
         os.execv(sys.executable, [sys.executable, '-m', 'apps.tui', '--lang', 'en', '--theme', 'mono'])
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))

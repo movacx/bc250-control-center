@@ -24,8 +24,8 @@ import sys
 import time
 from pathlib import Path
 
-from bc250cc.infrastructure.telemetry.blackbox_control import systemd_available
 from bc250cc.infrastructure.persistence.config_paths import app_config_dir, app_data_dir
+from bc250cc.infrastructure.telemetry.blackbox_control import systemd_available
 from bc250cc.infrastructure.web.remote_access import addresses
 from bc250cc.shared.errors import ActionNeeded
 
@@ -468,8 +468,8 @@ def set_autostart(enabled: bool) -> dict:
 
 def repair_local_name() -> dict:
     """Only the installed, protected helper may change resolver configuration."""
-    from bc250cc.infrastructure.security.polkit_session import pkexec_argv
     from bc250cc.infrastructure.ipc.system_setup import HELPER
+    from bc250cc.infrastructure.security.polkit_session import pkexec_argv
 
     if not HELPER.is_file() or '"mdns-repair"' not in HELPER.read_text(encoding="utf-8"):
         raise ActionNeeded("Update or reinstall Control Center to install the local name repair helper.")

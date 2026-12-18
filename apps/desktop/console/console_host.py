@@ -11,6 +11,11 @@ from __future__ import annotations
 
 import logging
 
+from bc250cc.infrastructure.terminal.terminal_repository import (
+    EmbeddedTerminalRequest,
+    TerminalLaunchResult,
+    set_embedded_terminal_launcher,
+)
 from PyQt6.QtCore import (
     Q_ARG,
     QMetaObject,
@@ -18,12 +23,6 @@ from PyQt6.QtCore import (
     Qt,
     QThread,
     pyqtSlot,
-)
-
-from bc250cc.infrastructure.terminal.terminal_repository import (
-    EmbeddedTerminalRequest,
-    TerminalLaunchResult,
-    set_embedded_terminal_launcher,
 )
 
 logger = logging.getLogger(__name__)

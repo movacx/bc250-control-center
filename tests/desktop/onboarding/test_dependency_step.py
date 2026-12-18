@@ -42,6 +42,17 @@ def test_the_step_opens_on_the_choice_not_on_a_black_rectangle(overlay):
     assert overlay.terminal_open is False
 
 
+def test_power_and_vram_sensors_are_the_eighth_optional_welcome_choice(overlay):
+    assert list(overlay.picker.tiles)[-1] == "board_sensors"
+    tile = overlay.picker.tiles["board_sensors"]
+    assert tile.required is False
+    assert tile.selected is False
+
+    tile._toggle()
+
+    assert "board_sensors" in overlay.selected_components()
+
+
 def test_pressing_the_button_only_reports_the_intent(overlay):
     """The panel does not know how to install anything; the window does."""
     asked = []
@@ -101,7 +112,9 @@ def test_it_answers_the_contract_a_console_host_asks_for(qtbot):
     qtbot.addWidget(console)
     host = ConsoleHost(console)
 
-    from bc250cc.infrastructure.terminal.terminal_repository import EmbeddedTerminalRequest
+    from bc250cc.infrastructure.terminal.terminal_repository import (
+        EmbeddedTerminalRequest,
+    )
 
     result = host.launch(EmbeddedTerminalRequest(
         argv=("/bin/sleep", "300"), title="Preparar",

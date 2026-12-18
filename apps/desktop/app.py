@@ -8,6 +8,7 @@ from collections.abc import MutableMapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from bc250cc.application.system import accessory_rows
 from PyQt6.QtCore import Qt, QThread, QThreadPool, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
@@ -19,8 +20,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.application.system import accessory_rows
 
 from .components.async_tools import BackgroundExecutor, pending_background_tasks
 from .components.density import MANAGED_PROPERTY, apply_layout_density
@@ -41,6 +40,7 @@ from .core.temperature_unit import (
 )
 from .core.workflow_watch import WorkflowCompletionWatcher
 from .i18n import (
+    current_language,
     localize_top_levels,
     localize_widget_tree,
     normalize_language,
@@ -202,7 +202,7 @@ class ControlCenterWindow(QMainWindow):
     def _on_lazy_page_created(self, _key: str, page: QWidget) -> None:
         if hasattr(self, "stack"):
             self.stack.addWidget(page)
-        apply_layout_density(page, self._density_mode() == "compact")
+        apply_layout_density(page)
         setter = getattr(page, "set_detailed_diagnostics", None)
         if callable(setter) and hasattr(self, "preferences"):
             setter(self.preferences.bool_value("settings/detailed_diagnostics", False))
@@ -595,7 +595,9 @@ class ControlCenterWindow(QMainWindow):
     def _open_workflow_in_terminal(self, launch_path: str) -> None:
         """Re-open the running workflow's script in a real terminal window."""
         from bc250cc.infrastructure.terminal.terminal_plan import terminal_candidates
-        from bc250cc.infrastructure.terminal.terminal_repository import TerminalRepository
+        from bc250cc.infrastructure.terminal.terminal_repository import (
+            TerminalRepository,
+        )
 
         if not launch_path:
             return
@@ -1033,7 +1035,9 @@ class ControlCenterWindow(QMainWindow):
         """HelixSR's and OptiScaler Client's release lists, read in the
         background (at most twice a day) under the same switch as this
         application's own update check; a new list shows at once."""
-        from bc250cc.infrastructure.gpu.stack.upscaler_releases import refresh_in_background
+        from bc250cc.infrastructure.gpu.stack.upscaler_releases import (
+            refresh_in_background,
+        )
 
         from .core.external_links import update_checks_enabled
 
@@ -1054,10 +1058,9 @@ class ControlCenterWindow(QMainWindow):
         half a second. Only records: HelixSR's library scan, which reading
         the state may rewrite, is left out so a read never triggers another.
         """
-        from PyQt6.QtCore import QFileSystemWatcher
-
         from bc250cc.infrastructure import helixsr
         from bc250cc.infrastructure.gpu.stack.bc250_opticlient import opticlient_records
+        from PyQt6.QtCore import QFileSystemWatcher
 
         watcher = getattr(self, "_upscaler_watcher", None)
         if watcher is None:

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 
 def collect_diagnostics() -> str:
-    from bc250cc.infrastructure.telemetry.system_diagnostics import collect_diagnostics as collect
+    from bc250cc.infrastructure.telemetry.system_diagnostics import (
+        collect_diagnostics as collect,
+    )
 
     return collect()
 

@@ -15,8 +15,6 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QFileSystemWatcher, QObject, QThread, QTimer, pyqtSignal
-
 from bc250cc.domain.firmware.usb import UsbDrive
 from bc250cc.domain.firmware.usb_kit import KitPlan
 from bc250cc.infrastructure.firmware.preparation import (
@@ -25,6 +23,7 @@ from bc250cc.infrastructure.firmware.preparation import (
     UsbPreparation,
 )
 from bc250cc.infrastructure.firmware.usb_devices import list_usb_drives
+from PyQt6.QtCore import QFileSystemWatcher, QObject, QThread, QTimer, pyqtSignal
 
 from ..components.async_tools import BackgroundExecutor
 from .raw_errors import remember

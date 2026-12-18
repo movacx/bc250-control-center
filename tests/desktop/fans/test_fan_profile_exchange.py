@@ -13,7 +13,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from bc250cc.domain.fan.persistence import CUSTOM_FAN_PRESET, normalize_fan_preset
 from bc250cc.domain.fan.profile_exchange import (
     decky_fan_profiles,
@@ -21,8 +20,10 @@ from bc250cc.domain.fan.profile_exchange import (
     fan_profiles_document,
     parse_fan_profiles_document,
 )
-from bc250cc.infrastructure.gpu.governors.governor_config_request import plan_governor_config_request
 from bc250cc.infrastructure.fan.system_fan_control import build_system_fan_policy
+from bc250cc.infrastructure.gpu.governors.governor_config_request import (
+    plan_governor_config_request,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 PROFILES = [

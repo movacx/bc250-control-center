@@ -39,7 +39,7 @@ SYSTEM_MOUNTPOINTS = frozenset({
 })
 SYSTEM_PREFIXES = (
     "/boot/", "/efi/", "/sysroot/", "/usr/", "/snap/", "/proc/", "/sys/", "/dev/",
-    "/var/lib/", "/tmp",
+    "/var/lib/", "/tmp",  # nosec B108 - mountpoint classification only, no temp file is created here
 )
 
 #: Where desktops and people mount drives that come and go.

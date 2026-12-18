@@ -21,7 +21,7 @@ def test_isolated_install_cli_and_uninstall_layout_cycle():
 def test_layout_smoke_exercises_installed_uninstaller_prefix_inference():
     source = (ROOT / "tools" / "qa" / "smoke-install-layout.sh").read_text(encoding="utf-8")
 
-    uninstall_call = source.split('share/bc250-control-center/tools/uninstall-local.sh', 1)[0].splitlines()[-1]
+    uninstall_call = source.split('share/bc250-control-center/tools/install/uninstall-local.sh', 1)[0].splitlines()[-1]
     assert 'PREFIX="$SMOKE_PREFIX"' not in uninstall_call
 
 

@@ -18,11 +18,10 @@ import json
 import time
 from pathlib import Path
 
+from bc250cc.shared.operation_contract import CANCELLED_MESSAGE, OperationExit
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
-
-from bc250cc.shared.operation_contract import CANCELLED_MESSAGE, OperationExit
 
 from ..components.widgets import icon
 from ..i18n import tr, tr_format, translate_workflow_title

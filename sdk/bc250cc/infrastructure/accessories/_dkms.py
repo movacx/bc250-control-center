@@ -201,17 +201,29 @@ def _package_setup_lines(family: str) -> list[str]:
     if family in ARCH_FAMILIES:
         return [
             # The headers package is the running kernel's own, whatever its name
-            # (linux, linux-cachyos, linux612...).
+            # (linux, linux-cachyos, linux612...). A custom kernel may not be
+            # owned by pacman at all; use its headers only when their recorded
+            # kernel release exactly matches the running kernel.
             'bc250_owner="$(pacman -Qqo "/usr/lib/modules/$bc250_kernel/vmlinuz" 2>/dev/null || true)"',
-            '[ -n "$bc250_owner" ] || { echo "ERROR: no package owns the running kernel $bc250_kernel, so its headers '
-            'cannot be installed. Boot a kernel from your distribution and press Install again."; exit 66; }',
-            # Never let this install move the headers past the kernel: with --needed
-            # pacman still upgrades them to the repository's newer version, and the
-            # DKMS hook then drops every module built for the running kernel
-            # (2026-11-21: linux 7.3.4 with linux-headers 7.3.5). Checked before
-            # anything is installed; the Compatibility row repairs it.
             'bc250_packages=(dkms git base-devel)',
-            'if [ ! -e "/usr/lib/modules/$bc250_kernel/build/Makefile" ]; then',
+            'bc250_headers_release="$(cat "/usr/lib/modules/$bc250_kernel/build/include/config/kernel.release" 2>/dev/null || true)"',
+            'bc250_headers_package=""',
+            'bc250_expected_kernel_version=""',
+            'if [ -z "$bc250_owner" ]; then',
+            '  case "$bc250_kernel" in',
+            '    *-cachyos-rc-bc250) bc250_headers_package=linux-cachyos-rc-bc250-headers; bc250_expected_kernel_version="${bc250_kernel%-cachyos-rc-bc250}" ;;',
+            '    *-cachyos-bore-bc250) bc250_headers_package=linux-cachyos-bore-bc250-headers; bc250_expected_kernel_version="${bc250_kernel%-cachyos-bore-bc250}" ;;',
+            '    *-cachyos-bc250) bc250_headers_package=linux-cachyos-bc250-headers; bc250_expected_kernel_version="${bc250_kernel%-cachyos-bc250}" ;;',
+            '  esac',
+            'fi',
+            'if [ "$bc250_headers_release" != "$bc250_kernel" ]; then',
+            '  if [ -n "$bc250_owner" ]; then',
+            # Never let this install move the headers past the kernel: with
+            # --needed pacman still upgrades them to the repository's newer
+            # version, and the DKMS hook then drops every module built for the
+            # running kernel (2026-11-21: linux 7.3.4 with linux-headers
+            # 7.3.5). Checked before anything is installed; the Compatibility
+            # row repairs it.
             '  bc250_kver="$(pacman -Q "$bc250_owner" | awk \'{print $2}\')"',
             '  bc250_repo="$(LC_ALL=C pacman -Si "${bc250_owner}-headers" 2>/dev/null | awk -F\': \' \'/^Version/{print $2; exit}\' || true)"',
             '  if [ "$bc250_repo" != "$bc250_kver" ]; then',
@@ -221,14 +233,32 @@ def _package_setup_lines(family: str) -> list[str]:
             '    exit 67',
             '  fi',
             '  bc250_packages+=("${bc250_owner}-headers")',
+            '  elif [ -n "$bc250_headers_package" ]; then',
+            '    bc250_repo="$(LC_ALL=C pacman -Si "$bc250_headers_package" 2>/dev/null | awk -F\': \' \'/^Version/{print $2; exit}\' || true)"',
+            '    [ "$bc250_repo" = "$bc250_expected_kernel_version" ] || { echo "ERROR: running kernel '
+            '$bc250_kernel has no package owner and its companion headers are not an exact match '
+            '(expected $bc250_expected_kernel_version, repository has ${bc250_repo:-none}). Nothing was installed. '
+            'Update the BC-250 kernel and headers together or boot the matching kernel, then press Install again."; '
+            'exit 67; }',
+            '    echo "Installing the verified matching headers package $bc250_headers_package ($bc250_repo)."',
+            '    bc250_packages+=("$bc250_headers_package")',
+            '  else',
+            '    echo "ERROR: no package owns the running kernel $bc250_kernel and no exact matching headers are '
+            'installed. Nothing was installed. Boot a kernel from your distribution or install matching kernel '
+            'development files, then press Install again."',
+            '    exit 66',
+            '  fi',
+            'else',
+            '  echo "The installed headers match running kernel $bc250_kernel."',
             'fi',
             # A clang-built kernel (CachyOS) has to build its modules with clang.
             "if grep -qi clang /proc/version; then bc250_packages+=(clang llvm lld); fi",
             'echo "Installing ${bc250_packages[*]}..."',
             'sudo pacman -S --needed --noconfirm "${bc250_packages[@]}"',
-            '[ -d "/usr/lib/modules/$bc250_kernel/build" ] || { echo "ERROR: the headers installed are for another '
-            'version of $bc250_owner than the running $bc250_kernel. Update the system (sudo pacman -Syu), restart '
-            'into the new kernel and press Install again."; exit 67; }',
+            '[ "$(cat "/usr/lib/modules/$bc250_kernel/build/include/config/kernel.release" 2>/dev/null || true)" = '
+            '"$bc250_kernel" ] || { echo "ERROR: the installed headers do not match running kernel '
+            '$bc250_kernel. Update the system (sudo pacman -Syu), restart into the new kernel and press Install '
+            'again."; exit 67; }',
         ]
     if family in FEDORA_FAMILIES:
         return [
@@ -333,6 +363,23 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         f"sudo install -m 0644 {files} {directory}/",
         f"printf '%s\\n' {shlex.quote(driver.build_id)} | sudo tee {directory}/{BUILD_MARKER} >/dev/null",
         f"sudo dkms add {driver.package}/{driver.version}",
+        '(',
+        f'  bc250_dkms_root="/var/lib/dkms/{driver.package}/{driver.version}"',
+        '  bc250_live_log="$bc250_dkms_root/build/make.log"',
+        '  bc250_saved_log="$bc250_dkms_root/$bc250_kernel/$(uname -m)/log/make.log"',
+        f'  echo "== Compiling {driver.module} for kernel $bc250_kernel =="',
+        '  tail -s 0.2 -n +1 -F "$bc250_live_log" 2>/dev/null &',
+        '  bc250_dkms_tail_pid=$!',
+        """  trap 'kill "$bc250_dkms_tail_pid" 2>/dev/null || true; wait "$bc250_dkms_tail_pid" 2>/dev/null || true' EXIT""",
+        f'  sudo dkms build {driver.package}/{driver.version} -k "$bc250_kernel" || {{',
+        '    bc250_dkms_status=$?',
+        '    echo "ERROR: DKMS could not build the driver for $bc250_kernel. Last build output:"',
+        '    tail -n 60 "$bc250_live_log" 2>/dev/null || tail -n 60 "$bc250_saved_log" 2>/dev/null || true',
+        '    exit "$bc250_dkms_status"',
+        '  }',
+        ')',
+        f'echo "== Installing {driver.module} and running distribution post-install hooks =="',
+        'echo "DKMS may regenerate the initramfs here; this step is separate from compilation."',
         f'sudo dkms install {driver.package}/{driver.version} -k "$bc250_kernel"',
         # An older copy still in memory would keep running instead of this one.
         f"sudo modprobe -r {driver.module} 2>/dev/null || true",

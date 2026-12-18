@@ -16,7 +16,7 @@ def _text(path: Path) -> str:
 
 
 def test_core_unlock_helper_launches_only_validated_official_upstream_script():
-    helper = _text(PRIVILEGED / "bc250-core-unlock-helper")
+    helper = _text(PRIVILEGED / "core-unlock/bc250-core-unlock-helper")
     assert "rw-r-r-0644/bc250-core-unlock" in helper
     assert 'UPSTREAM_SCRIPT = "bc250-unlock-cores.py"' in helper
     assert '["show", f"{head}:{UPSTREAM_SCRIPT}"]' in helper
@@ -51,7 +51,7 @@ def test_core_unlock_helper_launches_only_validated_official_upstream_script():
 
 
 def test_local_installer_removes_archived_core_implementation():
-    installer = _text(ROOT / "tools" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
     assert "SYSTEM_GOVERNOR_TOML_IMPLEMENTATION" in installer
     assert 'install -Dm644 "$governor_toml_source"' in installer
     assert "LEGACY_CORE_UNLOCK_IMPLEMENTATION" in installer
@@ -62,8 +62,8 @@ def test_local_installer_removes_archived_core_implementation():
 
 
 def test_governor_helper_and_editor_are_deployed_together_with_current_protocol():
-    installer = _text(ROOT / "tools" / "install-local.sh")
-    helper = _text(PRIVILEGED / "bc250-governor-config-helper")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
+    helper = _text(PRIVILEGED / "governor-config/bc250-governor-config-helper")
 
     assert "BC250_GOVERNOR_CONFIG_PROTOCOL = 7" in helper
     assert "'set-cyan-metrics-fix'" in helper
@@ -74,7 +74,7 @@ def test_governor_helper_and_editor_are_deployed_together_with_current_protocol(
 
 
 def test_local_installer_executes_dependency_commands_as_argv_arrays():
-    installer = _text(ROOT / "tools" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
 
     assert 'sudo "${missing_python_deps_command[@]}"' in installer
     assert '"${missing_python_deps_command[@]}"' in installer
@@ -82,7 +82,7 @@ def test_local_installer_executes_dependency_commands_as_argv_arrays():
 
 
 def test_local_installer_preflights_complete_source_before_copying_or_privilege():
-    installer = _text(ROOT / "tools" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
     validator = ROOT / "tools" / "qa" / "validate-install-source.sh"
 
     assert validator.is_file()
@@ -105,7 +105,7 @@ def test_local_installer_preflights_complete_source_before_copying_or_privilege(
 
 def test_local_installer_makes_the_staged_application_world_readable():
     """A 0600 source file made a root install unreadable to the desktop user."""
-    installer = _text(ROOT / "tools" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
 
     normalise = installer.index('chmod -R a+rX "$APP_STAGE"')
     assert installer.index('cp -a "$ROOT_DIR/$component" "$APP_STAGE/"') < normalise
@@ -113,7 +113,7 @@ def test_local_installer_makes_the_staged_application_world_readable():
 
 
 def _run_cyan_dropin_removal(dropin: Path) -> subprocess.CompletedProcess:
-    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "install" / "uninstall-local.sh")
     function = uninstaller[uninstaller.index("remove_managed_cyan_dropin() {"):]
     function = function[:function.index("\n}\n") + 3]
     script = (
@@ -128,7 +128,7 @@ def _run_cyan_dropin_removal(dropin: Path) -> subprocess.CompletedProcess:
 
 def test_local_uninstall_removes_the_cyan_dropin_it_installed(tmp_path):
     """The wrapped marker never matched; Cyan then failed on a missing ExecStartPre."""
-    shipped = ROOT / "packaging" / "common" / "91-bc250-control-center-overlay-preflight.conf"
+    shipped = ROOT / "platform" / "systemd" / "system" / "91-bc250-control-center-overlay-preflight.conf"
     ours = tmp_path / "ours.conf"
     ours.write_text(shipped.read_text(encoding="utf-8"), encoding="utf-8")
     foreign = tmp_path / "foreign.conf"
@@ -147,7 +147,7 @@ def test_local_uninstall_removes_the_cyan_dropin_it_installed(tmp_path):
 
 
 def _run_decky_export_removal(exports: Path, helper: Path) -> subprocess.CompletedProcess:
-    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "install" / "uninstall-local.sh")
     function = uninstaller[uninstaller.index("remove_decky_profile_exports() {"):]
     function = function[:function.index("\n}\n") + 3]
     script = (
@@ -225,8 +225,8 @@ def test_install_source_preflight_runs_with_busybox_find(tmp_path):
 
 
 def test_local_install_and_uninstall_manage_headless_cli_and_isolated_prefixes():
-    installer = _text(ROOT / "tools" / "install-local.sh")
-    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
+    uninstaller = _text(ROOT / "tools" / "install" / "uninstall-local.sh")
 
     assert 'tools/entrypoints/bc250-control-center-cli" "$BIN_DIR/bc250-control-center-cli"' in installer
     assert 'remove_path "$BIN_DIR/bc250-control-center-cli"' in uninstaller
@@ -241,8 +241,8 @@ def test_dependency_preparation_clones_and_credits_upstream_core_unlock():
         / "common"
         / "common.sh"
     )
-    dependencies = _text(ROOT / "sdk" / "bc250cc" / "infrastructure" / "dependencias_repository.py")
-    workflow = _text(ROOT / "sdk" / "bc250cc" / "infrastructure" / "preparation_workflow.py")
+    dependencies = _text(ROOT / "sdk" / "bc250cc" / "infrastructure" / "distros" / "common" / "dependencies_repository.py")
+    workflow = _text(ROOT / "sdk" / "bc250cc" / "infrastructure" / "distros" / "common" / "preparation_workflow.py")
     assert "rw-r-r-0644/bc250-core-unlock" in common
     assert "official repository cloned and launched by the GUI" in common
     assert "CORE_UNLOCK_REPOSITORY" in dependencies
@@ -260,7 +260,7 @@ def test_local_reimplementation_is_not_in_runtime_sources():
     assert not (ROOT / "sdk" / "bc250cc" / "infrastructure" / "core_unlock.py").exists()
     install_sources = "\n".join(
         _text(path)
-        for root in ("scripts", "packaging")
+        for root in ("tools", "packaging")
         if (ROOT / root).exists()
         for path in (ROOT / root).rglob("*")
         if path.is_file()
@@ -271,13 +271,12 @@ def test_local_reimplementation_is_not_in_runtime_sources():
 def test_release_source_builders_exclude_the_archived_implementation():
     builders = (
         ROOT / "packaging" / "build-tarball.sh",
-        ROOT / "packaging" / "build-rpm.sh",
+        ROOT / "packaging" / "rpm" / "build-rpm.sh",
         ROOT / "packaging" / "build-local-pkg.sh",
-        ROOT / "packaging" / "build-deb.sh",
+        ROOT / "packaging" / "deb" / "build-deb.sh",
     )
 
-    if not all(builder.is_file() for builder in builders):
-        pytest.skip("Package builders are intentionally omitted from this QA source tree.")
+    assert all(builder.is_file() for builder in builders)
     for builder in builders:
         assert "--exclude 'archive'" in _text(builder), builder
         assert "--exclude 'tests'" in _text(builder), builder
@@ -286,8 +285,8 @@ def test_release_source_builders_exclude_the_archived_implementation():
 def test_steamos_game_mode_helper_remains_a_separate_packaged_protocol():
     policy_path = ROOT / "platform" / "polkit" / "io.github.movacx.bc250-control-center.policy"
     assert policy_path.is_file()
-    helper = _text(PRIVILEGED / "bc250-steamos-game-helper")
-    installer = _text(ROOT / "tools" / "install-local.sh")
+    helper = _text(PRIVILEGED / "steamos/bc250-steamos-game-helper")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
     policy = _text(policy_path)
     assert "BC250_HELPER_PROTOCOL=22" in helper
     assert "BC250_HELPER_PROTOCOL=7" not in installer
@@ -301,13 +300,13 @@ def test_privileged_fan_helpers_restore_and_verify_hwmon_automatic_mode(tmp_path
     sensor.mkdir()
     (sensor / "pwm2_enable").write_text("1\n", encoding="ascii")
 
-    desktop = runpy.run_path(str(PRIVILEGED / "bc250-fan-pwm-helper"))
+    desktop = runpy.run_path(str(PRIVILEGED / "legacy/bc250-fan-pwm-helper"))
     monkeypatch.setitem(desktop["restore_automatic"].__globals__, "find_sensor", lambda: sensor)
     assert desktop["restore_automatic"](2) == "OK PWM 2 AUTO"
     assert (sensor / "pwm2_enable").read_text(encoding="ascii").strip() == "2"
 
     (sensor / "pwm2_enable").write_text("1\n", encoding="ascii")
-    game = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    game = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     monkeypatch.setitem(game["action_fan_pwm_auto"].__globals__, "find_nct_sensor", lambda: sensor)
     assert game["action_fan_pwm_auto"](["2"]) == 0
     assert (sensor / "pwm2_enable").read_text(encoding="ascii").strip() == "2"
@@ -324,7 +323,7 @@ def test_privileged_desktop_pwm_helper_retries_duty_after_nct_manual_transition(
     pwm.write_text("127\n", encoding="ascii")
     enable.write_text("2\n", encoding="ascii")
 
-    desktop = runpy.run_path(str(PRIVILEGED / "bc250-fan-pwm-helper"))
+    desktop = runpy.run_path(str(PRIVILEGED / "legacy/bc250-fan-pwm-helper"))
     globals_ = desktop["apply_pwm"].__globals__
     monkeypatch.setitem(globals_, "find_sensor", lambda: sensor)
     monkeypatch.setattr(globals_["time"], "sleep", lambda _seconds: None)
@@ -362,7 +361,7 @@ def test_privileged_desktop_pwm_helper_restores_automatic_after_unsettled_duty(
     pwm.write_text("127\n", encoding="ascii")
     enable.write_text("2\n", encoding="ascii")
 
-    desktop = runpy.run_path(str(PRIVILEGED / "bc250-fan-pwm-helper"))
+    desktop = runpy.run_path(str(PRIVILEGED / "legacy/bc250-fan-pwm-helper"))
     globals_ = desktop["apply_pwm"].__globals__
     monkeypatch.setitem(globals_, "find_sensor", lambda: sensor)
     monkeypatch.setattr(globals_["time"], "sleep", lambda _seconds: None)
@@ -385,7 +384,7 @@ def _fan_pwm_helper_with_state(tmp_path, monkeypatch):
     """A desktop fan-pwm-helper module with sysfs, lock and state file sandboxed."""
     from contextlib import contextmanager
 
-    desktop = runpy.run_path(str(PRIVILEGED / "bc250-fan-pwm-helper"))
+    desktop = runpy.run_path(str(PRIVILEGED / "legacy/bc250-fan-pwm-helper"))
     globals_ = desktop["apply_pwm"].__globals__
     monkeypatch.setattr(globals_["time"], "sleep", lambda _seconds: None)
     state_dir = tmp_path / "state"
@@ -472,7 +471,7 @@ def test_fan_pwm_helper_restore_boot_refuses_without_root_or_bc250_identity(
 
 
 def test_game_mode_pwm_helper_retries_only_the_same_validated_duty(monkeypatch):
-    game = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    game = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     globals_ = game["wait_for_hwmon_value"].__globals__
 
     class DelayedDuty:
@@ -512,7 +511,7 @@ def test_game_mode_pwm_helper_recovers_when_pwm4_ignores_its_first_duty_write(
     pwm.write_text("127\n", encoding="ascii")
     enable.write_text("2\n", encoding="ascii")
 
-    game = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    game = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     globals_ = game["action_fan_pwm"].__globals__
     monkeypatch.setitem(globals_, "find_nct_sensor", lambda: sensor)
     monkeypatch.setattr(globals_["time"], "sleep", lambda _seconds: None)
@@ -536,7 +535,7 @@ def test_game_mode_pwm_helper_recovers_when_pwm4_ignores_its_first_duty_write(
 
 
 def test_game_mode_helper_requires_bc250_identity_and_root_owned_gpu_editor():
-    helper = _text(PRIVILEGED / "bc250-steamos-game-helper")
+    helper = _text(PRIVILEGED / "steamos/bc250-steamos-game-helper")
     assert "def bc250_identity_present" in helper
     assert "AMD BC-250 hardware identity was not detected" in helper
     assert "0x13fe" in helper
@@ -545,7 +544,7 @@ def test_game_mode_helper_requires_bc250_identity_and_root_owned_gpu_editor():
     assert "Governor TOML editor is not a root-owned" in helper
 
 def test_game_mode_logging_drops_root_authority_and_rejects_log_symlink():
-    helper = _text(PRIVILEGED / "bc250-steamos-game-helper")
+    helper = _text(PRIVILEGED / "steamos/bc250-steamos-game-helper")
     assert "def _append_user_log" in helper
     assert "os.seteuid(uid)" in helper
     assert "os.setegid(account.pw_gid)" in helper
@@ -554,7 +553,7 @@ def test_game_mode_logging_drops_root_authority_and_rejects_log_symlink():
 
 
 def test_game_mode_authorization_ignores_caller_forwarded_environment(monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     # ``run_path`` returns a copy of the namespace; the functions inside keep
     # their own globals. Patching the copy left the helper reading the real
     # /proc of whatever pid 1234 happened to be, so this test used to pass
@@ -575,7 +574,7 @@ def test_game_mode_authorization_ignores_caller_forwarded_environment(monkeypatc
 
 
 def test_game_mode_cpu_uses_the_root_owned_audited_helper(tmp_path, monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     repository = tmp_path / "bc250_smu_oc"
     repository.mkdir()
     (repository / "bc250_detect.py").write_text("print('owned')\n", encoding="utf-8")
@@ -605,7 +604,7 @@ def test_game_mode_cpu_uses_the_root_owned_audited_helper(tmp_path, monkeypatch)
 
 
 def test_game_mode_cpu_service_uses_no_tty_root_helper_and_validates_values(tmp_path, monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     action = namespace["action_cpu_service"]
     cpu_helper = tmp_path / "bc250-cpu-smu-helper"
     cpu_helper.write_text("#!/bin/sh\n", encoding="utf-8")
@@ -638,8 +637,8 @@ def test_game_mode_cpu_service_uses_no_tty_root_helper_and_validates_values(tmp_
 
 
 def test_game_mode_gpu_voltage_uses_a_root_owned_staged_script():
-    helper = _text(PRIVILEGED / "bc250-steamos-game-helper")
-    installer = _text(ROOT / "tools" / "install-local.sh")
+    helper = _text(PRIVILEGED / "steamos/bc250-steamos-game-helper")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
     package_stage = _text(ROOT / "packaging" / "stage-package-root.sh")
 
     assert "GPU_LAB_SCRIPT = pathlib.Path('/usr/libexec/bc250-control-center/bc250-gpu-voltage-lab.sh')" in helper
@@ -653,11 +652,11 @@ def test_game_mode_gpu_voltage_uses_a_root_owned_staged_script():
 
 
 def test_cyan_frequency_overlay_preflight_is_staged_before_service_start():
-    installer = _text(ROOT / "tools" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
     package_stage = _text(ROOT / "packaging" / "stage-package-root.sh")
-    preflight = _text(PRIVILEGED / "bc250-cyan-overlay-preflight")
+    preflight = _text(PRIVILEGED / "legacy/bc250-cyan-overlay-preflight")
 
-    dropin = _text(ROOT / "packaging" / "common"
+    dropin = _text(ROOT / "platform" / "systemd" / "system"
                    / "91-bc250-control-center-overlay-preflight.conf")
 
     assert "SYSTEM_CYAN_OVERLAY_PREFLIGHT=" in installer
@@ -665,7 +664,8 @@ def test_cyan_frequency_overlay_preflight_is_staged_before_service_start():
     # The ExecStartPre line lives in one file both installers copy. It used to
     # be written inline here and nowhere else, which is how packaged installs
     # ended up shipping the helper with nothing that ran it.
-    assert "ExecStartPre=/usr/libexec/bc250-control-center/bc250-cyan-overlay-preflight" in dropin
+    assert "exec /usr/bin/bc250ctl cyan-preflight" in dropin
+    assert "exec /usr/libexec/bc250-control-center/bc250-cyan-overlay-preflight" in dropin
     assert "91-bc250-control-center-overlay-preflight.conf" in installer
     assert "bc250-cyan-overlay-preflight" in package_stage
     assert "91-bc250-control-center-overlay-preflight.conf" in package_stage, (
@@ -681,8 +681,26 @@ def test_cyan_frequency_overlay_preflight_is_staged_before_service_start():
     assert "range(300)" not in preflight
 
 
+@pytest.mark.parametrize("installed", [False, True])
+def test_voltage_lab_preview_finds_its_editor_in_checkout_and_install(tmp_path, installed):
+    script = ROOT / "tools/system/bc250-gpu-voltage-lab.sh"
+    if installed:
+        script = tmp_path / script.name
+        shutil.copy(ROOT / "tools/system/bc250-gpu-voltage-lab.sh", script)
+        library = tmp_path / "lib"
+        library.mkdir()
+        shutil.copy(PRIVILEGED / "governor-config/governor_toml.py", library)
+    environment = os.environ.copy()
+    environment.pop("BC250_GOVERNOR_TOML_EDITOR", None)
+    result = subprocess.run(
+        ["bash", str(script), "preview", "1"], text=True, capture_output=True,
+        env=environment, check=True,
+    )
+    assert "Level 1:" in result.stdout
+
+
 def test_game_mode_voltage_transaction_has_one_authoritative_dbus_deadline():
-    helper = _text(PRIVILEGED / "bc250-steamos-game-helper")
+    helper = _text(PRIVILEGED / "steamos/bc250-steamos-game-helper")
     script = _text(ROOT / "tools" / "system" / "bc250-gpu-voltage-lab.sh")
 
     assert 'BC250_CYAN_DBUS_WAIT_ATTEMPTS:-240' in script
@@ -692,7 +710,7 @@ def test_game_mode_voltage_transaction_has_one_authoritative_dbus_deadline():
 
 
 def test_game_mode_governor_config_reuses_the_root_owned_config_helper(tmp_path, monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     action = namespace["action_governor_config"]
 
     helper = tmp_path / "bc250-governor-config-helper"
@@ -720,7 +738,7 @@ def test_game_mode_governor_config_reuses_the_root_owned_config_helper(tmp_path,
     "set-decky-gpu-profiles", "set-decky-cpu-profiles", "set-decky-fan-profiles",
 ])
 def test_game_mode_governor_config_allows_one_decky_json_payload(action_name, tmp_path, monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     action = namespace["action_governor_config"]
     helper = tmp_path / "bc250-governor-config-helper"
     helper.write_text("#!/bin/sh\n", encoding="utf-8")
@@ -738,8 +756,8 @@ def test_game_mode_governor_config_allows_one_decky_json_payload(action_name, tm
 
 
 def test_game_mode_cpu_delegates_config_opening_to_the_root_owned_helper():
-    game_helper = _text(PRIVILEGED / "bc250-steamos-game-helper")
-    cpu_helper = _text(PRIVILEGED / "bc250-cpu-smu-helper")
+    game_helper = _text(PRIVILEGED / "steamos/bc250-steamos-game-helper")
+    cpu_helper = _text(PRIVILEGED / "cpu-oc/bc250-cpu-smu-helper")
 
     assert "CPU_SMU_HELPER" in game_helper
     assert "'detect', str(frequency), str(vid), str(temp)" in game_helper
@@ -750,7 +768,7 @@ def test_game_mode_cpu_delegates_config_opening_to_the_root_owned_helper():
     assert "pass_fds=(fd,)" in cpu_helper
 
 def test_game_mode_cu_fails_closed_for_user_owned_backend(tmp_path, monkeypatch, capsys):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     repository = tmp_path / "bc250-cu-live-manager-steamos"
     repository.mkdir()
     script = repository / "bc250-cu-live-manager-bc250.sh"
@@ -769,7 +787,7 @@ def test_game_mode_cu_fails_closed_for_user_owned_backend(tmp_path, monkeypatch,
 
 
 def test_game_mode_cu_batch_removes_service_before_backend_operation(tmp_path, monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     action = namespace["action_cu"]
     calls = []
     monkeypatch.setitem(action.__globals__, "remove_cu_service", lambda: calls.append("remove") or 0)
@@ -814,7 +832,7 @@ def test_game_mode_cu_batch_removes_service_before_backend_operation(tmp_path, m
 def test_game_helper_selects_the_distribution_specific_cu_backend(
     release, backend, database, monkeypatch
 ):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     selector = namespace["staged_cu_runtime"]
     monkeypatch.setitem(selector.__globals__, "read_os_release", lambda: release.lower())
 
@@ -825,7 +843,7 @@ def test_game_helper_selects_the_distribution_specific_cu_backend(
 
 
 def test_steamos_daemon_helper_requires_exact_user_service_identity(monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     validate = namespace["validate_fan_daemon_identity"]
 
     assert validate(
@@ -852,7 +870,7 @@ def test_steamos_daemon_helper_requires_exact_user_service_identity(monkeypatch)
 
 
 def test_forwarded_uid_cannot_overwrite_polkit_caller(monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     monkeypatch.setenv("PKEXEC_UID", "1000")
 
     parsed = namespace["_parse_invocation"]([
@@ -891,7 +909,7 @@ def test_cpu_smu_helper_uses_root_owned_audited_vendor_payload():
     import hashlib
     import zipfile
 
-    helper_path = PRIVILEGED / "bc250-cpu-smu-helper"
+    helper_path = PRIVILEGED / "cpu-oc/bc250-cpu-smu-helper"
     vendor_path = ROOT / "platform" / "provisioners" / "cpu-oc" / "bc250_smu_oc_vendor.zip"
     assert helper_path.is_file()
     assert vendor_path.is_file()
@@ -923,8 +941,8 @@ def test_cpu_smu_helper_uses_root_owned_audited_vendor_payload():
 
 
 def test_local_installer_stages_cpu_smu_helper_and_vendor_as_root_owned_files():
-    installer = _text(ROOT / "tools" / "install-local.sh")
-    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
+    uninstaller = _text(ROOT / "tools" / "install" / "uninstall-local.sh")
 
     assert "SYSTEM_CPU_SMU_HELPER" in installer
     assert "SYSTEM_CPU_SMU_VENDOR" in installer
@@ -937,8 +955,8 @@ def test_local_installer_stages_cpu_smu_helper_and_vendor_as_root_owned_files():
 
 
 def test_steamos_amdgpu_overlay_is_packaged_and_uninstalled_with_its_staged_runtime():
-    installer = _text(ROOT / "tools" / "install-local.sh")
-    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
+    uninstaller = _text(ROOT / "tools" / "install" / "uninstall-local.sh")
 
     assert "SYSTEM_STEAMOS_AMDGPU_OVERLAY" in installer
     assert 'install -Dm755 "$steamos_amdgpu_overlay_source" "$SYSTEM_STEAMOS_AMDGPU_OVERLAY"' in installer
@@ -948,8 +966,8 @@ def test_steamos_amdgpu_overlay_is_packaged_and_uninstalled_with_its_staged_runt
 
 
 def test_uninstaller_removes_every_local_privileged_helper_and_reloads_a_removed_cyan_dropin():
-    installer = _text(ROOT / "tools" / "install-local.sh")
-    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
+    uninstaller = _text(ROOT / "tools" / "install" / "uninstall-local.sh")
 
     for token in (
         "SYSTEM_OPENRC_SERVICE_HELPER",
@@ -969,7 +987,7 @@ def test_uninstaller_removes_every_local_privileged_helper_and_reloads_a_removed
 
 
 def test_cpu_smu_helper_validates_scale_as_voltage_curve_not_mv():
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-cpu-smu-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "cpu-oc/bc250-cpu-smu-helper"))
     validate = namespace["validate_values"]
     estimated_vid = namespace["estimated_vid"]
 
@@ -985,7 +1003,7 @@ def test_cpu_smu_helper_validates_scale_as_voltage_curve_not_mv():
 
 
 def test_cpu_smu_helper_publishes_only_public_non_authorizing_qam_state(tmp_path, monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-cpu-smu-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "cpu-oc/bc250-cpu-smu-helper"))
     publish = namespace["_publish_qam_state"]
     runtime_root = tmp_path / "run" / "bc250-control-center"
     runtime_root.mkdir(parents=True)
@@ -1015,7 +1033,7 @@ def test_cpu_smu_helper_publishes_only_public_non_authorizing_qam_state(tmp_path
 
 
 def test_uninstaller_disables_service_that_depends_on_cpu_helper_before_removal():
-    uninstaller = _text(ROOT / "tools" / "uninstall-local.sh")
+    uninstaller = _text(ROOT / "tools" / "install" / "uninstall-local.sh")
     assert "disable_managed_cpu_service" in uninstaller
     assert 'grep -Fq "$SYSTEM_CPU_SMU_HELPER apply-config"' in uninstaller
     assert "disable --now bc250-smu-oc.service" in uninstaller
@@ -1025,7 +1043,7 @@ def test_cpu_smu_boot_install_rolls_back_files_if_systemctl_enable_fails(tmp_pat
     import subprocess as subprocess_module
     from types import SimpleNamespace
 
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-cpu-smu-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "cpu-oc/bc250-cpu-smu-helper"))
     boot = tmp_path / "bc250-smu-oc.conf"
     service = tmp_path / "bc250-smu-oc.service"
     boot.write_text("old-config\n", encoding="utf-8")
@@ -1061,7 +1079,7 @@ def test_cpu_smu_boot_config_is_root_readable_for_unprivileged_validation(tmp_pa
 
     from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-cpu-smu-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "cpu-oc/bc250-cpu-smu-helper"))
     boot = tmp_path / "bc250-smu-oc.conf"
     service = tmp_path / "bc250-smu-oc.service"
     action_install_boot = namespace["action_install_boot"]
@@ -1086,7 +1104,7 @@ def test_cpu_smu_boot_config_is_root_readable_for_unprivileged_validation(tmp_pa
 
 
 def test_local_installer_migrates_legacy_private_cpu_boot_config_to_readable_root_owned_mode():
-    installer = _text(ROOT / "tools" / "install-local.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-local.sh")
     assert 'SYSTEM_CPU_SMU_CONFIG="/etc/bc250-smu-oc.conf"' in installer
     assert 'config_owner=' in installer
     assert 'config_type=' in installer
@@ -1094,7 +1112,7 @@ def test_local_installer_migrates_legacy_private_cpu_boot_config_to_readable_roo
 
 
 def _qam_cpu_helper(tmp_path, monkeypatch):
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-cpu-smu-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "cpu-oc/bc250-cpu-smu-helper"))
     action = namespace["action_detect_qam"]
     scope = action.__globals__
     runtime = tmp_path / "run" / "bc250-control-center"
@@ -1329,7 +1347,7 @@ def test_cpu_private_runtime_does_not_hide_public_cu_snapshot_directory(tmp_path
 
 
 def test_decky_installer_updates_cpu_detector_and_vendor_in_same_transaction():
-    installer = _text(ROOT / "tools" / "install-decky-quick-access.sh")
+    installer = _text(ROOT / "tools" / "install" / "install-decky-quick-access.sh")
     assert "CPU_HELPER_SOURCE" in installer
     assert "CPU_VENDOR_SOURCE" in installer
     assert 'sudo install -Dm755 "$CPU_HELPER_SOURCE" "$CPU_HELPER_DEST"' in installer
@@ -1341,7 +1359,7 @@ def test_decky_installer_updates_cpu_detector_and_vendor_in_same_transaction():
 def test_removing_a_cu_service_that_never_existed_succeeds(tmp_path, monkeypatch):
     # Bazzite's systemd says "does not exist" (not "not found") for a unit
     # that was never installed; disabling CU failed on it every time.
-    namespace = runpy.run_path(str(PRIVILEGED / "bc250-steamos-game-helper"))
+    namespace = runpy.run_path(str(PRIVILEGED / "steamos/bc250-steamos-game-helper"))
     remove = namespace["remove_cu_service"]
     monkeypatch.setitem(remove.__globals__, "CU_SERVICE_UNIT", tmp_path / "unit")
     monkeypatch.setitem(remove.__globals__, "CU_SERVICE_CONFIG", tmp_path / "config")

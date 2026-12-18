@@ -196,6 +196,11 @@ def test_dashboard_keeps_cpu_and_gpu_voltage_channels_separate():
     assert state.dpm_summary == "auto"
     assert state.gpu_telemetry_invalid is True
     assert state.gpu_metrics_layout_mismatch is True
+    assert state.vrm_cpu_current_a is None
+    assert state.vrm_total_power_w is None
+    assert state.sensors_ready is False
+    Cache.tools = lambda self: {"prepare_components": {"board_sensors": {"installed": True}}}
+    assert DashboardState.from_controller(object(), cache=Cache()).sensors_ready is True
 
 
 def test_dashboard_does_not_present_the_default_install_target_as_detected():
@@ -622,6 +627,7 @@ def test_dashboard_preparation_sidebar_reflects_each_readiness_probe(qtbot):
             umr_ready=True,
             cu_manager_ready=True,
             nct_ready=False,
+            sensors_ready=True,
         )
     )
 
@@ -633,6 +639,7 @@ def test_dashboard_preparation_sidebar_reflects_each_readiness_probe(qtbot):
         True,
         True,
         False,
+        True,
     ]
     assert page.readiness.status._tone == "orange"
 
@@ -922,7 +929,7 @@ def test_dependency_diagnostics_route_dispatches_only_the_read_only_workflow(mon
     assert dispatch[1] == "Could not open SteamOS diagnostics"
 
 
-def test_dependency_compatibility_route_skips_extra_confirmation_when_kernel_is_ready(monkeypatch):
+def test_dependency_compatibility_route_opens_the_toolkit_selector(monkeypatch):
     monkeypatch.setattr(
         "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _CompatibilityPreparationDialog,
@@ -935,12 +942,11 @@ def test_dependency_compatibility_route_skips_extra_confirmation_when_kernel_is_
     page.current_state["tools"] = {
         "gfx1013_compute": {"steamos_kernel_ready": True, "kernel": "test-kernel"}
     }
+    page._manage_real_toolkit = lambda action, **_kwargs: calls.append(action)
 
     GpuGovernorPage.prepare_dependencies(page)
 
-    assert "compatibility" in calls
-    dispatch = next(call for call in calls if isinstance(call, tuple) and call[0] == "dispatch")
-    assert dispatch[1] == "Could not prepare SteamOS compatibility"
+    assert "combined-install" in calls
 
 
 def test_dependency_quick_access_route_never_uses_generic_preparation(monkeypatch):

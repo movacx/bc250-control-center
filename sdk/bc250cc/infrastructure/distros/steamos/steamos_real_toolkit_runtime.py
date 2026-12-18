@@ -18,9 +18,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.common.hardware_identity import (
+    require_bc250_hardware,
+)
+
 from . import steamos_real_toolkit as provider
 from . import steamos_root_guard as guard
-from bc250cc.infrastructure.distros.common.hardware_identity import require_bc250_hardware
 from .steamos_graphics_ownership import graphics_conflicts
 from .steamos_real_toolkit_recovery import (
     RECOVERY_REFUSAL,
@@ -299,7 +302,7 @@ def resolve_revision() -> str:
     """
     request = urllib.request.Request(provider.REVISION_API, headers={
         'Accept': 'application/vnd.github.sha', 'User-Agent': 'bc250-control-center'})
-    with urllib.request.urlopen(request, timeout=20) as response:
+    with urllib.request.urlopen(request, timeout=20) as response:  # nosec B310 - provider.REVISION_API is a fixed HTTPS GitHub endpoint
         revision = response.read(128).decode('ascii', 'replace').strip().lower()
     if not provider.valid_revision(revision):
         raise ValueError('The upstream revision lookup did not return a commit hash')
@@ -330,7 +333,7 @@ def download_archive(destination: Path, revision: str) -> None:
     try:
         count = 0
         with os.fdopen(handle, 'wb') as output, urllib.request.urlopen(
-                provider.archive_url(revision), timeout=45) as response:
+                provider.archive_url(revision), timeout=45) as response:  # nosec B310 - fixed HTTPS host and validated immutable commit hash
             while chunk := response.read(1024 * 1024):
                 count += len(chunk)
                 if count > 512 * 1024**2:
@@ -622,7 +625,7 @@ class PreflightLine:
 def _reachable(host: str) -> bool:
     try:
         request = urllib.request.Request('https://' + host, method='HEAD')
-        with urllib.request.urlopen(request, timeout=3):
+        with urllib.request.urlopen(request, timeout=3) as _response:  # nosec B310 - callers pass only fixed provider/download hostnames
             return True
     except urllib.error.HTTPError:
         return True
@@ -707,7 +710,7 @@ def preflight(action: str, *, root: Path = Path('/'), home: Path | None = None,
         fix = (
             'Update SteamOS to a kernel supported by the toolkit (7.2).'
             if too_old else
-            "SteamOS 3.10 Preview (kernel 7.3+) is blocked by Real Toolkit due to upstream 7.3 game stalls. Switch SteamOS to Beta (3.9, kernel 7.2), or use keyboardspecialist's Kernel compatibility row."
+            "SteamOS 3.10 Preview (kernel 7.3+) is blocked by Real Toolkit due to upstream 7.3 game stalls. Use a supported SteamOS 3.9 image with kernel 7.2, or use keyboardspecialist's Kernel compatibility row."
             if preview_73 else
             'Check upstream kernel support.' if series != (7, 2) else ''
         )

@@ -1,14 +1,17 @@
 """El servicio de ejemplo cubre perfiles, laboratorio y los límites de las acciones GPU."""
 import json
+import os
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 from bc250cc.domain.gpu.oberon import OBERON_DESKTOP_PROFILES
+
 from apps.tui.i18n import tr
 from apps.web.actions import Invalid, all_actions
-from apps.web.modulos import gpu
+from apps.web.modules import gpu
 from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
@@ -18,7 +21,7 @@ class PruebasGpu(unittest.TestCase):
         self.ctx = SimpleNamespace(service=ServicioEjemplo(), settings=ConfiguracionEjemplo())
 
     def test_modulos_importan_sin_qt(self):
-        resultado = subprocess.run([sys.executable, '-c', "import apps.web.modulos; import sys; assert not any(k.startswith('PyQt6') for k in sys.modules)"], capture_output=True, text=True)
+        resultado = subprocess.run([sys.executable, '-c', "import apps.web.modules; import sys; assert not any(k.startswith('PyQt6') for k in sys.modules)"], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "sdk")})
         assert resultado.returncode == 0, resultado.stderr
 
     def test_lectura_perfiles_y_edicion_persistente(self):

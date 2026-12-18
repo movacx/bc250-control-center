@@ -16,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from bc250cc.infrastructure.memory.memory_autoload import DENYLIST
+
 from . import _dkms
 
 REPOSITORY = "https://github.com/Hexxeh/bc250-memory-dkms"
@@ -59,6 +60,11 @@ DRIVER = _dkms.Driver(
     sources=SOURCES,
     kbuild=KBUILD,
     reading=("temp1_input", 1000, "°C"),
+    preflight=(
+        "if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet bc250-memory.service; then "
+        "echo 'ERROR: bc250-memory.service is reading the SMU. Stop the external GDDR6 collector before "
+        "loading bc250_memory; the two readers must not access the SMU at the same time.'; exit 68; fi",
+    ),
     bios=SUPPORTED_BIOS,
     silent_hint=(
         '"SMU debug access is locked" means this BIOS does not let the driver patch the SMU. Press '

@@ -600,8 +600,9 @@ class WelcomeOverlay(QWidget):
         self.picker.selection_changed.connect(self._sync_prepare_button)
         layout.addWidget(self.picker.header)
         layout.addWidget(self.picker)
-        # The install button takes the free cell beside the last row; what it
-        # needs (internet, the password) is said once, under the title.
+        # The picker places the install button after the choices, beside an
+        # odd final row when space permits. What it needs (internet, password)
+        # is said once, under the title.
         self.prepare_button = QPushButton(tr("Install the basics"), page)
         self.prepare_button.setObjectName("onboardingPrimary")
         self.prepare_button.setCursor(Qt.CursorShape.PointingHandCursor)

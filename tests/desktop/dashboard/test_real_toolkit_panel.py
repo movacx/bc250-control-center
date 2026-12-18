@@ -1,7 +1,10 @@
 """Provider components are ordinary Compatibility rows, never executed by browsing."""
 import pytest
+from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+    ACTIONS,
+    DIRECT_ACTIONS,
+)
 
-from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import ACTIONS, DIRECT_ACTIONS
 from apps.desktop.components.real_toolkit import (
     ALTERNATIVE_SCOPE,
     LABELS,
@@ -30,7 +33,9 @@ def _sidebar(qtbot, tmp_path, os_family='steamos'):
 
 
 def test_alternative_buttons_keep_the_provider_explicit(qtbot):
-    from bc250cc.infrastructure.distros.steamos.steamos_alternative import ALTERNATIVE_ACTIONS
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
+        ALTERNATIVE_ACTIONS,
+    )
 
     rows = SteamOSAlternativeRows()
     assert set(rows.buttons) == set(ALTERNATIVE_ACTIONS)
@@ -79,7 +84,10 @@ def test_all_provider_actions_have_native_controls():
 
 
 def test_component_groups_preserve_every_action_exactly_once():
-    from bc250cc.infrastructure.distros.steamos.steamos_alternative import ALTERNATIVE_ACTIONS
+    from bc250cc.infrastructure.distros.steamos.steamos_alternative import (
+        ALTERNATIVE_ACTIONS,
+    )
+
     from apps.desktop.components.real_toolkit import ALTERNATIVE_TOOLS, TOOLS
 
     keys = [key for _category, _names, _description, actions in TOOLS for key in actions]
@@ -254,7 +262,8 @@ def test_dashboard_never_falls_back_to_old_provider_steps_while_inventory_change
                            (sidebar.gfx_secondary_button, 'verify'),
                            (sidebar.gfx_tertiary_button, 'proton-install'),
                            (sidebar.gfx_quaternary_button, 'combined-revert')]:
-        assert button.isEnabled()
+        # Proton has a dedicated provider row; the duplicate card is disabled.
+        assert button.isEnabled() == (action != 'proton-install')
         assert button.request_payload['action'] == 'real_toolkit:' + action
     assert sidebar.steamos_radv_status.text() == tr(label)
     assert sidebar.steamos_kernel_status.text() == tr('Unknown')
@@ -278,7 +287,8 @@ def test_partial_proton_variants_are_shown_as_incomplete(qtbot, tmp_path):
         },
     }))
     assert sidebar.steamos_fsr4_status.text() == tr('Incomplete')
-    assert sidebar.gfx_tertiary_button.isEnabled()
+    assert not sidebar.gfx_tertiary_button.isEnabled()
+    assert sidebar.real_toolkit_rows.buttons['proton-install'].isEnabled()
 
 
 def test_toolkit_rows_are_enabled_only_on_steamos(qtbot, tmp_path):
@@ -318,6 +328,7 @@ SAME_IN_LANGUAGE = {('hu', 'Intel BE200 Wi-Fi firmware')}
 
 def _row_strings():
     from bc250cc.application.preparation.steamos_providers import ALTERNATIVE_ACTIONS
+
     from apps.desktop.components.real_toolkit import ALTERNATIVE_TOOLS, TOOLS
     strings = {pair[0] for pair in (*LABELS.values(), *ALTERNATIVE_ACTIONS.values())}
     for spec in (TOOLS, ALTERNATIVE_TOOLS):
@@ -597,6 +608,19 @@ def test_while_an_action_runs_every_toolkit_button_is_off_and_names_it(monkeypat
     assert not rows._watch.isActive()
 
 
+def test_toolkit_timer_tolerates_a_destroyed_page_button(monkeypatch, qapp):
+    from bc250cc.infrastructure import steamos_root_guard
+    from PyQt6 import sip
+
+    rows = RealToolkitRows()
+    rows.set_running('combined-install')
+    sip.delete(rows.buttons['dual-install'])
+    monkeypatch.setattr(steamos_root_guard, 'read_session', lambda _root: None)
+    rows._look_again()
+    assert not rows._watch.isActive()
+    assert rows.buttons['verify'].isEnabled()
+
+
 def test_mesa_alone_does_not_count_as_the_combined_fix():
     rows = RealToolkitRows()
     rows.set_provider_state({'graphics': {'state': 'configured', 'kernel_override_installed': False}})
@@ -617,7 +641,9 @@ def test_the_combined_fix_warns_where_its_build_tools_are_too_new():
 
 
 def test_the_other_route_is_offered_by_kernel_base_only():
-    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_state import _alternative_kernel
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_state import (
+        _alternative_kernel,
+    )
 
     assert _alternative_kernel('7.2.7-valve2-1-neptune-72')
     assert not _alternative_kernel('7.20.1-valve1')

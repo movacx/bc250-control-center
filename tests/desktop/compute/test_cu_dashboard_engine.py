@@ -1,6 +1,9 @@
 import inspect
 
-from bc250cc.infrastructure.compute_units.cu_dashboard import clean_dashboard, parse_dashboard
+from bc250cc.infrastructure.compute_units.cu_dashboard import (
+    clean_dashboard,
+    parse_dashboard,
+)
 from bc250cc.infrastructure.compute_units.cu_repository import CURepository
 
 ROWS = ("SE0.SH0", "SE0.SH1", "SE1.SH0", "SE1.SH1")
@@ -119,7 +122,6 @@ CUs active & routed: 32/40
 
 def test_missing_umr_is_a_preparation_notice_not_a_topology_format_error(monkeypatch):
     import pytest
-
     from bc250cc.shared.errors import ActionNeeded
 
     monkeypatch.setattr("bc250cc.infrastructure.compute_units.cu_repository.probe_bazzite_reboot_pending",

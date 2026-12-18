@@ -10,7 +10,6 @@ from __future__ import annotations
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure.distros.bazzite.bazzite_async_compute import (
     build_bazzite_async_compute_command,
 )

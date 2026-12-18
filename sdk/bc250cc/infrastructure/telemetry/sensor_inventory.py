@@ -4,7 +4,7 @@ The Performance page charts six summaries. People tuning a BC-250 also want
 the raw list a hardware monitor shows: each hwmon channel with its kernel
 label, each core's clock and each thread's load, the GPU's own clocks and
 rails, the fan, the drive, the PMIC over I2C when the board has that mod and
-the GDDR6 chips when a reading session is running. This module builds that
+the GDDR6 chips from the kernel driver or a running reading session. This module builds that
 list; the page keeps the statistics and draws it.
 
 Rules it keeps:
@@ -27,6 +27,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bc250cc.infrastructure.ipc.native_daemon import NativeShmReader
+from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
+    SMU_RUN_LOCK,
+    _smu_sample_lock,
+)
 
 #: Kinds a reading can be. The view colours and filters by them.
 TEMPERATURE = "temperature"
@@ -101,7 +105,15 @@ _HWMON_TYPES = {
 
 #: hwmon drivers that describe a part of the CPU or GPU group rather than a
 #: chip of their own.
-_HWMON_GROUPS = {"k10temp": GROUP_CPU, "zenpower": GROUP_CPU, "amdgpu": GROUP_GPU}
+_HWMON_GROUPS = {
+    "k10temp": GROUP_CPU,
+    "zenpower": GROUP_CPU,
+    "amdgpu": GROUP_GPU,
+    # The native BC-250 driver exposes the eight memory-device thermistors as
+    # hwmon channels. Keep the kernel's channel names and stable hwmon keys,
+    # but place them with the other VRAM readings in every interface.
+    "bc250_memory": GROUP_GDDR6,
+}
 
 
 def _read_text(path: Path) -> str:
@@ -157,7 +169,11 @@ def discover_hwmon(root: Path = Path("/sys/class/hwmon")) -> list[_Channel]:
         seen_drivers[driver] = index + 1
         device_key = driver if index == 0 else f"{driver}{index}"
         group = _HWMON_GROUPS.get(driver, f"hwmon:{device_key}")
-        device = _hwmon_device_name(directory, driver)
+        device = (
+            "GDDR6 memory (kernel)"
+            if driver == "bc250_memory"
+            else _hwmon_device_name(directory, driver)
+        )
         try:
             names = sorted(entry.name for entry in directory.iterdir())
         except OSError:
@@ -345,7 +361,13 @@ class SensorInventory:
         readings: list[SensorReading] = []
         readings += self._cpu_readings(_mapping(sample.get("cpu")), shm)
         readings += self._gpu_readings(_mapping(sample.get("gpu")), shm)
-        readings += self._gddr6_readings(gddr6_chips)
+        kernel_gddr6 = list(self._hwmon(GROUP_GDDR6))
+        # Prefer the kernel's passive hwmon sample when the driver exposes it;
+        # the SMU session is the fallback for systems without that driver.
+        if any(reading.value is not None for reading in kernel_gddr6):
+            readings += kernel_gddr6
+        else:
+            readings += self._gddr6_readings(gddr6_chips)
         readings += self._vrm_readings(_mapping(sample.get("sensors")))
         readings += self._memory_readings(_mapping(sample.get("memory")))
         readings += self._storage_readings(_mapping(sample.get("disk")))
@@ -377,7 +399,10 @@ class SensorInventory:
         now = self._clock()
         at, value = self._slow.get(channel.key, (None, None))
         if at is None or now - at >= pause:
-            value = _read_number(channel.path)
+            with _smu_sample_lock(SMU_RUN_LOCK) as available:
+                if not available:
+                    return None
+                value = _read_number(channel.path)
             self._slow[channel.key] = (now, value)
         return value
 

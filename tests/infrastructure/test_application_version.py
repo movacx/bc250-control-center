@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from bc250cc.shared.version import __version__, application_version
+
 from apps.cli.cli import main
 
 ROOT = Path(__file__).resolve().parents[2]

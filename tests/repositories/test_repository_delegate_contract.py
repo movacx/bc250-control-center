@@ -2,8 +2,8 @@ import ast
 from pathlib import Path
 
 from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
-from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 from bc250cc.infrastructure.ipc.system_service import SistemaService
+from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 
 
 def _delegated_method_names(path: Path, attribute: str) -> set[str]:

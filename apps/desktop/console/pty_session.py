@@ -23,9 +23,8 @@ import struct
 import termios
 from collections.abc import Mapping, Sequence
 
-from PyQt6.QtCore import QObject, QSocketNotifier, QTimer, pyqtSignal
-
 from bc250cc.infrastructure.terminal.terminal_transcript import TranscriptLog
+from PyQt6.QtCore import QObject, QSocketNotifier, QTimer, pyqtSignal
 
 logger = logging.getLogger(__name__)
 

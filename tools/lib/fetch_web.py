@@ -3,7 +3,7 @@
 
 The repository carries its source. The built files are an asset of the releases page, and
 apps/web/web-build.json names the exact one that belongs to this copy with its SHA-256: anything
-else is refused. A build made here (tools/development/build-web.sh) is never replaced.
+else is refused. A build made here (tools/dev/build-web.sh) is never replaced.
 """
 from __future__ import annotations
 

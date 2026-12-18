@@ -11,7 +11,6 @@ import os
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure.terminal.terminal_plan import exit_explanation_shell
 
 

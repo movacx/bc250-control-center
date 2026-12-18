@@ -19,6 +19,7 @@ from bc250cc.infrastructure.telemetry.telemetry_policy import (
     passive_probe_budget,
     run_passive_probe,
 )
+
 from apps.desktop.core.cu_balance import engine_balance
 from apps.desktop.core.dashboard_presenter import (
     dashboard_fan_owner,
@@ -114,6 +115,14 @@ def _number(value: Any, default: float = 0.0) -> float:
         return number if math.isfinite(number) else default
     except (TypeError, ValueError, OverflowError):
         return default
+
+
+def _optional_number(value: Any) -> float | None:
+    try:
+        number = float(value)
+        return number if math.isfinite(number) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def _integer(value: Any, default: int = 0) -> int:
@@ -524,21 +533,22 @@ class DashboardState:
     #: "nct" for the Nuvoton channel labelled VRM MOS, "" for nothing found.
     vrm_temperature_c: float = 0.0
     vrm_source: str = ""
+    vrm_driver_present: bool = False
     #: The Nuvoton "VRM MOS" channel alone, next to any PMBus rails.
     vrm_mos_temperature_c: float = 0.0
     #: Who sets the fan duty: system, daemon, firmware or manual.
     fan_owner: str = ""
-    vrm_cpu_temperature_c: float = 0.0
-    vrm_gpu_temperature_c: float = 0.0
+    vrm_cpu_temperature_c: float | None = None
+    vrm_gpu_temperature_c: float | None = None
     #: Electrical readings, PMBus only. Zero means "not reported".
-    vrm_input_voltage_v: float = 0.0
-    vrm_total_power_w: float = 0.0
-    vrm_cpu_voltage_v: float = 0.0
-    vrm_gpu_voltage_v: float = 0.0
-    vrm_cpu_current_a: float = 0.0
-    vrm_gpu_current_a: float = 0.0
-    vrm_cpu_power_w: float = 0.0
-    vrm_gpu_power_w: float = 0.0
+    vrm_input_voltage_v: float | None = None
+    vrm_total_power_w: float | None = None
+    vrm_cpu_voltage_v: float | None = None
+    vrm_gpu_voltage_v: float | None = None
+    vrm_cpu_current_a: float | None = None
+    vrm_gpu_current_a: float | None = None
+    vrm_cpu_power_w: float | None = None
+    vrm_gpu_power_w: float | None = None
     #: Status bits the PMIC raised itself, e.g. ``("gpu_temp_warning",)``.
     vrm_alerts: tuple[str, ...] = field(default_factory=tuple)
     #: The daemon's rails unchecked, for the manual Power delivery mode.
@@ -610,6 +620,7 @@ class DashboardState:
                 # without its rails left the screen claiming PMBus while every
                 # rail read "Not detected".
                 "vrm_source": self.vrm_source,
+                "vrm_driver_present": self.vrm_driver_present,
                 "vrm_cpu_temperature_c": self.vrm_cpu_temperature_c,
                 "vrm_gpu_temperature_c": self.vrm_gpu_temperature_c,
                 "vrm_input_voltage_v": self.vrm_input_voltage_v,
@@ -672,17 +683,18 @@ class DashboardState:
             board_temperature_c=_number(sensors.get("board_temperature_c")),
             vrm_temperature_c=_number(sensors.get("vrm_temperature_c")),
             vrm_source=str(sensors.get("vrm_source") or ""),
+            vrm_driver_present=bool(sensors.get("vrm_driver_present")),
             vrm_mos_temperature_c=_number(sensors.get("vrm_mos_temperature_c")),
-            vrm_cpu_temperature_c=_number(sensors.get("vrm_cpu_temperature_c")),
-            vrm_gpu_temperature_c=_number(sensors.get("vrm_gpu_temperature_c")),
-            vrm_input_voltage_v=_number(sensors.get("vrm_input_voltage_v")),
-            vrm_total_power_w=_number(sensors.get("vrm_total_power_w")),
-            vrm_cpu_voltage_v=_number(sensors.get("vrm_cpu_voltage_v")),
-            vrm_gpu_voltage_v=_number(sensors.get("vrm_gpu_voltage_v")),
-            vrm_cpu_current_a=_number(sensors.get("vrm_cpu_current_a")),
-            vrm_gpu_current_a=_number(sensors.get("vrm_gpu_current_a")),
-            vrm_cpu_power_w=_number(sensors.get("vrm_cpu_power_w")),
-            vrm_gpu_power_w=_number(sensors.get("vrm_gpu_power_w")),
+            vrm_cpu_temperature_c=_optional_number(sensors.get("vrm_cpu_temperature_c")),
+            vrm_gpu_temperature_c=_optional_number(sensors.get("vrm_gpu_temperature_c")),
+            vrm_input_voltage_v=_optional_number(sensors.get("vrm_input_voltage_v")),
+            vrm_total_power_w=_optional_number(sensors.get("vrm_total_power_w")),
+            vrm_cpu_voltage_v=_optional_number(sensors.get("vrm_cpu_voltage_v")),
+            vrm_gpu_voltage_v=_optional_number(sensors.get("vrm_gpu_voltage_v")),
+            vrm_cpu_current_a=_optional_number(sensors.get("vrm_cpu_current_a")),
+            vrm_gpu_current_a=_optional_number(sensors.get("vrm_gpu_current_a")),
+            vrm_cpu_power_w=_optional_number(sensors.get("vrm_cpu_power_w")),
+            vrm_gpu_power_w=_optional_number(sensors.get("vrm_gpu_power_w")),
             vrm_alerts=tuple(str(alert) for alert in sensors.get("vrm_alerts") or ()),
             memory_used_bytes=max(0, _integer(memory.get("used"), self.memory_used_bytes)),
             memory_total_bytes=max(
@@ -770,6 +782,8 @@ class DashboardState:
     ) -> DashboardState:
         """Internal implementation executed inside the passive probe budget."""
         perf, gpu, tools, fan, cu_state, cpu_tuning, events = _dashboard_sources(cache)
+        components = tools.get("prepare_components")
+        sensor_component = components.get("board_sensors") if isinstance(components, dict) else None
 
         performance_available = bool(perf)
         gpu_state_available = bool(gpu)
@@ -855,17 +869,18 @@ class DashboardState:
             gpu_temperature_c=_number(perf.get("gpu_temp"), 0.0),
             vrm_temperature_c=_number(perf.get("vrm_temp"), 0.0),
             vrm_source=str(perf.get("vrm_source") or ""),
+            vrm_driver_present=bool(perf.get("vrm_driver_present")),
             vrm_mos_temperature_c=_number(perf.get("vrm_mos_temp"), 0.0),
-            vrm_cpu_temperature_c=_number(perf.get("vrm_temp_cpu"), 0.0),
-            vrm_gpu_temperature_c=_number(perf.get("vrm_temp_gpu"), 0.0),
-            vrm_input_voltage_v=_number(perf.get("vrm_input_voltage_v"), 0.0),
-            vrm_total_power_w=_number(perf.get("vrm_total_power_w"), 0.0),
-            vrm_cpu_voltage_v=_number(perf.get("vrm_cpu_voltage_v"), 0.0),
-            vrm_gpu_voltage_v=_number(perf.get("vrm_gpu_voltage_v"), 0.0),
-            vrm_cpu_current_a=_number(perf.get("vrm_cpu_current_a"), 0.0),
-            vrm_gpu_current_a=_number(perf.get("vrm_gpu_current_a"), 0.0),
-            vrm_cpu_power_w=_number(perf.get("vrm_cpu_power_w"), 0.0),
-            vrm_gpu_power_w=_number(perf.get("vrm_gpu_power_w"), 0.0),
+            vrm_cpu_temperature_c=_optional_number(perf.get("vrm_temp_cpu")),
+            vrm_gpu_temperature_c=_optional_number(perf.get("vrm_temp_gpu")),
+            vrm_input_voltage_v=_optional_number(perf.get("vrm_input_voltage_v")),
+            vrm_total_power_w=_optional_number(perf.get("vrm_total_power_w")),
+            vrm_cpu_voltage_v=_optional_number(perf.get("vrm_cpu_voltage_v")),
+            vrm_gpu_voltage_v=_optional_number(perf.get("vrm_gpu_voltage_v")),
+            vrm_cpu_current_a=_optional_number(perf.get("vrm_cpu_current_a")),
+            vrm_gpu_current_a=_optional_number(perf.get("vrm_gpu_current_a")),
+            vrm_cpu_power_w=_optional_number(perf.get("vrm_cpu_power_w")),
+            vrm_gpu_power_w=_optional_number(perf.get("vrm_gpu_power_w")),
             vrm_alerts=tuple(str(alert) for alert in perf.get("vrm_alerts") or ()),
             vrm_probe=dict(perf.get("vrm_probe") or {}) if isinstance(perf.get("vrm_probe"), dict) else {},
             board_temperature_c=_number(perf.get("board_temp"), 0.0),
@@ -938,7 +953,7 @@ class DashboardState:
             core_unlock_ready=bool(tools.get("core_unlock_script")),
             cu_manager_ready=bool(tools.get("cu_manager_exists")),
             nct_ready=bool(fan),
-            sensors_ready=bool(perf),
+            sensors_ready=bool(sensor_component.get("installed")) if isinstance(sensor_component, dict) else False,
             # The preparation target defaults to Cyan even on a clean system.
             # Dashboard status must use installation evidence instead of that
             # desired target, otherwise an uninstalled governor looks present.

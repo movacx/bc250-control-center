@@ -10,6 +10,7 @@ from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
     build_cachyos_bc250_kernel_command,
 )
 from bc250cc.shared import error_catalog
+
 from apps.desktop.core.error_diagnostics import diagnose_error
 
 DAMAGED = (

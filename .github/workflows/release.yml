@@ -9,10 +9,10 @@ name: Release packages
 # are kept; without a draft the release gets GitHub's generated notes.
 #
 # The web interface is built here from the tag and goes into the packages. If
-# the build that frontends/web/web-build.json pins (what a git clone downloads)
+# the build that apps/web/web-build.json pins (what a git clone downloads)
 # is not on the "web-builds" release yet and this build is byte-identical to
 # it, it is uploaded too; otherwise the release stops before anything is
-# published: run scripts/release/publish-web.sh <tag> and re-run it.
+# published: run tools/release/publish-web.sh <tag> and re-run it.
 #
 # The Android app is attached when the repository has these secrets:
 #   ANDROID_KEYSTORE_BASE64   the keystore, base64-encoded
@@ -70,12 +70,12 @@ jobs:
           java-version: "17"
 
       - name: Build the web interface
-        run: bash tools/development/build-web.sh -q
+        run: bash tools/dev/build-web.sh -q
 
       - name: Pack it
         run: |
           pinned="$(git show HEAD:apps/web/web-build.json)"
-          python3 tools/development/empaquetar_web.py
+          python3 tools/dev/package_web.py
           built="$(cat apps/web/web-build.json)"
           pinned_name="$(jq -r '.url | split("/") | last' <<<"$pinned")"
           pinned_sha="$(jq -r .sha256 <<<"$pinned")"
@@ -109,8 +109,34 @@ jobs:
           path: web-dist.tar.gz
           retention-days: 3
 
+  native:
+    # Build once against a defined glibc baseline. The package builder's
+    # rolling Arch image must not set the minimum libc for other distros.
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Build and check the native binaries
+        run: |
+          cargo test --locked --manifest-path daemon/Cargo.toml
+          cargo build --locked --release --manifest-path daemon/Cargo.toml
+          readelf --version-info daemon/target/release/bc250d daemon/target/release/bc250ctl > "$RUNNER_TEMP/native-versions"
+          floor="$(awk '{for(i=1;i<=NF;i++) if ($i ~ /^GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?$/) print substr($i,7)}' "$RUNNER_TEMP/native-versions" | sort -V | tail -1)"
+          [ -n "$floor" ] && dpkg --compare-versions "$floor" le 2.35
+          daemon/target/release/bc250ctl --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-x86-64
+          path: |
+            daemon/target/release/bc250d
+            daemon/target/release/bc250ctl
+          if-no-files-found: error
+
   packages:
-    needs: web
+    needs: [web, native]
     runs-on: ubuntu-latest
     # Arch has every builder in its repositories: rpmbuild (rpm-tools),
     # dpkg-deb (dpkg) and zstd. The same recipe builds all four locally.
@@ -124,7 +150,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Install the package builders
-        run: pacman -Syu --noconfirm --needed rpm-tools dpkg zstd git python github-cli rust
+        run: pacman -Syu --noconfirm --needed rpm-tools dpkg zstd git python binutils
 
       - uses: actions/checkout@v4
         with:
@@ -147,29 +173,34 @@ jobs:
       - name: Use the web interface built from this tag
         run: tar -C apps/web -xzf web-dist.tar.gz && rm web-dist.tar.gz
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-x86-64
+          path: ${{ runner.temp }}/bc250-native
+
       - name: Build the release packages
+        env:
+          BC250_NATIVE_BIN_DIR: ${{ runner.temp }}/bc250-native
         run: bash packaging/build-release.sh "dist/$VERSION"
 
-      - name: Attach them to the release
+      - name: Verify the complete package set
         run: |
           shopt -s nullglob
           files=("dist/$VERSION"/*)
           [ "${#files[@]}" -eq 5 ] || { echo "::error::Expected 4 packages and SHA256SUMS.txt, found ${#files[@]} files."; exit 1; }
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${files[@]}" --clobber
-            # A draft with the notes written beforehand is published now that
-            # its packages are attached; the updater never sees drafts.
-            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ]; then
-              gh release edit "$TAG" --draft=false --latest
-            fi
-          else
-            gh release create "$TAG" "${files[@]}" --verify-tag \
-              --title "BC250 Control Center $VERSION" --generate-notes
-          fi
+          (cd "dist/$VERSION" && sha256sum -c SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-packages
+          path: dist/${{ env.VERSION }}/*
+          if-no-files-found: error
 
   android:
-    needs: packages
+    needs: web
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -180,12 +211,15 @@ jobs:
       BC250_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Check for the signing key
+        id: signing
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the release goes out without the Android app."
             echo "SIGN=no" >> "$GITHUB_ENV"
+            echo "signed=no" >> "$GITHUB_OUTPUT"
           else
             echo "SIGN=yes" >> "$GITHUB_ENV"
+            echo "signed=yes" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
@@ -214,6 +248,43 @@ jobs:
           sha256sum "$apk" > "$apk.sha256"
           echo "APK=$apk" >> "$GITHUB_ENV"
 
-      - name: Attach it to the release
+      - uses: actions/upload-artifact@v4
         if: env.SIGN == 'yes'
-        run: gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+        with:
+          name: signed-android
+          path: |
+            ${{ env.APK }}
+            ${{ env.APK }}.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: [packages, android]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-packages
+          path: assets
+      - uses: actions/download-artifact@v4
+        if: needs.android.outputs.signed == 'yes'
+        with:
+          name: signed-android
+          path: assets
+      - name: Publish the verified artifacts together
+        run: |
+          cd assets
+          sha256sum -c SHA256SUMS.txt
+          shopt -s nullglob
+          for checksum in *.apk.sha256; do sha256sum -c "$checksum"; done
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --draft \
+              --title "BC250 Control Center ${TAG#v}" --generate-notes
+          fi
+          gh release upload "$TAG" ./* --clobber
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
+            gh release edit "$TAG" --draft=false --latest
+          fi

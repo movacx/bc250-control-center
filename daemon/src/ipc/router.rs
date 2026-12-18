@@ -1,34 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Finite, typed IPC command router for `bc250d`.
 //! Enforces `SO_PEERCRED` + Polkit authorization (non-root) and executes
-//! GPU/Fan/CU/Telemetry actions without spawning Python or busctl/umr.
+//! Hardware actions use the protected helper where native parity is incomplete.
 
-use std::collections::HashMap;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::protocol::{json_err, json_escape, parse_request_line, Request};
 use crate::telemetry::I32_UNAVAILABLE;
-use crate::hardware::cu::{apply_cu_masks, canonical_cu_masks, read_cu_live_state_json};
 use crate::hardware::dbus_cyan::SystemBusClient;
-use crate::hardware::sensors::is_bc250_dmi;
-use crate::hardware::smu::{apply_pwm_channel, SmuBroker};
+use crate::hardware::sensors::{is_bc250_dmi, now_unix_ms};
+use crate::hardware::smu::SmuBroker;
 use crate::shm::TelemetryShm;
 use crate::sys::UCred;
 
 const POLKIT_ACTION_GPU: &str = "io.github.movacx.bc250-control-center.governor-config";
+#[cfg(test)]
 const POLKIT_ACTION_FAN: &str = "io.github.movacx.bc250-control-center.fan-pwm";
-const POLKIT_ACTION_CU: &str = "io.github.movacx.bc250-control-center.cu-control";
+#[cfg(test)]
+const POLKIT_ACTION_CU: &str = "io.github.movacx.bc250-control-center.compute-units";
+const POLKIT_ACTION_SERVICE: &str = "io.github.movacx.bc250-control-center.service-control";
+const POLKIT_ACTION_MAINTENANCE: &str = "io.github.movacx.bc250-control-center.maintenance";
 
 pub struct CommandRouter {
     bus: SystemBusClient,
     smu: SmuBroker,
     shm: Arc<TelemetryShm>,
-    auth_cache: Mutex<HashMap<(u32, String), Instant>>,
     gpu_write_lock: Mutex<()>,
-    fan_write_lock: Mutex<()>,
-    cu_write_lock: Mutex<()>,
     resets_cache: Mutex<Option<(Instant, u32)>>,
 }
 
@@ -38,15 +39,12 @@ impl CommandRouter {
             bus: SystemBusClient::new(),
             smu: SmuBroker::new(),
             shm,
-            auth_cache: Mutex::new(HashMap::new()),
             gpu_write_lock: Mutex::new(()),
-            fan_write_lock: Mutex::new(()),
-            cu_write_lock: Mutex::new(()),
             resets_cache: Mutex::new(None),
         }
     }
 
-    pub fn handle_line(&self, line: &str, peer: UCred) -> String {
+    pub fn handle_line(&self, line: &str, peer: UCred, peer_start_time: Option<u64>) -> String {
         let req = match parse_request_line(line) {
             Ok(r) => r,
             Err(e) => return json_err("BC250-CMD-001", &e),
@@ -56,50 +54,52 @@ impl CommandRouter {
             "qam-sensors" => self.handle_qam_sensors(),
             "cpu-telemetry" => self.handle_cpu_telemetry(),
             "cu-status" => self.handle_cu_status(),
-            "gddr6-sensors" => self.handle_gddr6_sensors(),
-            "gpu-profile" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_profile(&req)),
-            "gpu-safe-point" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_safe_point(&req)),
-            "gpu-range" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_range(&req)),
-            "gpu-fixed" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_gpu_fixed(&req)),
+            "gddr6-sensors" | "gpu-profile" | "gpu-safe-point" | "fan-channel" | "fan-system" | "fan-resume" | "cu-mode" | "cu-table" => {
+                // The old Decky plugin runs as root and sends these over the
+                // socket. Preserve upgrades without bypassing the helper's
+                // pump, policy ownership, governor and SMU checks.
+                if peer.uid == 0 {
+                    if matches!(req.op.as_str(), "gpu-profile" | "gpu-safe-point") {
+                        let _guard = self.gpu_write_lock.lock();
+                        run_legacy_helper(&req)
+                    } else {
+                        run_legacy_helper(&req)
+                    }
+                } else {
+                    json_err("QUICK_ACCESS_USE_HELPER", "Use the protected helper for this operation.")
+                }
+            },
+            "gpu-range" => self.with_auth(peer, peer_start_time, POLKIT_ACTION_GPU, || self.handle_gpu_range(&req)),
+            "gpu-fixed" => self.with_auth(peer, peer_start_time, POLKIT_ACTION_GPU, || self.handle_gpu_fixed(&req)),
             "gpu-resets" => self.handle_gpu_resets(),
-            "fan-channel" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_channel(&req)),
-            "fan-system" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_system(&req)),
-            "fan-resume" => self.with_auth(peer, POLKIT_ACTION_FAN, || self.handle_fan_resume()),
-            "cu-mode" => self.with_auth(peer, POLKIT_ACTION_CU, || self.handle_cu_mode(&req)),
-            "cu-table" => self.with_auth(peer, POLKIT_ACTION_CU, || self.handle_cu_table(&req)),
-            "service" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_service(&req)),
-            "drop-caches" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_drop_caches()),
-            "smu-read" => self.with_auth(peer, POLKIT_ACTION_GPU, || self.handle_smu_read(&req)),
+            "service" => self.with_auth(peer, peer_start_time, POLKIT_ACTION_SERVICE, || self.handle_service(&req)),
+            "drop-caches" => self.with_auth(peer, peer_start_time, POLKIT_ACTION_MAINTENANCE, || self.handle_drop_caches()),
+            "smu-read" => self.with_auth(peer, peer_start_time, POLKIT_ACTION_GPU, || self.handle_smu_read(&req)),
             other => json_err("QUICK_ACCESS_INVALID_REQUEST", &format!("Unsupported operation: {other}")),
         }
     }
 
-    fn with_auth(&self, peer: UCred, action_id: &str, f: impl FnOnce() -> String) -> String {
+    fn with_auth(&self, peer: UCred, peer_start_time: Option<u64>, action_id: &str, f: impl FnOnce() -> String) -> String {
         if peer.uid == 0 {
             return f();
         }
-        if let Ok(cache) = self.auth_cache.lock() {
-            if let Some(&exp) = cache.get(&(peer.uid, action_id.to_string())) {
-                if Instant::now() < exp {
-                    return f();
-                }
-            }
-        }
-        let start_time = read_pid_start_time(peer.pid).unwrap_or(0);
+        // Authorization belongs to the process, not every process sharing its UID.
+        // Fail closed if the original peer has exited or cannot be identified.
+        let Some(start_time) = verified_start_time(peer.pid, peer_start_time) else {
+            return json_err("BC250-AUTH-002", "Cannot identify the requesting process.");
+        };
         match self.bus.polkit_check_pid(peer.pid as u32, start_time, peer.uid, action_id) {
-            Ok(true) => {
-                if let Ok(mut cache) = self.auth_cache.lock() {
-                    cache.insert((peer.uid, action_id.to_string()), Instant::now() + Duration::from_secs(300));
-                }
-                f()
-            }
+            Ok(true) => f(),
             Ok(false) => json_err("BC250-AUTH-002", "Authorization denied by Polkit."),
             Err(e) => json_err("BC250-AUTH-002", &format!("Polkit check failed: {e}")),
         }
     }
 
     fn handle_qam_sensors(&self) -> String {
-        let (p, _flags, _ts) = self.shm.cached();
+        let (p, flags, ts) = self.shm.cached();
+        if ts == 0 || now_unix_ms().abs_diff(ts) > 2_500 {
+            return json_err("BC250-TELEMETRY-STALE", "The telemetry sampler has no fresh reading.");
+        }
         let opt_i32 = |v: i32| if v == I32_UNAVAILABLE { "null".to_string() } else { v.to_string() };
         let opt_temp = |v: i32| {
             if v == I32_UNAVAILABLE {
@@ -117,7 +117,11 @@ impl CommandRouter {
                 "\"gpu_gtt_used_mib\":{},\"gpu_gtt_total_mib\":{},",
                 "\"board_temperature_c\":{},\"vrm_mos_temperature_c\":{},",
                 "\"nvme_temperature_c\":{},\"nvme_hotspot_temperature_c\":{},",
-                "\"cpu_frequency_mhz\":{},\"cpu_temperature_c\":{},\"cpu_voltage_mv\":{}}}"
+                "\"cpu_frequency_mhz\":{},\"cpu_temperature_c\":{},\"cpu_voltage_mv\":{},",
+                "\"vrm_available\":{},\"vrm_driver_present\":{},\"vrm_source\":{},",
+                "\"vrm_input_voltage_v\":{},\"vrm_total_power_w\":{},",
+                "\"vrm_cpu_temperature_c\":{},\"vrm_cpu_voltage_v\":{},\"vrm_cpu_current_a\":{},\"vrm_cpu_power_w\":{},",
+                "\"vrm_gpu_temperature_c\":{},\"vrm_gpu_voltage_v\":{},\"vrm_gpu_current_a\":{},\"vrm_gpu_power_w\":{}}}"
             ),
             opt_i32(p.gpu_core_mhz),
             opt_i32(p.gpu_mem_mhz),
@@ -137,41 +141,33 @@ impl CommandRouter {
             opt_i32(p.cpu_avg_freq_mhz),
             opt_temp(p.cpu_temp_millic),
             opt_i32(p.cpu_voltage_mv),
+            if flags & (1 << 4) != 0 { "true" } else { "false" },
+            if flags & (1 << 6) != 0 { "true" } else { "false" },
+            if flags & (1 << 6) != 0 { "\"kernel\"" } else { "null" },
+            opt_scaled_i32(p.vrm_vin_mv, 1_000, 3),
+            opt_scaled_i32(p.vrm_total_power_mw, 1_000, 2),
+            opt_temp(p.vrm_cpu_temp_millic),
+            opt_scaled_i32(p.vrm_cpu_vout_mv, 1_000, 3),
+            opt_scaled_i32(p.vrm_cpu_iout_ma, 1_000, 2),
+            opt_scaled_i32(p.vrm_cpu_power_mw, 1_000, 2),
+            opt_temp(p.vrm_gpu_temp_millic),
+            opt_scaled_i32(p.vrm_gpu_vout_mv, 1_000, 3),
+            opt_scaled_i32(p.vrm_gpu_iout_ma, 1_000, 2),
+            opt_scaled_i32(p.vrm_gpu_power_mw, 1_000, 2),
         )
     }
 
     fn handle_cpu_telemetry(&self) -> String {
-        let (p, _flags, _ts) = self.shm.cached();
+        let (p, _flags, ts) = self.shm.cached();
+        if ts == 0 || now_unix_ms().abs_diff(ts) > 2_500 {
+            return json_err("BC250-TELEMETRY-STALE", "The telemetry sampler has no fresh reading.");
+        }
         let freq = if p.cpu_avg_freq_mhz == I32_UNAVAILABLE { "null".to_string() } else { p.cpu_avg_freq_mhz.to_string() };
         let temp = if p.cpu_temp_millic == I32_UNAVAILABLE { "null".to_string() } else { format!("{:.1}", p.cpu_temp_millic as f64 / 1000.0) };
         let volt = if p.cpu_voltage_mv == I32_UNAVAILABLE { "null".to_string() } else { p.cpu_voltage_mv.to_string() };
         format!(
             "{{\"ok\":true,\"protocol\":21,\"source\":\"bc250d-shm\",\"cpu_frequency_mhz\":{freq},\"cpu_temperature_c\":{temp},\"cpu_voltage_mv\":{volt}}}"
         )
-    }
-
-    fn handle_gpu_profile(&self, req: &Request) -> String {
-        let profile = req.args.get("profile").or_else(|| req.args.get("arg0")).map(String::as_str).unwrap_or("");
-        let (min_mhz, max_mhz) = match profile {
-            "balanced" => (500u32, 1500u32),
-            "gaming" => (1000u32, 1850u32),
-            "benchmark" => (1000u32, 2000u32),
-            _ => return json_err("QUICK_ACCESS_GPU_PROFILE", "Unknown or unsupported GPU profile."),
-        };
-        // Check desktop custom profile overrides if present
-        let (min_mhz, max_mhz) = load_gpu_override(profile).unwrap_or((min_mhz, max_mhz));
-        self.apply_cyan_range(min_mhz, max_mhz)
-    }
-
-    fn handle_gpu_safe_point(&self, req: &Request) -> String {
-        let raw = req.args.get("frequency").or_else(|| req.args.get("arg0")).map(String::as_str).unwrap_or("");
-        let Ok(freq) = raw.parse::<u32>() else {
-            return json_err("QUICK_ACCESS_GPU_SAFE_POINT", "Invalid frequency value.");
-        };
-        if !(1000..=3000).contains(&freq) {
-            return json_err("QUICK_ACCESS_GPU_SAFE_POINT", "Frequency out of safe range.");
-        }
-        self.apply_cyan_range(1000, freq)
     }
 
     fn handle_gpu_range(&self, req: &Request) -> String {
@@ -282,172 +278,20 @@ impl CommandRouter {
         )
     }
 
-    fn handle_fan_channel(&self, req: &Request) -> String {
-        let _guard = self.fan_write_lock.lock();
-        let ch_s = req.args.get("channel").or_else(|| req.args.get("arg0")).map(String::as_str).unwrap_or("");
-        let tgt_s = req.args.get("target").or_else(|| req.args.get("arg1")).map(String::as_str).unwrap_or("");
-        let Ok(ch) = ch_s.parse::<u8>() else {
-            return json_err("QUICK_ACCESS_INVALID_REQUEST", "Invalid fan channel.");
-        };
-        let duty = if tgt_s == "automatic" {
-            None
-        } else {
-            let Ok(pct) = tgt_s.parse::<u32>() else {
-                return json_err("QUICK_ACCESS_INVALID_REQUEST", "Invalid fan target.");
-            };
-            if !(20..=100).contains(&pct) {
-                return json_err("QUICK_ACCESS_INVALID_REQUEST", "Fan percent must be 20..100.");
-            }
-            Some(((pct * 255 + 50) / 100) as u8)
-        };
-        match apply_pwm_channel(ch, duty) {
-            Ok((mode, readback)) => format!(
-                "{{\"ok\":true,\"protocol\":21,\"channel\":{ch},\"pwm_enable\":{mode},\"duty\":{readback}}}"
-            ),
-            Err(e) => json_err("BC250-FAN-001", &e),
-        }
-    }
-
-    fn handle_fan_system(&self, req: &Request) -> String {
-        let _guard = self.fan_write_lock.lock();
-        let preset = req.args.get("preset").or_else(|| req.args.get("arg0")).map(String::as_str).unwrap_or("");
-        let duty = match preset {
-            "quiet" => Some(102u8),
-            "balanced" => Some(153u8),
-            "boost" => Some(204u8),
-            "automatic" => None,
-            _ => return json_err("QUICK_ACCESS_INVALID_REQUEST", "Unsupported fan preset."),
-        };
-        for ch in [1u8, 3, 4, 5] {
-            if let Err(e) = apply_pwm_channel(ch, duty) {
-                return json_err("BC250-FAN-001", &format!("PWM{ch}: {e}"));
-            }
-        }
-        format!("{{\"ok\":true,\"protocol\":21,\"system_fan_preset\":{}}}", json_escape(preset))
-    }
-
     fn handle_cu_status(&self) -> String {
-        if let Some(raw) = read_cu_live_state_json() {
-            return raw.trim().to_string();
-        }
-        let (p, _flags, _ts) = self.shm.cached();
-        if p.cu_active != I32_UNAVAILABLE {
-            return format!(
-                "{{\"ok\":true,\"active_cus\":{},\"total_cus\":{},\"masks\":[{},{},{},{}]}}",
-                p.cu_active, p.cu_total, p.cu_masks[0], p.cu_masks[1], p.cu_masks[2], p.cu_masks[3]
-            );
-        }
-        json_err("BC250-CU-001", "CU live state snapshot unavailable.")
-    }
-
-    fn handle_gddr6_sensors(&self) -> String {
-        match self.smu.read_gddr6_temps() {
-            Ok(chips_mc) => {
-                let mut valid_vals = Vec::new();
-                let mut chips_json = Vec::with_capacity(8);
-                let mut hotspot_c: Option<f64> = None;
-                let mut hotspot_chip: Option<usize> = None;
-                for (idx, &mc) in chips_mc.iter().enumerate() {
-                    if mc != I32_UNAVAILABLE {
-                        let c = mc as f64 / 1000.0;
-                        valid_vals.push(c);
-                        if hotspot_c.map(|h| c > h).unwrap_or(true) {
-                            hotspot_c = Some(c);
-                            hotspot_chip = Some(idx);
-                        }
-                        chips_json.push(format!("{{\"chip\":{idx},\"temperature_c\":{c:.1}}}"));
-                    }
-                }
-                let avg = if valid_vals.is_empty() {
-                    "null".to_string()
-                } else {
-                    format!("{:.1}", valid_vals.iter().sum::<f64>() / valid_vals.len() as f64)
-                };
-                let hot = hotspot_c.map(|v| format!("{v:.1}")).unwrap_or_else(|| "null".to_string());
-                let hot_idx = hotspot_chip.map(|i| i.to_string()).unwrap_or_else(|| "null".to_string());
-                format!(
-                    "{{\"ok\":true,\"protocol\":21,\"gddr6_available\":{},\"gddr6_chips\":[{}],\"gddr6_average_c\":{avg},\"gddr6_hotspot_c\":{hot},\"gddr6_hotspot_chip\":{hot_idx}}}",
-                    !valid_vals.is_empty(),
-                    chips_json.join(",")
-                )
-            }
-            Err(e) => {
-                let reason = if e.starts_with("GDDR6_PATCH_INACTIVE") {
-                    "GDDR6_PATCH_INACTIVE"
-                } else {
-                    "GDDR6_UNAVAILABLE"
-                };
-                format!(
-                    "{{\"ok\":true,\"protocol\":21,\"gddr6_available\":false,\"gddr6_reason\":{},\"error\":{}}}",
-                    json_escape(reason),
-                    json_escape(&e)
-                )
-            }
-        }
-    }
-
-    fn handle_fan_resume(&self) -> String {
-        let _guard = self.fan_write_lock.lock();
-        let _ = fs::remove_file("/run/bc250-control-center/fan-override.json");
-        let _ = std::process::Command::new("/usr/bin/systemctl")
-            .args(["restart", "bc250-fan-control.service"])
-            .status();
-        "{\"ok\":true,\"protocol\":21,\"system_fan_override\":false}".to_string()
-    }
-
-    fn handle_cu_table(&self, req: &Request) -> String {
-        let _guard = self.cu_write_lock.lock();
-        let mut masks = [0u32; 4];
-        for i in 0..4 {
-            let key = format!("arg{i}");
-            let raw = req.args.get(&key).map(String::as_str).unwrap_or("");
-            let Ok(v) = raw.parse::<u32>() else {
-                return json_err("QUICK_ACCESS_INVALID_REQUEST", "cu-table requires 4 integer row masks (0..31).");
-            };
-            masks[i] = v;
-        }
-        match apply_cu_masks(masks) {
-            Ok(active) => format!(
-                "{{\"ok\":true,\"protocol\":21,\"cu_active_cus\":{active},\"cu_masks\":[{},{},{},{}]}}",
-                masks[0], masks[1], masks[2], masks[3]
-            ),
-            Err(e) => json_err("BC250-CU-001", &e),
-        }
-    }
-
-    fn handle_cu_mode(&self, req: &Request) -> String {
-        let _guard = self.cu_write_lock.lock();
-        let mode_s = req.args.get("mode").or_else(|| req.args.get("arg0")).map(String::as_str).unwrap_or("");
-        let Ok(target) = mode_s.parse::<u32>() else {
-            return json_err("QUICK_ACCESS_INVALID_REQUEST", "Invalid CU target.");
-        };
-        let masks = match canonical_cu_masks(target) {
-            Ok(m) => m,
-            Err(e) => return json_err("BC250-CU-001", &e),
-        };
-        match apply_cu_masks(masks) {
-            Ok(active) => format!(
-                "{{\"ok\":true,\"protocol\":21,\"cu_active_cus\":{active},\"cu_masks\":[{},{},{},{}]}}",
-                masks[0], masks[1], masks[2], masks[3]
-            ),
-            Err(e) => json_err("BC250-CU-001", &e),
-        }
+        // The helper snapshot requires ownership, boot ID and topology checks
+        // that this daemon does not implement yet. Do not present it as live.
+        json_err("QUICK_ACCESS_USE_HELPER", "Use the protected helper for verified CU status.")
     }
 
     fn handle_service(&self, req: &Request) -> String {
         const ALLOWED_UNITS: &[&str] = &[
             "cyan-skillfish-governor-smu.service",
             "oberon-governor.service",
-            "bc250-fan-control.service",
-            "bc250-cu-live-manager.service",
-            "bc250-smu-oc.service",
-            "bc250-memory.service",
-            "bc250d.service",
         ];
-        const ALLOWED_ACTIONS: &[&str] = &["start", "stop", "restart", "enable", "disable"];
         let action = req.args.get("action").or_else(|| req.args.get("arg0")).map(String::as_str).unwrap_or("");
         let unit = req.args.get("unit").or_else(|| req.args.get("arg1")).map(String::as_str).unwrap_or("");
-        if !ALLOWED_ACTIONS.contains(&action) || !ALLOWED_UNITS.contains(&unit) {
+        if action != "restart" || !ALLOWED_UNITS.contains(&unit) {
             return json_err("BC250-SERVICE-003", "Unsupported service action or unit.");
         }
         if matches!(action, "start" | "restart")
@@ -492,40 +336,193 @@ impl CommandRouter {
         let Ok(reg_u32) = reg else {
             return json_err("QUICK_ACCESS_INVALID_REQUEST", "Invalid SMN register address.");
         };
-        match self.smu.read_smu_reg(reg_u32) {
+        match self.smu.read_smu_reg_coordinated(reg_u32) {
             Ok(val) => format!("{{\"ok\":true,\"reg\":\"0x{reg_u32:08x}\",\"value\":\"0x{val:08x}\"}}"),
             Err(e) => json_err("BC250-HW-001", &e),
         }
     }
 }
 
-fn read_pid_start_time(pid: i32) -> Option<u64> {
+fn opt_scaled_i32(value: i32, divisor: i32, decimals: usize) -> String {
+    if value == I32_UNAVAILABLE {
+        "null".to_string()
+    } else {
+        format!("{:.*}", decimals, value as f64 / divisor as f64)
+    }
+}
+
+fn legacy_helper_args(req: &Request) -> Result<Vec<&str>, &'static str> {
+    let arg = |name: &str, position: &str| {
+        req.args.get(name).or_else(|| req.args.get(position)).map(String::as_str)
+    };
+    let args = match req.op.as_str() {
+        "gddr6-sensors" | "fan-resume" => vec![],
+        "gpu-profile" => vec![arg("profile", "arg0").ok_or("Missing GPU profile.")?],
+        "gpu-safe-point" => vec![arg("frequency", "arg0").ok_or("Missing GPU frequency.")?],
+        "cu-mode" => vec![arg("mode", "arg0").ok_or("Missing CU mode.")?],
+        "cu-table" => vec![
+            arg("arg0", "arg0").ok_or("Missing CU mask.")?,
+            arg("arg1", "arg1").ok_or("Missing CU mask.")?,
+            arg("arg2", "arg2").ok_or("Missing CU mask.")?,
+            arg("arg3", "arg3").ok_or("Missing CU mask.")?,
+        ],
+        "fan-system" => vec![arg("preset", "arg0").ok_or("Missing fan preset.")?],
+        "fan-channel" => vec![
+            arg("channel", "arg0").ok_or("Missing fan channel.")?,
+            arg("target", "arg1").ok_or("Missing fan target.")?,
+        ],
+        _ => return Err("Unsupported helper operation."),
+    };
+    if args.iter().any(|value| value.len() > 64 || value.contains('\0')) {
+        return Err("Invalid helper argument.");
+    }
+    Ok(args)
+}
+
+fn run_legacy_helper(req: &Request) -> String {
+    run_legacy_helper_at(req, Path::new("/usr/libexec/bc250-control-center/bc250-quick-access-helper"), 0)
+}
+
+fn run_legacy_helper_at(req: &Request, helper: &Path, expected_uid: u32) -> String {
+    let args = match legacy_helper_args(req) {
+        Ok(args) => args,
+        Err(message) => return json_err("QUICK_ACCESS_INVALID_REQUEST", message),
+    };
+    let Ok(metadata) = fs::symlink_metadata(helper) else {
+        return json_err("QUICK_ACCESS_COMPONENT_MISSING", "Protected Quick Access helper is missing.");
+    };
+    if !metadata.file_type().is_file() || metadata.uid() != expected_uid || metadata.mode() & 0o022 != 0 || metadata.mode() & 0o100 == 0 {
+        return json_err("QUICK_ACCESS_COMPONENT_MISSING", "Quick Access helper is not protected.");
+    }
+    let result = std::process::Command::new(helper)
+        .arg(&req.op).args(args)
+        .env_clear()
+        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
+        .env("LANG", "C.UTF-8").env("LC_ALL", "C.UTF-8")
+        .output();
+    let Ok(output) = result else {
+        return json_err("QUICK_ACCESS_COMPONENT_MISSING", "Protected Quick Access helper could not start.");
+    };
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let message = stderr.trim().strip_prefix("ERR ").unwrap_or(stderr.trim());
+        let code = message.split_once(':').map(|(code, _)| code)
+            .filter(|code| code.starts_with("QUICK_ACCESS_") && code.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
+            .unwrap_or("QUICK_ACCESS_COMPONENT_MISSING");
+        return json_err(code, if message.is_empty() { "Quick Access helper failed." } else { message });
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let reply = stdout.trim();
+    if !reply.starts_with('{') || !reply.ends_with('}') || reply.contains('\n') {
+        return json_err("QUICK_ACCESS_PROTOCOL_MISMATCH", "Quick Access helper returned an invalid response.");
+    }
+    reply.to_string()
+}
+
+pub fn read_pid_start_time(pid: i32) -> Option<u64> {
     let text = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let after = text.rsplit_once(')')?.1;
     let fields: Vec<&str> = after.split_whitespace().collect();
     fields.get(19)?.parse::<u64>().ok()
 }
 
-fn load_gpu_override(profile_key: &str) -> Option<(u32, u32)> {
-    let text = fs::read_to_string("/etc/bc250-control-center/decky-gpu-profiles.json").ok()?;
-    let needle = format!("\"key\":\"{profile_key}\"");
-    let needle_sp = format!("\"key\": \"{profile_key}\"");
-    let pos = text.find(&needle).or_else(|| text.find(&needle_sp))?;
-    let slice = &text[pos..text.len().min(pos + 200)];
-    let end = slice.find('}').unwrap_or(slice.len());
-    let obj = &slice[..end];
-    let min_v = extract_u32(obj, "\"min\":")?;
-    let max_v = extract_u32(obj, "\"max\":")?;
-    if (100..=max_v).contains(&min_v) && max_v <= 3000 {
-        Some((min_v, max_v))
-    } else {
-        None
-    }
+fn verified_start_time(pid: i32, initial: Option<u64>) -> Option<u64> {
+    initial.filter(|&start| read_pid_start_time(pid) == Some(start))
 }
 
-fn extract_u32(text: &str, key: &str) -> Option<u32> {
-    let idx = text.find(key)?;
-    let rest = text[idx + key.len()..].trim_start();
-    let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
-    rest[..end].parse::<u32>().ok()
+#[cfg(test)]
+mod auth_tests {
+    use super::{legacy_helper_args, run_legacy_helper_at, read_pid_start_time, verified_start_time, POLKIT_ACTION_CU, POLKIT_ACTION_FAN,
+        POLKIT_ACTION_GPU, POLKIT_ACTION_MAINTENANCE, POLKIT_ACTION_SERVICE};
+    use crate::protocol::parse_request_line;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    #[test]
+    fn qam_sensor_snapshot_includes_native_vrm_fields_when_available() {
+        let dir = std::env::temp_dir().join(format!("bc250-qam-vrm-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shm = std::sync::Arc::new(crate::shm::TelemetryShm::open_or_create(&dir.join("telemetry.shm")).unwrap());
+        let mut sample = crate::telemetry::TelemetryPayload::default();
+        sample.vrm_vin_mv = 11_860;
+        sample.vrm_cpu_iout_ma = 12_300;
+        sample.vrm_gpu_power_mw = 13_900;
+        let router = super::CommandRouter::new(shm.clone());
+        assert!(router.handle_qam_sensors().contains("BC250-TELEMETRY-STALE"));
+        assert!(router.handle_cpu_telemetry().contains("BC250-TELEMETRY-STALE"));
+        shm.publish(sample, (1 << 4) | (1 << 6), super::now_unix_ms(), 0);
+        let response = router.handle_qam_sensors();
+        assert!(response.contains("\"vrm_available\":true"));
+        assert!(response.contains("\"vrm_driver_present\":true"));
+        assert!(response.contains("\"vrm_input_voltage_v\":11.860"));
+        assert!(response.contains("\"vrm_cpu_current_a\":12.30"));
+        assert!(response.contains("\"vrm_gpu_power_w\":13.90"));
+        drop(router);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn cu_status_does_not_publish_an_unverified_shared_snapshot() {
+        let dir = std::env::temp_dir().join(format!("bc250-cu-status-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shm = std::sync::Arc::new(crate::shm::TelemetryShm::open_or_create(&dir.join("telemetry.shm")).unwrap());
+        let mut sample = crate::telemetry::TelemetryPayload::default();
+        sample.cu_active = 40;
+        sample.cu_total = 40;
+        sample.cu_masks = [31; 4];
+        shm.publish(sample, 0, 0, 0);
+        let router = super::CommandRouter::new(shm);
+        assert!(router.handle_cu_status().contains("QUICK_ACCESS_USE_HELPER"));
+        drop(router);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn older_decky_actions_keep_their_protected_helper_arguments() {
+        let fan = parse_request_line("fan-channel 2 35").unwrap();
+        assert_eq!(legacy_helper_args(&fan).unwrap(), ["2", "35"]);
+        let profile = parse_request_line(r#"{"op":"gpu-profile","profile":"oberon-1850"}"#).unwrap();
+        assert_eq!(legacy_helper_args(&profile).unwrap(), ["oberon-1850"]);
+        let memory = parse_request_line("gddr6-sensors").unwrap();
+        assert!(legacy_helper_args(&memory).unwrap().is_empty());
+        let cu = parse_request_line("cu-table 7 7 7 7").unwrap();
+        assert_eq!(legacy_helper_args(&cu).unwrap(), ["7", "7", "7", "7"]);
+        assert!(legacy_helper_args(&parse_request_line("cu-table 7 7 7").unwrap()).is_err());
+        assert!(legacy_helper_args(&parse_request_line("fan-channel 1").unwrap()).is_err());
+        assert!(legacy_helper_args(&parse_request_line("service restart").unwrap()).is_err());
+    }
+
+    #[test]
+    fn legacy_bridge_runs_only_a_protected_helper_and_preserves_reply() {
+        let dir = std::env::temp_dir().join(format!("bc250-bridge-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let helper = dir.join("helper");
+        std::fs::write(&helper, "#!/bin/sh\nprintf '%s\\n' '{\"ok\":true,\"protocol\":21}'\n").unwrap();
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let owner = std::fs::metadata(&helper).unwrap().uid();
+        let request = parse_request_line("fan-system quiet").unwrap();
+        assert_eq!(run_legacy_helper_at(&request, &helper, owner), r#"{"ok":true,"protocol":21}"#);
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o722)).unwrap();
+        assert!(run_legacy_helper_at(&request, &helper, owner).contains("QUICK_ACCESS_COMPONENT_MISSING"));
+        std::fs::remove_file(&helper).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
+    }
+
+    #[test]
+    fn requires_the_same_live_process_identity() {
+        let pid = std::process::id() as i32;
+        let start = read_pid_start_time(pid).expect("current process must exist");
+        assert_eq!(verified_start_time(pid, Some(start)), Some(start));
+        assert_eq!(verified_start_time(pid, Some(start.wrapping_add(1))), None);
+        assert_eq!(verified_start_time(pid, None), None);
+        assert_eq!(verified_start_time(-1, Some(start)), None);
+    }
+
+    #[test]
+    fn every_daemon_action_exists_in_the_installed_policy() {
+        let policy = include_str!("../../../platform/polkit/io.github.movacx.bc250-control-center.policy");
+        for action in [POLKIT_ACTION_CU, POLKIT_ACTION_FAN, POLKIT_ACTION_GPU,
+            POLKIT_ACTION_MAINTENANCE, POLKIT_ACTION_SERVICE] {
+            assert!(policy.contains(&format!("<action id=\"{action}\">")), "missing policy action {action}");
+        }
+    }
 }

@@ -1,7 +1,9 @@
 import subprocess
 from pathlib import Path
 
-from bc250cc.infrastructure.distros.common.dependencies_repository import DependenciasRepository
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
 from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 
@@ -117,7 +119,7 @@ def test_full_steamos_install_reapplies_boot_policy_after_protected_install(tmp_
     repository._tool_dir = lambda: tmp_path
     command = repository._steamos_compatibility_stage_command(install=True)
 
-    build_call = command.rindex(f'/usr/bin/bash {tmp_path}/bc250-steamos/bc250-audio-fix/build.sh')
+    build_call = command.rindex(f'run-steamos-nofrl-compat.py build {tmp_path}/bc250-steamos/bc250-audio-fix')
     install_call = command.rindex('/install.sh')
     boot_repair = command.rindex('boot-config.sh install')
     final_status = command.rindex('patch-driver.sh status')

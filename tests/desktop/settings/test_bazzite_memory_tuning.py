@@ -1,7 +1,6 @@
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import (
     build_bazzite_memory_tuning_command,
 )
@@ -96,7 +95,9 @@ def test_memory_transaction_rejects_unreviewed_choices(policy, ttm):
 
 def test_restore_captures_and_returns_the_whole_zswap_argument_family():
     """A restore must put back tuning arguments the image had, not only enabled=."""
-    from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import ZSWAP_KARG_VALID
+    from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import (
+        ZSWAP_KARG_VALID,
+    )
 
     command = build_bazzite_memory_tuning_command("current", 0)
     assert "zswap\\.(enabled|compressor|max_pool_percent)=" in command
@@ -268,7 +269,9 @@ def test_deferred_restore_preserves_active_swap_and_finishes_after_boot(tmp_path
     import os
     from pathlib import Path
 
-    from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import deferred_restore_unit
+    from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import (
+        deferred_restore_unit,
+    )
 
     unit = deferred_restore_unit()
     argument = next(line for line in unit.splitlines() if line.startswith('ExecStart=')).split(' -c ', 1)[1]

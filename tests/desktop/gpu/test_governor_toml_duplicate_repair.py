@@ -116,5 +116,5 @@ def test_repeated_table_with_new_values_is_not_silently_moved(editor_module, tmp
 
 
 def test_the_installer_no_longer_rolls_back_over_this_step():
-    installer = (ROOT / "tools/install-local.sh").read_text(encoding="utf-8")
+    installer = (ROOT / "tools/install/install-local.sh").read_text(encoding="utf-8")
     assert 'if ! "${elevate[@]}" "$SYSTEM_GOVERNOR_CONFIG_HELPER" migrate-legacy-frequency-range; then' in installer

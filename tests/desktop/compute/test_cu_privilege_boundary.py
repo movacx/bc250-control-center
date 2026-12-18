@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure.compute_units.cu_repository import CURepository
 
 ROOT = Path(__file__).resolve().parents[3]

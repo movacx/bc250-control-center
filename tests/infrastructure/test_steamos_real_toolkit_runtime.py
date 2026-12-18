@@ -4,10 +4,11 @@ import os
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import steamos_real_toolkit as provider
 from bc250cc.infrastructure import steamos_real_toolkit_runtime as runtime
-from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import (
+    SteamosDependenciesMixin,
+)
 
 REVISION = '0123456789abcdef0123456789abcdef01234567'
 
@@ -122,7 +123,9 @@ def test_source_preparation_reports_low_space_without_creating_any_files(tmp_pat
 
 
 def test_source_preparation_with_space_on_home_uses_the_same_inventory_path():
-    from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOL_DIRECTORIES
+    from bc250cc.infrastructure.steam.external_tools.catalog import (
+        EXTERNAL_TOOL_DIRECTORIES,
+    )
 
     assert provider.WORKSPACE == provider.STATE_ROOT / 'workspace'
     assert provider.STATE_ROOT.is_relative_to('/home')

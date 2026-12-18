@@ -6,6 +6,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from bc250cc.application.system import quick_auth, web_access, web_pairing, web_setup
 from PyQt6.QtCore import QByteArray, Qt, QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices, QGuiApplication, QPainter, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
@@ -26,8 +27,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.application.system import quick_auth, web_access, web_pairing, web_setup
 
 from ..components.async_tools import BackgroundExecutor
 from ..components.buttons import WrappingButton as QPushButton

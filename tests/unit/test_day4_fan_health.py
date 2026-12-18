@@ -1,5 +1,4 @@
 import pytest
-
 from bc250cc.application.fan.policy import request_from_percent, validate_pwm
 from bc250cc.application.health.aggregator import aggregate_findings
 from bc250cc.domain.fan.models import FanChannel, FanMode

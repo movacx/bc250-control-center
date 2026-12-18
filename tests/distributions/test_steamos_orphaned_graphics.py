@@ -10,7 +10,6 @@ import os
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
     orphan_cleanup_command,
     orphaned_runtime,

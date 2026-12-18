@@ -1,5 +1,4 @@
 import pytest
-
 from bc250cc.infrastructure import bazzite_async_compute as module
 
 

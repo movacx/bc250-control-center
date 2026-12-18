@@ -6,6 +6,7 @@ from typing import Any
 
 from bc250cc.application.preparation.distribution_rows import distribution_group
 from bc250cc.application.system.cachyos_kernel import DEPENDENCY_NOTE
+
 from apps.desktop.core import compatibility_dialogs as dialogs
 from apps.desktop.core.feature_visibility import GFX1013_FSR4_UI_ENABLED
 from apps.desktop.core.gfx1013_presenter import (

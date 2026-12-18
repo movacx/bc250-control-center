@@ -1,5 +1,4 @@
 import pytest
-
 from bc250cc.infrastructure.distros.common.tool_inventory import (
     mark_component_installation,
     select_cu_backend,

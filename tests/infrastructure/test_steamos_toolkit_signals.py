@@ -8,7 +8,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import steamos_real_toolkit_runtime as runtime
 
 
@@ -53,7 +52,7 @@ def restore(command, **kwargs):
 runtime.subprocess.run = restore
 raise SystemExit(runtime.run_preserving_root_mode([sys.executable, str(folder / 'child.py'), str(folder)]))
 ''')
-    environment = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[2] / 'src'))
+    environment = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[2] / 'sdk'))
     process = subprocess.Popen([sys.executable, str(parent), str(tmp_path)],
                                env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
@@ -117,7 +116,7 @@ print('ended', flush=True)
 """
     started = time.monotonic()
     result = subprocess.run([sys.executable, '-c', script], cwd=tmp_path, capture_output=True, text=True,
-                            timeout=20, env={**os.environ, 'PYTHONPATH': str(Path(runtime.__file__).parents[2])})
+                            timeout=20, env={**os.environ, 'PYTHONPATH': str(Path(__file__).resolve().parents[2] / 'sdk')})
     return result.stdout, time.monotonic() - started
 
 

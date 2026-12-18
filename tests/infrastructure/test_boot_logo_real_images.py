@@ -22,9 +22,6 @@ import random
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QBuffer, QByteArray, QIODevice
-from PyQt6.QtGui import QImage, QImageWriter
-
 from bc250cc.domain.firmware import boot_logo
 from bc250cc.domain.firmware.boot_logo import LOGO_HEIGHT, LOGO_WIDTH, MAX_LOGO_BYTES
 from bc250cc.domain.firmware.catalog import FIRMWARE_FAMILIES
@@ -35,6 +32,8 @@ from bc250cc.infrastructure.firmware.store import (
     default_cache_root,
     sha256_of,
 )
+from PyQt6.QtCore import QBuffer, QByteArray, QIODevice
+from PyQt6.QtGui import QImage, QImageWriter
 
 pytestmark = pytest.mark.skipif(bool(lzma1.available()), reason=lzma1.available() or "liblzma ready")
 

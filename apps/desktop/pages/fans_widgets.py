@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
+from bc250cc.platform.init.services import detect_init_manager
 from PyQt6.QtCore import (
     QEasingCurve,
     QEvent,
@@ -44,8 +45,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-from bc250cc.platform.init.services import detect_init_manager
 
 from ..components.buttons import WrappingButton as QPushButton
 from ..components.card_navigation import EditableCardNavigation

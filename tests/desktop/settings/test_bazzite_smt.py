@@ -4,7 +4,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure.distros.bazzite.bazzite_smt import (
     build_bazzite_smt_command,
     probe_bazzite_smt,

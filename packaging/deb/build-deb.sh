@@ -21,11 +21,15 @@ fi
   exit 64
 }
 command -v dpkg-deb >/dev/null || { echo "dpkg-deb is required" >&2; exit 69; }
+command -v readelf >/dev/null || { echo "readelf (binutils) is required to inspect the native dependencies." >&2; exit 69; }
 
 mkdir -p -- "$OUTPUT_DIR"
 work="$(mktemp -d /tmp/bc250-deb-package.XXXXXX)"
 trap 'rm -rf -- "$work"' EXIT
 bash "$ROOT_DIR/packaging/stage-package-root.sh" "$work/root"
+native_versions="$(readelf --version-info "$work/root/usr/libexec/bc250-control-center/bc250d" "$work/root/usr/bin/bc250ctl")"
+glibc_floor="$(awk '{for (i=1;i<=NF;i++) if ($i ~ /^GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?$/) print substr($i,7)}' <<< "$native_versions" | sort -V | tail -n 1)"
+[[ -n "$glibc_floor" ]] || { echo "ERROR: could not determine the native programs' glibc requirement." >&2; exit 70; }
 rm -rf -- "$work/root/usr/share/libalpm"
 install -d -m755 "$work/root/DEBIAN"
 cat > "$work/root/DEBIAN/control" <<EOF
@@ -33,9 +37,9 @@ Package: bc250-control-center
 Version: $VERSION-$DEB_RELEASE
 Section: utils
 Priority: optional
-Architecture: all
+Architecture: amd64
 Maintainer: BC250 Control Center contributors <noreply@example.invalid>
-Depends: python3 (>= 3.11), python3-pyqt6, python3-pyqt6.qtsvg, python3-psutil, python3-pip (>= 22.3), python3-venv, libqt6svg6, openssl, ca-certificates, pkexec | policykit-1, jq
+Depends: libc6 (>= $glibc_floor), libgcc-s1, python3 (>= 3.11), python3-pyqt6, python3-pyqt6.qtsvg, python3-psutil, python3-pip (>= 22.3), python3-venv, libqt6svg6, openssl, ca-certificates, pkexec | policykit-1, jq
 Suggests: git, lm-sensors, pciutils, stress, vulkan-tools
 Description: BC-250 monitoring, tuning and recovery control center
  Desktop and headless management for AMD BC-250 systems.
@@ -67,7 +71,7 @@ chmod 0755 "$work/root/DEBIAN/preinst" "$work/root/DEBIAN/postinst" "$work/root/
 
 # The file is named after the release alone (1.20.0, not 1.20.0-1); the
 # package revision stays inside the metadata, where the package manager needs it.
-target="$OUTPUT_DIR/bc250-control-center_${VERSION}_all.deb"
+target="$OUTPUT_DIR/bc250-control-center_${VERSION}_amd64.deb"
 temporary="$target.tmp.$$"
 SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(stat -c %Y "$ROOT_DIR/platform/desktop-entry/io.github.movacx.bc250-control-center.metainfo.xml")}" \
   dpkg-deb --root-owner-group --build "$work/root" "$temporary"

@@ -1,15 +1,14 @@
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import (
     cpu_repository,
     cu_repository,
     gpu_repository,
     sistema_repository,
 )
-from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 from bc250cc.infrastructure.compute_units.cu_repository import CURepository
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 from bc250cc.infrastructure.persistence.system_repository import SistemaRepository
 from bc250cc.platform.init.services import InitManagerState

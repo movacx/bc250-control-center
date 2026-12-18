@@ -14,9 +14,9 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import problem_report as form
 from bc250cc.infrastructure import report_attachments
+
 from apps.desktop.components.feedback_dialog import FeedbackDialog
 
 FACTS = {

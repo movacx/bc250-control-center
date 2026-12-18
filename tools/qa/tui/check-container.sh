@@ -5,7 +5,7 @@ set -euo pipefail
 name=${1:?distribution name required}
 export PYTHONDONTWRITEBYTECODE=1 QT_QPA_PLATFORM=offscreen
 export PATH="/qa-venv/bin:$PATH"
-export PYTHONPATH=/repo/src:/repo
+export PYTHONPATH=/repo/sdk:/repo
 export XDG_CONFIG_HOME=/tmp/bc250-qa-config XDG_STATE_HOME=/tmp/bc250-qa-state XDG_DATA_HOME=/tmp/bc250-qa-data
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME"
 cat /etc/os-release

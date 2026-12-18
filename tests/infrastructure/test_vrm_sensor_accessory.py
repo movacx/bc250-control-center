@@ -10,7 +10,6 @@ from __future__ import annotations
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure import accessories
 from bc250cc.infrastructure.accessories import _dkms, vrm_sensor
 
@@ -188,6 +187,7 @@ def test_managed_reader_is_restored_after_driver_success_failure_or_cancel(board
     import shlex
 
     from bc250cc.infrastructure import apu_telemetry_service as service
+    monkeypatch.setattr(vrm_sensor, '_header_preflight', lambda family: [])
 
     unit = board / 'apu-telemetry.service'
     current = '\n'.join((service.MARKER, service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT,
@@ -238,6 +238,7 @@ def test_external_service_is_not_replaced_or_stopped(board, monkeypatch):
     import os
 
     from bc250cc.infrastructure import apu_telemetry_service as service
+    monkeypatch.setattr(vrm_sensor, '_header_preflight', lambda family: [])
 
     unit = board / 'unit'
     unit.write_text('# external unit\n')
@@ -264,6 +265,7 @@ def test_external_execstart_override_is_rejected_before_stopping_any_service(boa
     import shlex
 
     from bc250cc.infrastructure import apu_telemetry_service as service
+    monkeypatch.setattr(vrm_sensor, '_header_preflight', lambda family: [])
 
     binary, unit = board / 'daemon', board / 'unit'
     binary.touch()
@@ -300,3 +302,122 @@ def test_fedora_debian_and_ubuntu_vrm_scripts_parse_and_avoid_pacman(tmp_path, f
     path = tmp_path / f"{family}-{action}.sh"
     path.write_text(script)
     subprocess.run(["bash", "-n", str(path)], check=True)
+
+
+def test_arch_mismatched_headers_fail_before_package_or_service_changes(board, monkeypatch):
+    """The telemetry upgrade must not run before checking the DKMS kernel ABI."""
+    import os
+
+    from bc250cc.infrastructure import apu_telemetry_service as telemetry
+
+    unit = board / 'apu-telemetry.service'
+    unit.write_text(telemetry.MARKER + '\n# old unit\n')
+    monkeypatch.setattr(telemetry, 'UNIT_PATH', unit)
+    bindir = board / 'fakebin'
+    bindir.mkdir()
+    calls = board / 'calls'
+    commands = {
+        'uname': 'echo bc250-test-kernel-absent',
+        'modinfo': 'exit 1',
+        'pacman': 'case "$1" in -Qqo) echo linux-test ;; -Q) echo "linux-test 1.0-1" ;; -Si) echo "Version : 2.0-1" ;; *) exit 99 ;; esac',
+        'sudo': f'echo sudo >> "{calls}"; exit 99',
+        'systemctl': f'echo systemctl >> "{calls}"; exit 99',
+    }
+    for name, body in commands.items():
+        path = bindir / name
+        path.write_text('#!/bin/sh\n' + body + '\n')
+        path.chmod(0o755)
+    result = subprocess.run(['bash', '-c', vrm_sensor.install_command('arch')],
+                            env={**os.environ, 'PATH': str(bindir) + ':' + os.environ['PATH']},
+                            capture_output=True, text=True)
+    assert result.returncode == 67, result.stdout + result.stderr
+    assert 'Nothing was installed' in result.stdout
+    assert not calls.exists()
+
+
+@pytest.mark.parametrize(
+    ("headers_release", "expected_code"),
+    [("bc250-custom-kernel", 0), ("another-kernel", 66)],
+)
+def test_unowned_arch_kernel_uses_only_exact_preinstalled_headers(
+    tmp_path, headers_release, expected_code,
+):
+    """An unowned custom kernel is safe only with its own matching build tree."""
+    import os
+
+    modules = tmp_path / "modules"
+    release = "bc250-custom-kernel"
+    header_release = modules / release / "build/include/config/kernel.release"
+    header_release.parent.mkdir(parents=True)
+    header_release.write_text(headers_release + "\n")
+    fakebin = tmp_path / "bin"
+    fakebin.mkdir()
+    for name, body in {
+        "uname": f"echo {release}",
+        "modinfo": "exit 1",
+        "pacman": "exit 1",
+    }.items():
+        command = fakebin / name
+        command.write_text("#!/bin/sh\n" + body + "\n")
+        command.chmod(0o755)
+
+    script = "\n".join(vrm_sensor._header_preflight("arch"))
+    script = script.replace("/usr/lib/modules", str(modules))
+    result = subprocess.run(
+        ["bash", "-c", script],
+        env={**os.environ, "PATH": str(fakebin) + ":" + os.environ["PATH"]},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == expected_code, result.stdout + result.stderr
+    if expected_code == 0:
+        assert "headers match running kernel" in result.stdout
+    else:
+        assert "no exact matching headers are installed" in result.stdout
+        assert "Nothing was installed" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("repo_version", "expected_code"),
+    [("7.3.8-2.496", 0), ("7.3.9-2.500", 67)],
+)
+def test_unowned_cachyos_bc250_kernel_installs_only_its_exact_headers(
+    tmp_path, repo_version, expected_code,
+):
+    """The reviewed BC-250 kernels have fixed companion-header package names."""
+    import os
+
+    modules = tmp_path / "modules"
+    release = "7.3.8-2.496-cachyos-bc250"
+    build = modules / release / "build"
+    build.mkdir(parents=True)
+    fakebin = tmp_path / "bin"
+    fakebin.mkdir()
+    for name, body in {
+        "uname": f"echo {release}",
+        "modinfo": "exit 1",
+        "pacman": (
+            'case "$1" in -Qqo) exit 1 ;; '
+            f'-Si) printf "Repository : bc250-cachyos\\nVersion : {repo_version}\\n" ;; '
+            '*) exit 1 ;; esac'
+        ),
+    }.items():
+        command = fakebin / name
+        command.write_text("#!/bin/sh\n" + body + "\n")
+        command.chmod(0o755)
+
+    script = "\n".join(vrm_sensor._header_preflight("arch"))
+    script = script.replace("/usr/lib/modules", str(modules))
+    result = subprocess.run(
+        ["bash", "-c", script],
+        env={**os.environ, "PATH": str(fakebin) + ":" + os.environ["PATH"]},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == expected_code, result.stdout + result.stderr
+    if expected_code == 0:
+        assert "bc250_packages+=(\"$bc250_headers_package\")" in script
+        assert "Installing the verified matching headers package" in result.stdout
+    else:
+        assert "not an exact match" in result.stdout
+        assert "Nothing was installed" in result.stdout

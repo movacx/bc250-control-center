@@ -13,13 +13,16 @@ from datetime import datetime
 from bc250cc.domain.firmware.catalog import FirmwareFamily, FirmwareImage
 from bc250cc.domain.firmware.usb import UsbDrive
 from bc250cc.domain.firmware.usb_kit import plan_kit
-from bc250cc.infrastructure.firmware import udisks
+from bc250cc.infrastructure.firmware import lzma1, udisks
 from bc250cc.infrastructure.firmware.board import (
     BoardFirmware,
     InstalledBios,
     read_board_firmware,
     read_installed_bios,
     record_prepared_kit,
+)
+from bc250cc.infrastructure.firmware.preparation import (
+    PreparationCancelled as PreparationCancelled,
 )
 from bc250cc.infrastructure.firmware.preparation import (
     PreparationReport,
@@ -31,6 +34,27 @@ from bc250cc.infrastructure.firmware.usb_devices import list_usb_drives
 
 #: (step, fraction of that step done, detail)
 Progress = Callable[[str, float, str], None]
+
+
+def firmware_store() -> FirmwareStore:
+    return FirmwareStore()
+
+
+def usb_service_available() -> bool:
+    return udisks.available()
+
+
+def logo_codec_error() -> str:
+    return lzma1.available()
+
+
+def prepare_web_plan(plan, drive, store, board_version, *, progress, cancelled):
+    """Execute an already-confirmed plan and record the kit after verification."""
+    report = UsbPreparation(store, udisks.UDisksClient()).run(
+        plan, drive, progress=progress, cancelled=cancelled,
+    )
+    record_prepared_kit(plan.family.key, plan.family.version, board_version)
+    return report
 
 
 @dataclass(frozen=True, slots=True)

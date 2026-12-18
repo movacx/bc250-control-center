@@ -31,16 +31,20 @@ require npm
 printf '%s\n' '== BC250 release-candidate: Python lint and security gate =='
 (
     cd "$PROJECT_ROOT"
-    "$PYTHON_BIN" -m ruff check src frontends privileged scripts tests
+    # Keep these paths aligned with the current package layout.  The previous
+    # src/frontends/privileged/scripts list belonged to the pre-restructure
+    # tree; Ruff silently skipped missing paths unless an explicit config
+    # required them, so the advertised release gate was not checking the app.
+    "$PYTHON_BIN" -m ruff check sdk apps platform tools cloud tests
     # B608 is an SQL-string heuristic; this project intentionally builds one
     # fixed CachyOS shell workflow and contains no SQL at that location.
-    "$PYTHON_BIN" -m bandit -q -r src frontends privileged scripts -x '*/__pycache__/*' -ll -s B608
+    "$PYTHON_BIN" -m bandit -q -r sdk apps platform tools/system cloud -x '*/__pycache__/*' -ll -s B608
 )
 
 printf '%s\n' '== BC250 release-candidate: full Python regression =='
 (
     cd "$PROJECT_ROOT"
-    QT_QPA_PLATFORM=offscreen "$PYTHON_BIN" -m pytest -q -o addopts=''
+    QT_QPA_PLATFORM=offscreen "$PYTHON_BIN" -m pytest -q -o addopts='' --import-mode=importlib
 )
 
 printf '%s\n' '== BC250 release-candidate: install-source validation =='
@@ -65,7 +69,7 @@ printf '%s\n' '== BC250 release-candidate: desktop scale matrix =='
 printf '%s\n' '== BC250 release-candidate: release gate contract =='
 (
     cd "$PROJECT_ROOT"
-    PYTHONPATH="$PROJECT_ROOT/src:$PROJECT_ROOT" "$PYTHON_BIN" -m apps.cli.cli --json release-gates > "$REPORT_FILE"
+    PYTHONPATH="$PROJECT_ROOT/sdk:$PROJECT_ROOT" "$PYTHON_BIN" -m apps.cli.cli --json release-gates > "$REPORT_FILE"
 )
 "$PYTHON_BIN" - "$REPORT_FILE" <<'PY'
 import json

@@ -12,7 +12,6 @@ import json
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import web_control, web_devices, web_pairing
 from bc250cc.shared.errors import ActionNeeded
 

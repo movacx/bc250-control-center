@@ -64,7 +64,7 @@ def test_every_upstream_the_application_uses_is_credited():
     not_tools = {"nvidia/dlss", "resurrecting-open-source-projects/stress"}
     pattern = re.compile(r"https://(?:github|gitlab)\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")
     used = set()
-    for folder in ("src", "privileged"):
+    for folder in ("sdk", "platform"):
         for path in (root / folder).rglob("*.py"):
             for slug in pattern.findall(path.read_text(encoding="utf-8", errors="replace")):
                 used.add(slug.removesuffix(".git").lower())

@@ -71,7 +71,7 @@ def test_opening_compatibility_while_locked_says_so(qtbot, lock, monkeypatch):
     lock["value"] = {"state": "stale", "path": "/var/lib/pacman/db.lck", "holders": (), "from_previous_boot": True}
     page.show()
     page.panel.select_tab(page.panel.TAB_KEYS.index("compatibility"))
-    assert ("pacman is locked", "orange") in shown
+    qtbot.waitUntil(lambda: ("pacman is locked", "orange") in shown, timeout=3000)
     shown.clear()
     lock["value"] = {"state": "free", "path": "/var/lib/pacman/db.lck", "holders": (), "from_previous_boot": False}
     page.panel.select_tab(page.panel.TAB_KEYS.index("compatibility"))
@@ -92,6 +92,7 @@ def test_check_again_is_answered_in_place_and_release_goes_to_the_terminal(qtbot
 
 def test_the_new_kernel_switches_are_offered_as_rows():
     from bc250cc.infrastructure import system_setup
+
     from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
     rows = {option for option, *_ in PreparationSidebar.KERNEL_OPTION_ROWS}

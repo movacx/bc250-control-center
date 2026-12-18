@@ -4,9 +4,10 @@ import subprocess
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import steamos_proton
-from bc250cc.infrastructure.distros.steamos.dependencies_steamos import SteamosDependenciesMixin
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import (
+    SteamosDependenciesMixin,
+)
 from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 from bc250cc.shared.error_catalog import for_marker
 

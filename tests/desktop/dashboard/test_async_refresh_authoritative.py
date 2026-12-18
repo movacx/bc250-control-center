@@ -178,6 +178,6 @@ release.set()
 assert pool.waitForDone(5000)
 assert pending_background_tasks()==0
 '''
-    result = subprocess.run([sys.executable, '-c', program], env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen', 'PYTHONPATH': f'{root}/src:{root}'},
+    result = subprocess.run([sys.executable, '-c', program], env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen', 'PYTHONPATH': f'{root}/sdk:{root}'},
                             capture_output=True, text=True, timeout=12)
     assert result.returncode == 0, result.stdout + result.stderr

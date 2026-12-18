@@ -2,10 +2,10 @@
 from types import SimpleNamespace
 
 import pytest
+from bc250cc.shared import known_errors
 from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton, QScrollArea
 
-from bc250cc.shared import known_errors
 from apps.desktop.components import known_errors as views
 from apps.desktop.components.known_errors import DistributionSelector
 from apps.desktop.components.widgets import InfoDialog

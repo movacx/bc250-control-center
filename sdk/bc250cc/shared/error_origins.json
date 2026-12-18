@@ -1997,6 +1997,7 @@
    "_dashboard_sources": "UI-0468",
    "_fan_owner": "UI-0469",
    "_number": "UI-0470",
+   "_optional_number": "UI-0905",
    "_integer": "UI-0471",
    "_disk_volumes": "UI-0747",
    "_voltage_millivolts": "UI-0472",
@@ -2540,6 +2541,7 @@
    "CpuControlView._view_settings": "CPU-0323",
    "CpuControlView.mount_console": "CPU-0100",
    "CpuControlView.console_height": "CPU-0324",
+   "CpuControlView._sync_console_settings": "CPU-0477",
    "CpuControlView._set_console_height": "CPU-0325",
    "CpuControlView._console_fit_height": "CPU-0326",
    "CpuControlView._toggle_console_fit": "CPU-0327",
@@ -4157,6 +4159,10 @@
    "request_from_percent": "FAN-0220"
   },
   "bc250cc/application/firmware/__init__.py": {
+   "firmware_store": "FW-0238",
+   "usb_service_available": "FW-0239",
+   "logo_codec_error": "FW-0240",
+   "prepare_web_plan": "FW-0241",
    "firmware_snapshot": "FW-0236",
    "prepare_update_usb": "FW-0237"
   },
@@ -4371,6 +4377,10 @@
    "SystemStatus.from_capabilities": "CORE-0009",
    "SystemStatus.to_dict": "CORE-0010",
    "detect_system_status": "CORE-0011"
+  },
+  "bc250cc/application/system/telemetry_settings.py": {
+   "sensor_driver_inventory": "TEL-0655",
+   "user_service_command": "TEL-0656"
   },
   "bc250cc/application/system/temperature_unit.py": {
    "normalize_unit": "CORE-0351",
@@ -4764,6 +4774,7 @@
    "_module_file": "DRV-0173",
    "inventory": "DRV-0174",
    "_installed_build": "DRV-0181",
+   "_header_preflight": "DRV-0222",
    "install_command": "DRV-0175",
    "remove_command": "DRV-0176",
    "reload_command": "DRV-0182",
@@ -5006,6 +5017,7 @@
    "build_pahole_prepare_command": "DIST-0287"
   },
   "bc250cc/infrastructure/distros/common/dependencies_repository.py": {
+   "_board_sensor_component_ready": "CORE-0608",
    "DependenciasRepository._join_shell_commands": "CORE-0381",
    "DependenciasRepository._abrir_terminal": "CORE-0382",
    "DependenciasRepository._os_repository": "CORE-0383",
@@ -5130,6 +5142,7 @@
    "_mutable_umr_commands": "PREP-0170",
    "_steamos_user_space_commands": "PREP-0171",
    "_presence_notes": "PREP-0172",
+   "_board_sensor_commands": "PREP-0184",
    "build_preparation_command": "PREP-0173"
   },
   "bc250cc/infrastructure/distros/common/source_checkout.py": {
@@ -5270,6 +5283,7 @@
    "old_glibc": "DIST-0326",
    "known_combined_failure": "DIST-0327",
    "adapt_build_python": "DIST-0328",
+   "adapt_audio_build_gitdir": "DIST-0425",
    "launch_command": "DIST-0329",
    "action_for": "DIST-0330",
    "guarded_component": "DIST-0331",
@@ -5536,6 +5550,9 @@
    "_text": "FW-0233",
    "_integer": "FW-0234",
    "_flag": "FW-0235"
+  },
+  "bc250cc/infrastructure/gpu/__init__.py": {
+   "__getattr__": "GPU-1016"
   },
   "bc250cc/infrastructure/gpu/governors/cyan_governor_runtime.py": {
    "managed_runtime_update_available": "GPU-0747",
@@ -7011,12 +7028,15 @@
   "bc250cc/infrastructure/telemetry/vrm_telemetry_reader.py": {
    "_plausible": "TEL-0636",
    "_empty_result": "TEL-0637",
+   "_native_kernel_vrm_snapshot": "TEL-0659",
    "kernel_vrm_driver_present": "TEL-0638",
    "_named_hwmon": "TEL-0639",
    "_kernel_vrm_device": "TEL-0640",
    "_attribute": "TEL-0641",
    "_smu_run_in_progress": "TEL-0642",
+   "_smu_sample_lock": "TEL-0657",
    "_kernel_vrm_hardware": "TEL-0643",
+   "_kernel_vrm_hardware_locked": "TEL-0658",
    "_has_valid_rail": "TEL-0644",
    "leer_telemetria_vrm": "TEL-0645",
    "sondear_telemetria_vrm": "TEL-0646",

@@ -5,7 +5,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-
 from bc250cc.application.compute_units.operations import ComputeUnitsPreparationNeeded
 from bc250cc.infrastructure import hardware_identity, system_service
 from bc250cc.shared.errors import ActionNeeded
@@ -57,6 +56,7 @@ def test_gate_blocks_only_a_confirmed_absence(monkeypatch):
 
 def test_gate_message_is_diagnosed_as_hardware():
     from bc250cc.shared.error_catalog import HARDWARE_GATE_MESSAGE
+
     from apps.desktop.core.error_diagnostics import diagnose_error
 
     assert getattr(diagnose_error(HARDWARE_GATE_MESSAGE), "code", "") == "BC250-HW-001"
