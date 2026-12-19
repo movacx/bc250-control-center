@@ -935,6 +935,10 @@ class ControlCenterWindow(QMainWindow):
                 key for key, value in state.items()
                 if isinstance(value, dict) and value.get("installed")
             }
+            installed.update(
+                key for key, value in (state.get("prepare_components") or {}).items()
+                if isinstance(value, dict) and value.get("installed")
+            )
             overlay.mark_installed_components(installed)
 
         self._background.start("first-run-tools", read, on_success=apply)

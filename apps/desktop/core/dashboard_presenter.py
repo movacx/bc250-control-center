@@ -3,7 +3,69 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from time import monotonic
 from typing import Mapping, Sequence
+
+SENSOR_DISPLAY_GRACE_SECONDS = 10.0
+
+
+def present_power_sample(state: dict, sensors: dict) -> tuple[dict, bool, bool]:
+    """Return readings, whether to keep the rail rows, and whether they're stale."""
+    now = monotonic()
+    valid = sensors.get("vrm_source") == "pmbus" or any(
+        sensors.get(f"vrm_{rail}_{quantity}") is not None
+        for rail in ("cpu", "gpu")
+        for quantity in ("voltage_v", "current_a", "power_w", "temperature_c")
+    ) or any(sensors.get(key) is not None for key in ("vrm_input_voltage_v", "vrm_total_power_w"))
+    if valid:
+        state["power_sample"] = now, sensors
+        return sensors, True, False
+    last = state.get("power_sample")
+    present = bool(last or sensors.get("vrm_driver_present") or state.get("power_present"))
+    state["power_present"] = present
+    if last and now - last[0] <= SENSOR_DISPLAY_GRACE_SECONDS:
+        return last[1], present, True
+    return {}, present, present
+
+
+def present_memory_sample(state: dict, sample: dict, reader_active: bool) -> tuple[dict, bool]:
+    """Keep the eight GDDR6 slots under an active reader through missing samples."""
+    now = monotonic()
+    chips = {chip.get("chip", chip.get("index")): chip for chip in sample.get("chips") or ()}
+    if any(chip.get("temperature_c") is not None for chip in chips.values()):
+        shown = {**sample, "chips": [chips.get(index, {"chip": index}) for index in range(8)]}
+        if reader_active:
+            state["memory_sample"] = now, shown
+        else:
+            state.pop("memory_sample", None)
+        return shown, False
+    if not reader_active:
+        state.pop("memory_sample", None)
+        return sample, False
+    last = state.get("memory_sample")
+    if last is None:
+        return sample, False
+    if now - last[0] <= SENSOR_DISPLAY_GRACE_SECONDS:
+        return last[1], True
+    return {"chips": [{"chip": index} for index in range(8)]}, True
+
+
+def present_memory_reader(state: dict, status: dict) -> str:
+    """Keep the passive reader's identity while its status briefly drops out."""
+    now = monotonic()
+    external = (status.get("external") or {}).get("state")
+    if status.get("kernel_driver"):
+        reader = "kernel"
+    elif external in ("active", "waiting", "stale"):
+        reader = "collector"
+    elif external == "interrupted":
+        state.pop("memory_reader", None)
+        return ""
+    else:
+        last = state.get("memory_reader")
+        return last[1] if last and now - last[0] <= SENSOR_DISPLAY_GRACE_SECONDS else ""
+    state["memory_reader"] = now, reader
+    return reader
 
 
 def _integer(value: object, default: int = 0) -> int:

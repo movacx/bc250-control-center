@@ -56,4 +56,26 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
             );
         }
     });
+
+    // Show progressive status if WebAssembly compilation takes more than a few seconds (e.g. first load on iOS Safari).
+    const startedAt = Date.now();
+    let statusEl = null;
+    const statusTimer = window.setInterval(() => {
+        const root = document.getElementById("inicio");
+        if (!root || root.querySelector(".bc250-boot-error")) {
+            window.clearInterval(statusTimer);
+            return;
+        }
+        const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+        if (elapsed < 3) return;
+        if (!statusEl) {
+            statusEl = document.createElement("div");
+            statusEl.className = "bc250-boot-status";
+            root.appendChild(statusEl);
+        }
+        statusEl.textContent =
+            elapsed < 8
+                ? "Loading WebAssembly… (" + elapsed + "s)"
+                : "Compiling WebAssembly — first load on mobile browsers can take a moment (" + elapsed + "s)";
+    }, 1000);
 })();

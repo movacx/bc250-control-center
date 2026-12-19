@@ -34,7 +34,8 @@ internal fun MemoriaPanel(aplicacion: Aplicacion, datos: JsonObject) {
     val muestra = datos.objeto("sample")
     val chips = muestra.objetos("chips")
     val activo = datos.logico("active")
-    val externo = datos.logico("kernel_driver") || datos.objeto("external").texto("state") == "active"
+    val externo = datos.logico("passive")
+    val esperando = datos.logico("waiting")
     val listo = datos.logico("repository_ready") || activo || datos.logico("kernel_driver")
     val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
     val fahrenheit = aplicacion.preferencias.texto("temperature_unit") == "fahrenheit"
@@ -49,9 +50,11 @@ internal fun MemoriaPanel(aplicacion: Aplicacion, datos: JsonObject) {
             @Composable fun resumen() {
                 Texto(t("GDDR6 memory temperature").uppercase(), tamano = 10, peso = 700, color = paleta.apagado)
                 Texto(if (chips.isNotEmpty()) temperatura(muestra.numero("average_c"))
-                    else t(if (activo) "Waiting for sample" else "Off"), tamano = 14, peso = 700)
-                muestra.numero("hotspot_c")?.let {
-                    Texto(t("Hotspot {value}", "value" to temperatura(it)), tamano = 11, color = paleta.apagado)
+                    else t(if (activo || externo) "Waiting for sample" else "Off"), tamano = 14, peso = 700)
+                if (chips.isNotEmpty()) {
+                    Texto(if (esperando) t("Waiting for sample")
+                        else t("Hotspot {value}", "value" to temperatura(muestra.numero("hotspot_c"))),
+                        tamano = 11, color = paleta.apagado)
                 }
             }
             @Composable fun accion() {
@@ -81,9 +84,9 @@ internal fun MemoriaPanel(aplicacion: Aplicacion, datos: JsonObject) {
                 }
             }
         }
-        if (externo) Leyenda(t(if (datos.logico("kernel_driver")) "Read by the kernel driver (bc250_memory)" else "Read by BC250-Telemetry"))
-        if (datos.texto("blocker").isNotEmpty()) Texto(datos.texto("blocker"), tamano = 11, color = paleta.apagado)
-        if (muestra.texto("error").isNotEmpty()) Leyenda(muestra.texto("error"))
+        if (externo) Leyenda(t(if (datos.texto("passive_source") == "kernel") "Read by the kernel driver (bc250_memory)" else "Read by BC250-Telemetry"))
+        if (!esperando && datos.texto("blocker").isNotEmpty()) Texto(datos.texto("blocker"), tamano = 11, color = paleta.apagado)
+        if (!esperando && muestra.texto("error").isNotEmpty()) Leyenda(muestra.texto("error"))
         if (chips.isNotEmpty()) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columnas = (maxWidth.value / 150).toInt().coerceIn(1, 8)
@@ -124,13 +127,13 @@ internal fun AlimentacionPanel(aplicacion: Aplicacion, datos: JsonObject, alAyud
     Column(Modifier.fillMaxWidth().marco(paleta.panel, paleta.borde, 8.dp).padding(18.dp, 14.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Texto(t("Power delivery").uppercase(), tamano = 13, peso = 800, modifier = Modifier.weight(1f))
+            if (datos.logico("vrm_waiting")) Texto(t("Waiting for sample"), tamano = 11, color = paleta.apagado)
+            if (datos.logico("vrm_repair")) {
+                Boton(t("Repair sensor"), { repararAlimentacionPanel(aplicacion) },
+                    activo = aplicacion.puedeControlar && aplicacion.trabajo.terminado, alto = 34.dp, tamano = 12)
+            }
             if (!presente) {
                 Boton(t("How to enable"), alAyuda, alto = 34.dp, tamano = 12)
-                if (datos.logico("vrm_repair")) {
-                    Boton(t("Repair sensor"), {
-                        repararAlimentacionPanel(aplicacion)
-                    }, activo = aplicacion.puedeControlar && aplicacion.trabajo.terminado, alto = 34.dp, tamano = 12)
-                }
             }
         }
         if (presente || aplicacion.preferencias.logico("vrm_manual")) {

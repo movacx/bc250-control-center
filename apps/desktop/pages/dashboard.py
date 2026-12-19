@@ -1077,7 +1077,7 @@ class DashboardPage(QWidget):
         # The manual override (Settings) lets a session start while that
         # collector is idle, so the button has to stay on the row then.
         overridden = reading.manual_override and reading.external_state in {"waiting", "stale"}
-        external = reading.external_owns_smu or (retained and sample.external_owns_smu)
+        external = reading.external_owns_smu or (waiting and last[1].external_owns_smu)
         summary.set_external(external and not overridden and not reading.live)
         if chips:
             summary.set_value(self._format_temperature(_number(sample.average_c)))
@@ -1096,11 +1096,13 @@ class DashboardPage(QWidget):
             # Read only during a live session: between sessions it is off, not
             # "waiting" for something that will never come on its own.
             summary.set_value("Waiting for sample" if reading.live or waiting else "Off")
-            summary.set_detail("")
+            summary.set_detail("Unavailable" if waiting else "")
         # Why the button is off, when it is, or why the last session ended.
         # Saying nothing is what made this look broken: a disabled control
         # and an empty line beside it.
-        summary.set_blocker(reading.notice())
+        notice = reading.notice()
+        summary.detail.setToolTip(notice if waiting else "")
+        summary.set_blocker("" if waiting else notice)
 
     def _apply_cpu_card(self, state: DashboardState) -> None:
         self.cpu_card.set_status(
@@ -1352,7 +1354,7 @@ class DashboardPage(QWidget):
             self.vrm_help_button.setVisible(not stuck)
             self._show_vrm_probe(state.vrm_probe)
             return
-        self.vrm_help_button.setVisible(not (detected or retained or stuck))
+        self.vrm_help_button.setVisible(not (self._vrm_seen or stuck))
         strip.set_readings_visible(self._vrm_seen)
         if not (available or retained):
             strip.set_note(tr("The power sensor is stuck. Repair sensor restarts it.") if stuck else "")

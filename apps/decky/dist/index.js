@@ -81,6 +81,8 @@ function IconBase(props) {
 // THIS FILE IS AUTO GENERATED
 function FaTh (props) {
   return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M149.333 56v80c0 13.255-10.745 24-24 24H24c-13.255 0-24-10.745-24-24V56c0-13.255 10.745-24 24-24h101.333c13.255 0 24 10.745 24 24zm181.334 240v-80c0-13.255-10.745-24-24-24H205.333c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24h101.333c13.256 0 24.001-10.745 24.001-24zm32-240v80c0 13.255 10.745 24 24 24H488c13.255 0 24-10.745 24-24V56c0-13.255-10.745-24-24-24H386.667c-13.255 0-24 10.745-24 24zm-32 80V56c0-13.255-10.745-24-24-24H205.333c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24h101.333c13.256 0 24.001-10.745 24.001-24zm-205.334 56H24c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24h101.333c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24zM0 376v80c0 13.255 10.745 24 24 24h101.333c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H24c-13.255 0-24 10.745-24 24zm386.667-56H488c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H386.667c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24zm0 160H488c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H386.667c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24zM181.333 376v80c0 13.255 10.745 24 24 24h101.333c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H205.333c-13.255 0-24 10.745-24 24z"},"child":[]}]})(props);
+}function FaMoon (props) {
+  return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M283.211 512c78.962 0 151.079-35.925 198.857-94.792 7.068-8.708-.639-21.43-11.562-19.35-124.203 23.654-238.262-71.576-238.262-196.954 0-72.222 38.662-138.635 101.498-174.394 9.686-5.512 7.25-20.197-3.756-22.23A258.156 258.156 0 0 0 283.211 0c-141.309 0-256 114.511-256 256 0 141.309 114.511 256 256 256z"},"child":[]}]})(props);
 }function FaMicrochip (props) {
   return GenIcon({"attr":{"viewBox":"0 0 512 512"},"child":[{"tag":"path","attr":{"d":"M416 48v416c0 26.51-21.49 48-48 48H144c-26.51 0-48-21.49-48-48V48c0-26.51 21.49-48 48-48h224c26.51 0 48 21.49 48 48zm96 58v12a6 6 0 0 1-6 6h-18v6a6 6 0 0 1-6 6h-42V88h42a6 6 0 0 1 6 6v6h18a6 6 0 0 1 6 6zm0 96v12a6 6 0 0 1-6 6h-18v6a6 6 0 0 1-6 6h-42v-48h42a6 6 0 0 1 6 6v6h18a6 6 0 0 1 6 6zm0 96v12a6 6 0 0 1-6 6h-18v6a6 6 0 0 1-6 6h-42v-48h42a6 6 0 0 1 6 6v6h18a6 6 0 0 1 6 6zm0 96v12a6 6 0 0 1-6 6h-18v6a6 6 0 0 1-6 6h-42v-48h42a6 6 0 0 1 6 6v6h18a6 6 0 0 1 6 6zM30 376h42v48H30a6 6 0 0 1-6-6v-6H6a6 6 0 0 1-6-6v-12a6 6 0 0 1 6-6h18v-6a6 6 0 0 1 6-6zm0-96h42v48H30a6 6 0 0 1-6-6v-6H6a6 6 0 0 1-6-6v-12a6 6 0 0 1 6-6h18v-6a6 6 0 0 1 6-6zm0-96h42v48H30a6 6 0 0 1-6-6v-6H6a6 6 0 0 1-6-6v-12a6 6 0 0 1 6-6h18v-6a6 6 0 0 1 6-6zm0-96h42v48H30a6 6 0 0 1-6-6v-6H6a6 6 0 0 1-6-6v-12a6 6 0 0 1 6-6h18v-6a6 6 0 0 1 6-6z"},"child":[]}]})(props);
 }function FaMemory (props) {
@@ -108,6 +110,8 @@ function LuTrash2 (props) {
   return GenIcon({"attr":{"viewBox":"0 0 24 24","fill":"none","stroke":"currentColor","strokeWidth":"2","strokeLinecap":"round","strokeLinejoin":"round"},"child":[{"tag":"line","attr":{"x1":"21","x2":"14","y1":"4","y2":"4"},"child":[]},{"tag":"line","attr":{"x1":"10","x2":"3","y1":"4","y2":"4"},"child":[]},{"tag":"line","attr":{"x1":"21","x2":"12","y1":"12","y2":"12"},"child":[]},{"tag":"line","attr":{"x1":"8","x2":"3","y1":"12","y2":"12"},"child":[]},{"tag":"line","attr":{"x1":"21","x2":"16","y1":"20","y2":"20"},"child":[]},{"tag":"line","attr":{"x1":"12","x2":"3","y1":"20","y2":"20"},"child":[]},{"tag":"line","attr":{"x1":"14","x2":"14","y1":"2","y2":"6"},"child":[]},{"tag":"line","attr":{"x1":"8","x2":"8","y1":"10","y2":"14"},"child":[]},{"tag":"line","attr":{"x1":"16","x2":"16","y1":"18","y2":"22"},"child":[]}]})(props);
 }function LuSettings (props) {
   return GenIcon({"attr":{"viewBox":"0 0 24 24","fill":"none","stroke":"currentColor","strokeWidth":"2","strokeLinecap":"round","strokeLinejoin":"round"},"child":[{"tag":"path","attr":{"d":"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"},"child":[]},{"tag":"circle","attr":{"cx":"12","cy":"12","r":"3"},"child":[]}]})(props);
+}function LuMoon (props) {
+  return GenIcon({"attr":{"viewBox":"0 0 24 24","fill":"none","stroke":"currentColor","strokeWidth":"2","strokeLinecap":"round","strokeLinejoin":"round"},"child":[{"tag":"path","attr":{"d":"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"},"child":[]}]})(props);
 }function LuMicrochip (props) {
   return GenIcon({"attr":{"viewBox":"0 0 24 24","fill":"none","stroke":"currentColor","strokeWidth":"2","strokeLinecap":"round","strokeLinejoin":"round"},"child":[{"tag":"path","attr":{"d":"M18 12h2"},"child":[]},{"tag":"path","attr":{"d":"M18 16h2"},"child":[]},{"tag":"path","attr":{"d":"M18 20h2"},"child":[]},{"tag":"path","attr":{"d":"M18 4h2"},"child":[]},{"tag":"path","attr":{"d":"M18 8h2"},"child":[]},{"tag":"path","attr":{"d":"M4 12h2"},"child":[]},{"tag":"path","attr":{"d":"M4 16h2"},"child":[]},{"tag":"path","attr":{"d":"M4 20h2"},"child":[]},{"tag":"path","attr":{"d":"M4 4h2"},"child":[]},{"tag":"path","attr":{"d":"M4 8h2"},"child":[]},{"tag":"path","attr":{"d":"M8 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2h-1.5c-.276 0-.494.227-.562.495a2 2 0 0 1-3.876 0C9.994 2.227 9.776 2 9.5 2z"},"child":[]}]})(props);
 }function LuMemoryStick (props) {
@@ -1212,6 +1216,8 @@ var errorCatalog = {
 	markers_longest_first: markers_longest_first
 };
 
+var sleepHibernateStatus$7 = "S4-Ruhezustand";
+var waitingForSample$7 = "Warte auf Messwert";
 var accentBlue$7 = "Blau";
 var accentColor$7 = "Akzentfarbe";
 var accentCyan$7 = "Cyan";
@@ -1545,7 +1551,41 @@ var fanStopped$7 = "Lüfter steht";
 var fanServiceDrives$7 = "Der Lüfterdienst des Desktops steuert diesen Anschluss. Eine hier gesetzte Drehzahl pausiert ihn, bis du ihn fortsetzt.";
 var fanPumpFloor$7 = "Dieser Anschluss treibt eine Pumpe: sie läuft nie unter 30 %.";
 var fanResume$7 = "Lüfterdienst fortsetzen";
+var sleepTab$7 = "Ruhezustand";
+var sleepTitle$7 = "NATIVER ENERGIESPARMODUS";
+var sleepStatus$7 = "BEREITSCHAFT BEIM SYSTEMSTART";
+var sleepMode$7 = "MODUS DER STANDBY-TASTE";
+var sleepPowerOff$7 = "VERHALTEN BEIM AUSSCHALTEN";
+var sleepHibernateDisk$7 = "AUSSCHALTEN NACH S4-RUHEZUSTAND";
+var sleepActions$7 = "SCHNELLAKTIONEN";
+var sleepNotInstalled$7 = "bc250-native-sleep ist nicht installiert";
+var sleepInstallHint$7 = "Installiere es über BC250 Control Center → Zusätzliche Einstellungen → Kompatibilität → System.";
+var sleepLoading$7 = "bc250-native-sleep wird geprüft…";
+var sleepModeS3$7 = "S3";
+var sleepModeS4$7 = "S4";
+var sleepModePause$7 = "Pause";
+var sleepDescS3$7 = "ACPI S3 (~10 W): in unter 1 s in Standby, in etwa 6–15 s wieder wach. Spiel und Sitzung bleiben erhalten.";
+var sleepDescS4$7 = "S4-Ruhezustand (~5,5 W): speichert den RAM auf dem Laufwerk und schaltet das Gerät aus. Alle freigeschalteten Kerne bleiben erhalten.";
+var sleepDescPause$7 = "Schnellpause: hält das Spiel an (SIGSTOP), schaltet den Ton stumm, versetzt den Fernseher in Standby und drosselt die Lüfter (Temperaturschutz bei 65 °C). Sofort fortsetzen, alle Kerne bleiben verfügbar.";
+var sleepUnlockedWarn$7 = "Bei 8 freigeschalteten Kernen: Nach dem Aufwachen aus S3 sind bis zum Neustart nur 6 verfügbar. S4 oder Schnellpause behalten alle 8.";
+var sleepShutdownDefault$7 = "Normal";
+var sleepShutdownWake$7 = "Aufwecken per USB";
+var sleepShutdownDefaultDesc$7 = "Normales Ausschalten (S5) mit deaktiviertem Aufwecken per GPE, um unbeabsichtigtes Einschalten zu verhindern.";
+var sleepShutdownWakeDesc$7 = "Verwendet S4 mit zram (~5 W). Ein kabelgebundenes Gamepad oder ein 2,4-GHz-Empfänger an einem blauen USB-3.0-Anschluss kann das Board einschalten.";
+var sleepDiskPlatform$7 = "Plattform";
+var sleepDiskShutdown$7 = "Ausschalten";
+var sleepDiskDesc$7 = "Wähle „Ausschalten“, wenn Lüfter oder LEDs nach dem Ruhezustand im Modus „Plattform“ (ACPI) eingeschaltet bleiben.";
+var sleepNow$7 = "Jetzt in Standby";
+var sleepHibernateNow$7 = "Ruhezustand (S4)";
+var sleepPauseNow$7 = "Schnellpause";
+var sleepResumeNow$7 = "Pause beenden";
+var sleepReady$7 = "Bereit";
+var sleepOff$7 = "Aus";
+var sleepThreads$7 = "CPU-Threads";
+var sleepModule$7 = "Modul bc250_pm";
 var de = {
+	sleepHibernateStatus: sleepHibernateStatus$7,
+	waitingForSample: waitingForSample$7,
 	accentBlue: accentBlue$7,
 	accentColor: accentColor$7,
 	accentCyan: accentCyan$7,
@@ -1878,9 +1918,43 @@ var de = {
 	fanStopped: fanStopped$7,
 	fanServiceDrives: fanServiceDrives$7,
 	fanPumpFloor: fanPumpFloor$7,
-	fanResume: fanResume$7
+	fanResume: fanResume$7,
+	sleepTab: sleepTab$7,
+	sleepTitle: sleepTitle$7,
+	sleepStatus: sleepStatus$7,
+	sleepMode: sleepMode$7,
+	sleepPowerOff: sleepPowerOff$7,
+	sleepHibernateDisk: sleepHibernateDisk$7,
+	sleepActions: sleepActions$7,
+	sleepNotInstalled: sleepNotInstalled$7,
+	sleepInstallHint: sleepInstallHint$7,
+	sleepLoading: sleepLoading$7,
+	sleepModeS3: sleepModeS3$7,
+	sleepModeS4: sleepModeS4$7,
+	sleepModePause: sleepModePause$7,
+	sleepDescS3: sleepDescS3$7,
+	sleepDescS4: sleepDescS4$7,
+	sleepDescPause: sleepDescPause$7,
+	sleepUnlockedWarn: sleepUnlockedWarn$7,
+	sleepShutdownDefault: sleepShutdownDefault$7,
+	sleepShutdownWake: sleepShutdownWake$7,
+	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$7,
+	sleepShutdownWakeDesc: sleepShutdownWakeDesc$7,
+	sleepDiskPlatform: sleepDiskPlatform$7,
+	sleepDiskShutdown: sleepDiskShutdown$7,
+	sleepDiskDesc: sleepDiskDesc$7,
+	sleepNow: sleepNow$7,
+	sleepHibernateNow: sleepHibernateNow$7,
+	sleepPauseNow: sleepPauseNow$7,
+	sleepResumeNow: sleepResumeNow$7,
+	sleepReady: sleepReady$7,
+	sleepOff: sleepOff$7,
+	sleepThreads: sleepThreads$7,
+	sleepModule: sleepModule$7
 };
 
+var sleepHibernateStatus$6 = "S4 hibernation";
+var waitingForSample$6 = "Waiting for sample";
 var accentBlue$6 = "Blue";
 var accentColor$6 = "Accent color";
 var accentCyan$6 = "Cyan";
@@ -2214,7 +2288,41 @@ var fanStopped$6 = "Fan stopped";
 var fanServiceDrives$6 = "The desktop's fan service drives this header. A speed set here pauses it until you resume it.";
 var fanPumpFloor$6 = "This header drives a pump: it never runs below 30 %.";
 var fanResume$6 = "Resume fan service";
+var sleepTab$6 = "Sleep";
+var sleepTitle$6 = "NATIVE SLEEP";
+var sleepStatus$6 = "BOOT READINESS";
+var sleepMode$6 = "SLEEP BUTTON MODE";
+var sleepPowerOff$6 = "POWER OFF BEHAVIOR";
+var sleepHibernateDisk$6 = "S4 HIBERNATION SHUTDOWN";
+var sleepActions$6 = "QUICK ACTIONS";
+var sleepNotInstalled$6 = "bc250-native-sleep is not installed";
+var sleepInstallHint$6 = "Install it from BC250 Control Center → Additional Settings → Compatibility → System.";
+var sleepLoading$6 = "Checking bc250-native-sleep…";
+var sleepModeS3$6 = "S3";
+var sleepModeS4$6 = "S4";
+var sleepModePause$6 = "Pause";
+var sleepDescS3$6 = "ACPI S3 (~10 W): <1 s down, ~6–15 s wake. Keeps your game & session alive.";
+var sleepDescS4$6 = "Hibernation S4 (~5.5 W): saves RAM to disk and powers off. Preserves all unlocked cores.";
+var sleepDescPause$6 = "Quick Pause: freezes game (SIGSTOP), mutes audio, sleeps TV & quiets fans (65°C guard). Instant wake, keeps all cores.";
+var sleepUnlockedWarn$6 = "8-core unlock: S3 wakes with 6 cores until reboot. Use S4 or Quick Pause to keep all 8.";
+var sleepShutdownDefault$6 = "Normal";
+var sleepShutdownWake$6 = "USB Wake";
+var sleepShutdownDefaultDesc$6 = "Standard S5 power off with GPE wake disabled (prevents spontaneous wakeups).";
+var sleepShutdownWakeDesc$6 = "Uses S4-zram path (~5 W) so a wired or 2.4 GHz gamepad in a blue USB 3.0 port powers the board on.";
+var sleepDiskPlatform$6 = "Platform";
+var sleepDiskShutdown$6 = "Shutdown";
+var sleepDiskDesc$6 = "Switch to Shutdown if ACPI Platform leaves fans or LEDs on after hibernating.";
+var sleepNow$6 = "Sleep Now";
+var sleepHibernateNow$6 = "Hibernate (S4)";
+var sleepPauseNow$6 = "Quick Pause";
+var sleepResumeNow$6 = "Resume Pause";
+var sleepReady$6 = "Ready";
+var sleepOff$6 = "Off";
+var sleepThreads$6 = "CPU threads";
+var sleepModule$6 = "bc250_pm module";
 var en = {
+	sleepHibernateStatus: sleepHibernateStatus$6,
+	waitingForSample: waitingForSample$6,
 	accentBlue: accentBlue$6,
 	accentColor: accentColor$6,
 	accentCyan: accentCyan$6,
@@ -2547,9 +2655,43 @@ var en = {
 	fanStopped: fanStopped$6,
 	fanServiceDrives: fanServiceDrives$6,
 	fanPumpFloor: fanPumpFloor$6,
-	fanResume: fanResume$6
+	fanResume: fanResume$6,
+	sleepTab: sleepTab$6,
+	sleepTitle: sleepTitle$6,
+	sleepStatus: sleepStatus$6,
+	sleepMode: sleepMode$6,
+	sleepPowerOff: sleepPowerOff$6,
+	sleepHibernateDisk: sleepHibernateDisk$6,
+	sleepActions: sleepActions$6,
+	sleepNotInstalled: sleepNotInstalled$6,
+	sleepInstallHint: sleepInstallHint$6,
+	sleepLoading: sleepLoading$6,
+	sleepModeS3: sleepModeS3$6,
+	sleepModeS4: sleepModeS4$6,
+	sleepModePause: sleepModePause$6,
+	sleepDescS3: sleepDescS3$6,
+	sleepDescS4: sleepDescS4$6,
+	sleepDescPause: sleepDescPause$6,
+	sleepUnlockedWarn: sleepUnlockedWarn$6,
+	sleepShutdownDefault: sleepShutdownDefault$6,
+	sleepShutdownWake: sleepShutdownWake$6,
+	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$6,
+	sleepShutdownWakeDesc: sleepShutdownWakeDesc$6,
+	sleepDiskPlatform: sleepDiskPlatform$6,
+	sleepDiskShutdown: sleepDiskShutdown$6,
+	sleepDiskDesc: sleepDiskDesc$6,
+	sleepNow: sleepNow$6,
+	sleepHibernateNow: sleepHibernateNow$6,
+	sleepPauseNow: sleepPauseNow$6,
+	sleepResumeNow: sleepResumeNow$6,
+	sleepReady: sleepReady$6,
+	sleepOff: sleepOff$6,
+	sleepThreads: sleepThreads$6,
+	sleepModule: sleepModule$6
 };
 
+var sleepHibernateStatus$5 = "Hibernación S4";
+var waitingForSample$5 = "Esperando una lectura";
 var accentBlue$5 = "Azul";
 var accentColor$5 = "Color de acento";
 var accentCyan$5 = "Cian";
@@ -2883,7 +3025,41 @@ var fanStopped$5 = "Ventilador detenido";
 var fanServiceDrives$5 = "El servicio de ventiladores del escritorio controla este conector. Una velocidad puesta aquí lo pausa hasta que lo reanudes.";
 var fanPumpFloor$5 = "Este conector mueve una bomba: nunca baja del 30 %.";
 var fanResume$5 = "Reanudar servicio de ventiladores";
+var sleepTab$5 = "Suspensión";
+var sleepTitle$5 = "SUSPENSIÓN NATIVA";
+var sleepStatus$5 = "ESTADO DEL ARRANQUE";
+var sleepMode$5 = "MODO DEL BOTÓN SUSPENDER";
+var sleepPowerOff$5 = "COMPORTAMIENTO AL APAGAR";
+var sleepHibernateDisk$5 = "APAGADO DE HIBERNACIÓN S4";
+var sleepActions$5 = "ACCIONES RÁPIDAS";
+var sleepNotInstalled$5 = "bc250-native-sleep no está instalado";
+var sleepInstallHint$5 = "Instálalo desde BC250 Control Center → Ajustes adicionales → Compatibilidad → Sistema.";
+var sleepLoading$5 = "Comprobando bc250-native-sleep…";
+var sleepModeS3$5 = "S3";
+var sleepModeS4$5 = "S4";
+var sleepModePause$5 = "Pausa";
+var sleepDescS3$5 = "ACPI S3 (~10 W): se suspende en menos de 1 s y se reanuda en unos 6–15 s. Conserva el juego y la sesión.";
+var sleepDescS4$5 = "Hibernación S4 (~5,5 W): guarda la RAM en disco y apaga el equipo. Conserva todos los núcleos desbloqueados.";
+var sleepDescPause$5 = "Pausa rápida: congela el juego (SIGSTOP), silencia el audio, pone el televisor en espera y reduce la velocidad de los ventiladores (protección a 65 °C). Reanudación instantánea con todos los núcleos.";
+var sleepUnlockedWarn$5 = "Con 8 núcleos desbloqueados, S3 vuelve con 6 hasta el próximo reinicio. Usa S4 o Pausa rápida para mantener los 8.";
+var sleepShutdownDefault$5 = "Normal";
+var sleepShutdownWake$5 = "Activación por USB";
+var sleepShutdownDefaultDesc$5 = "Apagado S5 normal con GPE desactivado (evita encendidos espontáneos).";
+var sleepShutdownWakeDesc$5 = "Usa S4 con zram (~5 W). Puedes encender la placa con un mando con cable o un receptor de 2,4 GHz en un puerto azul USB 3.0.";
+var sleepDiskPlatform$5 = "Plataforma";
+var sleepDiskShutdown$5 = "Apagado";
+var sleepDiskDesc$5 = "Elige «Apagado» si el modo «Plataforma» de ACPI deja encendidos los ventiladores o los LED tras hibernar.";
+var sleepNow$5 = "Suspender";
+var sleepHibernateNow$5 = "Hibernar (S4)";
+var sleepPauseNow$5 = "Pausa rápida";
+var sleepResumeNow$5 = "Reanudar pausa";
+var sleepReady$5 = "Listo";
+var sleepOff$5 = "Inactivo";
+var sleepThreads$5 = "Hilos de CPU";
+var sleepModule$5 = "Módulo bc250_pm";
 var es = {
+	sleepHibernateStatus: sleepHibernateStatus$5,
+	waitingForSample: waitingForSample$5,
 	accentBlue: accentBlue$5,
 	accentColor: accentColor$5,
 	accentCyan: accentCyan$5,
@@ -3216,9 +3392,43 @@ var es = {
 	fanStopped: fanStopped$5,
 	fanServiceDrives: fanServiceDrives$5,
 	fanPumpFloor: fanPumpFloor$5,
-	fanResume: fanResume$5
+	fanResume: fanResume$5,
+	sleepTab: sleepTab$5,
+	sleepTitle: sleepTitle$5,
+	sleepStatus: sleepStatus$5,
+	sleepMode: sleepMode$5,
+	sleepPowerOff: sleepPowerOff$5,
+	sleepHibernateDisk: sleepHibernateDisk$5,
+	sleepActions: sleepActions$5,
+	sleepNotInstalled: sleepNotInstalled$5,
+	sleepInstallHint: sleepInstallHint$5,
+	sleepLoading: sleepLoading$5,
+	sleepModeS3: sleepModeS3$5,
+	sleepModeS4: sleepModeS4$5,
+	sleepModePause: sleepModePause$5,
+	sleepDescS3: sleepDescS3$5,
+	sleepDescS4: sleepDescS4$5,
+	sleepDescPause: sleepDescPause$5,
+	sleepUnlockedWarn: sleepUnlockedWarn$5,
+	sleepShutdownDefault: sleepShutdownDefault$5,
+	sleepShutdownWake: sleepShutdownWake$5,
+	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$5,
+	sleepShutdownWakeDesc: sleepShutdownWakeDesc$5,
+	sleepDiskPlatform: sleepDiskPlatform$5,
+	sleepDiskShutdown: sleepDiskShutdown$5,
+	sleepDiskDesc: sleepDiskDesc$5,
+	sleepNow: sleepNow$5,
+	sleepHibernateNow: sleepHibernateNow$5,
+	sleepPauseNow: sleepPauseNow$5,
+	sleepResumeNow: sleepResumeNow$5,
+	sleepReady: sleepReady$5,
+	sleepOff: sleepOff$5,
+	sleepThreads: sleepThreads$5,
+	sleepModule: sleepModule$5
 };
 
+var sleepHibernateStatus$4 = "Hibernación S4";
+var waitingForSample$4 = "Esperando una lectura";
 var accentBlue$4 = "Azul";
 var accentColor$4 = "Color de acento";
 var accentCyan$4 = "Cian";
@@ -3552,7 +3762,41 @@ var fanStopped$4 = "Ventilador detenido";
 var fanServiceDrives$4 = "El servicio de ventiladores del escritorio controla este conector. Una velocidad que pongas aquí lo pausa hasta que lo reanudes.";
 var fanPumpFloor$4 = "Este conector mueve una bomba: nunca baja del 30 %.";
 var fanResume$4 = "Reanudar servicio de ventiladores";
+var sleepTab$4 = "Suspensión";
+var sleepTitle$4 = "SUSPENSIÓN NATIVA";
+var sleepStatus$4 = "ESTADO DEL ARRANQUE";
+var sleepMode$4 = "MODO DEL BOTÓN SUSPENDER";
+var sleepPowerOff$4 = "COMPORTAMIENTO AL APAGAR";
+var sleepHibernateDisk$4 = "APAGADO DE HIBERNACIÓN S4";
+var sleepActions$4 = "ACCIONES RÁPIDAS";
+var sleepNotInstalled$4 = "bc250-native-sleep no está instalado";
+var sleepInstallHint$4 = "Instálalo desde BC250 Control Center → Ajustes adicionales → Compatibilidad → Sistema.";
+var sleepLoading$4 = "Comprobando bc250-native-sleep…";
+var sleepModeS3$4 = "S3";
+var sleepModeS4$4 = "S4";
+var sleepModePause$4 = "Pausa";
+var sleepDescS3$4 = "ACPI S3 (~10 W): se suspende en menos de 1 s y se reanuda en unos 6–15 s. Conserva el juego y la sesión.";
+var sleepDescS4$4 = "Hibernación S4 (~5,5 W): guarda la RAM en disco y apaga el equipo. Conserva todos los núcleos desbloqueados.";
+var sleepDescPause$4 = "Pausa rápida: congela el juego (SIGSTOP), silencia el audio, pone el televisor en espera y reduce la velocidad de los ventiladores (protección a 65 °C). Reanudación instantánea con todos los núcleos.";
+var sleepUnlockedWarn$4 = "Con 8 núcleos desbloqueados, S3 vuelve con 6 hasta el próximo reinicio. Usa S4 o Pausa rápida para mantener los 8.";
+var sleepShutdownDefault$4 = "Normal";
+var sleepShutdownWake$4 = "Activación por USB";
+var sleepShutdownDefaultDesc$4 = "Apagado S5 normal con GPE desactivado (evita encendidos espontáneos).";
+var sleepShutdownWakeDesc$4 = "Usa S4 con zram (~5 W). Puedes encender la placa con un mando con cable o un receptor de 2,4 GHz en un puerto azul USB 3.0.";
+var sleepDiskPlatform$4 = "Plataforma";
+var sleepDiskShutdown$4 = "Apagado";
+var sleepDiskDesc$4 = "Elige «Apagado» si el modo «Plataforma» de ACPI deja encendidos los ventiladores o los LED tras hibernar.";
+var sleepNow$4 = "Suspender";
+var sleepHibernateNow$4 = "Hibernar (S4)";
+var sleepPauseNow$4 = "Pausa rápida";
+var sleepResumeNow$4 = "Reanudar pausa";
+var sleepReady$4 = "Listo";
+var sleepOff$4 = "Inactivo";
+var sleepThreads$4 = "Hilos de CPU";
+var sleepModule$4 = "Módulo bc250_pm";
 var es419 = {
+	sleepHibernateStatus: sleepHibernateStatus$4,
+	waitingForSample: waitingForSample$4,
 	accentBlue: accentBlue$4,
 	accentColor: accentColor$4,
 	accentCyan: accentCyan$4,
@@ -3885,9 +4129,43 @@ var es419 = {
 	fanStopped: fanStopped$4,
 	fanServiceDrives: fanServiceDrives$4,
 	fanPumpFloor: fanPumpFloor$4,
-	fanResume: fanResume$4
+	fanResume: fanResume$4,
+	sleepTab: sleepTab$4,
+	sleepTitle: sleepTitle$4,
+	sleepStatus: sleepStatus$4,
+	sleepMode: sleepMode$4,
+	sleepPowerOff: sleepPowerOff$4,
+	sleepHibernateDisk: sleepHibernateDisk$4,
+	sleepActions: sleepActions$4,
+	sleepNotInstalled: sleepNotInstalled$4,
+	sleepInstallHint: sleepInstallHint$4,
+	sleepLoading: sleepLoading$4,
+	sleepModeS3: sleepModeS3$4,
+	sleepModeS4: sleepModeS4$4,
+	sleepModePause: sleepModePause$4,
+	sleepDescS3: sleepDescS3$4,
+	sleepDescS4: sleepDescS4$4,
+	sleepDescPause: sleepDescPause$4,
+	sleepUnlockedWarn: sleepUnlockedWarn$4,
+	sleepShutdownDefault: sleepShutdownDefault$4,
+	sleepShutdownWake: sleepShutdownWake$4,
+	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$4,
+	sleepShutdownWakeDesc: sleepShutdownWakeDesc$4,
+	sleepDiskPlatform: sleepDiskPlatform$4,
+	sleepDiskShutdown: sleepDiskShutdown$4,
+	sleepDiskDesc: sleepDiskDesc$4,
+	sleepNow: sleepNow$4,
+	sleepHibernateNow: sleepHibernateNow$4,
+	sleepPauseNow: sleepPauseNow$4,
+	sleepResumeNow: sleepResumeNow$4,
+	sleepReady: sleepReady$4,
+	sleepOff: sleepOff$4,
+	sleepThreads: sleepThreads$4,
+	sleepModule: sleepModule$4
 };
 
+var sleepHibernateStatus$3 = "Hibernacja S4";
+var waitingForSample$3 = "Oczekiwanie na odczyt";
 var accentBlue$3 = "Niebieski";
 var accentColor$3 = "Kolor akcentu";
 var accentCyan$3 = "Cyjan";
@@ -4221,7 +4499,41 @@ var fanStopped$3 = "Wentylator zatrzymany";
 var fanServiceDrives$3 = "Tym złączem steruje usługa wentylatorów pulpitu. Prędkość ustawiona tutaj wstrzymuje ją, dopóki jej nie wznowisz.";
 var fanPumpFloor$3 = "To złącze zasila pompę: nigdy nie pracuje poniżej 30 %.";
 var fanResume$3 = "Wznów usługę wentylatorów";
+var sleepTab$3 = "Uśpienie";
+var sleepTitle$3 = "NATYWNE UŚPIENIE";
+var sleepStatus$3 = "GOTOWOŚĆ PO URUCHOMIENIU";
+var sleepMode$3 = "TRYB PRZYCISKU UŚPIENIA";
+var sleepPowerOff$3 = "ZACHOWANIE PRZY WYŁĄCZANIU";
+var sleepHibernateDisk$3 = "WYŁĄCZANIE PO HIBERNACJI S4";
+var sleepActions$3 = "SZYBKIE DZIAŁANIA";
+var sleepNotInstalled$3 = "Pakiet bc250-native-sleep nie jest zainstalowany";
+var sleepInstallHint$3 = "Zainstaluj go w BC250 Control Center → Ustawienia dodatkowe → Zgodność → System.";
+var sleepLoading$3 = "Sprawdzanie bc250-native-sleep…";
+var sleepModeS3$3 = "S3";
+var sleepModeS4$3 = "S4";
+var sleepModePause$3 = "Pauza";
+var sleepDescS3$3 = "ACPI S3 (~10 W): uśpienie w mniej niż 1 s, wybudzenie w około 6–15 s. Gra i sesja pozostają aktywne.";
+var sleepDescS4$3 = "Hibernacja S4 (~5,5 W): zapisuje zawartość RAM na dysku i wyłącza komputer. Zachowuje wszystkie odblokowane rdzenie.";
+var sleepDescPause$3 = "Szybka pauza: wstrzymuje grę (SIGSTOP), wycisza dźwięk, usypia telewizor i spowalnia wentylatory (ochrona przy 65 °C). Natychmiastowe wznowienie z zachowaniem wszystkich rdzeni.";
+var sleepUnlockedWarn$3 = "Po odblokowaniu 8 rdzeni wybudzenie z S3 pozostawia tylko 6 do następnego restartu. S4 lub szybka pauza zachowują wszystkie 8.";
+var sleepShutdownDefault$3 = "Normalne";
+var sleepShutdownWake$3 = "Wybudzanie przez USB";
+var sleepShutdownDefaultDesc$3 = "Standardowe wyłączenie S5 z wyłączonym wybudzaniem przez GPE, aby zapobiec samoczynnemu włączaniu.";
+var sleepShutdownWakeDesc$3 = "Korzysta z S4 z zram (~5 W). Przewodowy pad lub odbiornik 2,4 GHz w niebieskim porcie USB 3.0 może włączyć płytę.";
+var sleepDiskPlatform$3 = "Platforma";
+var sleepDiskShutdown$3 = "Wyłączenie";
+var sleepDiskDesc$3 = "Wybierz „Wyłączenie”, jeśli po hibernacji w trybie „Platforma” (ACPI) wentylatory lub diody nadal działają.";
+var sleepNow$3 = "Uśpij teraz";
+var sleepHibernateNow$3 = "Hibernuj (S4)";
+var sleepPauseNow$3 = "Szybka pauza";
+var sleepResumeNow$3 = "Wznów po pauzie";
+var sleepReady$3 = "Gotowe";
+var sleepOff$3 = "Wyłączone";
+var sleepThreads$3 = "Wątki CPU";
+var sleepModule$3 = "Moduł bc250_pm";
 var pl = {
+	sleepHibernateStatus: sleepHibernateStatus$3,
+	waitingForSample: waitingForSample$3,
 	accentBlue: accentBlue$3,
 	accentColor: accentColor$3,
 	accentCyan: accentCyan$3,
@@ -4554,9 +4866,43 @@ var pl = {
 	fanStopped: fanStopped$3,
 	fanServiceDrives: fanServiceDrives$3,
 	fanPumpFloor: fanPumpFloor$3,
-	fanResume: fanResume$3
+	fanResume: fanResume$3,
+	sleepTab: sleepTab$3,
+	sleepTitle: sleepTitle$3,
+	sleepStatus: sleepStatus$3,
+	sleepMode: sleepMode$3,
+	sleepPowerOff: sleepPowerOff$3,
+	sleepHibernateDisk: sleepHibernateDisk$3,
+	sleepActions: sleepActions$3,
+	sleepNotInstalled: sleepNotInstalled$3,
+	sleepInstallHint: sleepInstallHint$3,
+	sleepLoading: sleepLoading$3,
+	sleepModeS3: sleepModeS3$3,
+	sleepModeS4: sleepModeS4$3,
+	sleepModePause: sleepModePause$3,
+	sleepDescS3: sleepDescS3$3,
+	sleepDescS4: sleepDescS4$3,
+	sleepDescPause: sleepDescPause$3,
+	sleepUnlockedWarn: sleepUnlockedWarn$3,
+	sleepShutdownDefault: sleepShutdownDefault$3,
+	sleepShutdownWake: sleepShutdownWake$3,
+	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$3,
+	sleepShutdownWakeDesc: sleepShutdownWakeDesc$3,
+	sleepDiskPlatform: sleepDiskPlatform$3,
+	sleepDiskShutdown: sleepDiskShutdown$3,
+	sleepDiskDesc: sleepDiskDesc$3,
+	sleepNow: sleepNow$3,
+	sleepHibernateNow: sleepHibernateNow$3,
+	sleepPauseNow: sleepPauseNow$3,
+	sleepResumeNow: sleepResumeNow$3,
+	sleepReady: sleepReady$3,
+	sleepOff: sleepOff$3,
+	sleepThreads: sleepThreads$3,
+	sleepModule: sleepModule$3
 };
 
+var sleepHibernateStatus$2 = "Hibernação S4";
+var waitingForSample$2 = "Aguardando leitura";
 var accentBlue$2 = "Azul";
 var accentColor$2 = "Cor de destaque";
 var accentCyan$2 = "Ciano";
@@ -4890,7 +5236,41 @@ var fanStopped$2 = "Ventoinha parada";
 var fanServiceDrives$2 = "O serviço de ventoinhas do ambiente de trabalho controla este conector. Uma velocidade definida aqui pausa-o até o retomares.";
 var fanPumpFloor$2 = "Este conector aciona uma bomba: nunca desce abaixo de 30 %.";
 var fanResume$2 = "Retomar serviço de ventoinhas";
+var sleepTab$2 = "Suspensão";
+var sleepTitle$2 = "SUSPENSÃO NATIVA";
+var sleepStatus$2 = "ESTADO DA INICIALIZAÇÃO";
+var sleepMode$2 = "MODO DO BOTÃO SUSPENDER";
+var sleepPowerOff$2 = "COMPORTAMENTO AO DESLIGAR";
+var sleepHibernateDisk$2 = "DESLIGAMENTO DA HIBERNAÇÃO S4";
+var sleepActions$2 = "AÇÕES RÁPIDAS";
+var sleepNotInstalled$2 = "bc250-native-sleep não está instalado";
+var sleepInstallHint$2 = "Instale em BC250 Control Center → Configurações adicionais → Compatibilidade → Sistema.";
+var sleepLoading$2 = "Verificando bc250-native-sleep…";
+var sleepModeS3$2 = "S3";
+var sleepModeS4$2 = "S4";
+var sleepModePause$2 = "Pausa";
+var sleepDescS3$2 = "ACPI S3 (~10 W): suspende em menos de 1 s e retoma em cerca de 6–15 s. Mantém o jogo e a sessão ativos.";
+var sleepDescS4$2 = "Hibernação S4 (~5,5 W): salva a RAM no disco e desliga. Mantém todos os núcleos desbloqueados.";
+var sleepDescPause$2 = "Pausa rápida: congela o jogo (SIGSTOP), silencia o áudio, coloca a TV em modo de espera e reduz a rotação das ventoinhas (proteção a 65 °C). Retomada imediata com todos os núcleos.";
+var sleepUnlockedWarn$2 = "Com 8 núcleos desbloqueados, o S3 retoma com 6 até o próximo reinício. Use S4 ou Pausa rápida para manter os 8.";
+var sleepShutdownDefault$2 = "Normal";
+var sleepShutdownWake$2 = "Ativação por USB";
+var sleepShutdownDefaultDesc$2 = "Desligamento S5 padrão com ativação por GPE desabilitada para evitar que a placa ligue sozinha.";
+var sleepShutdownWakeDesc$2 = "Usa S4 com zram (~5 W). É possível ligar a placa com um controle com fio ou um receptor de 2,4 GHz em uma porta azul USB 3.0.";
+var sleepDiskPlatform$2 = "Plataforma";
+var sleepDiskShutdown$2 = "Desligar";
+var sleepDiskDesc$2 = "Selecione «Desligar» se o modo «Plataforma» do ACPI mantiver as ventoinhas ou os LEDs ligados após hibernar.";
+var sleepNow$2 = "Suspender";
+var sleepHibernateNow$2 = "Hibernar (S4)";
+var sleepPauseNow$2 = "Pausa rápida";
+var sleepResumeNow$2 = "Retomar pausa";
+var sleepReady$2 = "Pronto";
+var sleepOff$2 = "Inativo";
+var sleepThreads$2 = "Threads da CPU";
+var sleepModule$2 = "Módulo bc250_pm";
 var pt = {
+	sleepHibernateStatus: sleepHibernateStatus$2,
+	waitingForSample: waitingForSample$2,
 	accentBlue: accentBlue$2,
 	accentColor: accentColor$2,
 	accentCyan: accentCyan$2,
@@ -5223,9 +5603,43 @@ var pt = {
 	fanStopped: fanStopped$2,
 	fanServiceDrives: fanServiceDrives$2,
 	fanPumpFloor: fanPumpFloor$2,
-	fanResume: fanResume$2
+	fanResume: fanResume$2,
+	sleepTab: sleepTab$2,
+	sleepTitle: sleepTitle$2,
+	sleepStatus: sleepStatus$2,
+	sleepMode: sleepMode$2,
+	sleepPowerOff: sleepPowerOff$2,
+	sleepHibernateDisk: sleepHibernateDisk$2,
+	sleepActions: sleepActions$2,
+	sleepNotInstalled: sleepNotInstalled$2,
+	sleepInstallHint: sleepInstallHint$2,
+	sleepLoading: sleepLoading$2,
+	sleepModeS3: sleepModeS3$2,
+	sleepModeS4: sleepModeS4$2,
+	sleepModePause: sleepModePause$2,
+	sleepDescS3: sleepDescS3$2,
+	sleepDescS4: sleepDescS4$2,
+	sleepDescPause: sleepDescPause$2,
+	sleepUnlockedWarn: sleepUnlockedWarn$2,
+	sleepShutdownDefault: sleepShutdownDefault$2,
+	sleepShutdownWake: sleepShutdownWake$2,
+	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$2,
+	sleepShutdownWakeDesc: sleepShutdownWakeDesc$2,
+	sleepDiskPlatform: sleepDiskPlatform$2,
+	sleepDiskShutdown: sleepDiskShutdown$2,
+	sleepDiskDesc: sleepDiskDesc$2,
+	sleepNow: sleepNow$2,
+	sleepHibernateNow: sleepHibernateNow$2,
+	sleepPauseNow: sleepPauseNow$2,
+	sleepResumeNow: sleepResumeNow$2,
+	sleepReady: sleepReady$2,
+	sleepOff: sleepOff$2,
+	sleepThreads: sleepThreads$2,
+	sleepModule: sleepModule$2
 };
 
+var sleepHibernateStatus$1 = "Гибернация S4";
+var waitingForSample$1 = "Ожидание показаний";
 var accentBlue$1 = "Синий";
 var accentColor$1 = "Цвет акцента";
 var accentCyan$1 = "Голубой";
@@ -5559,7 +5973,41 @@ var fanStopped$1 = "Вентилятор остановлен";
 var fanServiceDrives$1 = "Этим разъёмом управляет служба вентиляторов рабочего стола. Скорость, заданная здесь, приостанавливает её до возобновления.";
 var fanPumpFloor$1 = "Этот разъём питает помпу: она никогда не работает ниже 30 %.";
 var fanResume$1 = "Возобновить службу вентиляторов";
+var sleepTab$1 = "Сон";
+var sleepTitle$1 = "ВСТРОЕННЫЙ РЕЖИМ СНА";
+var sleepStatus$1 = "ГОТОВНОСТЬ ПОСЛЕ ЗАГРУЗКИ";
+var sleepMode$1 = "РЕЖИМ КНОПКИ СНА";
+var sleepPowerOff$1 = "ПОВЕДЕНИЕ ПРИ ВЫКЛЮЧЕНИИ";
+var sleepHibernateDisk$1 = "ВЫКЛЮЧЕНИЕ ПОСЛЕ ГИБЕРНАЦИИ S4";
+var sleepActions$1 = "БЫСТРЫЕ ДЕЙСТВИЯ";
+var sleepNotInstalled$1 = "bc250-native-sleep не установлен";
+var sleepInstallHint$1 = "Установите его через BC250 Control Center → Дополнительные настройки → Совместимость → Система.";
+var sleepLoading$1 = "Проверка bc250-native-sleep…";
+var sleepModeS3$1 = "S3";
+var sleepModeS4$1 = "S4";
+var sleepModePause$1 = "Пауза";
+var sleepDescS3$1 = "ACPI S3 (~10 Вт): переход в сон менее чем за 1 с, пробуждение примерно за 6–15 с. Игра и сеанс сохраняются.";
+var sleepDescS4$1 = "Гибернация S4 (~5,5 Вт): сохраняет содержимое ОЗУ на диск и выключает систему. Все разблокированные ядра остаются доступными.";
+var sleepDescPause$1 = "Быстрая пауза: приостанавливает игру (SIGSTOP), отключает звук, переводит телевизор в режим ожидания и снижает обороты вентиляторов (защита при 65 °C). Мгновенное возобновление, все ядра сохраняются.";
+var sleepUnlockedWarn$1 = "При разблокированных 8 ядрах после пробуждения из S3 до перезагрузки доступны только 6. Чтобы сохранить все 8, используйте S4 или быструю паузу.";
+var sleepShutdownDefault$1 = "Обычное";
+var sleepShutdownWake$1 = "Пробуждение по USB";
+var sleepShutdownDefaultDesc$1 = "Обычное выключение S5 с отключённым пробуждением по GPE, чтобы избежать самопроизвольного включения.";
+var sleepShutdownWakeDesc$1 = "Использует S4 с zram (~5 Вт). Плату можно включить проводным геймпадом или через приёмник 2,4 ГГц в синем порту USB 3.0.";
+var sleepDiskPlatform$1 = "Платформа";
+var sleepDiskShutdown$1 = "Выключение";
+var sleepDiskDesc$1 = "Выберите «Выключение», если в режиме «Платформа» (ACPI) после гибернации продолжают работать вентиляторы или светодиоды.";
+var sleepNow$1 = "Перейти в сон";
+var sleepHibernateNow$1 = "Гибернация (S4)";
+var sleepPauseNow$1 = "Быстрая пауза";
+var sleepResumeNow$1 = "Снять с паузы";
+var sleepReady$1 = "Готово";
+var sleepOff$1 = "Выключено";
+var sleepThreads$1 = "Потоки ЦП";
+var sleepModule$1 = "Модуль bc250_pm";
 var ru = {
+	sleepHibernateStatus: sleepHibernateStatus$1,
+	waitingForSample: waitingForSample$1,
 	accentBlue: accentBlue$1,
 	accentColor: accentColor$1,
 	accentCyan: accentCyan$1,
@@ -5892,9 +6340,43 @@ var ru = {
 	fanStopped: fanStopped$1,
 	fanServiceDrives: fanServiceDrives$1,
 	fanPumpFloor: fanPumpFloor$1,
-	fanResume: fanResume$1
+	fanResume: fanResume$1,
+	sleepTab: sleepTab$1,
+	sleepTitle: sleepTitle$1,
+	sleepStatus: sleepStatus$1,
+	sleepMode: sleepMode$1,
+	sleepPowerOff: sleepPowerOff$1,
+	sleepHibernateDisk: sleepHibernateDisk$1,
+	sleepActions: sleepActions$1,
+	sleepNotInstalled: sleepNotInstalled$1,
+	sleepInstallHint: sleepInstallHint$1,
+	sleepLoading: sleepLoading$1,
+	sleepModeS3: sleepModeS3$1,
+	sleepModeS4: sleepModeS4$1,
+	sleepModePause: sleepModePause$1,
+	sleepDescS3: sleepDescS3$1,
+	sleepDescS4: sleepDescS4$1,
+	sleepDescPause: sleepDescPause$1,
+	sleepUnlockedWarn: sleepUnlockedWarn$1,
+	sleepShutdownDefault: sleepShutdownDefault$1,
+	sleepShutdownWake: sleepShutdownWake$1,
+	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$1,
+	sleepShutdownWakeDesc: sleepShutdownWakeDesc$1,
+	sleepDiskPlatform: sleepDiskPlatform$1,
+	sleepDiskShutdown: sleepDiskShutdown$1,
+	sleepDiskDesc: sleepDiskDesc$1,
+	sleepNow: sleepNow$1,
+	sleepHibernateNow: sleepHibernateNow$1,
+	sleepPauseNow: sleepPauseNow$1,
+	sleepResumeNow: sleepResumeNow$1,
+	sleepReady: sleepReady$1,
+	sleepOff: sleepOff$1,
+	sleepThreads: sleepThreads$1,
+	sleepModule: sleepModule$1
 };
 
+var sleepHibernateStatus = "Гібернація S4";
+var waitingForSample = "Очікування показань";
 var accentBlue = "Синій";
 var accentColor = "Колір акценту";
 var accentCyan = "Блакитний";
@@ -6228,7 +6710,41 @@ var fanStopped = "Вентилятор зупинено";
 var fanServiceDrives = "Цим роз'ємом керує служба вентиляторів робочого столу. Швидкість, задана тут, призупиняє її до відновлення.";
 var fanPumpFloor = "Цей роз'єм живить помпу: вона ніколи не працює нижче 30 %.";
 var fanResume = "Відновити службу вентиляторів";
+var sleepTab = "Сон";
+var sleepTitle = "ВБУДОВАНИЙ РЕЖИМ СНУ";
+var sleepStatus = "ГОТОВНІСТЬ ПІСЛЯ ЗАВАНТАЖЕННЯ";
+var sleepMode = "РЕЖИМ КНОПКИ СНУ";
+var sleepPowerOff = "ПОВЕДІНКА ПІД ЧАС ВИМКНЕННЯ";
+var sleepHibernateDisk = "ВИМКНЕННЯ ПІСЛЯ ГІБЕРНАЦІЇ S4";
+var sleepActions = "ШВИДКІ ДІЇ";
+var sleepNotInstalled = "bc250-native-sleep не встановлено";
+var sleepInstallHint = "Встановіть його через BC250 Control Center → Додаткові налаштування → Сумісність → Система.";
+var sleepLoading = "Перевірка bc250-native-sleep…";
+var sleepModeS3 = "S3";
+var sleepModeS4 = "S4";
+var sleepModePause = "Пауза";
+var sleepDescS3 = "ACPI S3 (~10 Вт): перехід у сон менш ніж за 1 с, пробудження приблизно за 6–15 с. Гра й сеанс зберігаються.";
+var sleepDescS4 = "Гібернація S4 (~5,5 Вт): зберігає вміст ОЗП на диск і вимикає систему. Усі розблоковані ядра залишаються доступними.";
+var sleepDescPause = "Швидка пауза: призупиняє гру (SIGSTOP), вимикає звук, переводить телевізор у режим очікування та сповільнює вентилятори (захист за 65 °C). Миттєве відновлення зі збереженням усіх ядер.";
+var sleepUnlockedWarn = "Коли розблоковано 8 ядер, після пробудження з S3 до перезавантаження доступні лише 6. Щоб зберегти всі 8, скористайтеся S4 або швидкою паузою.";
+var sleepShutdownDefault = "Звичайне";
+var sleepShutdownWake = "Пробудження через USB";
+var sleepShutdownDefaultDesc = "Звичайне вимкнення S5 з вимкненим пробудженням через GPE, щоб запобігти самовільному ввімкненню.";
+var sleepShutdownWakeDesc = "Використовує S4 із zram (~5 Вт). Плату можна ввімкнути дротовим геймпадом або приймачем 2,4 ГГц у синьому порту USB 3.0.";
+var sleepDiskPlatform = "Платформа";
+var sleepDiskShutdown = "Вимкнення";
+var sleepDiskDesc = "Виберіть «Вимкнення», якщо в режимі «Платформа» (ACPI) після гібернації вентилятори або світлодіоди залишаються ввімкненими.";
+var sleepNow = "Перейти в сон";
+var sleepHibernateNow = "Гібернація (S4)";
+var sleepPauseNow = "Швидка пауза";
+var sleepResumeNow = "Відновити після паузи";
+var sleepReady = "Готово";
+var sleepOff = "Вимкнено";
+var sleepThreads = "Потоки ЦП";
+var sleepModule = "Модуль bc250_pm";
 var uk = {
+	sleepHibernateStatus: sleepHibernateStatus,
+	waitingForSample: waitingForSample,
 	accentBlue: accentBlue,
 	accentColor: accentColor,
 	accentCyan: accentCyan,
@@ -6561,7 +7077,39 @@ var uk = {
 	fanStopped: fanStopped,
 	fanServiceDrives: fanServiceDrives,
 	fanPumpFloor: fanPumpFloor,
-	fanResume: fanResume
+	fanResume: fanResume,
+	sleepTab: sleepTab,
+	sleepTitle: sleepTitle,
+	sleepStatus: sleepStatus,
+	sleepMode: sleepMode,
+	sleepPowerOff: sleepPowerOff,
+	sleepHibernateDisk: sleepHibernateDisk,
+	sleepActions: sleepActions,
+	sleepNotInstalled: sleepNotInstalled,
+	sleepInstallHint: sleepInstallHint,
+	sleepLoading: sleepLoading,
+	sleepModeS3: sleepModeS3,
+	sleepModeS4: sleepModeS4,
+	sleepModePause: sleepModePause,
+	sleepDescS3: sleepDescS3,
+	sleepDescS4: sleepDescS4,
+	sleepDescPause: sleepDescPause,
+	sleepUnlockedWarn: sleepUnlockedWarn,
+	sleepShutdownDefault: sleepShutdownDefault,
+	sleepShutdownWake: sleepShutdownWake,
+	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc,
+	sleepShutdownWakeDesc: sleepShutdownWakeDesc,
+	sleepDiskPlatform: sleepDiskPlatform,
+	sleepDiskShutdown: sleepDiskShutdown,
+	sleepDiskDesc: sleepDiskDesc,
+	sleepNow: sleepNow,
+	sleepHibernateNow: sleepHibernateNow,
+	sleepPauseNow: sleepPauseNow,
+	sleepResumeNow: sleepResumeNow,
+	sleepReady: sleepReady,
+	sleepOff: sleepOff,
+	sleepThreads: sleepThreads,
+	sleepModule: sleepModule
 };
 
 const catalogs = {
@@ -6594,6 +7142,21 @@ function detectedLanguage() {
 const quickAccessLanguage = normalizeQuickAccessLanguage(detectedLanguage());
 const text = catalogs[quickAccessLanguage];
 
+const SENSOR_DISPLAY_GRACE_MS = 10000;
+const VRM_VALUES = [
+    "vrm_input_voltage_v", "vrm_total_power_w",
+    "vrm_cpu_temperature_c", "vrm_cpu_voltage_v", "vrm_cpu_current_a", "vrm_cpu_power_w",
+    "vrm_gpu_temperature_c", "vrm_gpu_voltage_v", "vrm_gpu_current_a", "vrm_gpu_power_w",
+];
+const MEMORY_VALUES = ["gddr6_chips", "gddr6_average_c", "gddr6_hotspot_c", "gddr6_hotspot_chip"];
+function displaySensorSample(keys, sample) {
+    return sample && performance.now() - sample.at <= SENSOR_DISPLAY_GRACE_MS
+        ? sample.fields
+        : Object.fromEntries(keys.map((key) => [key, undefined]));
+}
+function rememberSensorSample(keys, fields) {
+    return { at: performance.now(), fields: Object.fromEntries(keys.map((key) => [key, fields[key]])) };
+}
 const getStatus = callable("status");
 const getCpuTelemetry = callable("cpu_telemetry");
 const getMonitorSnapshot = callable("monitor_snapshot");
@@ -6626,6 +7189,14 @@ const removeGameProfile = callable("remove_game_profile");
 const setGameProfilesEnabled = callable("set_game_profiles_enabled");
 const gameStarted = callable("game_started");
 const gameStopped = callable("game_stopped");
+const getSleepStatus = callable("sleep_status");
+const setSleepMode = callable("set_sleep_mode");
+const setSleepShutdownMode = callable("set_sleep_shutdown_mode");
+const setSleepHibernateMode = callable("set_sleep_hibernate_mode");
+const triggerSleep = callable("trigger_sleep");
+const triggerHibernate = callable("trigger_hibernate");
+const triggerPause = callable("trigger_pause");
+const triggerWake = callable("trigger_wake");
 const fanChannels = [1, 2, 3, 4, 5];
 const PUMP_FLOOR_PERCENT = 30;
 // The desktop's per-channel mode and role, the same words as its Fans page.
@@ -7027,6 +7598,7 @@ function SectionTitle({ kind, title, trailing }) {
         power: [SP_JSX.jsx(FaBolt, {}), accent.focus, accent.focus_soft],
         memory: [SP_JSX.jsx(FaMemory, {}), tokens.colors.green, tokens.colors.green_soft],
         storage: [SP_JSX.jsx(FaHdd, {}), tokens.colors.green, tokens.colors.green_soft],
+        sleep: [SP_JSX.jsx(FaMoon, {}), accent.focus, accent.focus_soft],
         settings: [SP_JSX.jsx(FaCog, {}), accent.focus, accent.focus_soft],
         game: [SP_JSX.jsx(FaGamepad, {}), accent.focus, accent.focus_soft],
     }[kind];
@@ -7117,16 +7689,17 @@ function CuMatrix({ live, driver, draft, disabled, change, minimum }) {
     }));
     return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.Focusable, { "flow-children": "grid", navEntryPreferPosition: DFL.NavEntryPositionPreferences.PREFERRED_CHILD, style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, boxSizing: "border-box", display: "grid", gap: 4, gridTemplateColumns: "repeat(5,minmax(0,1fr))", padding: 7, width: "100%" }, children: cells }), SP_JSX.jsx("div", { style: { color: tokens.colors.muted, display: "flex", fontSize: 10, gap: 8, margin: "6px 0" }, children: [[tokens.colors.green, "D+"], [tokens.colors.cyan, "S+"], [tokens.colors.amber, text.pending], [tokens.colors.red, "D!"]].map(([color, label]) => SP_JSX.jsxs("span", { style: { alignItems: "center", display: "flex", gap: 3 }, children: [SP_JSX.jsx("i", { style: { background: color, borderRadius: 2, height: 7, width: 7 } }), label] }, label)) })] });
 }
-function MetricTile({ label, value, row = false }) {
+function MetricTile({ label, value, row = false, status }) {
+    const statusStyle = status ? { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : {};
     if (row) {
-        return SP_JSX.jsxs("div", { style: { alignItems: "center", display: "flex", justifyContent: "space-between", padding: "7px 9px" }, children: [SP_JSX.jsx("span", { style: { color: tokens.colors.subtle, fontSize: 9 }, children: label }), SP_JSX.jsx("span", { style: { fontSize: 11, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: value })] });
+        return SP_JSX.jsxs("div", { style: { alignItems: "center", display: "flex", justifyContent: "space-between", padding: "7px 9px" }, children: [SP_JSX.jsx("span", { title: status, style: { color: tokens.colors.subtle, fontSize: 9, ...statusStyle }, children: status ?? label }), SP_JSX.jsx("span", { style: { fontSize: 11, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: value })] });
     }
-    return SP_JSX.jsxs("div", { style: { minWidth: 0, padding: "7px 8px" }, children: [SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 8 }, children: label }), SP_JSX.jsx("div", { style: { fontSize: 11, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: value })] });
+    return SP_JSX.jsxs("div", { style: { minWidth: 0, padding: "7px 8px" }, children: [SP_JSX.jsx("div", { title: status, style: { color: tokens.colors.subtle, fontSize: 8, ...statusStyle }, children: status ?? label }), SP_JSX.jsx("div", { style: { fontSize: 11, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: value })] });
 }
-function MetricGrid({ tiles }) {
+function MetricGrid({ tiles, status }) {
     const { settings } = SP_REACT.useContext(SettingsContext);
     const list = settings.sensorLayout === "list";
-    return SP_JSX.jsx("div", { style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 6, display: "grid", gridTemplateColumns: list ? "1fr" : "1fr 1fr", marginBottom: 10, overflow: "hidden" }, children: tiles.map((tile, index) => SP_JSX.jsx("div", { style: { borderLeft: !list && index % 2 === 1 ? `1px solid ${tokens.colors.border}` : "none", borderTop: index >= (list ? 1 : 2) ? `1px solid ${tokens.colors.border}` : "none" }, children: SP_JSX.jsx(MetricTile, { label: tile.label, value: tile.value, row: list }) }, tile.label)) });
+    return SP_JSX.jsx("div", { style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 6, display: "grid", gridTemplateColumns: list ? "1fr" : "1fr 1fr", marginBottom: 10, overflow: "hidden" }, children: tiles.map((tile, index) => SP_JSX.jsx("div", { style: { minWidth: 0, borderLeft: !list && index % 2 === 1 ? `1px solid ${tokens.colors.border}` : "none", borderTop: index >= (list ? 1 : 2) ? `1px solid ${tokens.colors.border}` : "none" }, children: SP_JSX.jsx(MetricTile, { label: tile.label, value: tile.value, row: list, status: index === 0 ? status : undefined }) }, tile.label)) });
 }
 function UsageBar({ label, used, total, color }) {
     const percent = used != null && total != null && total > 0 ? Math.min(100, Math.round((used / total) * 100)) : null;
@@ -7203,16 +7776,16 @@ function Gddr6Panel({ state }) {
     const accent = ACCENT_SWATCHES[panelContext.settings.accent];
     if (!panelContext.gddr6.live)
         return SP_JSX.jsx("div", { style: { marginBottom: 6 }, children: SP_JSX.jsx(Gddr6Switch, {}) });
-    const chips = state.gddr6_chips ?? [];
-    const available = Boolean(state.gddr6_available) && chips.length > 0;
+    const chips = new Map(state.gddr6_chips?.map((chip) => [chip.chip, chip.temperature_c]));
+    const available = state.gddr6_display_present || chips.size > 0;
     return SP_JSX.jsxs("div", { style: { marginBottom: 6 }, children: [SP_JSX.jsx(Gddr6Switch, {}), SP_JSX.jsx(ScrollStop, { children: !available
                     ? state.gddr6_patch_failure
                         ? SP_JSX.jsx(InlineError, { failure: state.gddr6_patch_failure, reason: true })
                         : SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9, margin: "0 2px 6px" }, children: state.gddr6_reason === "GDDR6_PATCH_INACTIVE" ? text.gddr6Patching : text.gddr6Unavailable })
-                    : SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(MetricGrid, { tiles: [
+                    : SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(MetricGrid, { status: state.gddr6_waiting ? text.waitingForSample : undefined, tiles: [
                                     { label: "AVG", value: state.gddr6_average_c != null ? `${state.gddr6_average_c.toFixed(1)} °C` : "—" },
                                     { label: "HOTSPOT", value: state.gddr6_hotspot_c != null ? `${state.gddr6_hotspot_c.toFixed(1)} °C` : "—" },
-                                ] }), SP_JSX.jsx("div", { style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 6, display: "grid", gap: 1, gridTemplateColumns: "repeat(4,minmax(0,1fr))", overflow: "hidden" }, children: chips.map((chip) => SP_JSX.jsxs("div", { style: { background: chip.chip === state.gddr6_hotspot_chip ? accent.focus_soft : tokens.colors.panel_raised, padding: "6px 7px" }, children: [SP_JSX.jsxs("div", { style: { color: tokens.colors.subtle, fontSize: 8 }, children: ["CHIP ", chip.chip] }), SP_JSX.jsxs("div", { style: { fontSize: 10, fontWeight: 650 }, children: [chip.temperature_c.toFixed(1), " \u00B0C"] })] }, chip.chip)) })] }) })] });
+                                ] }), SP_JSX.jsx("div", { style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 6, display: "grid", gap: 1, gridTemplateColumns: "repeat(4,minmax(0,1fr))", overflow: "hidden" }, children: Array.from({ length: 8 }, (_, chip) => SP_JSX.jsxs("div", { style: { background: chip === state.gddr6_hotspot_chip ? accent.focus_soft : tokens.colors.panel_raised, padding: "6px 7px" }, children: [SP_JSX.jsxs("div", { style: { color: tokens.colors.subtle, fontSize: 8 }, children: ["CHIP ", chip] }), SP_JSX.jsx("div", { style: { fontSize: 10, fontWeight: 650 }, children: chips.has(chip) ? `${chips.get(chip).toFixed(1)} °C` : "—" })] }, chip)) })] }) })] });
 }
 // Read-only sensor tiles are plain divs, and a Quick Access panel scrolls only
 // to reveal the element the controller has focused: with nothing focusable
@@ -7393,8 +7966,8 @@ function CpuOcCard({ state }) {
 }
 // A missing or unavailable sensor gets one line instead of four empty rows.
 function RailVrm({ state, label, tiles }) {
-    if (state.vrm_available)
-        return SP_JSX.jsx(MetricGrid, { tiles: tiles });
+    if (state.vrm_display_present)
+        return SP_JSX.jsx(MetricGrid, { tiles: tiles, status: state.vrm_waiting ? text.waitingForSample : undefined });
     return SP_JSX.jsxs("div", { style: { alignItems: "center", border: `1px dashed ${tokens.colors.border}`, borderRadius: 6, color: tokens.colors.subtle, display: "flex", fontSize: 9, gap: 6, justifyContent: "space-between", marginBottom: 10, padding: "6px 8px" }, children: [SP_JSX.jsx("b", { style: { color: tokens.colors.text, fontSize: 9, whiteSpace: "nowrap" }, children: label }), SP_JSX.jsx("span", { style: { textAlign: "right" }, children: text.vrmUnavailable })] });
 }
 // Async compute as one slim meter: share of time on the compute queues.
@@ -7472,19 +8045,18 @@ function MonitorTab({ state, cpuRun }) {
     const accent = ACCENT_SWATCHES[SP_REACT.useContext(SettingsContext).settings.accent];
     const [section, setSection] = SP_REACT.useState("cpu");
     const fanOptions = state.fan_channel_options ?? [];
-    const vrmAvailable = Boolean(state.vrm_available);
     fanOptions.find((option) => option.channel === 2) ?? fanOptions[0];
     // Built once and reused by both each module's own tab and the "All" tab,
     // so the two views can never drift into showing different numbers for the
     // same sensor.
     const cpuVrmTiles = [
-        { label: "VRM CPU · TEMP", value: vrmAvailable && state.vrm_cpu_temperature_c != null ? `${state.vrm_cpu_temperature_c.toFixed(1)} °C` : "—" },
+        { label: "VRM CPU · TEMP", value: state.vrm_cpu_temperature_c != null ? `${state.vrm_cpu_temperature_c.toFixed(1)} °C` : "—" },
         { label: `VRM CPU · ${text.gpuVoltage.toUpperCase()}`, value: state.vrm_cpu_voltage_v != null ? `${state.vrm_cpu_voltage_v.toFixed(2)} V` : "—" },
         { label: "VRM CPU · A", value: state.vrm_cpu_current_a != null ? `${state.vrm_cpu_current_a.toFixed(2)} A` : "—" },
         { label: "VRM CPU · W", value: state.vrm_cpu_power_w != null ? `${state.vrm_cpu_power_w.toFixed(1)} W` : "—" },
     ];
     const gpuVrmTiles = [
-        { label: "VRM GPU · TEMP", value: vrmAvailable && state.vrm_gpu_temperature_c != null ? `${state.vrm_gpu_temperature_c.toFixed(1)} °C` : "—" },
+        { label: "VRM GPU · TEMP", value: state.vrm_gpu_temperature_c != null ? `${state.vrm_gpu_temperature_c.toFixed(1)} °C` : "—" },
         { label: `VRM GPU · ${text.gpuVoltage.toUpperCase()}`, value: state.vrm_gpu_voltage_v != null ? `${state.vrm_gpu_voltage_v.toFixed(2)} V` : "—" },
         { label: "VRM GPU · A", value: state.vrm_gpu_current_a != null ? `${state.vrm_gpu_current_a.toFixed(2)} A` : "—" },
         { label: "VRM GPU · W", value: state.vrm_gpu_power_w != null ? `${state.vrm_gpu_power_w.toFixed(1)} W` : "—" },
@@ -7715,6 +8287,8 @@ function Content() {
     const cpuTelemetryRefreshing = SP_REACT.useRef(false);
     const monitorSensorsRefreshing = SP_REACT.useRef(false);
     const gddr6Refreshing = SP_REACT.useRef(false);
+    const lastVrmSample = SP_REACT.useRef(null);
+    const lastGddr6Sample = SP_REACT.useRef(null);
     const dirty = SP_REACT.useRef({ cu: false, fan: false, gpu: false, cpu: false });
     const selectionRef = SP_REACT.useRef({ fan: 2 });
     SP_REACT.useEffect(() => { selectionRef.current.fan = fanChannel; }, [fanChannel]);
@@ -7854,9 +8428,11 @@ function Content() {
         if (monitorSensorsRefreshing.current)
             return;
         monitorSensorsRefreshing.current = true;
+        let fields = {};
         try {
-            const { ok: _ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...fields } = await getMonitorSnapshot();
-            setState((current) => ({ ...current, ...fields }));
+            const { ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...snapshot } = await getMonitorSnapshot();
+            if (ok !== false)
+                fields = snapshot;
         }
         catch {
             // Same trade-off as sampleCpuTelemetry: a missed passive sample just
@@ -7865,6 +8441,13 @@ function Content() {
         finally {
             monitorSensorsRefreshing.current = false;
         }
+        if (fields.vrm_available)
+            lastVrmSample.current = rememberSensorSample(VRM_VALUES, fields);
+        const readings = displaySensorSample(VRM_VALUES, lastVrmSample.current);
+        setState((current) => {
+            const present = Boolean(current.vrm_display_present || fields.vrm_available || fields.vrm_driver_present);
+            return { ...current, ...fields, ...readings, vrm_display_present: present, vrm_waiting: present && !fields.vrm_available };
+        });
     }, []);
     // Independent of busy/cpuOperation on purpose: this is what keeps
     // Monitorización and Memoria y Video alive while a long board operation
@@ -7889,7 +8472,14 @@ function Content() {
     const gddr6Live = gddr6Now < gddr6LiveUntil;
     // A CPU run holds the SMU: the session waits instead of queuing behind it.
     const gddr6Paused = Boolean(cpuOperation) || Boolean(state.operation_in_progress && String(state.operation_in_progress.action).startsWith("cpu-"));
-    const setGddr6Live = SP_REACT.useCallback((on) => { gddr6LiveUntil = on ? Date.now() + GDDR6_SESSION_MS : 0; setGddr6Now(Date.now()); }, []);
+    const setGddr6Live = SP_REACT.useCallback((on) => {
+        gddr6LiveUntil = on ? Date.now() + GDDR6_SESSION_MS : 0;
+        lastGddr6Sample.current = null;
+        setState((current) => ({
+            ...current, ...displaySensorSample(MEMORY_VALUES, null), gddr6_display_present: false, gddr6_waiting: false,
+        }));
+        setGddr6Now(Date.now());
+    }, []);
     SP_REACT.useEffect(() => {
         if (!gddr6Live)
             return;
@@ -7901,9 +8491,12 @@ function Content() {
         if (gddr6Refreshing.current)
             return;
         gddr6Refreshing.current = true;
+        const session = gddr6LiveUntil;
+        let fields = {};
         try {
-            const { ok: _ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...fields } = await getGddr6Sensors();
-            setState((current) => ({ ...current, ...fields }));
+            const { ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...snapshot } = await getGddr6Sensors();
+            if (ok !== false)
+                fields = snapshot;
         }
         catch {
             // Same trade-off as sampleMonitorSensors: a missed passive sample just
@@ -7912,6 +8505,16 @@ function Content() {
         finally {
             gddr6Refreshing.current = false;
         }
+        if (session !== gddr6LiveUntil || Date.now() >= session)
+            return;
+        const available = Boolean(fields.gddr6_available && fields.gddr6_chips?.length);
+        if (available)
+            lastGddr6Sample.current = rememberSensorSample(MEMORY_VALUES, fields);
+        const present = lastGddr6Sample.current !== null;
+        const readings = displaySensorSample(MEMORY_VALUES, lastGddr6Sample.current);
+        setState((current) => ({
+            ...current, ...fields, ...readings, gddr6_display_present: present, gddr6_waiting: present && !available,
+        }));
     }, []);
     // Its own, slower cadence: unlike qam-sensors this walks /home looking for
     // the desktop's reviewed checkout and shells out to a second reader binary,
@@ -8059,15 +8662,16 @@ function Content() {
             // The player stays where they are: this tab shows the run's progress itself.
             void execute("BC250 CPU", mode === "detect" ? (cpuManual ? () => applyCpuScale(cpuFrequency, cpuScale) : () => applyCpuTuning(cpuFrequency, cpuVid, cpuTemperature)) : installCpuService, "cpu", mode === "detect" ? { target: cpuFrequency, manual: cpuManual } : undefined);
         } }));
-    return SP_JSX.jsx(DFL.Focusable, { "flow-children": "down", style: { background: tokens.colors.panel, border: `1px solid ${tokens.colors.border}`, borderRadius: 12, boxSizing: "border-box", color: tokens.colors.text, minHeight: "100vh", padding: "12px 14px 72px", width: "100%" }, children: SP_JSX.jsxs(SettingsContext.Provider, { value: { settings, setSettings, gddr6: gddr6Session }, children: [SP_JSX.jsx("div", { ref: topRef }), stale ? SP_JSX.jsxs("div", { style: { alignItems: "center", background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, display: "flex", fontSize: 10, gap: 6, marginBottom: 10, padding: "6px 9px" }, children: [SP_JSX.jsx(FaClock, {}), text.stale, staleFailure ? SP_JSX.jsxs("span", { style: { fontFamily: "monospace" }, children: ["\u00B7 ", describeFailure(staleFailure).code] }) : null] }) : null, feedback ? SP_JSX.jsx(Notice, { failure: feedback, dismiss: () => setFeedback(null) }) : null, SP_JSX.jsx(DFL.Focusable, { "flow-children": "row", style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, display: "grid", gap: 4, gridTemplateColumns: "repeat(4,minmax(0,1fr))", marginBottom: 12, padding: 4 }, children: [
+    return SP_JSX.jsx(DFL.Focusable, { "flow-children": "down", style: { background: tokens.colors.panel, border: `1px solid ${tokens.colors.border}`, borderRadius: 12, boxSizing: "border-box", color: tokens.colors.text, minHeight: "100vh", padding: "12px 14px 72px", width: "100%" }, children: SP_JSX.jsxs(SettingsContext.Provider, { value: { settings, setSettings, gddr6: gddr6Session }, children: [SP_JSX.jsx("div", { ref: topRef }), stale ? SP_JSX.jsxs("div", { style: { alignItems: "center", background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, display: "flex", fontSize: 10, gap: 6, marginBottom: 10, padding: "6px 9px" }, children: [SP_JSX.jsx(FaClock, {}), text.stale, staleFailure ? SP_JSX.jsxs("span", { style: { fontFamily: "monospace" }, children: ["\u00B7 ", describeFailure(staleFailure).code] }) : null] }) : null, feedback ? SP_JSX.jsx(Notice, { failure: feedback, dismiss: () => setFeedback(null) }) : null, SP_JSX.jsx(DFL.Focusable, { "flow-children": "row", style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, display: "grid", gap: 4, gridTemplateColumns: "repeat(5,minmax(0,1fr))", marginBottom: 12, padding: 4 }, children: [
                         ["board", text.boardSetup, SP_JSX.jsx(LuSlidersHorizontal, { strokeWidth: NAV_STROKE })],
                         ["monitor", text.monitoring, SP_JSX.jsx(LuActivity, { strokeWidth: NAV_STROKE })],
                         ["memory", text.memoryAndVideo, SP_JSX.jsx(LuMemoryStick, { strokeWidth: NAV_STROKE })],
+                        ["sleep", text.sleepTab, SP_JSX.jsx(LuMoon, { strokeWidth: NAV_STROKE })],
                         ["settings", text.settingsTab, SP_JSX.jsx(LuSettings, { strokeWidth: NAV_STROKE })],
                     ].map(([tab, label, tabIcon]) => {
                         const active = activeTab === tab;
                         return SP_JSX.jsx(PadButton, { label: label, onActivate: () => setActiveTab(tab), style: { alignItems: "center", background: active ? accent.focus_soft : "transparent", border: active ? `1px solid ${accent.focus}` : "1px solid transparent", color: active ? accent.focus : tokens.colors.subtle, display: "flex", fontSize: 18, height: 38, justifyContent: "center", padding: 0, width: "100%" }, children: tabIcon }, tab);
-                    }) }), activeTab === "monitor" ? SP_JSX.jsx(MonitorTab, { state: state, cpuRun: cpuOperation ? { target: cpuOperation.target, elapsed: cpuElapsed } : null }) : null, activeTab === "memory" ? SP_JSX.jsx(MemoryTab, { state: state, busy: busy, execute: execute }) : null, activeTab === "settings" ? SP_JSX.jsx(SettingsTab, { settings: settings, setSettings: setSettings, state: state, busy: busy, execute: execute }) : null, activeTab === "board" ? SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(GameProfileCard, { state: state, busy: busy }), SP_JSX.jsx(SubNav, { value: boardSection, onChange: setBoardSection, items: [
+                    }) }), activeTab === "monitor" ? SP_JSX.jsx(MonitorTab, { state: state, cpuRun: cpuOperation ? { target: cpuOperation.target, elapsed: cpuElapsed } : null }) : null, activeTab === "memory" ? SP_JSX.jsx(MemoryTab, { state: state, busy: busy, execute: execute }) : null, activeTab === "sleep" ? SP_JSX.jsx(SleepTab, {}) : null, activeTab === "settings" ? SP_JSX.jsx(SettingsTab, { settings: settings, setSettings: setSettings, state: state, busy: busy, execute: execute }) : null, activeTab === "board" ? SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(GameProfileCard, { state: state, busy: busy }), SP_JSX.jsx(SubNav, { value: boardSection, onChange: setBoardSection, items: [
                                 { key: "gpu", label: "GPU", icon: SP_JSX.jsx(LuMicrochip, { strokeWidth: NAV_STROKE }), color: accent.focus, colorSoft: accent.focus_soft },
                                 { key: "cpu", label: "CPU", icon: SP_JSX.jsx(LuCpu, { strokeWidth: NAV_STROKE }), color: accent.focus, colorSoft: accent.focus_soft },
                                 { key: "cu", label: text.compute, icon: SP_JSX.jsx(LuGrid3X3, { strokeWidth: NAV_STROKE }), color: accent.focus, colorSoft: accent.focus_soft },
@@ -8191,6 +8795,61 @@ function GameProfileCard({ state, busy }) {
     const gpuOptions = [{ key: "none", label: text.unchanged }, ...gpuProfiles.map((profile) => ({ key: profile.key, label: gpuProfileName(profile) }))];
     const fanOptions = [{ key: "none", label: text.unchanged }, ...["quiet", "balanced", "boost", "automatic"].map((key) => ({ key, label: presetLabel(key, fanPresets) }))];
     return SP_JSX.jsxs("section", { style: { background: tokens.colors.panel_alt, border: `1px solid ${active ? accent.focus : tokens.colors.border}`, borderRadius: 10, marginBottom: 10, padding: "8px 8px 4px" }, children: [SP_JSX.jsx(SectionTitle, { kind: "game", title: text.perGameProfiles, trailing: active ? SP_JSX.jsx("span", { style: { background: accent.focus_soft, borderRadius: 8, color: accent.focus, fontSize: 8, fontWeight: 800, letterSpacing: .4, padding: "1px 6px" }, children: text.gameProfileActive }) : undefined }), SP_JSX.jsx(SwitchRow, { label: text.applyAutomatically, checked: enabled, disabled: working, onChange: toggle }), !game ? SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "0 8px 8px" }, children: text.gameNotRunning }) : SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs("div", { style: { background: tokens.colors.panel, borderRadius: 8, display: "flex", flexDirection: "column", gap: 5, margin: "2px 0 8px", padding: "8px 9px" }, children: [SP_JSX.jsxs("div", { style: { alignItems: "center", display: "flex", gap: 6 }, children: [SP_JSX.jsx(LuGamepad2, { strokeWidth: 1.5, color: active ? accent.focus : tokens.colors.subtle }), SP_JSX.jsx("span", { style: { color: tokens.colors.text, flex: 1, fontSize: 12, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: game.name })] }), saved ? profilePills(saved) : SP_JSX.jsx("span", { style: { color: tokens.colors.subtle, fontSize: 9 }, children: text.gameNoProfile })] }), !editing ? SP_JSX.jsxs(ActionRow, { marginBottom: 8, children: [SP_JSX.jsx(Action, { label: saved ? text.editProfile : text.assignProfile, primary: !saved, disabled: working || busy, onActivate: beginEdit }), saved ? SP_JSX.jsx(Action, { label: text.removeGame, danger: true, disabled: working, onActivate: () => remove(saved.app_id) }) : null] }) : SP_JSX.jsxs(Drawer, { children: [SP_JSX.jsx(DrawerLabel, { children: "GPU" }), SP_JSX.jsx(Segmented, { disabled: working, value: draftGpu ?? "none", columns: Math.min(4, gpuOptions.length), onChange: (key) => setDraftGpu(key === "none" ? null : key), options: gpuOptions }), SP_JSX.jsx(DrawerLabel, { children: text.fans }), SP_JSX.jsx(Segmented, { disabled: working, value: draftFan ?? "none", columns: 3, onChange: (key) => setDraftFan(key === "none" ? null : key), options: fanOptions }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "0 2px 8px" }, children: text.gameCpuNote }), SP_JSX.jsxs(ActionRow, { marginBottom: 2, children: [SP_JSX.jsx(Action, { label: text.gameProfileSave, primary: true, disabled: working || (!draftGpu && !draftFan), onActivate: save }), SP_JSX.jsx(Action, { label: text.cancel, disabled: working, onActivate: () => setEditing(false) })] })] })] }), SP_JSX.jsx(DisclosureRow, { label: text.savedGames, value: String(games.length), open: listOpen, onActivate: () => setListOpen(!listOpen) }), listOpen ? SP_JSX.jsx("div", { style: { background: tokens.colors.panel, borderRadius: 8, marginBottom: 6, padding: "2px 8px" }, children: SP_JSX.jsx(DFL.Focusable, { "flow-children": "down", children: !games.length ? SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9, padding: "7px 0" }, children: text.gamesEmpty }) : games.map((entry, index) => SP_JSX.jsxs(DFL.Focusable, { "flow-children": "row", style: { alignItems: "center", borderTop: index ? `1px solid ${tokens.colors.border_soft}` : "none", display: "grid", gap: 8, gridTemplateColumns: "1fr 30px", padding: "6px 0" }, children: [SP_JSX.jsxs("div", { style: { display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }, children: [SP_JSX.jsx("span", { style: { fontSize: 10.5, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: entry.name || appName(Number(entry.app_id)) }), profilePills(entry)] }), SP_JSX.jsx(PadButton, { label: text.removeGame, disabled: working, onActivate: () => remove(entry.app_id), style: { alignItems: "center", background: tokens.colors.red_soft, border: `1px solid ${tokens.colors.red_soft}`, color: tokens.colors.red, display: "flex", fontSize: 14, height: 30, justifyContent: "center", padding: 0, width: "100%" }, children: SP_JSX.jsx(LuTrash2, { strokeWidth: 1.75 }) })] }, entry.app_id)) }) }) : null] });
+}
+function SleepTab() {
+    const accent = ACCENT_SWATCHES[SP_REACT.useContext(SettingsContext).settings.accent];
+    const [sleep, setSleep] = SP_REACT.useState(null);
+    const [working, setWorking] = SP_REACT.useState(false);
+    const load = SP_REACT.useCallback(async () => {
+        try {
+            setSleep(await getSleepStatus());
+        }
+        catch (error) {
+            setSleep({ available: false, installed: false, error: String(error), problems: [] });
+        }
+    }, []);
+    SP_REACT.useEffect(() => { void load(); }, [load]);
+    const act = async (title, op) => {
+        if (working)
+            return;
+        setWorking(true);
+        try {
+            const res = await op();
+            toaster.toast({ title, body: res.ok === false ? failureLine(res) : text.success });
+        }
+        catch (error) {
+            toaster.toast({ title, body: failureLine(failed(error)) });
+        }
+        finally {
+            setWorking(false);
+            await load();
+        }
+    };
+    if (!sleep) {
+        return SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "sleep", title: text.sleepTitle }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 10, padding: "6px 2px" }, children: text.sleepLoading })] });
+    }
+    if (!sleep.available || !sleep.installed) {
+        return SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "sleep", title: text.sleepTitle }), SP_JSX.jsxs("div", { style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, padding: "10px 10px" }, children: [SP_JSX.jsx("div", { style: { color: tokens.colors.text, fontSize: 11, fontWeight: 650, marginBottom: 4 }, children: text.sleepNotInstalled }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4 }, children: text.sleepInstallHint })] })] });
+    }
+    const mode = sleep.mode ?? "s3";
+    const shutdownMode = sleep.shutdown_mode ?? "default";
+    const diskMode = sleep.hibernate_disk_mode ?? "platform";
+    const modeDesc = mode === "hibernate" ? text.sleepDescS4 : mode === "pause" ? text.sleepDescPause : text.sleepDescS3;
+    const problems = sleep.problems ?? [];
+    return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "sleep", title: text.sleepMode, trailing: sleep.version ? SP_JSX.jsxs("span", { style: { color: tokens.colors.subtle, fontSize: 9 }, children: ["v", sleep.version] }) : undefined }), SP_JSX.jsx(Segmented, { disabled: working, value: mode, columns: 3, onChange: (next) => { if (next !== mode)
+                            void act(text.sleepTab, () => setSleepMode(next)); }, options: [
+                            { key: "s3", label: text.sleepModeS3 },
+                            { key: "hibernate", label: text.sleepModeS4 },
+                            { key: "pause", label: text.sleepModePause },
+                        ] }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }, children: modeDesc }), mode === "s3" && sleep.unlocked_8_cores ? (SP_JSX.jsx("div", { style: { background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9.5, lineHeight: 1.35, marginBottom: 6, padding: "6px 8px" }, children: text.sleepUnlockedWarn })) : null] }), SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "power", title: text.sleepPowerOff }), SP_JSX.jsx(Segmented, { disabled: working, value: shutdownMode, columns: 2, onChange: (next) => { if (next !== shutdownMode)
+                            void act(text.sleepPowerOff, () => setSleepShutdownMode(next)); }, options: [
+                            { key: "default", label: text.sleepShutdownDefault },
+                            { key: "wake", label: text.sleepShutdownWake },
+                        ] }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }, children: shutdownMode === "wake" ? text.sleepShutdownWakeDesc : text.sleepShutdownDefaultDesc })] }), SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "storage", title: text.sleepHibernateDisk }), SP_JSX.jsx(Segmented, { disabled: working, value: diskMode, columns: 2, onChange: (next) => { if (next !== diskMode)
+                            void act(text.sleepHibernateDisk, () => setSleepHibernateMode(next)); }, options: [
+                            { key: "platform", label: text.sleepDiskPlatform },
+                            { key: "shutdown", label: text.sleepDiskShutdown },
+                        ] }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }, children: text.sleepDiskDesc })] }), SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "sleep", title: text.sleepActions }), SP_JSX.jsxs(ActionRow, { marginBottom: 6, children: [SP_JSX.jsx(Action, { label: text.sleepNow, primary: true, disabled: working, onActivate: () => void act(text.sleepNow, triggerSleep) }), SP_JSX.jsx(Action, { label: text.sleepHibernateNow, disabled: working || !sleep.hibernate_ready, onActivate: () => void act(text.sleepHibernateNow, triggerHibernate) })] }), SP_JSX.jsx(ActionRow, { children: SP_JSX.jsx(Action, { label: sleep.pause_active ? text.sleepResumeNow : text.sleepPauseNow, disabled: working, onActivate: () => void act(sleep.pause_active ? text.sleepResumeNow : text.sleepPauseNow, sleep.pause_active ? triggerWake : triggerPause) }) })] }), SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "sleep", title: text.sleepStatus, trailing: sleep.bios ? SP_JSX.jsxs("span", { style: { color: accent.focus, fontSize: 9 }, children: ["BIOS ", sleep.bios] }) : undefined }), SP_JSX.jsxs("div", { style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, overflow: "hidden" }, children: [SP_JSX.jsx(StatusRow, { label: "ACPI S3", value: sleep.s3_ready ? text.sleepReady : text.sleepOff, active: Boolean(sleep.s3_ready) }), SP_JSX.jsx(StatusRow, { label: text.sleepHibernateStatus, value: sleep.hibernate_ready ? text.sleepReady : text.sleepOff, active: Boolean(sleep.hibernate_ready) }), SP_JSX.jsx(StatusRow, { label: text.sleepModule, value: sleep.bc250_pm_loaded ? text.sleepReady : text.sleepOff, active: Boolean(sleep.bc250_pm_loaded) }), SP_JSX.jsx(StatusRow, { label: text.sleepThreads, value: `${sleep.cpu_threads_online || "—"} / ${sleep.cpu_threads_present ?? "—"}`, active: null })] }), problems.length ? (SP_JSX.jsx("div", { style: { background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9, lineHeight: 1.4, marginTop: 6, padding: "6px 8px" }, children: problems.map((p, idx) => SP_JSX.jsxs("div", { children: ["\u2022 ", p] }, idx)) })) : null] })] });
 }
 function SettingsTab({ settings, setSettings, state, busy, execute }) {
     const accent = ACCENT_SWATCHES[settings.accent];

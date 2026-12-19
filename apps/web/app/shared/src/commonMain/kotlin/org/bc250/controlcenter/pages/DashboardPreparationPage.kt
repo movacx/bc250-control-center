@@ -27,7 +27,7 @@ internal fun PreparacionPanel(aplicacion: Aplicacion, datos: JsonObject, alDialo
     var pestaña by remember { mutableStateOf("components") }
     var seleccion by remember { mutableStateOf<Set<String>?>(null) }
     val componentes = datos.objetos("components")
-    val seleccionados = seleccion ?: seleccionInicialPanel(componentes)
+    val seleccionados = (seleccion ?: seleccionInicialPanel(componentes)) - sensoresInstaladosPanel(componentes)
     val libre = aplicacion.trabajo.terminado && aplicacion.puedeControlar
     Column(Modifier.fillMaxWidth().marco(paleta.panel, paleta.borde, 7.dp).padding(start = 1.dp, top = 13.dp, end = 1.dp, bottom = 11.dp), Arrangement.spacedBy(0.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
@@ -107,14 +107,16 @@ private fun ComponentePanel(datos: JsonObject, elegido: Boolean, libre: Boolean,
     alMarcar: () -> Unit, alDetalle: () -> Unit) {
     val paleta = ColoresActuales.current
     val disponible = datos.logico("available")
+    val instalado = sensorInstaladoPanel(datos)
+    val habilitado = disponible && libre && datos.texto("key") != "runtime" && !instalado
     Row(modifier.heightIn(min = 34.dp).combinedClickable(
-        enabled = disponible && libre && datos.texto("key") != "runtime",
+        enabled = habilitado,
         onClick = alMarcar, onLongClick = alDetalle).marco(paleta.panelAlterno, paleta.bordeSuave, 6.dp).padding(horizontal = 11.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Texto(datos.texto("title"), tamano = 13, peso = 650,
             color = if (disponible) paleta.texto else paleta.textoInactivo,
             modifier = Modifier.weight(1f))
-        CasillaChica(elegido, disponible && libre && datos.texto("key") != "runtime", alMarcar)
+        CasillaChica(elegido || instalado, habilitado, alMarcar)
     }
 }
 
@@ -209,6 +211,12 @@ internal fun seleccionInicialPanel(componentes: List<JsonObject>): Set<String> {
     }
     return elegidos
 }
+
+internal fun sensorInstaladoPanel(componente: JsonObject): Boolean =
+    componente.texto("key") == "board_sensors" && componente.logico("installed")
+
+internal fun sensoresInstaladosPanel(componentes: List<JsonObject>): Set<String> =
+    componentes.filter(::sensorInstaladoPanel).map { it.texto("key") }.toSet()
 
 /** Una pestaña de la preparación: la abierta lleva el fondo suave del acento. */
 @Composable

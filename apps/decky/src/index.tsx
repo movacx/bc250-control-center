@@ -200,6 +200,9 @@ type Result = Failed & {
   storage_total_bytes?: number | null;
   storage_used_bytes?: number | null;
   vrm_available?: boolean;
+  vrm_driver_present?: boolean;
+  vrm_display_present?: boolean;
+  vrm_waiting?: boolean;
   vrm_input_voltage_v?: number | null;
   vrm_total_power_w?: number | null;
   vrm_cpu_temperature_c?: number | null;
@@ -229,6 +232,8 @@ type Result = Failed & {
   system_fan_preset?: string;
   system_fan_duty?: number | null;
   gddr6_available?: boolean;
+  gddr6_display_present?: boolean;
+  gddr6_waiting?: boolean;
   gddr6_reason?: string;
   gddr6_patch_failure?: Failed | null;
   gddr6_chips?: { chip: number; temperature_c: number }[];
@@ -262,6 +267,26 @@ type GpuCompatibility = {
   temp_read: "drm" | "sysfs";
 };
 type Status = Result;
+
+const SENSOR_DISPLAY_GRACE_MS = 10000;
+const VRM_VALUES = [
+  "vrm_input_voltage_v", "vrm_total_power_w",
+  "vrm_cpu_temperature_c", "vrm_cpu_voltage_v", "vrm_cpu_current_a", "vrm_cpu_power_w",
+  "vrm_gpu_temperature_c", "vrm_gpu_voltage_v", "vrm_gpu_current_a", "vrm_gpu_power_w",
+] as const;
+const MEMORY_VALUES = ["gddr6_chips", "gddr6_average_c", "gddr6_hotspot_c", "gddr6_hotspot_chip"] as const;
+
+type SensorSample = { at: number; fields: Partial<Status> };
+
+function displaySensorSample(keys: readonly (keyof Status)[], sample: SensorSample | null): Partial<Status> {
+  return sample && performance.now() - sample.at <= SENSOR_DISPLAY_GRACE_MS
+    ? sample.fields
+    : Object.fromEntries(keys.map((key) => [key, undefined]));
+}
+
+function rememberSensorSample(keys: readonly (keyof Status)[], fields: Partial<Status>): SensorSample {
+  return { at: performance.now(), fields: Object.fromEntries(keys.map((key) => [key, fields[key]])) };
+}
 type VoltagePoint = { frequency: number; voltage: number; default: number };
 type DraftKind = "cu" | "fan" | "gpu" | "cpu" | "none";
 
@@ -296,7 +321,7 @@ const saveGameProfile = callable<[appId: string, name: string, gpu: string | nul
 const removeGameProfile = callable<[appId: string], GameStore>("remove_game_profile");
 const setGameProfilesEnabled = callable<[enabled: boolean], GameStore>("set_game_profiles_enabled");
 const gameStarted = callable<[appId: string, name: string, refresh: boolean], GameEvent>("game_started");
-const gameStopped = callable<[appId: string, name: string], GameEvent>("game_stopped");
+const gameStopped = callable<[appId: string], GameEvent>("game_stopped");
 
 type NativeSleepState = {
   ok?: boolean;
@@ -873,24 +898,25 @@ function CuMatrix({ live, driver, draft, disabled, change, minimum }: { live: nu
     <div style={{ color: tokens.colors.muted, display: "flex", fontSize: 10, gap: 8, margin: "6px 0" }}>{[[tokens.colors.green,"D+"],[tokens.colors.cyan,"S+"],[tokens.colors.amber,text.pending],[tokens.colors.red,"D!"]].map(([color,label]) => <span key={label} style={{ alignItems: "center", display: "flex", gap: 3 }}><i style={{ background: color, borderRadius: 2, height: 7, width: 7 }} />{label}</span>)}</div></>;
 }
 
-function MetricTile({ label, value, row = false }: { label: string; value: string; row?: boolean }) {
+function MetricTile({ label, value, row = false, status }: { label: string; value: string; row?: boolean; status?: string }) {
+  const statusStyle: CSSProperties = status ? { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : {};
   if (row) {
     return <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", padding: "7px 9px" }}>
-      <span style={{ color: tokens.colors.subtle, fontSize: 9 }}>{label}</span>
+      <span title={status} style={{ color: tokens.colors.subtle, fontSize: 9, ...statusStyle }}>{status ?? label}</span>
       <span style={{ fontSize: 11, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span>
     </div>;
   }
   return <div style={{ minWidth: 0, padding: "7px 8px" }}>
-    <div style={{ color: tokens.colors.subtle, fontSize: 8 }}>{label}</div>
+    <div title={status} style={{ color: tokens.colors.subtle, fontSize: 8, ...statusStyle }}>{status ?? label}</div>
     <div style={{ fontSize: 11, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</div>
   </div>;
 }
 
-function MetricGrid({ tiles }: { tiles: { label: string; value: string }[] }) {
+function MetricGrid({ tiles, status }: { tiles: { label: string; value: string }[]; status?: string }) {
   const { settings } = useContext(SettingsContext);
   const list = settings.sensorLayout === "list";
   return <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 6, display: "grid", gridTemplateColumns: list ? "1fr" : "1fr 1fr", marginBottom: 10, overflow: "hidden" }}>
-    {tiles.map((tile, index) => <div key={tile.label} style={{ borderLeft: !list && index % 2 === 1 ? `1px solid ${tokens.colors.border}` : "none", borderTop: index >= (list ? 1 : 2) ? `1px solid ${tokens.colors.border}` : "none" }}><MetricTile label={tile.label} value={tile.value} row={list} /></div>)}
+    {tiles.map((tile, index) => <div key={tile.label} style={{ minWidth: 0, borderLeft: !list && index % 2 === 1 ? `1px solid ${tokens.colors.border}` : "none", borderTop: index >= (list ? 1 : 2) ? `1px solid ${tokens.colors.border}` : "none" }}><MetricTile label={tile.label} value={tile.value} row={list} status={index === 0 ? status : undefined} /></div>)}
   </div>;
 }
 
@@ -1013,8 +1039,8 @@ function Gddr6Panel({ state }: { state: Status }) {
   const panelContext = useContext(SettingsContext);
   const accent = ACCENT_SWATCHES[panelContext.settings.accent];
   if (!panelContext.gddr6.live) return <div style={{ marginBottom: 6 }}><Gddr6Switch /></div>;
-  const chips = state.gddr6_chips ?? [];
-  const available = Boolean(state.gddr6_available) && chips.length > 0;
+  const chips = new Map(state.gddr6_chips?.map((chip) => [chip.chip, chip.temperature_c]));
+  const available = state.gddr6_display_present || chips.size > 0;
   return <div style={{ marginBottom: 6 }}>
     <Gddr6Switch />
     <ScrollStop>
@@ -1023,14 +1049,14 @@ function Gddr6Panel({ state }: { state: Status }) {
           ? <InlineError failure={state.gddr6_patch_failure} reason />
           : <div style={{ color: tokens.colors.subtle, fontSize: 9, margin: "0 2px 6px" }}>{state.gddr6_reason === "GDDR6_PATCH_INACTIVE" ? text.gddr6Patching : text.gddr6Unavailable}</div>
         : <>
-          <MetricGrid tiles={[
+          <MetricGrid status={state.gddr6_waiting ? text.waitingForSample : undefined} tiles={[
             { label: "AVG", value: state.gddr6_average_c != null ? `${state.gddr6_average_c.toFixed(1)} °C` : "—" },
             { label: "HOTSPOT", value: state.gddr6_hotspot_c != null ? `${state.gddr6_hotspot_c.toFixed(1)} °C` : "—" },
           ]} />
           <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 6, display: "grid", gap: 1, gridTemplateColumns: "repeat(4,minmax(0,1fr))", overflow: "hidden" }}>
-            {chips.map((chip) => <div key={chip.chip} style={{ background: chip.chip === state.gddr6_hotspot_chip ? accent.focus_soft : tokens.colors.panel_raised, padding: "6px 7px" }}>
-              <div style={{ color: tokens.colors.subtle, fontSize: 8 }}>CHIP {chip.chip}</div>
-              <div style={{ fontSize: 10, fontWeight: 650 }}>{chip.temperature_c.toFixed(1)} °C</div>
+            {Array.from({ length: 8 }, (_, chip) => <div key={chip} style={{ background: chip === state.gddr6_hotspot_chip ? accent.focus_soft : tokens.colors.panel_raised, padding: "6px 7px" }}>
+              <div style={{ color: tokens.colors.subtle, fontSize: 8 }}>CHIP {chip}</div>
+              <div style={{ fontSize: 10, fontWeight: 650 }}>{chips.has(chip) ? `${chips.get(chip)!.toFixed(1)} °C` : "—"}</div>
             </div>)}
           </div>
         </>}
@@ -1312,7 +1338,7 @@ function CpuOcCard({ state }: { state: Status }) {
 
 // A missing or unavailable sensor gets one line instead of four empty rows.
 function RailVrm({ state, label, tiles }: { state: Status; label: string; tiles: { label: string; value: string }[] }) {
-  if (state.vrm_available) return <MetricGrid tiles={tiles} />;
+  if (state.vrm_display_present) return <MetricGrid tiles={tiles} status={state.vrm_waiting ? text.waitingForSample : undefined} />;
   return <div style={{ alignItems: "center", border: `1px dashed ${tokens.colors.border}`, borderRadius: 6, color: tokens.colors.subtle, display: "flex", fontSize: 9, gap: 6, justifyContent: "space-between", marginBottom: 10, padding: "6px 8px" }}><b style={{ color: tokens.colors.text, fontSize: 9, whiteSpace: "nowrap" }}>{label}</b><span style={{ textAlign: "right" }}>{text.vrmUnavailable}</span></div>;
 }
 
@@ -1423,20 +1449,19 @@ function MonitorTab({ state, cpuRun }: { state: Status; cpuRun?: { target: numbe
   const gpuVramKnown = typeof state.gpu_vram_used_mib === "number" && typeof state.gpu_vram_total_mib === "number";
   const gpuGttKnown = typeof state.gpu_gtt_used_mib === "number" && typeof state.gpu_gtt_total_mib === "number";
   const fanOptions = state.fan_channel_options ?? [];
-  const vrmAvailable = Boolean(state.vrm_available);
   const defaultFan = fanOptions.find((option) => option.channel === 2) ?? fanOptions[0];
 
   // Built once and reused by both each module's own tab and the "All" tab,
   // so the two views can never drift into showing different numbers for the
   // same sensor.
   const cpuVrmTiles = [
-    { label: "VRM CPU · TEMP", value: vrmAvailable && state.vrm_cpu_temperature_c != null ? `${state.vrm_cpu_temperature_c.toFixed(1)} °C` : "—" },
+    { label: "VRM CPU · TEMP", value: state.vrm_cpu_temperature_c != null ? `${state.vrm_cpu_temperature_c.toFixed(1)} °C` : "—" },
     { label: `VRM CPU · ${text.gpuVoltage.toUpperCase()}`, value: state.vrm_cpu_voltage_v != null ? `${state.vrm_cpu_voltage_v.toFixed(2)} V` : "—" },
     { label: "VRM CPU · A", value: state.vrm_cpu_current_a != null ? `${state.vrm_cpu_current_a.toFixed(2)} A` : "—" },
     { label: "VRM CPU · W", value: state.vrm_cpu_power_w != null ? `${state.vrm_cpu_power_w.toFixed(1)} W` : "—" },
   ];
   const gpuVrmTiles = [
-    { label: "VRM GPU · TEMP", value: vrmAvailable && state.vrm_gpu_temperature_c != null ? `${state.vrm_gpu_temperature_c.toFixed(1)} °C` : "—" },
+    { label: "VRM GPU · TEMP", value: state.vrm_gpu_temperature_c != null ? `${state.vrm_gpu_temperature_c.toFixed(1)} °C` : "—" },
     { label: `VRM GPU · ${text.gpuVoltage.toUpperCase()}`, value: state.vrm_gpu_voltage_v != null ? `${state.vrm_gpu_voltage_v.toFixed(2)} V` : "—" },
     { label: "VRM GPU · A", value: state.vrm_gpu_current_a != null ? `${state.vrm_gpu_current_a.toFixed(2)} A` : "—" },
     { label: "VRM GPU · W", value: state.vrm_gpu_power_w != null ? `${state.vrm_gpu_power_w.toFixed(1)} W` : "—" },
@@ -1745,6 +1770,8 @@ function Content() {
   const cpuTelemetryRefreshing = useRef(false);
   const monitorSensorsRefreshing = useRef(false);
   const gddr6Refreshing = useRef(false);
+  const lastVrmSample = useRef<SensorSample | null>(null);
+  const lastGddr6Sample = useRef<SensorSample | null>(null);
   const dirty = useRef({ cu: false, fan: false, gpu: false, cpu: false });
   const selectionRef = useRef({ fan: 2 });
   useEffect(() => { selectionRef.current.fan = fanChannel; }, [fanChannel]);
@@ -1845,13 +1872,20 @@ function Content() {
   const sampleMonitorSensors = useCallback(async () => {
     if (monitorSensorsRefreshing.current) return;
     monitorSensorsRefreshing.current = true;
+    let fields: Partial<Status> = {};
     try {
-      const { ok: _ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...fields } = await getMonitorSnapshot();
-      setState((current) => ({ ...current, ...fields }));
+      const { ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...snapshot } = await getMonitorSnapshot();
+      if (ok !== false) fields = snapshot;
     } catch {
       // Same trade-off as sampleCpuTelemetry: a missed passive sample just
       // retries in 5 s, so it fails silently rather than surfacing a toast.
     } finally { monitorSensorsRefreshing.current = false; }
+    if (fields.vrm_available) lastVrmSample.current = rememberSensorSample(VRM_VALUES, fields);
+    const readings = displaySensorSample(VRM_VALUES, lastVrmSample.current);
+    setState((current) => {
+      const present = Boolean(current.vrm_display_present || fields.vrm_available || fields.vrm_driver_present);
+      return { ...current, ...fields, ...readings, vrm_display_present: present, vrm_waiting: present && !fields.vrm_available };
+    });
   }, []);
 
   // Independent of busy/cpuOperation on purpose: this is what keeps
@@ -1879,7 +1913,14 @@ function Content() {
   const gddr6Live = gddr6Now < gddr6LiveUntil;
   // A CPU run holds the SMU: the session waits instead of queuing behind it.
   const gddr6Paused = Boolean(cpuOperation) || Boolean(state.operation_in_progress && String(state.operation_in_progress.action).startsWith("cpu-"));
-  const setGddr6Live = useCallback((on: boolean) => { gddr6LiveUntil = on ? Date.now() + GDDR6_SESSION_MS : 0; setGddr6Now(Date.now()); }, []);
+  const setGddr6Live = useCallback((on: boolean) => {
+    gddr6LiveUntil = on ? Date.now() + GDDR6_SESSION_MS : 0;
+    lastGddr6Sample.current = null;
+    setState((current) => ({
+      ...current, ...displaySensorSample(MEMORY_VALUES, null), gddr6_display_present: false, gddr6_waiting: false,
+    }));
+    setGddr6Now(Date.now());
+  }, []);
   useEffect(() => {
     if (!gddr6Live) return;
     const timer = globalThis.setInterval(() => setGddr6Now(Date.now()), 15000);
@@ -1889,13 +1930,23 @@ function Content() {
   const sampleGddr6 = useCallback(async () => {
     if (gddr6Refreshing.current) return;
     gddr6Refreshing.current = true;
+    const session = gddr6LiveUntil;
+    let fields: Partial<Status> = {};
     try {
-      const { ok: _ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...fields } = await getGddr6Sensors();
-      setState((current) => ({ ...current, ...fields }));
+      const { ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...snapshot } = await getGddr6Sensors();
+      if (ok !== false) fields = snapshot;
     } catch {
       // Same trade-off as sampleMonitorSensors: a missed passive sample just
       // retries on the next tick.
     } finally { gddr6Refreshing.current = false; }
+    if (session !== gddr6LiveUntil || Date.now() >= session) return;
+    const available = Boolean(fields.gddr6_available && fields.gddr6_chips?.length);
+    if (available) lastGddr6Sample.current = rememberSensorSample(MEMORY_VALUES, fields);
+    const present = lastGddr6Sample.current !== null;
+    const readings = displaySensorSample(MEMORY_VALUES, lastGddr6Sample.current);
+    setState((current) => ({
+      ...current, ...fields, ...readings, gddr6_display_present: present, gddr6_waiting: present && !available,
+    }));
   }, []);
 
   // Its own, slower cadence: unlike qam-sensors this walks /home looking for
@@ -2416,7 +2467,7 @@ function SleepTab() {
       <SectionTitle kind="sleep" title={text.sleepStatus} trailing={sleep.bios ? <span style={{ color: accent.focus, fontSize: 9 }}>BIOS {sleep.bios}</span> : undefined} />
       <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, overflow: "hidden" }}>
         <StatusRow label="ACPI S3" value={sleep.s3_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.s3_ready)} />
-        <StatusRow label="S4 (Hibernate)" value={sleep.hibernate_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.hibernate_ready)} />
+        <StatusRow label={text.sleepHibernateStatus} value={sleep.hibernate_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.hibernate_ready)} />
         <StatusRow label={text.sleepModule} value={sleep.bc250_pm_loaded ? text.sleepReady : text.sleepOff} active={Boolean(sleep.bc250_pm_loaded)} />
         <StatusRow label={text.sleepThreads} value={`${sleep.cpu_threads_online || "—"} / ${sleep.cpu_threads_present ?? "—"}`} active={null} />
       </div>

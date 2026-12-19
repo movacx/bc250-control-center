@@ -69,3 +69,11 @@ html, body {
     color: #B4B4B4;
     word-break: break-word;
 }
+
+#inicio .bc250-boot-status {
+    max-width: 24rem;
+    margin: -10px 20px 0;
+    color: #9A9A9A;
+    font: 12px/1.45 system-ui, -apple-system, sans-serif;
+    text-align: center;
+}

@@ -11,7 +11,12 @@ from bc250cc.domain.telemetry import voltage_mv
 from bc250cc.shared.version import __version__
 
 from apps.desktop.core import compatibility_dialogs as dialogs
-from apps.desktop.core.dashboard_presenter import FAN_OWNER_LABELS
+from apps.desktop.core.dashboard_presenter import (
+    FAN_OWNER_LABELS,
+    present_memory_reader,
+    present_memory_sample,
+    present_power_sample,
+)
 
 from ..content import (
     Buttons,
@@ -121,7 +126,14 @@ class DashboardPage(Page):
         ):
             if now - state.get(f"{keys[0]}_at", -seconds) >= seconds or ctx.page_data.get(self.key) is None:
                 state[f"{keys[0]}_at"] = now
-                state.update({key: _safe(read) or {} for key, read in zip(keys, reads)})
+                for key, read in zip(keys, reads):
+                    result = _safe(read)
+                    if result is None and key == "gddr6":
+                        previous = state.get(key, {})
+                        external = previous.get("external") or {}
+                        state[key] = {**previous, "external": {"state": external.get("state")}}
+                    elif result is not None or key != "tools":
+                        state[key] = result or {}
         data = {key: state.get(key, {}) for key in ("daemon", "cu", "tools", "gddr6", "performance", "cpu_persistence", "fan_system")}
         data["fans"] = _safe(service.estado_fans_bc250)
         data["sample"] = _safe(service.ultima_temperatura_vram) or {}
@@ -226,8 +238,11 @@ class DashboardPage(Page):
         # terminal, and near the top on a narrow one.
         newer = available_version(ctx)
         news = [Panel(tr("Update available"), [Note(f"{__version__} → {newer}. " + tr("Press U to read what is new and install it."))], badge=newer, badge_tone="warn")] if newer else []
+        rails, rails_present, rails_waiting = present_power_sample(ctx.state(self.key), sensors)
+        rails = {**rails, "vrm_mos_temperature_c": sensors.get("vrm_mos_temperature_c")}
         page = [*news, cpu_card, self._gddr6(ctx, data.get("gddr6") or {}, data.get("sample") or {}), gpu_card,
-                self._power(sensors, ctx.service, (data.get("tools") or {}).get("accessories") or {}, own), cool_card, disk_card]
+                self._power(rails, ctx.service, (data.get("tools") or {}).get("accessories") or {}, own,
+                            present=rails_present, waiting=rails_waiting), cool_card, disk_card]
         return [*page, *self._temperatures(ctx, ui, page)]
 
     @staticmethod
@@ -281,21 +296,27 @@ class DashboardPage(Page):
     def _gddr6(self, ctx, status, last):
         service = ctx.service
         state = ctx.state(self.key)
-        sample = state.get("gddr6_sample") or last
         external = status.get("external") or {}
-        chips = sample.get("chips") or external.get("chips") or []
-        average = sample.get("average_c", external.get("average_c"))
-        hotspot = sample.get("hotspot_c", external.get("hotspot_c"))
+        reader = present_memory_reader(state, status)
+        passive = bool(reader)
+        sample, waiting = present_memory_sample(state, external if passive else state.get("gddr6_sample") or last, passive)
+        chips = sample.get("chips") or []
+        average = sample.get("average_c")
+        hotspot = sample.get("hotspot_c")
         out = []
-        if average is not None:
+        if chips:
             out += [temperature_meter(tr("Hottest chip"), hotspot), temperature_meter(tr("Average across 8 chips"), average)]
         else:
             out.append(Field(tr("Status"), str(sample.get("error") or status.get("governor_state") or tr("Waiting for data…")), "dim"))
         if chips:
-            hottest = max((c.get("temperature_c") or 0 for c in chips[:8]), default=0)
-            out += [Gap(), Gauges([Meter(f"Chip {c.get('chip')}", percent((c.get("temperature_c") or 0) / 110 * 100),
-                                         number(c.get("temperature_c"), "°C", 0) + (" ▴" if c.get("temperature_c") == hottest else "  "),
-                                         heat_tone(c.get("temperature_c"), 85, 95)) for c in chips[:8]], minimum=24), Gap()]
+            meters = []
+            for chip in chips:
+                index = chip.get("chip", chip.get("index"))
+                celsius = chip.get("temperature_c")
+                meter = temperature_meter(f"Chip {index}", celsius)
+                suffix = " ▴" if celsius is not None and celsius == hotspot else "  "
+                meters.append(Meter(meter.label, meter.fraction, number(celsius, "°C", 0) + suffix, meter.tone))
+            out += [Gap(), Gauges(meters, minimum=24), Gap()]
 
         def read(ui_):
             ok, result = ui_.run(tr("GDDR6 memory temperature"), lambda: service.leer_temperatura_vram(chips=True))
@@ -307,14 +328,15 @@ class DashboardPage(Page):
             if ui_.confirm(tr("Prepare readings")):
                 guarded(ui_, tr("GDDR6 memory temperature"), service.comando_preparar_gddr6_memory_temp)
 
-        buttons = [] if status.get("kernel_driver") else [Choice(tr("Refresh"), read, enabled=bool(status.get("reader_ready", True)))]  # the driver already feeds every refresh
-        if not status.get("repository_ready"):
+        buttons = [] if reader else [Choice(tr("Refresh"), read, enabled=bool(status.get("reader_ready", True)))]
+        if not reader and not status.get("repository_ready"):
             buttons.append(Choice(tr("Prepare readings"), prepare))
-        source = tr("Kernel driver") if status.get("kernel_driver") else ""
+        source = tr("Kernel driver") if reader == "kernel" else "BC250-Telemetry" if reader else ""
         if source and chips:
             out.append(Field(tr("Source"), source))
         return Panel(tr("GDDR6 memory temperature"), [*out, *([Buttons(buttons)] if buttons else [])],
-                     badge=number(hotspot, "°C", 0) if hotspot is not None else source, badge_tone=heat_tone(hotspot, 85, 95))
+                     badge=tr("Waiting for sample") if waiting else number(hotspot, "°C", 0) if hotspot is not None else source,
+                     badge_tone=heat_tone(hotspot, 85, 95))
 
     @staticmethod
     def _telemetry(ctx):
@@ -327,33 +349,34 @@ class DashboardPage(Page):
     # -- power rails ------------------------------------------------------------
 
     @staticmethod
-    def _power(sensors, service=None, accessories=None, own=None):
+    def _power(sensors, service=None, accessories=None, own=None, *, present=False, waiting=False):
         """Every voltage and power reading in one place: the regulators' rails, then what each chip says of itself."""
         own = own or {}
         rails = [(name, number(sensors.get(f"vrm_{key}_voltage_v"), "", 3), number(sensors.get(f"vrm_{key}_current_a"), "", 1),
                   number(sensors.get(f"vrm_{key}_power_w"), "", 1), number(sensors.get(f"vrm_{key}_temperature_c"), "", 0))
                  for key, name in (("cpu", "VRM CPU"), ("gpu", "VRM GPU"))]
         total, mos, vin = (sensors.get(f"vrm_{key}") for key in ("total_power_w", "mos_temperature_c", "input_voltage_v"))
-        missing = total is None and mos is None and vin is None and all(cell == "--" for row in rails for cell in row[1:])
+        missing = total is None and vin is None and all(cell == "--" for row in rails for cell in row[1:])
         out: list = []
-        if missing:
+        if missing and not present and mos is None:
             out.append(Note(tr("No sensor reads the power rails of this board. Additional settings can add one."), "dim"))
-            if (accessories or {}).get("vrm_sensor", {}).get("state") in ("installed", "active"):
-                out.append(Choice(tr("Restart driver"), lambda ui_: ui_.confirm(tr("Restart driver"))
-                                  and guarded(ui_, tr("Restart driver"), service.reiniciar_sensor_vrm)))
         else:
             out += [Grid(["", "V", "A", "W", "°C"], rails, gap=3), Gap(),
                     Field(tr("Input voltage"), number(vin, "V", 2)), Field(tr("VRM MOS"), number(mos, "°C", 0))]
-        # The chips' own sensors; a missing one only matters when no rail reads that chip either.
+        if (accessories or {}).get("vrm_sensor", {}).get("state") in ("installed", "active"):
+            out.append(Choice(tr("Restart driver"), lambda ui_: ui_.confirm(tr("Restart driver"))
+                              and guarded(ui_, tr("Restart driver"), service.reiniciar_sensor_vrm), enabled=missing))
+        # Reserve the chips' own rows while the rail panel is open.
         for label, value, unit, digits, rail in (
                 (tr("Core voltage"), own.get("cpu_v"), "V", 3, "vrm_cpu_voltage_v"),
                 (tr("GPU voltage"), own.get("gpu_v"), "V", 3, "vrm_gpu_voltage_v"),
                 (tr("GPU power"), own.get("gpu_w"), "W", 0, "vrm_gpu_power_w")):
             if value is not None:
                 out.append(Field(label, number(value, unit, digits)))
-            elif sensors.get(rail) is None:
+            elif present or sensors.get(rail) is None:
                 out.append(Field(label, tr("Not detected"), "dim"))
-        return Panel(f"{tr('Power')} · {tr('Voltages')}", out, badge=number(total, "W", 1) if total is not None else "", badge_tone="")
+        badge = tr("Waiting for sample") if waiting else number(total, "W", 1) if total is not None else ""
+        return Panel(f"{tr('Power')} · {tr('Voltages')}", out, badge=badge, badge_tone="")
 
     # -- system preparation ------------------------------------------------------
 
@@ -366,25 +389,29 @@ class DashboardPage(Page):
         selected = state.setdefault("selected", {key for key, _label in COMPONENTS if key != "board_sensors" and (not debian or key in ("runtime", "governor"))})
         tools = data.get("tools") or {}
         capabilities = tools.get("prepare_components") or capabilities
+        sensors_installed = bool(capabilities.get("board_sensors", {}).get("installed"))
         installed = {"governor": tools.get("governor_pkg"), "umr": tools.get("umr"), "cu_manager": tools.get("cu_manager_exists"),
-                     **{key: True for key, item in capabilities.items() if item.get("installed")}}
+                     **{key: True for key, item in capabilities.items() if item.get("installed")},
+                     "board_sensors": sensors_installed}
         out = [Heading(tr("Prepare BC250 system")), Field(tr("Detected system"), name)]
         chosen = 0
         for key, label in COMPONENTS:
             available = bool(capabilities.get(key, {}).get("available", True))
-            on = key in selected and available
-            chosen += on
+            prepared_sensor = key == "board_sensors" and sensors_installed
+            on = prepared_sensor or (key in selected and available)
+            chosen += on and not prepared_sensor
 
             def toggle(ui_, key=key):
                 selected.symmetric_difference_update({key})
 
             mark = "[x]" if on else "[ ]"
             note = tr("Installed") if installed.get(key) else (capabilities.get(key, {}).get("detail") if not available else "")
-            out.append(Choice(f"{mark} {tr(label)}", toggle, str(note or ""), enabled=available,
+            out.append(Choice(f"{mark} {tr(label)}", toggle, str(note or ""), enabled=available and not prepared_sensor,
                               tone="ok" if on else ""))
 
         def prepare(ui_):
             components = [key for key, _label in COMPONENTS if key in selected
+                          and not (key == "board_sensors" and sensors_installed)
                           and capabilities.get(key, {}).get("available", True)]
             if not components:
                 return

@@ -76,7 +76,6 @@ from apps.web.modules import LECTURAS
 STALE_SECONDS = 12  # how much older than its pace a reading may be answered while it is renewed
 IDLE_SECONDS = 20  # sampling stops this long after the last request
 PAGES = ("dashboard", "cpu", "gpu", "cu", "fans", "gddr6")
-VRM_PRESENCE_GRACE_SECONDS = 5.0  # preserve the panel across one missed PMBus sample
 
 
 class Live:
@@ -94,21 +93,7 @@ class Live:
         self._turn = 0
         self._cache_lock = threading.Lock()  # a reading is kept only if nothing was forgotten meanwhile
         self._locks = {key: threading.Lock() for key in PAGES}
-        self._vrm_presence_lock = threading.Lock()
-        self._vrm_last_present_at = float("-inf")
         ctx.state("performance")["recorder"] = self.recorder
-
-    def vrm_present(self, sensors: dict) -> bool:
-        """Keep the rail panel mounted through a transient PMBus read miss."""
-        now = time.monotonic()
-        if sensors.get("vrm_source") == "pmbus":
-            with self._vrm_presence_lock:
-                self._vrm_last_present_at = now
-            return True
-        if sensors.get("vrm_driver_present") is True:
-            return True
-        with self._vrm_presence_lock:
-            return now - self._vrm_last_present_at <= VRM_PRESENCE_GRACE_SECONDS
 
     def touch(self) -> None:
         self._wanted = time.monotonic()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime import (
+    _require_active_amdgpu_for_graphics,
     build_steamos_graphics_command,
 )
 from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
@@ -56,6 +58,28 @@ class Test1231ReportFixes(unittest.TestCase):
             script=Path("/usr/libexec/bc250-control-center/steamos-amdgpu-backend/bc250-mesh-shader.sh"),
         )
         self.assertLess(cmd.index("patch-driver.sh status-json"), cmd.index("bc250-mesh-shader.sh setup"))
+
+    def test_steamos_graphics_install_reads_the_driver_state_from_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            installer = base / "bc250-audio-fix" / "patch-driver.sh"
+            installer.parent.mkdir()
+            guard = _require_active_amdgpu_for_graphics(base / "bc250-mesh-shader.sh")
+            for payload, status, expected in (
+                ('{"state":"ready"}', 0, "setup-reached"),
+                ('{\n  "state" : "ready"\n}', 0, "setup-reached"),
+                ('{"state":"reboot-required"}', 0, "Reboot to activate"),
+                ('{"state":"missing","nested":{"state":"ready"}}', 0, "Install and activate"),
+                ('{"state":"ready"}', 1, "Install and activate"),
+                ("malformed", 0, "Install and activate"),
+            ):
+                with self.subTest(payload=payload, status=status):
+                    installer.write_text(f"printf '%s\\n' {shlex.quote(payload)}\nexit {status}\n")
+                    result = subprocess.run(
+                        ["bash", "-c", guard + "; echo setup-reached"], capture_output=True, text=True,
+                    )
+                    self.assertIn(expected, result.stdout)
+                    self.assertEqual(result.returncode, 0 if expected == "setup-reached" else 1)
 
     def test_preflight_discards_corrupt_valve_kernel_checkout(self):
         mod = _load_repair_module()

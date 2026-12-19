@@ -237,6 +237,15 @@ def test_a_locked_package_database_is_explained_as_busy(tmp_path):
     assert "Diagnostic code: BC250-PKG-001" in result.stdout
 
 
+@pytest.mark.parametrize(("output", "status"), [
+    ("curl: (7) Failed to connect to github.com:443 after 94 ms: Could not connect to server", 7),
+    ("Your network have problems accessing Github Api(probably rate-limited), please wait for a while and try again.", 1),
+])
+def test_github_connection_failures_are_reported_as_network_errors(tmp_path, output, status):
+    result = _run_wrapper(tmp_path, f"echo '{output}'; exit {status}")
+    assert "Diagnostic code: BC250-NET-001" in result.stdout
+
+
 def test_a_system_out_of_processes_is_explained_as_one(tmp_path):
     result = _run_wrapper(tmp_path, "echo 'bash: fork: retry: Resource temporarily unavailable'; exit 254")
     assert "Diagnostic code: BC250-RESOURCE-001" in result.stdout

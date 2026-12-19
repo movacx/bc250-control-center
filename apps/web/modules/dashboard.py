@@ -8,7 +8,12 @@ from bc250cc.application.preparation.gpu_dependency_plan import (
 )
 
 from apps.desktop.core.compatibility_dialogs import DECKY_BOOTSTRAP
-from apps.desktop.core.dashboard_presenter import FAN_OWNER_LABELS
+from apps.desktop.core.dashboard_presenter import (
+    FAN_OWNER_LABELS,
+    present_memory_reader,
+    present_memory_sample,
+    present_power_sample,
+)
 from apps.tui.i18n import tr, tr_format
 from apps.tui.pages.dashboard import COMPONENTS, DashboardPage, _safe
 from apps.web.actions import Invalid, choice, flag
@@ -163,7 +168,10 @@ def leer(ctx, live):
                  'installs only its local Quick Access panel. Continue?')
                  if tools.get("os_family") == "bazzite" else DECKY_BOOTSTRAP,
              "install_decky": not plugin}
-    rails = [fila(label, mostrar(sensores.get(key), unit, decimals, cero=True)) for label, key, unit, decimals in (
+    power_sample, vrm_present, vrm_waiting = present_power_sample(almacen, sensores)
+    rails = [fila(label, mostrar(power_sample[key], unit, decimals, cero=True))
+             if power_sample.get(key) is not None else {**fila(label, "—"), "unit": unit}
+             for label, key, unit, decimals in (
         ("12V in", "vrm_input_voltage_v", "V", 2), ("VRM power", "vrm_total_power_w", "W", 1),
         ("CPU rail voltage", "vrm_cpu_voltage_v", "V", 3), ("GPU rail voltage", "vrm_gpu_voltage_v", "V", 3),
         ("CPU current", "vrm_cpu_current_a", "A", 1), ("GPU current", "vrm_gpu_current_a", "A", 1),
@@ -176,13 +184,14 @@ def leer(ctx, live):
                     lectura["value"] = "Invalid"
     from apps.web.gddr6 import readiness
     gddr = readiness(ctx.service)
-    muestra = live.gddr6.get("sample") or datos.get("sample") or gddr.get("external") or (gddr if gddr.get("kernel_driver") else {})
-    vrm_presence = getattr(live, "vrm_present", None)
-    vrm_present = (
-        bool(vrm_presence(sensores))
-        if callable(vrm_presence)
-        else sensores.get("vrm_source") == "pmbus" or sensores.get("vrm_driver_present") is True
-    )
+    monitor = live.gddr6
+    externo = gddr.get("external") or {}
+    lector = present_memory_reader(almacen, gddr)
+    activo = bool(monitor.get("active"))
+    muestra = monitor.get("sample") if activo and monitor.get("source") in ("", "web", None) else externo
+    if not (activo or lector):
+        muestra = datos.get("sample")
+    muestra, gddr_waiting = present_memory_sample(almacen, muestra or {}, activo or bool(lector))
     capacidad_vram = mostrar((gpu.get("vram_total") or 0) / 2**30, "GB", 1)
     resultado = {"title": "AMD BC-250",
         "specification": f"BC250 · {topologia} · {activos or '--'} / 40 {tr('Compute Units')} · {capacidad_vram} VRAM",
@@ -195,8 +204,9 @@ def leer(ctx, live):
             "cores": nucleos, "topology": topologia, "telemetry": telemetria,
                 "preparation": conflictos_preparacion(tools), "components": componentes, "quick_access": quick,
             "system": tools.get("os_label") or tools.get("os_name") or tools.get("os_family") or "Not detected",
-            "gddr6": {**gddr, "blocker": tr(gddr.get("blocker") or ""), "sample": muestra, "active": live.gddr6.get("active", False)},
-            "rails": rails, "vrm_present": vrm_present,
+            "gddr6": {**gddr, "blocker": tr(gddr.get("blocker") or ""), "sample": muestra,
+                       "active": activo, "waiting": gddr_waiting, "passive": bool(lector), "passive_source": lector},
+            "rails": rails, "vrm_present": vrm_present, "vrm_waiting": vrm_waiting,
             "vrm_repair": regulador_atascado(metricas),
             "links": [{"key": title, "title": title, "url": url} for title, url in ENLACES],
             "repositories": repositorios(),

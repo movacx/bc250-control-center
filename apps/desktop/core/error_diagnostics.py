@@ -504,7 +504,7 @@ _RULES = (
     _Rule(
         "BC250-NET-001",
         (r"github's (?:release information could not be read|answer was larger than a release)", r"could not resolve", r"temporary failure in name resolution", r"network is unreachable", r"connection.*(?:timed out|refused|reset)", r"ssl|certificate verify|tls", r"curl: \(\d+\)", r"git.*(?:could not resolve host|unable to access|failed to connect|connection timed out)", r"failed to fetch.*(?:mirror|repository)", r"mirror.*(?:unavailable|not found|failed)", r"could not resolve host",
-         r"could not connect to server for",
+         r"could not connect to server", r"problems accessing github api",
          r"requested url returned error: \d{3}", r"frame_size_error"),
         "A required download could not be reached or verified.",
         "The network, DNS, proxy, system clock, certificate store, or upstream server interrupted the download.",

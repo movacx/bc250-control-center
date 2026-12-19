@@ -465,11 +465,13 @@ def _require_active_amdgpu_for_graphics(script: Path) -> str:
     stage that creates ``.prepare-kernel.lock`` with Permission denied.
     """
     amdgpu_script = shlex.quote(str(script.parent / "bc250-audio-fix" / "patch-driver.sh"))
+    read_state = shlex.quote('import json, sys; print(json.load(sys.stdin)["state"])')
     return (
-        f'bc250_amdgpu_json="$(/usr/bin/bash {amdgpu_script} status-json 2>/dev/null || true)"; '
-        'case "$bc250_amdgpu_json" in '
-        '*"\\"state\\":\\"ready\\""*) ;; '
-        '*"\\"state\\":\\"reboot-required\\""*) '
+        f'bc250_amdgpu_state="$(set -o pipefail; /usr/bin/bash {amdgpu_script} status-json 2>/dev/null | '
+        f'/usr/bin/python3 -c {read_state} 2>/dev/null)" || bc250_amdgpu_state=; '
+        'case "$bc250_amdgpu_state" in '
+        'ready) ;; '
+        'reboot-required) '
         'echo "CHECKPOINT: Reboot to activate the patched AMDGPU kernel module, then run Mesa / RADV setup again."; '
         'exit 1 ;; '
         '*) '

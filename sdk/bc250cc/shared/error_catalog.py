@@ -605,7 +605,9 @@ _CODES: tuple[ErrorCode, ...] = (
             'Could not resolve host', 'Temporary failure in name resolution',
             # Not a bare "nghttp2": package lists carry libnghttp2.
             'nghttp2 shuts down connection', 'FRAME_SIZE_ERROR', 'returned error: 5',
-            'Could not connect to server for', 'Failed to connect to copr.fedorainfracloud.org',
+            # curl 7 on GitHub (R-e751dc7c) uses this wording without "for".
+            'Could not connect to server', 'Failed to connect to copr.fedorainfracloud.org',
+            'problems accessing Github Api',
             'Connection timed out', 'Operation timed out',
             # curl 35 and 56 (R-c436fef5); not a bare reset, Wine prints that too.
             'Recv failure: Connection reset', 'Send failure: Connection reset',
