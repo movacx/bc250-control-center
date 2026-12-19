@@ -24,6 +24,9 @@ const VRM_SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 const SMU_RUN_LOCK: &str = "/run/bc250-smu-run.lock";
 const O_NOFOLLOW: i32 = 0x20000;
 const O_NONBLOCK: i32 = 0o4000;
+// Keep these limits aligned with the passive SDK validators.
+const BC250_GPU_CLOCK_MAX_MHZ: i32 = 3000;
+const BC250_VOLTAGE_MV: std::ops::RangeInclusive<i32> = 400..=1400;
 
 #[derive(Clone, Copy)]
 struct VrmSample {
@@ -207,11 +210,45 @@ impl HardwareCollector {
         }
 
         // GPU sysfs clocks & memory
+        // When an 8-core / BIOS SMU patch shifts amdgpu's SmuMetrics_t layout,
+        // pp_dpm_sclk reads GPU temperature in centi-degrees (e.g. 5050-5500 MHz)
+        // and pp_dpm_{mclk,socclk,fclk} read garbage (< 200 MHz), whereas
+        // hwmon/amdgpu/freq1_input (overlaid by cyan-skillfish-governor-smu's
+        // fix-freq=true) carries the real GPU core clock.
+        if let Some(hw) = &self.amdgpu_hwmon {
+            if let Some(t) = read_i32(&hw.join("temp1_input")) {
+                p.gpu_temp_millic = t;
+            }
+            if let Some(v) = read_i32(&hw.join("in0_input")) {
+                if !self.is_bc250 || BC250_VOLTAGE_MV.contains(&v) {
+                    p.gpu_voltage_mv = v;
+                }
+            }
+            if let Some(hz) = read_u64(&hw.join("freq1_input")) {
+                if let Ok(mhz) = i32::try_from(hz / 1_000_000) {
+                    if !self.is_bc250 || (100..=BC250_GPU_CLOCK_MAX_MHZ).contains(&mhz) {
+                        p.gpu_core_mhz = mhz;
+                    }
+                }
+            }
+        }
+
         if let Some(dev) = &self.amdgpu_dev {
-            p.gpu_core_mhz = parse_dpm_active(&dev.join("pp_dpm_sclk")).unwrap_or(I32_UNAVAILABLE);
-            p.gpu_mem_mhz = parse_dpm_active(&dev.join("pp_dpm_mclk")).unwrap_or(I32_UNAVAILABLE);
-            p.gpu_soc_mhz = parse_dpm_active(&dev.join("pp_dpm_socclk")).unwrap_or(I32_UNAVAILABLE);
-            p.gpu_fabric_mhz = parse_dpm_active(&dev.join("pp_dpm_fclk")).unwrap_or(I32_UNAVAILABLE);
+            let raw_sclk = parse_dpm_active(&dev.join("pp_dpm_sclk"));
+            let smu_metrics_shifted = self.is_bc250
+                && raw_sclk.is_some_and(|v| v > BC250_GPU_CLOCK_MAX_MHZ);
+            if p.gpu_core_mhz == I32_UNAVAILABLE || !self.is_bc250 {
+                if let Some(mhz) = raw_sclk {
+                    if !self.is_bc250 || (100..=BC250_GPU_CLOCK_MAX_MHZ).contains(&mhz) {
+                        p.gpu_core_mhz = mhz;
+                    }
+                }
+            }
+            if !smu_metrics_shifted {
+                p.gpu_mem_mhz = parse_dpm_active(&dev.join("pp_dpm_mclk")).unwrap_or(I32_UNAVAILABLE);
+                p.gpu_soc_mhz = parse_dpm_active(&dev.join("pp_dpm_socclk")).unwrap_or(I32_UNAVAILABLE);
+                p.gpu_fabric_mhz = parse_dpm_active(&dev.join("pp_dpm_fclk")).unwrap_or(I32_UNAVAILABLE);
+            }
             if let Some(busy) = read_i32(&dev.join("gpu_busy_percent")) {
                 p.gpu_busy_percent = busy;
             }
@@ -231,27 +268,15 @@ impl HardwareCollector {
             }
         }
 
-        if let Some(hw) = &self.amdgpu_hwmon {
-            if let Some(t) = read_i32(&hw.join("temp1_input")) {
-                p.gpu_temp_millic = t;
-            }
-            if let Some(v) = read_i32(&hw.join("in0_input")) {
-                p.gpu_voltage_mv = v;
-            }
-            if p.gpu_core_mhz == I32_UNAVAILABLE {
-                if let Some(hz) = read_u64(&hw.join("freq1_input")) {
-                    p.gpu_core_mhz = (hz / 1_000_000) as i32;
-                }
-            }
-        }
-
         // CPU temperature, voltage, per-core usage & frequency
         if let Some(hw) = &self.cpu_hwmon {
             if let Some(t) = read_i32(&hw.join("temp1_input")) {
                 p.cpu_temp_millic = t;
             }
             if let Some(v) = read_i32(&hw.join("in0_input")) {
-                p.cpu_voltage_mv = v;
+                if !self.is_bc250 || BC250_VOLTAGE_MV.contains(&v) {
+                    p.cpu_voltage_mv = v;
+                }
             }
         }
         self.sample_cpu_stat_and_freqs(&mut p);
@@ -282,6 +307,18 @@ impl HardwareCollector {
         }
 
         self.sample_vrm(&mut p, flags);
+        // Fallback to PMBus VRM rail voltages when amdgpu/k10temp report 0 or
+        // invalid values due to a BIOS/8-core SMU metrics table shift.
+        if self.is_bc250 && p.gpu_voltage_mv == I32_UNAVAILABLE
+            && BC250_VOLTAGE_MV.contains(&p.vrm_gpu_vout_mv)
+        {
+            p.gpu_voltage_mv = p.vrm_gpu_vout_mv;
+        }
+        if self.is_bc250 && p.cpu_voltage_mv == I32_UNAVAILABLE
+            && BC250_VOLTAGE_MV.contains(&p.vrm_cpu_vout_mv)
+        {
+            p.cpu_voltage_mv = p.vrm_cpu_vout_mv;
+        }
         if self.is_bc250 {
             p.gddr6_chip_millic = read_gddr6_relay(Path::new("/run/bc250d/gddr6-sample"), now_unix_ms())
                 .unwrap_or([I32_UNAVAILABLE; 8]);
@@ -807,6 +844,48 @@ mod tests {
         assert!(read_vrm_hwmon_coordinated(&device, &lock_path).is_none());
 
         unsafe { flock(lock.as_raw_fd(), LOCK_UN); }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rejects_shifted_gpu_metrics_and_recovers_from_hwmon_and_vrm() {
+        let root = std::env::temp_dir().join(format!("bc250-shifted-metrics-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        for (name, value) in [
+            ("pp_dpm_sclk", "1: 5625Mhz *"), ("pp_dpm_mclk", "0: 100Mhz *"),
+            ("pp_dpm_socclk", "0: 87Mhz *"), ("pp_dpm_fclk", "0: 18Mhz *"),
+            ("freq1_input", "1000000000"), ("temp1_input", "58000"),
+            ("in0_input", "4784202"),
+        ] {
+            fs::write(root.join(name), value).unwrap();
+        }
+        let vrm = root.join("vrm");
+        fs::create_dir(&vrm).unwrap();
+        fs::write(vrm.join("in1_input"), "1211").unwrap();
+        fs::write(vrm.join("in2_input"), "794").unwrap();
+        let lock = root.join("smu.lock");
+        File::create(&lock).unwrap();
+        let mut collector = HardwareCollector::new();
+        collector.is_bc250 = true;
+        collector.amdgpu_dev = Some(root.clone());
+        collector.amdgpu_hwmon = Some(root.clone());
+        collector.cpu_hwmon = None;
+        collector.bc250_vrm_hwmon = Some(vrm);
+        collector.smu_run_lock = lock;
+
+        let mut flags = 0;
+        let shifted = collector.sample(&mut flags);
+        assert_eq!(shifted.gpu_core_mhz, 1000);
+        assert_eq!(shifted.gpu_temp_millic, 58_000);
+        assert_eq!(shifted.gpu_voltage_mv, 794);
+        assert_eq!(shifted.cpu_voltage_mv, 1211);
+        assert_eq!(shifted.gpu_mem_mhz, I32_UNAVAILABLE);
+        assert_eq!(shifted.gpu_soc_mhz, I32_UNAVAILABLE);
+        assert_eq!(shifted.gpu_fabric_mhz, I32_UNAVAILABLE);
+
+        fs::write(root.join("pp_dpm_sclk"), "1: 1000Mhz *").unwrap();
+        let valid = collector.sample(&mut flags);
+        assert_eq!(valid.gpu_mem_mhz, 100);
         fs::remove_dir_all(root).unwrap();
     }
 

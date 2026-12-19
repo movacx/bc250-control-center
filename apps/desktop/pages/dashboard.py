@@ -52,11 +52,7 @@ from ..core.error_diagnostics import (
     TELEMETRY_GUIDE_TITLE,
 )
 from ..core.external_links import open_external_url, update_checks_enabled
-from ..core.gddr6_monitor import (
-    EXTERNAL_SOURCE,
-    KERNEL_SOURCE,
-    gddr6_monitor_for,
-)
+from ..core.gddr6_monitor import gddr6_monitor_for
 from ..core.preferences import report_glow_enabled
 from ..core.state import DashboardState, state_cache_for
 from ..core.temperature_unit import format_temperature
@@ -767,6 +763,16 @@ class DashboardPage(QWidget):
             tone="orange",
         ).exec()
 
+    @staticmethod
+    def _smu_metrics_recovered(state: DashboardState) -> bool:
+        """The stock layout is broken, but the main GPU readings have valid sources."""
+        return (
+            state.gpu_metrics_recommendation == "disable_smu_reporting_patch"
+            and 100 <= state.governor_frequency_mhz <= 3000
+            and 0 < state.gpu_temperature_c <= 130
+            and 400 <= state.gpu_voltage_mv <= 1400
+        )
+
     def _request_telemetry_repair(self) -> None:
         state = getattr(self, "state", None)
         if state is not None and not state.gpu_telemetry_repair_available:
@@ -867,6 +873,30 @@ class DashboardPage(QWidget):
             self._announced.add(item.key)
             show_toast(self, item.title, item.message, tone=item.tone)
 
+        # Announce an unresolved layout mismatch once. The card keeps the
+        # repair control available after the toast closes.
+        if (
+            ((state.gpu_metrics_layout_mismatch and not self._smu_metrics_recovered(state))
+             or state.gpu_telemetry_repair_pending)
+            and "gpu_telemetry_layout_mismatch" not in self._announced
+        ):
+            self._announced.add("gpu_telemetry_layout_mismatch")
+            title = (
+                tr("Restart to finish telemetry repair")
+                if state.gpu_telemetry_repair_pending
+                else tr("How to fix BC250 telemetry")
+            )
+            pending = state.gpu_telemetry_repair_pending
+            message = "" if pending else tr("Click to view details about BC250 8-core SMU telemetry.")
+            show_toast(
+                self,
+                title,
+                message,
+                tone="orange",
+                duration_ms=9000,
+                on_click=None if pending else self._request_telemetry_repair,
+            )
+
     def announce_pending_attention(self) -> None:
         """Say what was held back while the welcome screen or tour was up."""
         state = getattr(self, "state", None)
@@ -927,7 +957,8 @@ class DashboardPage(QWidget):
             status, tone = "Not detected", "gray"
         self.gpu_card.set_status(status, tone)
 
-        invalid_telemetry = state.gpu_telemetry_invalid
+        smu_patch_recovered = self._smu_metrics_recovered(state)
+        invalid_telemetry = state.gpu_telemetry_invalid and not smu_patch_recovered
         temperature = (
             tr("Invalid")
             if invalid_telemetry and state.gpu_temperature_c <= 0
@@ -1004,7 +1035,7 @@ class DashboardPage(QWidget):
         details["cu"].set_tone("warning" if unbalanced else "")
 
         repair_pending = state.gpu_telemetry_repair_pending
-        repair_needed = state.gpu_metrics_layout_mismatch or repair_pending
+        repair_needed = (state.gpu_metrics_layout_mismatch and not smu_patch_recovered) or repair_pending
         # Without a boot argument to apply (every current BC-250 kernel), the
         # same button explains the BIOS setting instead of sitting disabled.
         guide_only = (
@@ -1087,10 +1118,6 @@ class DashboardPage(QWidget):
             )
             if retained:
                 hotspot = tr("Waiting for sample")
-            elif sample.source == EXTERNAL_SOURCE:
-                hotspot = f"{hotspot} · {tr('Read by BC250-Telemetry')}"
-            elif sample.source == KERNEL_SOURCE:
-                hotspot = f"{hotspot} · {tr('Read by the kernel driver (bc250_memory)')}"
             summary.set_detail(hotspot)
         else:
             # Read only during a live session: between sessions it is off, not

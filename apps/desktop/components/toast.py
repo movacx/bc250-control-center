@@ -14,6 +14,8 @@ the keyboard or the controller from the page.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PyQt6.QtCore import QEasingCurve, QEvent, QObject, QPropertyAnimation, Qt, QTimer
 from PyQt6.QtWidgets import (
     QApplication,
@@ -63,6 +65,7 @@ class Toast(QFrame):
         *,
         tone: str = "blue",
         duration_ms: int | None = None,
+        on_click: Callable[[], None] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -73,6 +76,9 @@ class Toast(QFrame):
         self.tone = tone if tone in _TONES else "blue"
         self._duration = duration_ms or toast_duration(title, message)
         self._closing = False
+        self._on_click = on_click
+        if on_click is not None:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 8, 0)
@@ -157,7 +163,18 @@ class Toast(QFrame):
             host.forget(self)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API name
-        # Anywhere on the notice puts it away; the cross is only the obvious spot.
+        # Anywhere on the notice puts it away; if an action is attached, run it.
+        if (
+            self._on_click is not None
+            and event.button() == Qt.MouseButton.LeftButton
+            and not self.close_button.geometry().contains(event.position().toPoint())
+        ):
+            callback = self._on_click
+            self._on_click = None
+            self.dismiss()
+            callback()
+            event.accept()
+            return
         self.dismiss()
         super().mousePressEvent(event)
 
@@ -266,6 +283,7 @@ def show_toast(
     *,
     tone: str = "blue",
     duration_ms: int | None = None,
+    on_click: Callable[[], None] | None = None,
 ) -> Toast | None:
     """Show a short, self-dismissing notice in ``anchor``'s window.
 
@@ -275,5 +293,11 @@ def show_toast(
     window = anchor.window() if anchor is not None else QApplication.activeWindow()
     if window is None:
         return None
-    toast = Toast(tr(title), tr(message) if message else "", tone=tone, duration_ms=duration_ms)
+    toast = Toast(
+        tr(title),
+        tr(message) if message else "",
+        tone=tone,
+        duration_ms=duration_ms,
+        on_click=on_click,
+    )
     return toast_host(window).add(toast)

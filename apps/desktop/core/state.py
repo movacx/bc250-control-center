@@ -634,9 +634,23 @@ class DashboardState:
                 "vrm_alerts": self.vrm_alerts,
                 **sensors,
             }
+        vrm_cpu_v = _optional_number(sensors.get("vrm_cpu_voltage_v"))
+        vrm_gpu_v = _optional_number(sensors.get("vrm_gpu_voltage_v"))
+        vrm_gpu_w = _optional_number(sensors.get("vrm_gpu_power_w"))
+        live_cpu_mv = _voltage_millivolts(cpu.get("voltage_mv"))
+        if not live_cpu_mv and vrm_cpu_v is not None:
+            live_cpu_mv = _voltage_millivolts(vrm_cpu_v * 1000)
+        live_cpu_mv = live_cpu_mv or self.cpu_voltage_mv
+        live_gpu_mv = _voltage_millivolts(gpu.get("voltage_mv"))
+        if not live_gpu_mv and vrm_gpu_v is not None:
+            live_gpu_mv = _voltage_millivolts(vrm_gpu_v * 1000)
+        live_gpu_w = _number(power.get("gpu_w"))
+        if live_gpu_w < 1.0 and vrm_gpu_w is not None and vrm_gpu_w >= 1.0:
+            live_gpu_w = vrm_gpu_w
         return replace(
             self,
             cpu_frequency_mhz=max(0, _integer(cpu.get("frequency_mhz"))),
+            cpu_voltage_mv=live_cpu_mv,
             cpu_temperature_c=_number(cpu.get("temperature_c")),
             cpu_utilization_percent=max(-1, min(100, _integer(cpu.get("usage_percent"), -1))),
             cpu_physical_cores=max(0, _integer(cpu.get("physical_cores"))),
@@ -654,7 +668,7 @@ class DashboardState:
             governor_frequency_mhz=max(0, _integer(gpu.get("frequency_mhz"))),
             gpu_temperature_c=_number(gpu.get("temperature_c")),
             gpu_utilization_percent=max(-1, min(100, _integer(gpu.get("usage_percent"), -1))),
-            gpu_voltage_mv=_voltage_millivolts(gpu.get("voltage_mv")),
+            gpu_voltage_mv=live_gpu_mv,
             gpu_memory_frequency_mhz=max(
                 0, _integer(gpu.get("memory_frequency_mhz"))
             ),
@@ -671,7 +685,7 @@ class DashboardState:
             vram_used_bytes=max(0, _integer(gpu.get("vram_used"))),
             vram_total_bytes=max(0, _integer(gpu.get("vram_total"))),
             power_w=_number(power.get("value_w")),
-            gpu_power_w=_number(power.get("gpu_w")),
+            gpu_power_w=live_gpu_w,
             power_scope=str(power.get("scope") or "unavailable"),
             power_label=str(power.get("label") or "Power sensor unavailable"),
             power_source=str(power.get("source") or ""),
@@ -846,13 +860,24 @@ class DashboardState:
             and apu_parameters.get("cs_legacy_8core_metrics") is not None
         )
 
+        snap_vrm_cpu_v = _optional_number(perf.get("vrm_cpu_voltage_v"))
+        snap_vrm_gpu_v = _optional_number(perf.get("vrm_gpu_voltage_v"))
+        snap_vrm_gpu_w = _optional_number(perf.get("vrm_gpu_power_w"))
+        if not cpu_voltage and snap_vrm_cpu_v is not None:
+            cpu_voltage = _voltage_millivolts(snap_vrm_cpu_v * 1000)
+        if not gpu_voltage and snap_vrm_gpu_v is not None:
+            gpu_voltage = _voltage_millivolts(snap_vrm_gpu_v * 1000)
+        snap_gpu_power = _number(perf.get("gpu_power"), 0.0)
+        if snap_gpu_power < 1.0 and snap_vrm_gpu_w is not None and snap_vrm_gpu_w >= 1.0:
+            snap_gpu_power = snap_vrm_gpu_w
+
         return cls(
             cpu_frequency_mhz=cpu_freq,
             cpu_voltage_mv=cpu_voltage,
             cpu_temperature_c=_number(perf.get("cpu_temp"), 0.0),
             cpu_utilization_percent=cpu_utilization,
             power_w=_number(perf.get("power_w"), 0.0),
-            gpu_power_w=_number(perf.get("gpu_power"), 0.0),
+            gpu_power_w=snap_gpu_power,
             power_scope=str(perf.get("power_scope") or "unavailable"),
             power_label=str(perf.get("power_label") or "Power sensor unavailable"),
             power_source=str(perf.get("power_source") or ""),

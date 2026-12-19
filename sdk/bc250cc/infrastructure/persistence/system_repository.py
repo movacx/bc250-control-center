@@ -10,7 +10,12 @@ from pathlib import Path
 
 import psutil
 from bc250cc.application.recovery.service import RecoveryRepository
-from bc250cc.domain.telemetry import clock_mhz, voltage_mv
+from bc250cc.domain.telemetry import (
+    BC250_GPU_CLOCK_MAX_MHZ,
+    clock_mhz,
+    gpu_clock_mhz,
+    voltage_mv,
+)
 from bc250cc.infrastructure.compute_units.cu_repository import CURepository
 from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 from bc250cc.infrastructure.distros.common.dependencies_repository import (
@@ -1090,12 +1095,17 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             temp_c = shm.get('cpu_temperature_c')
             if temp_c is None:
                 temp_c = self.temperatura_cpu()
+            cpu_mv = voltage_mv(shm.get('cpu_voltage_mv'))
+            rail_v = shm.get('vrm_cpu_voltage_v')
+            if cpu_mv is None and rail_v is not None:
+                cpu_mv = voltage_mv(rail_v * 1000)
             return {
                 'usage_percent': bounded_percent(cpu_total),
                 'per_core_percent': [bounded_percent(value) for value in per_core],
                 'per_core_frequency_mhz': per_core_frequency,
                 'frequency_mhz': float(cpu_freq_mhz) if cpu_freq_mhz is not None else None,
                 'temperature_c': temp_c,
+                'voltage_mv': cpu_mv,
                 'logical_cores': logical_cores or len(cpu_hilos),
                 'physical_cores': physical_cores,
                 'load_average': list(os.getloadavg()) if hasattr(os, 'getloadavg') else [],
@@ -1271,18 +1281,31 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
     def _muestra_gpu_potencia_tiempo_real(self, shm=None):
         gpu = self._gpu_device_path()
         potencia = self.lectura_potencia()
-        if shm and shm.get('gpu_core_mhz') is not None:
+        shm_sclk = gpu_clock_mhz(shm.get('gpu_core_mhz')) if shm else None
+        if shm_sclk is not None:
             vram_u = shm.get('gpu_vram_used_mib')
             vram_t = shm.get('gpu_vram_total_mib')
             gpu_busy = shm.get('gpu_busy_percent')
             technical = self._gpu_technical_metrics(gpu, shm=shm)
+            gpu_w = potencia.get('gpu_w')
+            vrm_gpu_w = shm.get('vrm_gpu_power_w')
+            if vrm_gpu_w is not None and vrm_gpu_w > 0 and (gpu_w is None or gpu_w == 0):
+                gpu_w = vrm_gpu_w
+                if potencia.get('scope') == 'gpu_soc':
+                    # The rail measures the GPU only. Do not present it (or the
+                    # driver's invalid 0 W) as the SoC package measurement.
+                    potencia.update(value_w=None, scope='unavailable', label='Power sensor unavailable', source='')
+            gpu_mv = voltage_mv(shm.get('gpu_voltage_mv'))
+            rail_v = shm.get('vrm_gpu_voltage_v')
+            if gpu_mv is None and rail_v is not None:
+                gpu_mv = voltage_mv(rail_v * 1000)
             return (
                 {
                     'usage_percent': None if gpu_busy is None else bounded_percent(gpu_busy),
-                    'frequency_mhz': shm.get('gpu_core_mhz'),
+                    'frequency_mhz': shm_sclk,
                     'temperature_c': shm.get('gpu_temperature_c'),
-                    'voltage_mv': shm.get('gpu_voltage_mv'),
-                    'power_w': potencia.get('gpu_w'),
+                    'voltage_mv': gpu_mv,
+                    'power_w': gpu_w,
                     'vram_used': int(vram_u) * 1048576 if vram_u is not None else None,
                     'vram_total': int(vram_t) * 1048576 if vram_t is not None else None,
                     'compute_busy_percent': shm.get('ace_busy_percent'),
@@ -1291,7 +1314,7 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
                 },
                 {
                     'value_w': potencia.get('value_w'),
-                    'gpu_w': potencia.get('gpu_w'),
+                    'gpu_w': gpu_w,
                     'scope': potencia.get('scope'),
                     'label': potencia.get('label'),
                     'source': potencia.get('source'),
@@ -1303,7 +1326,7 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
 
         gpu_sclk = read_hwmon_clock_mhz(gpu)
         if gpu_sclk is None and gpu:
-            gpu_sclk = self._parse_dpm_actual(self._leer_texto(gpu / 'pp_dpm_sclk'))
+            gpu_sclk = gpu_clock_mhz(self._parse_dpm_actual(self._leer_texto(gpu / 'pp_dpm_sclk')))
         vram_total = self._leer_entero(gpu / 'mem_info_vram_total') if gpu else None
         vram_used = self._leer_entero(gpu / 'mem_info_vram_used') if gpu else None
         potencia = self.lectura_potencia()
@@ -1366,20 +1389,19 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
                 'dpm_force_level': self._leer_texto(gpu / 'power_dpm_force_performance_level') or '',
                 'dpm_state': self._leer_texto(gpu / 'power_dpm_state') or '',
             }
+        raw_sclk = self._parse_dpm_actual(self._leer_texto(gpu / 'pp_dpm_sclk'))
+        smu_shifted = raw_sclk is not None and raw_sclk > BC250_GPU_CLOCK_MAX_MHZ
+        raw_mclk = None if smu_shifted else self._parse_dpm_actual(self._leer_texto(gpu / 'pp_dpm_mclk'))
+        raw_soc = None if smu_shifted else self._parse_dpm_actual(self._leer_texto(gpu / 'pp_dpm_socclk'))
+        raw_fclk = None if smu_shifted else self._parse_dpm_actual(self._leer_texto(gpu / 'pp_dpm_fclk'))
         return {
-            'memory_frequency_mhz': self._parse_dpm_actual(
-                self._leer_texto(gpu / 'pp_dpm_mclk')
-            ),
+            'memory_frequency_mhz': raw_mclk,
             # The two clocks that decide how fast the GPU can reach memory on
             # this APU. Both are already exposed by amdgpu and neither was
             # read: a 450 MHz fabric clock explains a stall that core and
             # memory clocks alone do not.
-            'soc_frequency_mhz': self._parse_dpm_actual(
-                self._leer_texto(gpu / 'pp_dpm_socclk')
-            ),
-            'fabric_frequency_mhz': self._parse_dpm_actual(
-                self._leer_texto(gpu / 'pp_dpm_fclk')
-            ),
+            'soc_frequency_mhz': raw_soc,
+            'fabric_frequency_mhz': raw_fclk,
             # A BC-250 on a riser can negotiate a narrower or slower link than
             # the slot allows, and nothing else on screen would show it.
             'pcie_link': self._enlace_pcie(gpu),
