@@ -14,6 +14,7 @@ from __future__ import annotations
 import html
 import re
 import time
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -26,7 +27,9 @@ from bc250cc.infrastructure.reports.self_update import (
     discard_update,
     download_asset,
     fetch_latest_release,
+    fetch_release_by_tag,
     plan_update,
+    version_tuple,
 )
 from bc250cc.shared.operation_contract import CANCELLED_MESSAGE, OperationExit
 from bc250cc.shared.version import application_version
@@ -435,12 +438,22 @@ class UpdateDialog(QDialog):
 
     restart_requested = pyqtSignal()
 
-    def __init__(self, window, *, installed: str | None = None, source=None, os_family: str = "") -> None:
+    def __init__(
+        self,
+        window,
+        *,
+        installed: str | None = None,
+        source=None,
+        os_family: str = "",
+        target_tag: str | None = None,
+    ) -> None:
         super().__init__(window)
         self._window = window
         self._installed = installed or application_version()
         self._source = source
         self._os_family = os_family
+        self._target_tag = (target_tag or "").strip() or None
+        self._is_downgrade = False
         self._release: ReleaseInfo | None = None
         self._plan: UpdatePlan | None = None
         self._download: _DownloadThread | None = None
@@ -634,11 +647,8 @@ class UpdateDialog(QDialog):
         self._background.start("update-release", self._fetch_release, self._release_ready, self._release_failed)
 
     def _fetch_release(self) -> ReleaseInfo:
-        """The latest release, and how this copy was installed when the window
-        has not learnt it yet: opened before the dashboard's first snapshot,
-        the plan was built from no source and failed with "'NoneType' object
-        has no attribute 'channel'"."""
-        release = fetch_latest_release()
+        """Fetch either the requested release tag or the latest published release."""
+        release = fetch_release_by_tag(self._target_tag) if self._target_tag else fetch_latest_release()
         if self._source is None:
             self._source = detect_install_source()
         return release
@@ -654,9 +664,20 @@ class UpdateDialog(QDialog):
             versions = f"{tr_format('Published {date}', date=published)} · {versions}"
         self.versions.setText(versions)
         self.notes.setHtml(release_notes_html(release.notes) or f"<p>{html.escape(tr('This release has no notes.'))}</p>")
-        self.eyebrow.setText(tr("A new version is available."))
+        target_version = version_tuple(release.version)
+        installed_version = version_tuple(self._installed)
+        is_downgrade = target_version < installed_version
+        is_same_version = target_version == installed_version
+        self._is_downgrade = is_downgrade
+        self.eyebrow.setText(
+            tr("Switch to a previous version.") if is_downgrade else tr("A new version is available.")
+        )
         try:
-            self._plan = plan_update(release, self._source, os_family=self._os_family)
+            self._plan = plan_update(
+                release, self._source, os_family=self._os_family, exact_tag=bool(self._target_tag),
+            )
+            if self._plan.kind == "package" and (is_downgrade or is_same_version):
+                self._plan = replace(self._plan, allow_downgrade=is_downgrade, reinstall=is_same_version)
         except Exception as error:  # noqa: BLE001 - shown instead of a plan
             self._plan = UpdatePlan("manual", reason=str(error))
         plan = self._plan
@@ -676,9 +697,11 @@ class UpdateDialog(QDialog):
             if plan.reboot_required:
                 line += " · " + tr("a restart of the computer finishes it")
             self.package_line.setText(line)
-        if release.version.strip() == str(self._installed).strip():
+        if is_same_version:
             self.eyebrow.setText(tr("You have the latest version."))
             self.primary.setText(tr("Reinstall") if plan.kind != "manual" else tr("Open the release page"))
+        elif is_downgrade and plan.kind != "manual":
+            self.primary.setText(tr("Install now"))
         self.primary.setEnabled(True)
 
     def _release_failed(self, message: str) -> None:
@@ -710,7 +733,11 @@ class UpdateDialog(QDialog):
         self._state = "running"
         self.progress_block.show()
         self.package_line.hide()
-        self.eyebrow.setText(tr_format("Updating to {version}", version=self._release.version))
+        self.eyebrow.setText(
+            tr_format("Installing {version}", version=self._release.version)
+            if self._is_downgrade
+            else tr_format("Updating to {version}", version=self._release.version)
+        )
         self.primary.setEnabled(False)
         self.primary.setText(tr("Updating…"))
         self.release_button.hide()
@@ -911,7 +938,7 @@ class UpdateDialog(QDialog):
             discard_update(self._downloaded)
         self._state = "done"
         self.notice.hide()
-        self.eyebrow.setText(tr("The update is installed."))
+        self.eyebrow.setText(tr("The version is installed.") if self._is_downgrade else tr("The update is installed."))
         if self._plan.reboot_required:
             self.stages["finish"].set_state("done", tr("Restart the computer to boot into the new version."))
             self.primary.hide()
@@ -947,7 +974,7 @@ class UpdateDialog(QDialog):
         self.rail.set_working(False)
         self.rail.set_tone("red")
         self.stages[stage].set_state("failed", tr(message))
-        self.eyebrow.setText(tr("The update did not finish."))
+        self.eyebrow.setText(tr("The installation did not finish.") if self._is_downgrade else tr("The update did not finish."))
         self.release_button.show()
         self.later_button.setText(tr("Close"))
         embedded = getattr(self._launch, "terminal", "") == EMBEDDED_TERMINAL_NAME
@@ -973,7 +1000,7 @@ class UpdateDialog(QDialog):
             return True
         if state != "running":
             return False
-        if self._launch is None:
+        if self._launch is None or self.isVisible():
             return True
         return getattr(self._launch, "terminal", "") == EMBEDDED_TERMINAL_NAME
 

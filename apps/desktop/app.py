@@ -1099,12 +1099,12 @@ class ControlCenterWindow(QMainWindow):
             dialog.close()
         QTimer.singleShot(0, self.start_tour)
 
-    def _update_requested_from_settings(self) -> None:
+    def _update_requested_from_settings(self, target_tag: str | None = None) -> None:
         """Close the modal Settings first: the updater is a window of its own."""
         dialog = getattr(self, "settings_dialog", None)
         if dialog is not None:
             dialog.close()
-        QTimer.singleShot(0, self.open_update_dialog)
+        QTimer.singleShot(0, lambda tag=target_tag: self.open_update_dialog(tag))
 
     def _tour_finished(self) -> None:
         # The pages are live again the moment the spotlight is gone; nothing
@@ -1500,6 +1500,7 @@ class ControlCenterWindow(QMainWindow):
             dialog.vrm_manual_changed.connect(self._set_vrm_manual)
             dialog.tour_requested.connect(self._tour_requested_from_settings)
             dialog.update_requested.connect(self._update_requested_from_settings)
+            dialog.version_install_requested.connect(self._update_requested_from_settings)
             dialog.kernel_option_requested.connect(self._kernel_option_from_settings)
             self.settings_dialog = dialog
         dialog = self.settings_dialog
@@ -1634,25 +1635,25 @@ class ControlCenterWindow(QMainWindow):
             if gamepad is not None:
                 gamepad.defer_focus_current_scope()
 
-    def open_update_dialog(self) -> None:
-        """What is new in the latest release, and the update to it."""
+    def open_update_dialog(self, target_tag: str | None = None) -> None:
+        """What is new in the latest (or chosen) release, and the install for it."""
         from .components.update_dialog import UpdateDialog
 
         dialog = getattr(self, "update_dialog", None)
-        # "Hide" during an install only hides the dialog. Opening a fresh one
-        # then offered the same update again, and after a finished install
-        # it would have downloaded and installed it a second time.
         resumable = getattr(dialog, "resumable", None)
-        if dialog is not None and (dialog.isVisible() or (callable(resumable) and resumable())):
+        if dialog is not None and ((callable(resumable) and resumable()) or (not target_tag and dialog.isVisible())):
             dialog.show()
             dialog.raise_()
             dialog.activateWindow()
             return
+        if dialog is not None and target_tag and dialog.isVisible():
+            dialog.close()
         tools = dict(getattr(self.dashboard.state, "preparation_tools", {}) or {})
         dialog = UpdateDialog(
             self,
             source=getattr(self.dashboard, "_install_source", None),
             os_family=str(tools.get("os_family") or ""),
+            target_tag=target_tag,
         )
         dialog.restart_requested.connect(self._restart_application)
         self.update_dialog = dialog

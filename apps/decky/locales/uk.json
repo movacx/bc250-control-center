@@ -1,4 +1,7 @@
 {
+  "sleepDiskStorage": "На диск",
+  "sleepEightCores": "8 ядер",
+  "sleepInstant": "Миттєво",
   "sleepHibernateStatus": "Гібернація S4",
   "waitingForSample": "Очікування показань",
   "accentBlue": "Синій",

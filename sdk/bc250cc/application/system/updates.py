@@ -14,8 +14,21 @@ from bc250cc.infrastructure.reports.self_update import (
            UpdateError,
            download_asset,
            fetch_latest_release,
+           fetch_published_releases,
+           fetch_release_by_tag,
            plan_update,
+           version_tuple,
 )
 
-__all__ = ["RELEASES_PAGE_URL", "UpdateError", "check_for_update", "detect_install_source", "download_asset",
-           "fetch_latest_release", "plan_update"]
+__all__ = [
+    "RELEASES_PAGE_URL",
+    "UpdateError",
+    "check_for_update",
+    "detect_install_source",
+    "download_asset",
+    "fetch_latest_release",
+    "fetch_published_releases",
+    "fetch_release_by_tag",
+    "plan_update",
+    "version_tuple",
+]

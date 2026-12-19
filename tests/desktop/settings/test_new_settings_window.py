@@ -30,10 +30,11 @@ def test_the_unused_privacy_section_is_gone(qtbot, tmp_path):
 
 def test_the_overview_and_repositories_open_inside_about(qtbot, tmp_path):
     page, _ = _page(qtbot, tmp_path)
-    # About owns the overview, repositories and support; Telemetry owns its sensors guide.
-    assert set(page.SUBPAGES.values()) == {"about", "telemetry"}
+    assert set(page.SUBPAGES.values()) == {"about", "support", "telemetry"}
     assert page.SUBPAGES["telemetry_guide"] == "telemetry"
-    assert {"overview", "repositories", "support"} <= set(page.SUBPAGES)
+    assert all(page.SUBPAGES[key] == "about" for key in ("overview", "repositories"))
+    assert all(page.SUBPAGES[key] == "support" for key in ("support_report", "support_reports", "support_errors"))
+    assert "support" in page.nav_buttons
     shown = []
     page._show_section = shown.append
     for key in page.SUBPAGES:
@@ -98,3 +99,28 @@ def test_every_terminal_theme_is_complete():
         for field in ("name", "bg", "text", "border", "muted", "accent"):
             assert entry[field], (key, field)
         assert len(entry["ansi"]) == 16, key
+
+
+def test_version_selector_emits_the_tag_the_user_chose(qtbot, tmp_path, monkeypatch):
+    from bc250cc.application.system import updates
+    from bc250cc.infrastructure.reports.self_update import ReleaseInfo
+    from PyQt6.QtWidgets import QComboBox, QPushButton
+
+    from apps.desktop.i18n import tr
+
+    releases = [
+        ReleaseInfo(version=v, tag=f"v{v}", title=v, published_at="2026-12-01", notes="", page_url="", assets=())
+        for v in ("1.23.1", "1.22.9")
+    ]
+    monkeypatch.setattr(updates, "fetch_published_releases", lambda: releases)
+    page, _ = _page(qtbot, tmp_path)
+    monkeypatch.setattr(page, "_start_task", lambda operation, success, _failure, **_kwargs: success(operation()))
+    group, _toggle = page._build_version_selector_group()
+    qtbot.addWidget(group)
+    buttons = {button.text(): button for button in group.findChildren(QPushButton)}
+    buttons[tr("Check")].click()
+    combo = group.findChild(QComboBox)
+    combo.setCurrentIndex(combo.findData("v1.22.9"))
+    with qtbot.waitSignal(page.version_install_requested, timeout=1000) as signal:
+        buttons[tr("Install version")].click()
+    assert signal.args == ["v1.22.9"]

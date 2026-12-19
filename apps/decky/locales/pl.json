@@ -1,4 +1,7 @@
 {
+  "sleepDiskStorage": "Na dysk",
+  "sleepEightCores": "8 rdzeni",
+  "sleepInstant": "Natychmiast",
   "sleepHibernateStatus": "Hibernacja S4",
   "waitingForSample": "Oczekiwanie na odczyt",
   "accentBlue": "Niebieski",

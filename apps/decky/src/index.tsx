@@ -624,20 +624,17 @@ type QuickAccessSettings = { accent: AccentKey; refreshIntervalMs: number; senso
 // the controller focus ring, which is fixed white (tokens.colors.focus) on
 // purpose: that ring means "this is where the pad is right now" and must
 // read the same no matter which accent is active.
-const ACCENT_KEYS: AccentKey[] = ["orange", "cyan", "white", "blue", "purple", "green"];
+const ACCENT_KEYS: AccentKey[] = ["blue", "orange", "cyan", "white", "purple", "green"];
 const ACCENT_SWATCHES: Record<AccentKey, { focus: string; focus_soft: string; label: string }> = {
-  // "orange" is the plugin's original, non-configurable brand color — kept
-  // as the default so a player who never opens Settings sees the same
-  // interface they always have.
+  blue: { focus: tokens.colors.blue, focus_soft: tokens.colors.blue_soft, label: text.accentBlue },
   orange: { focus: tokens.colors.orange, focus_soft: tokens.colors.orange_soft, label: text.accentOrange },
   cyan: { focus: tokens.colors.cyan, focus_soft: tokens.colors.cyan_soft, label: text.accentCyan },
   white: { focus: "#FFFFFF", focus_soft: "rgba(255, 255, 255, 0.18)", label: text.accentWhite },
-  blue: { focus: tokens.colors.blue, focus_soft: tokens.colors.blue_soft, label: text.accentBlue },
   purple: { focus: tokens.colors.purple, focus_soft: tokens.colors.purple_soft, label: text.accentPurple },
   green: { focus: tokens.colors.green, focus_soft: tokens.colors.green_soft, label: text.accentGreen },
 };
 const REFRESH_INTERVAL_OPTIONS = [2000, 5000, 10000, 30000] as const;
-const DEFAULT_SETTINGS: QuickAccessSettings = { accent: "orange", refreshIntervalMs: 5000, sensorLayout: "grid" };
+const DEFAULT_SETTINGS: QuickAccessSettings = { accent: "blue", refreshIntervalMs: 5000, sensorLayout: "grid" };
 // GDDR6 monitoring as on the desktop: nothing is read until the player asks,
 // and each live session ends itself after ten minutes. The SMU it reads
 // through is shared with the GPU governor and the CPU overclock, so it is not
@@ -1715,7 +1712,7 @@ function MemoryTab({ state, busy, execute }: { state: Status; busy: boolean; exe
   </>;
 }
 
-type PanelTab = "board" | "monitor" | "memory" | "sleep" | "settings";
+type PanelTab = "board" | "monitor" | "sleep" | "memory" | "settings";
 type BoardSection = "gpu" | "cu" | "cpu" | "fan";
 
 // Decky unmounts this panel every time Quick Access closes -- a confirmation
@@ -2062,8 +2059,8 @@ function Content() {
       {([
         ["board", text.boardSetup, <LuSlidersHorizontal strokeWidth={NAV_STROKE} />],
         ["monitor", text.monitoring, <LuActivity strokeWidth={NAV_STROKE} />],
-        ["memory", text.memoryAndVideo, <LuMemoryStick strokeWidth={NAV_STROKE} />],
         ["sleep", text.sleepTab, <LuMoon strokeWidth={NAV_STROKE} />],
+        ["memory", text.memoryAndVideo, <LuMemoryStick strokeWidth={NAV_STROKE} />],
         ["settings", text.settingsTab, <LuSettings strokeWidth={NAV_STROKE} />],
       ] as [PanelTab, string, ReactNode][]).map(([tab, label, tabIcon]) => {
         const active = activeTab === tab;
@@ -2343,9 +2340,10 @@ function GameProfileCard({ state, busy }: { state: Status; busy: boolean }) {
 }
 
 function SleepTab() {
-  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
+  const accent = useAccent();
   const [sleep, setSleep] = useState<NativeSleepState | null>(null);
   const [working, setWorking] = useState(false);
+  const [openDrawer, setOpenDrawer] = useState<"power" | "status" | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -2393,91 +2391,139 @@ function SleepTab() {
   const diskMode = sleep.hibernate_disk_mode ?? "platform";
   const modeDesc = mode === "hibernate" ? text.sleepDescS4 : mode === "pause" ? text.sleepDescPause : text.sleepDescS3;
   const problems = sleep.problems ?? [];
+  const powerSummary = `${shutdownMode === "wake" ? text.sleepShutdownWake : text.sleepShutdownDefault} · ${diskMode === "shutdown" ? text.sleepDiskShutdown : text.sleepDiskPlatform}`;
+  const statusSummary = problems.length ? `${problems.length}` : sleep.s3_ready ? text.sleepReady : text.sleepOff;
+  const headerPillBg = sleep.pause_active ? tokens.colors.amber_soft : sleep.s3_ready ? tokens.colors.green_soft : tokens.colors.red_soft;
+  const headerPillFg = sleep.pause_active ? tokens.colors.amber : sleep.s3_ready ? tokens.colors.green : tokens.colors.red;
+  const headerPillText = sleep.pause_active ? text.sleepModePause : sleep.bios ? `BIOS ${sleep.bios}` : statusSummary;
 
-  return <>
-    <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="sleep" title={text.sleepMode} trailing={sleep.version ? <span style={{ color: tokens.colors.subtle, fontSize: 9 }}>v{sleep.version}</span> : undefined} />
-      <Segmented
-        disabled={working}
-        value={mode}
-        columns={3}
-        onChange={(next) => { if (next !== mode) void act(text.sleepTab, () => setSleepMode(next)); }}
-        options={[
-          { key: "s3", label: text.sleepModeS3 },
-          { key: "hibernate", label: text.sleepModeS4 },
-          { key: "pause", label: text.sleepModePause },
-        ]}
-      />
-      <div style={{ color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }}>{modeDesc}</div>
+  return <section style={{ marginBottom: 8 }}>
+    <SectionTitle
+      kind="sleep"
+      title={text.sleepTitle}
+      trailing={
+        <span style={{ background: headerPillBg, borderRadius: 10, color: headerPillFg, fontSize: 9, fontWeight: 650, padding: "2px 8px", whiteSpace: "nowrap" }}>
+          {headerPillText}
+        </span>
+      }
+    />
+
+    {/* Mode card: 3 symmetric ProfileCards + concise caption */}
+    <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 10, marginBottom: 8, padding: "8px 8px 7px" }}>
+      <DrawerLabel>{text.sleepMode}</DrawerLabel>
+      <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(3,minmax(0,1fr))", marginBottom: 6 }}>
+        <ProfileCard
+          title={text.sleepModeS3}
+          detail="~10 W · ACPI"
+          current={mode === "s3"}
+          disabled={working}
+          preferredFocus={mode === "s3"}
+          onActivate={() => { if (mode !== "s3") void act(text.sleepTab, () => setSleepMode("s3")); }}
+        />
+        <ProfileCard
+          title={text.sleepModeS4}
+          detail={text.sleepDiskStorage}
+          current={mode === "hibernate"}
+          disabled={working}
+          preferredFocus={mode === "hibernate"}
+          onActivate={() => { if (mode !== "hibernate") void act(text.sleepTab, () => setSleepMode("hibernate")); }}
+        />
+        <ProfileCard
+          title={text.sleepModePause}
+          detail={sleep.unlocked_8_cores ? text.sleepEightCores : text.sleepInstant}
+          current={mode === "pause"}
+          disabled={working}
+          preferredFocus={mode === "pause"}
+          onActivate={() => { if (mode !== "pause") void act(text.sleepTab, () => setSleepMode("pause")); }}
+        />
+      </Focusable>
+      <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, padding: "0 2px" }}>{modeDesc}</div>
       {mode === "s3" && sleep.unlocked_8_cores ? (
-        <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9.5, lineHeight: 1.35, marginBottom: 6, padding: "6px 8px" }}>
+        <div style={{ borderLeft: `2px solid ${tokens.colors.amber}`, color: tokens.colors.amber, fontSize: 8.8, lineHeight: 1.35, marginTop: 6, paddingLeft: 7 }}>
           {text.sleepUnlockedWarn}
         </div>
       ) : null}
-    </section>
+    </div>
 
-    <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="power" title={text.sleepPowerOff} />
-      <Segmented
-        disabled={working}
-        value={shutdownMode}
-        columns={2}
-        onChange={(next) => { if (next !== shutdownMode) void act(text.sleepPowerOff, () => setSleepShutdownMode(next)); }}
-        options={[
-          { key: "default", label: text.sleepShutdownDefault },
-          { key: "wake", label: text.sleepShutdownWake },
-        ]}
-      />
-      <div style={{ color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }}>
-        {shutdownMode === "wake" ? text.sleepShutdownWakeDesc : text.sleepShutdownDefaultDesc}
-      </div>
-    </section>
-
-    <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="storage" title={text.sleepHibernateDisk} />
-      <Segmented
-        disabled={working}
-        value={diskMode}
-        columns={2}
-        onChange={(next) => { if (next !== diskMode) void act(text.sleepHibernateDisk, () => setSleepHibernateMode(next)); }}
-        options={[
-          { key: "platform", label: text.sleepDiskPlatform },
-          { key: "shutdown", label: text.sleepDiskShutdown },
-        ]}
-      />
-      <div style={{ color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }}>{text.sleepDiskDesc}</div>
-    </section>
-
-    <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="sleep" title={text.sleepActions} />
+    {/* Balanced Quick Actions card: 1 full-width primary hero + 2 symmetric 50/50 secondary actions */}
+    <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 10, marginBottom: 8, padding: "8px 8px 6px" }}>
+      <DrawerLabel>{text.sleepActions}</DrawerLabel>
       <ActionRow marginBottom={6}>
-        <Action label={text.sleepNow} primary disabled={working} onActivate={() => void act(text.sleepNow, triggerSleep)} />
+        {sleep.pause_active ? (
+          <Action label={text.sleepResumeNow} primary disabled={working} onActivate={() => void act(text.sleepResumeNow, triggerWake)} />
+        ) : (
+          <Action label={text.sleepNow} primary disabled={working} onActivate={() => void act(text.sleepNow, triggerSleep)} />
+        )}
+      </ActionRow>
+      <ActionRow marginBottom={2}>
+        <Action
+          label={sleep.pause_active ? text.sleepNow : text.sleepPauseNow}
+          disabled={working}
+          onActivate={() => void act(sleep.pause_active ? text.sleepNow : text.sleepPauseNow, sleep.pause_active ? triggerSleep : triggerPause)}
+        />
         <Action label={text.sleepHibernateNow} disabled={working || !sleep.hibernate_ready} onActivate={() => void act(text.sleepHibernateNow, triggerHibernate)} />
       </ActionRow>
-      <ActionRow>
-        <Action
-          label={sleep.pause_active ? text.sleepResumeNow : text.sleepPauseNow}
-          disabled={working}
-          onActivate={() => void act(sleep.pause_active ? text.sleepResumeNow : text.sleepPauseNow, sleep.pause_active ? triggerWake : triggerPause)}
-        />
-      </ActionRow>
-    </section>
+    </div>
 
-    <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="sleep" title={text.sleepStatus} trailing={sleep.bios ? <span style={{ color: accent.focus, fontSize: 9 }}>BIOS {sleep.bios}</span> : undefined} />
-      <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, overflow: "hidden" }}>
+    <DisclosureRow
+      label={text.sleepPowerOff}
+      value={powerSummary}
+      open={openDrawer === "power"}
+      onActivate={() => setOpenDrawer(openDrawer === "power" ? null : "power")}
+    />
+    {openDrawer === "power" ? (
+      <Drawer>
+        <DrawerLabel>{text.sleepPowerOff}</DrawerLabel>
+        <Segmented
+          disabled={working}
+          value={shutdownMode}
+          columns={2}
+          onChange={(next) => { if (next !== shutdownMode) void act(text.sleepPowerOff, () => setSleepShutdownMode(next)); }}
+          options={[
+            { key: "default", label: text.sleepShutdownDefault },
+            { key: "wake", label: text.sleepShutdownWake },
+          ]}
+        />
+        <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "-2px 2px 4px" }}>
+          {shutdownMode === "wake" ? text.sleepShutdownWakeDesc : text.sleepShutdownDefaultDesc}
+        </div>
+        <Divider />
+        <DrawerLabel>{text.sleepHibernateDisk}</DrawerLabel>
+        <Segmented
+          disabled={working}
+          value={diskMode}
+          columns={2}
+          onChange={(next) => { if (next !== diskMode) void act(text.sleepHibernateDisk, () => setSleepHibernateMode(next)); }}
+          options={[
+            { key: "platform", label: text.sleepDiskPlatform },
+            { key: "shutdown", label: text.sleepDiskShutdown },
+          ]}
+        />
+        <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "-2px 2px 2px" }}>{text.sleepDiskDesc}</div>
+      </Drawer>
+    ) : null}
+
+    <DisclosureRow
+      label={text.sleepStatus}
+      value={statusSummary}
+      warn={problems.length > 0 || !sleep.s3_ready}
+      open={openDrawer === "status"}
+      onActivate={() => setOpenDrawer(openDrawer === "status" ? null : "status")}
+    />
+    {openDrawer === "status" ? (
+      <Drawer>
         <StatusRow label="ACPI S3" value={sleep.s3_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.s3_ready)} />
         <StatusRow label={text.sleepHibernateStatus} value={sleep.hibernate_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.hibernate_ready)} />
         <StatusRow label={text.sleepModule} value={sleep.bc250_pm_loaded ? text.sleepReady : text.sleepOff} active={Boolean(sleep.bc250_pm_loaded)} />
         <StatusRow label={text.sleepThreads} value={`${sleep.cpu_threads_online || "—"} / ${sleep.cpu_threads_present ?? "—"}`} active={null} />
-      </div>
-      {problems.length ? (
-        <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9, lineHeight: 1.4, marginTop: 6, padding: "6px 8px" }}>
-          {problems.map((p, idx) => <div key={idx}>• {p}</div>)}
-        </div>
-      ) : null}
-    </section>
-  </>;
+        {problems.length ? (
+          <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9, lineHeight: 1.4, marginTop: 6, padding: "6px 8px" }}>
+            {problems.map((p, idx) => <div key={idx}>• {p}</div>)}
+          </div>
+        ) : null}
+      </Drawer>
+    ) : null}
+  </section>;
 }
 
 function SettingsTab({ settings, setSettings, state, busy, execute }: {

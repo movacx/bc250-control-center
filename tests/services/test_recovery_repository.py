@@ -45,6 +45,10 @@ def test_inventory_reports_verified_snapshot_without_restore_capability(
         {
             "id": snapshot.name,
             "label": "before-test",
+            "display_name": payload["snapshots"][0]["display_name"],
+            "captured": 1,
+            "categories": [],
+            "restore_available": False,
             "created_at": payload["snapshots"][0]["created_at"],
             "verified": True,
             "blocked": False,
@@ -153,14 +157,15 @@ def test_create_snapshot_uses_curated_sources_and_reports_states(
         "DEFAULT_RECOVERY_SOURCES",
         (str(recovery_source), str(boot_config), str(missing)),
     )
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config-home"))
     payload = Repository(tmp_path / "recovery").create_recovery_snapshot(
         "before-ui-test"
     )
     assert payload["verified"] is True
     assert payload["blocked"] is True
     assert payload["restore_available"] is False
-    assert payload["entries"] == 3
-    assert payload["states"] == {"captured": 2, "missing": 1}
+    assert payload["entries"] == 3 + len(recovery_facade.user_recovery_files())
+    assert payload["states"] == {"captured": 2, "missing": 3}
     assert payload["boot_critical"] == 1
 
 
@@ -204,3 +209,33 @@ def test_recovery_readiness_reports_exact_missing_coverage_without_writing():
         "/etc/systemd/system/bc250-smu-oc.service"
     ]
     assert readiness["source_groups"]["steamos_boot"]["complete"] is False
+
+
+def test_restore_rewrites_only_verified_user_settings(tmp_path, recovery_source, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config-home"))
+    config, preferences = recovery_facade.user_recovery_files()
+    config.parent.mkdir(parents=True)
+    config.write_text('{"original":true}')
+    preferences.write_text("original=true")
+    root = tmp_path / "recovery"
+    snapshot = RecoverySnapshotRepository(root).capture([config, preferences, recovery_source])
+    config.write_text('{"original":false}')
+    preferences.unlink()
+    recovery_source.write_text("changed=true")
+    repo = Repository(root)
+
+    assert repo.recovery_inventory()["restore_available"]
+    result = repo.restore_recovery_snapshot(snapshot.name)
+    assert result["restored"] == [str(config), str(preferences)]
+    assert result["skipped_protected"] == [str(recovery_source)]
+    assert config.read_text() == '{"original":true}'
+    assert preferences.read_text() == "original=true"
+    assert recovery_source.read_text() == "changed=true"
+
+    foreign = tmp_path / "foreign"
+    foreign.write_text("keep me")
+    config.unlink()
+    config.symlink_to(foreign)
+    assert str(config) in repo.restore_recovery_snapshot(snapshot.name)["skipped_protected"]
+    assert foreign.read_text() == "keep me"
+    assert config.is_symlink()

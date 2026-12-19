@@ -1,4 +1,7 @@
 {
+  "sleepDiskStorage": "Auf Laufwerk",
+  "sleepEightCores": "8 Kerne",
+  "sleepInstant": "Sofort",
   "sleepHibernateStatus": "S4-Ruhezustand",
   "waitingForSample": "Warte auf Messwert",
   "accentBlue": "Blau",

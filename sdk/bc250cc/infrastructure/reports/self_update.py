@@ -69,6 +69,10 @@ from bc250cc.shared.operation_contract import (
 logger = logging.getLogger(__name__)
 
 LATEST_RELEASE_URL = "https://api.github.com/repos/movacx/bc250-control-center/releases/latest"
+RELEASES_LIST_URL = "https://api.github.com/repos/movacx/bc250-control-center/releases?per_page=100"
+RELEASE_BY_TAG_URL = "https://api.github.com/repos/movacx/bc250-control-center/releases/tags/{tag}"
+MIN_SUPPORTED_UPDATE_VERSION: tuple[int, int, int] = (1, 20, 3)
+_STABLE_VERSION = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)", re.I)
 #: The release JSON is about 10 KiB; anything near this is not a release.
 MAX_RELEASE_JSON_BYTES = 2 * 1024 * 1024
 #: The largest package so far is 7 MiB; a download past this is refused.
@@ -119,6 +123,8 @@ class UpdatePlan:
     manager: str = ""
     helper: str = ""
     reboot_required: bool = False
+    allow_downgrade: bool = False
+    reinstall: bool = False
     #: Why the plan is manual, for the dialog.
     reason: str = ""
     #: What the dialog says the plan will do.
@@ -147,6 +153,12 @@ _DROPPED_SECTIONS = frozenset({"packages", "paquetes", "screenshots", "capturas"
 
 def _version_from_tag(tag: str) -> str:
     return tag[1:] if tag[:1] in {"v", "V"} else tag
+
+
+def version_tuple(version: str) -> tuple[int, ...]:
+    """Parse a semantic version like '1.20.3' into a comparable integer tuple."""
+    parts = re.findall(r"\d+", _version_from_tag(str(version or "")))
+    return tuple(int(p) for p in parts[:4]) if parts else (0,)
 
 
 def clean_release_notes(body: str) -> str:
@@ -243,7 +255,7 @@ def _get(url: str, *, limit: int, accept: str, timeout: float) -> bytes:
     return data
 
 
-def fetch_latest_release(*, url: str = LATEST_RELEASE_URL) -> ReleaseInfo:
+def fetch_latest_release(*, url: str = LATEST_RELEASE_URL, expected_tag: str | None = None) -> ReleaseInfo:
     """The latest published release, or ``UpdateError`` saying why not."""
     raw = _get(url, limit=MAX_RELEASE_JSON_BYTES, accept="application/vnd.github+json", timeout=REQUEST_TIMEOUT_SECONDS)
     try:
@@ -251,7 +263,49 @@ def fetch_latest_release(*, url: str = LATEST_RELEASE_URL) -> ReleaseInfo:
     except (UnicodeDecodeError, ValueError) as error:
         raise UpdateError("GitHub's release information could not be read.") from error
     release = parse_release(payload)
+    if expected_tag and (
+        release.tag != expected_tag or payload.get("draft") or payload.get("prerelease") or not release.published_at
+    ):
+        raise UpdateError("GitHub returned a different release than requested.")
     return _with_published_checksums(release)
+
+
+def fetch_published_releases(
+    *,
+    url: str = RELEASES_LIST_URL,
+    min_version: tuple[int, ...] = MIN_SUPPORTED_UPDATE_VERSION,
+) -> list[ReleaseInfo]:
+    """Fetch all published GitHub releases >= ``min_version`` (1.20.3+), newest first."""
+    raw = _get(url, limit=MAX_RELEASE_JSON_BYTES, accept="application/vnd.github+json", timeout=REQUEST_TIMEOUT_SECONDS)
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as error:
+        raise UpdateError("GitHub's releases list could not be read.") from error
+    if not isinstance(payload, list):
+        raise UpdateError("GitHub returned an unexpected releases list.")
+    releases: list[ReleaseInfo] = []
+    for item in payload:
+        if not isinstance(item, dict) or item.get("draft") or item.get("prerelease") or not item.get("published_at"):
+            continue
+        if not _STABLE_VERSION.fullmatch(str(item.get("tag_name") or "")):
+            continue
+        try:
+            rel = parse_release(item)
+        except UpdateError:
+            continue
+        if version_tuple(rel.version) >= min_version:
+            releases.append(rel)
+    releases.sort(key=lambda r: version_tuple(r.version), reverse=True)
+    return releases
+
+
+def fetch_release_by_tag(tag: str) -> ReleaseInfo:
+    """Fetch a specific published GitHub release tag with verified checksums."""
+    clean = str(tag or "").strip()
+    if not _STABLE_VERSION.fullmatch(clean) or version_tuple(clean) < MIN_SUPPORTED_UPDATE_VERSION:
+        raise UpdateError("Invalid release tag.")
+    url = RELEASE_BY_TAG_URL.format(tag=clean)
+    return fetch_latest_release(url=url, expected_tag=clean)
 
 
 def _with_published_checksums(release: ReleaseInfo) -> ReleaseInfo:
@@ -299,6 +353,7 @@ def plan_update(
     os_family: str = "",
     atomic: bool | None = None,
     project_root: Path | None = None,
+    exact_tag: bool = False,
 ) -> UpdatePlan:
     """The one way this installation gets ``release``."""
     atomic = Path("/run/ostree-booted").exists() if atomic is None else atomic
@@ -311,6 +366,8 @@ def plan_update(
             reason="This copy runs from a git checkout. Update it with git pull.",
         )
     if source.channel is UpdateChannel.AUR:
+        if exact_tag:
+            return UpdatePlan("manual", reason="Select this version from its release page. The AUR helper installs the current recipe.")
         helper = source.helper
         if not helper:
             return UpdatePlan("manual", reason="No AUR helper (paru, yay...) was found.")
@@ -438,33 +495,44 @@ def download_asset(
             return target
         target.unlink(missing_ok=True)
     request = urllib.request.Request(asset.url, method="GET", headers={"User-Agent": USER_AGENT})
-    digest = hashlib.sha256()
-    received = 0
     total = max(0, int(asset.size))
-    try:
-        with (opener or _opener()).open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response, \
-                open(partial, "wb") as handle:
-            if getattr(response, "status", 200) != 200:
-                raise UpdateError(f"The download answered {response.status}.")
-            while True:
-                if cancelled is not None and cancelled():
-                    raise UpdateCancelled()
-                chunk = response.read(CHUNK_BYTES)
-                if not chunk:
-                    break
-                received += len(chunk)
-                if received > MAX_PACKAGE_BYTES or (total and received > total):
-                    raise UpdateError("The download is larger than the published package.")
-                digest.update(chunk)
-                handle.write(chunk)
+    for attempt in range(2):
+        digest = hashlib.sha256()
+        received = 0
+        try:
+            with (opener or _opener()).open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response, \
+                    open(partial, "wb") as handle:
+                if getattr(response, "status", 200) != 200:
+                    raise UpdateError(f"The download answered {response.status}.")
+                while True:
+                    if cancelled is not None and cancelled():
+                        raise UpdateCancelled()
+                    chunk = response.read(CHUNK_BYTES)
+                    if not chunk:
+                        break
+                    received += len(chunk)
+                    if received > MAX_PACKAGE_BYTES or (total and received > total):
+                        raise UpdateError("The download is larger than the published package.")
+                    digest.update(chunk)
+                    handle.write(chunk)
+                    if progress is not None:
+                        progress(received, total)
+            break
+        except UpdateError:
+            partial.unlink(missing_ok=True)
+            raise
+        except (urllib.error.URLError, OSError) as error:
+            partial.unlink(missing_ok=True)
+            if cancelled is not None and cancelled():
+                raise UpdateCancelled() from error
+            if attempt == 0:
                 if progress is not None:
-                    progress(received, total)
-    except UpdateError:
-        partial.unlink(missing_ok=True)
-        raise
-    except (urllib.error.URLError, OSError, ValueError) as error:
-        partial.unlink(missing_ok=True)
-        raise UpdateError(f"The download failed: {error}") from error
+                    progress(0, total)
+                continue
+            raise UpdateError(f"The download failed: {error}") from error
+        except ValueError as error:
+            partial.unlink(missing_ok=True)
+            raise UpdateError(f"The download failed: {error}") from error
     if total and received != total:
         partial.unlink(missing_ok=True)
         raise UpdateError("The download ended before the whole package arrived.")
@@ -688,10 +756,12 @@ def install_command(
             "bc250_require_password\n"
             f"bc250_admin bash -c {root_script} bc250-update {path}"
         )
+    dnf_action = "downgrade" if plan.allow_downgrade else "reinstall" if plan.reinstall else "install"
+    apt_option = "--allow-downgrades " if plan.allow_downgrade else "--reinstall " if plan.reinstall else ""
     install = {
         "pacman": f"bc250_admin pacman -U --noconfirm -- {path}",
-        "dnf": f"bc250_admin dnf install -y -- {path}",
-        "apt": f"bc250_admin apt install -y -- {path}",
+        "dnf": f"bc250_admin dnf {dnf_action} -y -- {path}",
+        "apt": f"bc250_admin apt install -y {apt_option}-- {path}",
     }.get(plan.manager)
     if install is None:
         raise UpdateError("No installer is known for this system.")

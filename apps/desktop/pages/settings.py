@@ -1605,6 +1605,7 @@ class SettingsPage(QWidget):
     vrm_manual_changed = pyqtSignal(bool)
     tour_requested = pyqtSignal()
     update_requested = pyqtSignal()
+    version_install_requested = pyqtSignal(str)
     #: A managed kernel boot option to switch (Compatibility does the work).
     kernel_option_requested = pyqtSignal(str)
 
@@ -1720,7 +1721,7 @@ class SettingsPage(QWidget):
             ("console", "Terminal and controls", "terminal_window_gray"),
             ("hardware", "GPU governor", "gpu_blue"),
             ("telemetry", "Telemetry", "metrics_blue"),
-            # Diagnostics and the history live under About > Support > View reports.
+            ("support", "Support", "info_blue"),
             ("about", "About", "info_blue"),
         ]
         self.section_order = [key for key, _text, _icon in sections]
@@ -1735,7 +1736,7 @@ class SettingsPage(QWidget):
         self.nav_groups = (
             ("Interface", ("general", "appearance", "console")),
             ("Hardware", ("hardware", "telemetry")),
-            ("Application", ("about",)),
+            ("Application", ("support", "about")),
         )
         self.nav_captions: list[QLabel] = []
         for caption, _keys in self.nav_groups:
@@ -1981,11 +1982,11 @@ class SettingsPage(QWidget):
         if query and shown and current not in shown:
             self.select_section(shown[0])
 
-    #: Pages opened from a section, shown under its tab with a way back.    #: Pages opened from a section, shown under its tab with a way back.
+    #: Pages opened from a section, shown under its tab with a way back.
     SUBPAGES = {
-        "overview": "about", "repositories": "about", "support": "about",
-        "support_report": "about", "support_reports": "about", "support_detail": "about",
-        "support_errors": "about", "support_error_detail": "about",
+        "overview": "about", "repositories": "about",
+        "support_report": "support", "support_reports": "support", "support_detail": "support",
+        "support_errors": "support", "support_error_detail": "support",
         "telemetry_guide": "telemetry",
     }
     #: Sections that moved into Support: the old key opens its tab.
@@ -3126,15 +3127,31 @@ class SettingsPage(QWidget):
         copy.addWidget(name)
         copy.addWidget(version)
         identity_layout.addLayout(copy, 1)
-        # As wide as its label: the wrapping button folded it into two lines.
+        btn_row = QHBoxLayout()
+        btn_row.setContentsMargins(0, 0, 0, 0)
+        btn_row.setSpacing(8)
+        prev_version = _PlainButton(tr("Previous version"))
+        prev_version.setCursor(Qt.CursorShape.PointingHandCursor)
+        prev_version.setFixedHeight(36)
+        prev_version.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         update = _PlainButton(tr("Update application"))
         update.setProperty("primaryAction", True)
         update.setCursor(Qt.CursorShape.PointingHandCursor)
+        update.setFixedHeight(36)
         update.clicked.connect(self._update_application)
         update.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._update_button = update
-        identity_layout.addWidget(update, 0, Qt.AlignmentFlag.AlignTop)
+        btn_row.addWidget(prev_version)
+        btn_row.addWidget(update)
+        identity_layout.addLayout(btn_row, 0)
+        identity_layout.setAlignment(btn_row, Qt.AlignmentFlag.AlignTop)
         layout.addWidget(identity)
+
+        version_group, toggle_versions = self._build_version_selector_group()
+        prev_version.clicked.connect(toggle_versions)
+        layout.addWidget(version_group)
+
+        layout.addWidget(self._build_update_recovery_group())
 
         group = SettingsGroup("Application")
         self.config_path_field = ReadOnlyPathField(str(Path(self._path_for("config")).expanduser().resolve().parent))
@@ -3150,8 +3167,6 @@ class SettingsPage(QWidget):
             group.add_row(SettingRow(title, description, self._folder_field(location)))
         layout.addWidget(group)
 
-        layout.addWidget(self._build_update_recovery_group())
-
         links = SettingsGroup("Help")
         for text, callback in (
             ("Project overview", self._show_project_overview),
@@ -3165,40 +3180,207 @@ class SettingsPage(QWidget):
         layout.addStretch(1)
         return page
 
+    def _build_version_selector_group(self) -> tuple[QWidget, object]:
+        """Collapsible GitHub releases selector (>= 1.20.3) matching the Settings combobox style."""
+        from bc250cc.application.system.updates import (
+            fetch_published_releases,
+            version_tuple,
+        )
+
+        group = SettingsGroup("Published versions")
+        group.hide()
+
+        combo = GuardedComboBox()
+        combo.setProperty("settingsCombo", True)
+        combo.setMinimumWidth(260)
+        combo.addItem(tr("Click Check to load versions (1.20.3+)"), "")
+
+        check_btn = self._small_button("Check", lambda: load_releases())
+        install_btn = self._small_button("Install version", lambda: install_selected())
+        install_btn.setProperty("primaryAction", True)
+        install_btn.setEnabled(False)
+
+        row_holder = QWidget()
+        controls = QHBoxLayout(row_holder)
+        controls.setContentsMargins(0, 0, 0, 0)
+        controls.setSpacing(8)
+        controls.addWidget(combo, 1)
+        controls.addWidget(check_btn)
+        controls.addWidget(install_btn)
+
+        selector_row = SettingRow(
+            "Version selector (1.20.3+)",
+            "Choose any published release from 1.20.3 onward to install or roll back.",
+            row_holder,
+        )
+        group.add_row(selector_row)
+
+        loaded_once = False
+        installed_v = version_tuple(__version__)
+
+        def set_desc(text: str) -> None:
+            # Update the rowDescription label directly so text stays aligned cleanly
+            for lbl in selector_row.findChildren(QLabel):
+                if lbl.property("rowDescription"):
+                    lbl.setText(text)
+                    return
+
+        def on_loaded(releases: list) -> None:
+            nonlocal loaded_once
+            loaded_once = True
+            combo.clear()
+            newer = 0
+            for rel in releases:
+                rel_v = version_tuple(rel.version)
+                date_str = str(rel.published_at or "")[:10]
+                if rel_v > installed_v:
+                    badge = tr("New")
+                    newer += 1
+                elif rel_v == installed_v:
+                    badge = tr("Installed")
+                else:
+                    badge = tr("Previous")
+                label = f"v{rel.version} · {badge}" + (f" · {date_str}" if date_str else "")
+                combo.addItem(label, rel.tag)
+            if combo.count() == 0:
+                combo.addItem(tr("No releases found (1.20.3+)"), "")
+                install_btn.setEnabled(False)
+                set_desc(tr("No published releases from 1.20.3 onward were returned by GitHub."))
+            else:
+                install_btn.setEnabled(True)
+                if newer > 0:
+                    set_desc(f"{len(releases)} {tr('versions available')} ({newer} {tr('newer than')} {__version__}).")
+                else:
+                    set_desc(f"{len(releases)} {tr('versions available')} (1.20.3 – v{releases[0].version}).")
+
+        def on_failed(message: str) -> None:
+            set_desc(message)
+            install_btn.setEnabled(bool(combo.currentData()))
+
+        def load_releases() -> None:
+            if not check_btn.isEnabled():
+                return
+            set_desc(tr("Checking GitHub releases…"))
+            self._start_task(
+                fetch_published_releases,
+                on_loaded,
+                on_failed,
+                controls=(combo, check_btn, install_btn),
+            )
+
+        def install_selected() -> None:
+            tag = str(combo.currentData() or "").strip()
+            if tag:
+                self.version_install_requested.emit(tag)
+
+        def toggle_panel() -> None:
+            opening = not group.isVisible()
+            group.setVisible(opening)
+            if opening and not loaded_once:
+                load_releases()
+
+        return group, toggle_panel
+
     def _build_update_recovery_group(self) -> QWidget:
         from bc250cc.application.recovery.service import RecoveryRepository
 
         repository = RecoveryRepository()
         group = SettingsGroup("Recovery before system updates")
         snapshots = GuardedComboBox()
-        snapshots.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        snapshots.setMinimumContentsLength(15)
-        compare = self._small_button("Compare with current system", lambda: compare_selected())
-        refresh = self._small_button("Refresh", lambda: run(repository.recovery_inventory, show_inventory))
-        capture = self._small_button("Create a recovery snapshot", lambda: run(create_snapshot, show_capture))
-        compare.setEnabled(False)
+        snapshots.setProperty("settingsCombo", True)
+        snapshots.setMinimumWidth(260)
+
+        restore = self._small_button("Restore backup", lambda: restore_selected())
+        restore.setProperty("primaryAction", True)
+        compare = self._small_button("Compare", lambda: compare_selected())
+        delete = self._small_button("Delete backup", lambda: delete_selected())
+        refresh = self._small_button("↻", lambda: run(repository.recovery_inventory, show_inventory))
+        refresh.setFixedWidth(34)
+        refresh.setToolTip(tr("Refresh backup list"))
+        capture = self._small_button("Create a recovery snapshot", lambda: capture_snapshot())
+
+        row = QWidget()
+        controls = QHBoxLayout(row)
+        controls.setContentsMargins(0, 0, 0, 0)
+        controls.setSpacing(6)
+        controls.addWidget(snapshots, 1)
+        controls.addWidget(compare)
+        controls.addWidget(restore)
+        controls.addWidget(delete)
+        controls.addWidget(refresh)
+
+        group.add_row(SettingRow(
+            "Before updating",
+            "Back up frequencies, voltages, CPU/GPU/CU/fan profiles, theme, and swap settings.",
+            capture,
+        ))
+        backups_row = SettingRow(
+            "Saved backups",
+            "Select a backup by date and time to restore or compare with the current system.",
+            row,
+        )
+        group.add_row(backups_row)
+
+        snapshot_meta: dict[str, dict] = {}
+
+        def set_backup_desc(text: str) -> None:
+            for lbl in backups_row.findChildren(QLabel):
+                if lbl.property("rowDescription"):
+                    lbl.setText(text)
+                    return
+
+        def update_summary() -> None:
+            sid = snapshots.currentData()
+            meta = snapshot_meta.get(str(sid or ""))
+            compare.setEnabled(bool(meta))
+            delete.setEnabled(bool(meta))
+            restore.setEnabled(bool(meta and meta.get("restore_available")))
+            if not meta:
+                set_backup_desc(tr("Select a backup by date and time to compare with the current system."))
+                return
+            cats = meta.get("categories") or []
+            cat_text = " · ".join(map(tr, cats)) if cats else tr("System files")
+            captured = int(meta.get("captured") or 0)
+            set_backup_desc(f"{captured} {tr('Files captured')}: {cat_text}")
+
+        snapshots.currentIndexChanged.connect(lambda _idx: update_summary())
 
         def show_inventory(result: dict, selected: str | None = None) -> None:
             current = selected or snapshots.currentData()
             snapshots.clear()
+            snapshot_meta.clear()
             for item in result["snapshots"]:
                 if item["verified"]:
-                    snapshots.addItem(item["id"], item["id"])
-            index = snapshots.findData(current) if current else -1
-            if index >= 0:
+                    sid = str(item["id"])
+                    snapshot_meta[sid] = item
+                    display = str(item.get("display_name") or sid)
+                    captured = int(item.get("captured") or 0)
+                    snapshots.addItem(f"{display} ({captured} {tr('files')})", sid)
+            index = snapshots.findData(current) if current else 0
+            if index >= 0 and snapshots.count() > 0:
                 snapshots.setCurrentIndex(index)
-            compare.setEnabled(snapshots.count() > 0)
+            update_summary()
 
         def create_snapshot() -> tuple[dict, dict]:
             snapshot = repository.create_recovery_snapshot("before-system-update")
             return snapshot, repository.recovery_inventory()
 
+        def capture_snapshot() -> None:
+            self.app_settings.sync()
+            run(create_snapshot, show_capture)
+
         def show_capture(result: tuple[dict, dict]) -> None:
             snapshot, inventory = result
             show_inventory(inventory, snapshot["id"])
             states = snapshot["states"]
+            cats = snapshot.get("categories") or []
             title = "Create a recovery snapshot"
-            lines = [str(snapshot["path"])]
+            lines = [
+                f"{tr('Date')}: {snapshot.get('display_name', snapshot['id'])}",
+                str(snapshot["path"]),
+            ]
+            if cats:
+                lines.append(f"{tr('Included')}: {' · '.join(map(tr, cats))}")
             lines.extend(
                 f"{tr(label)}: {states.get(key, 0)}"
                 for key, label in (
@@ -3210,44 +3392,83 @@ class SettingsPage(QWidget):
                 lines.append(tr("Snapshot verification failed."))
             TextDetailsDialog(title, "\n".join(lines), self).exec()
 
+        def delete_selected() -> None:
+            snapshot_id = snapshots.currentData()
+            if not snapshot_id:
+                return
+            display = str(snapshot_meta[snapshot_id].get("display_name") or snapshot_id)
+            dialog = ConfirmDialog("Delete backup", display, confirm_text="Delete", tone="red", parent=self)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+
+            def on_deleted(result: dict) -> None:
+                show_inventory(result["inventory"])
+                show_toast(self, tr("Backup deleted"), display, tone="blue")
+
+            run(lambda: repository.delete_recovery_snapshot(snapshot_id), on_deleted)
+
         def compare_selected() -> None:
             snapshot_id = snapshots.currentData()
             if snapshot_id:
                 run(lambda: repository.recovery_plan(snapshot_id), show_comparison)
 
         def show_comparison(result: dict) -> None:
-            changed = [
-                f'{item["source"]}\n  {tr(item["state"])}'
-                + (f' · {item["reason"]}' if item["reason"] else "")
-                for item in result["current_state"]
-                if not item["matches_snapshot"]
-            ]
-            details = "\n\n".join(changed) or tr("No differences in the files covered by this snapshot.")
-            TextDetailsDialog("Compare with current system", f'{result["snapshot"]}\n\n{details}', self).exec()
+            update_summary()
+            if not result["verified"]:
+                TextDetailsDialog("Compare", tr("Snapshot verification failed."), self).exec()
+                return
+            states = result["current_state"]
+            matching = sum(state["matches_snapshot"] for state in states)
+            lines = [f"{tr('Verified matching files')} ({matching}/{len(states)})"]
+            lines.extend(
+                f"• {state['source']} · {state['reason']}"
+                for state in states if not state["matches_snapshot"]
+            )
+            TextDetailsDialog("Compare", "\n".join(lines), self).exec()
+
+        def restore_selected() -> None:
+            snapshot_id = snapshots.currentData()
+            if not snapshot_id or not snapshot_meta[snapshot_id].get("restore_available"):
+                return
+            dialog = ConfirmDialog(
+                "Restore backup",
+                "Restore this application's profiles and preferences from the selected backup?",
+                confirm_text="Restore backup",
+                tone="orange",
+                parent=self,
+            )
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self.app_settings.sync()
+                run(lambda: repository.restore_recovery_snapshot(snapshot_id), show_restore)
+
+        def show_restore(result: dict) -> None:
+            update_summary()
+            restored = result["restored"]
+            unchanged = result["unchanged"]
+            skipped = result["skipped_protected"]
+            lines = []
+            if restored:
+                self.app_settings.sync()
+                lines.append(f"{tr('Restored files')} ({len(restored)})")
+                lines.extend(f"  • {item}" for item in restored)
+                lines.append(tr("Restart the application to load the restored preferences."))
+                show_toast(self, tr("Backup restored"), f"{len(restored)} {tr('files')}", tone="green")
+            if unchanged:
+                lines.append(f"{tr('Verified matching files')} ({len(unchanged)})")
+            if skipped:
+                lines.append(tr("Files left for manual review"))
+                lines.extend(f"  • {item}" for item in skipped)
+            TextDetailsDialog(tr("Restore backup"), "\n".join(lines), self).exec()
 
         def run(operation, success) -> None:
             def failure(message: str) -> None:
-                compare.setEnabled(snapshots.count() > 0)
+                update_summary()
                 TextDetailsDialog("Recovery before system updates", message, self).exec()
 
-            self._start_task(operation, success, failure, controls=(snapshots, compare, refresh, capture))
+            self._start_task(operation, success, failure, controls=(snapshots, compare, restore, delete, refresh, capture))
 
-        row = QWidget()
-        controls = QHBoxLayout(row)
-        controls.setContentsMargins(0, 0, 0, 0)
-        controls.addWidget(snapshots, 1)
-        controls.addWidget(refresh)
-        controls.addWidget(compare)
-        group.add_row(SettingRow(
-            "Before updating",
-            "Save a copy of the supported BC250 configuration files. Use each feature's restore control to return it to stock.",
-            capture,
-        ))
-        group.add_row(SettingRow(
-            "After updating",
-            "Refresh the list and compare a saved copy with the current system before reapplying settings. The comparison does not change files.",
-            row,
-        ))
+        update_summary()
+        QTimer.singleShot(0, refresh.click)
         return group
 
     @staticmethod
@@ -3322,9 +3543,11 @@ class SettingsPage(QWidget):
         return page
 
     def _build_support_page(self) -> QWidget:
-        page, layout = self._build_page_frame("", "")
-        self._back_link(layout, "Support")
-        layout.addSpacing(14)
+        page, layout = self._build_page_frame(
+            "Support",
+            "Report a problem, inspect diagnostics, and look up known errors.",
+        )
+        layout.addSpacing(8)
         cards = QGridLayout()
         cards.setHorizontalSpacing(12)
         cards.setVerticalSpacing(12)
@@ -3970,7 +4193,7 @@ class SettingsPage(QWidget):
         self._show_section("repositories")
 
     def _show_support(self) -> None:
-        self._show_section("support")
+        self.select_section("support")
 
     def _select_report_tab(self, index: int) -> None:
         tabs = getattr(self, "report_tabs", None)
@@ -4181,6 +4404,7 @@ class SettingsDialog(QDialog):
     vrm_manual_changed = pyqtSignal(bool)
     tour_requested = pyqtSignal()
     update_requested = pyqtSignal()
+    version_install_requested = pyqtSignal(str)
     kernel_option_requested = pyqtSignal(str)
 
     def __init__(self, controller, *, settings_service, activity_service, app_settings: QSettings | None = None, parent: QWidget | None = None):
@@ -4228,6 +4452,7 @@ class SettingsDialog(QDialog):
         self.page.sidebar_collapsed_changed.connect(self.sidebar_collapsed_changed.emit)
         self.page.tour_requested.connect(self.tour_requested.emit)
         self.page.update_requested.connect(self.update_requested.emit)
+        self.page.version_install_requested.connect(self.version_install_requested.emit)
         self.page.kernel_option_requested.connect(self.kernel_option_requested.emit)
         self.page.gamepad_navigation_changed.connect(self.gamepad_navigation_changed.emit)
         self.page.report_glow_changed.connect(self.report_glow_changed.emit)

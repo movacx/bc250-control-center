@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -19,6 +20,7 @@ from bc250cc.infrastructure.distros.common.install_source import (
     InstallSource,
     UpdateChannel,
 )
+from bc250cc.infrastructure.reports import self_update
 from bc250cc.infrastructure.reports.self_update import (
     ReleaseAsset,
     ReleaseInfo,
@@ -547,3 +549,43 @@ exit 1
     assert 'logitech-trueforce-0.43.4-1.fc45.noarch' in result.stdout
     assert 'rpm-ostree uninstall' in result.stdout
     assert for_marker(result.stdout).code == 'BC250-PKG-004'
+
+
+def test_release_selector_offers_only_published_stable_versions(monkeypatch):
+    payload = [
+        _payload(tag_name="v1.23.1"),
+        _payload(tag_name="v2.0.0", draft=True),
+        _payload(tag_name="v1.22.9"),
+        _payload(tag_name="web-builds", prerelease=True),
+        _payload(tag_name="v1.20.2"),
+        _payload(tag_name="v1.24.0-rc1"),
+        _payload(tag_name="v1.24.0", published_at=""),
+    ]
+    monkeypatch.setattr(self_update, "_get", lambda *_args, **_kwargs: json.dumps(payload).encode())
+    assert [release.tag for release in self_update.fetch_published_releases()] == ["v1.23.1", "v1.22.9"]
+
+
+def test_exact_version_does_not_run_the_current_aur_recipe(tmp_path):
+    release = parse_release(_payload(tag_name="v1.23.1"))
+    source = InstallSource(UpdateChannel.AUR, helper="paru")
+    plan = plan_update(release, source, project_root=_root(tmp_path), exact_tag=True)
+    assert plan.kind == "manual"
+
+
+def test_dnf_rollback_uses_the_verified_local_file_without_erasing_packages(tmp_path):
+    asset = ReleaseAsset("bc250-control-center-1.23.1.x86_64.rpm", 1, "https://github.com/x/a.rpm", "a" * 64)
+    plan = UpdatePlan("package", asset=asset, manager="dnf", allow_downgrade=True)
+    command = install_command(plan, tmp_path / asset.name)
+    assert "sha256sum -c -" in command
+    assert "dnf downgrade -y --" in command
+    assert "--allowerasing" not in command
+
+
+@pytest.mark.parametrize(("manager", "expected"), [
+    ("dnf", "dnf reinstall -y --"),
+    ("apt", "apt install -y --reinstall --"),
+])
+def test_reinstall_requests_an_actual_package_reinstall(tmp_path, manager, expected):
+    asset = ReleaseAsset("bc250-control-center-package", 1, "https://github.com/x/a", "a" * 64)
+    plan = UpdatePlan("package", asset=asset, manager=manager, reinstall=True)
+    assert expected in install_command(plan, tmp_path / asset.name)

@@ -1216,6 +1216,9 @@ var errorCatalog = {
 	markers_longest_first: markers_longest_first
 };
 
+var sleepDiskStorage$7 = "Auf Laufwerk";
+var sleepEightCores$7 = "8 Kerne";
+var sleepInstant$7 = "Sofort";
 var sleepHibernateStatus$7 = "S4-Ruhezustand";
 var waitingForSample$7 = "Warte auf Messwert";
 var accentBlue$7 = "Blau";
@@ -1584,6 +1587,9 @@ var sleepOff$7 = "Aus";
 var sleepThreads$7 = "CPU-Threads";
 var sleepModule$7 = "Modul bc250_pm";
 var de = {
+	sleepDiskStorage: sleepDiskStorage$7,
+	sleepEightCores: sleepEightCores$7,
+	sleepInstant: sleepInstant$7,
 	sleepHibernateStatus: sleepHibernateStatus$7,
 	waitingForSample: waitingForSample$7,
 	accentBlue: accentBlue$7,
@@ -1953,6 +1959,9 @@ var de = {
 	sleepModule: sleepModule$7
 };
 
+var sleepDiskStorage$6 = "To disk";
+var sleepEightCores$6 = "8 cores";
+var sleepInstant$6 = "Instant";
 var sleepHibernateStatus$6 = "S4 hibernation";
 var waitingForSample$6 = "Waiting for sample";
 var accentBlue$6 = "Blue";
@@ -2321,6 +2330,9 @@ var sleepOff$6 = "Off";
 var sleepThreads$6 = "CPU threads";
 var sleepModule$6 = "bc250_pm module";
 var en = {
+	sleepDiskStorage: sleepDiskStorage$6,
+	sleepEightCores: sleepEightCores$6,
+	sleepInstant: sleepInstant$6,
 	sleepHibernateStatus: sleepHibernateStatus$6,
 	waitingForSample: waitingForSample$6,
 	accentBlue: accentBlue$6,
@@ -2690,6 +2702,9 @@ var en = {
 	sleepModule: sleepModule$6
 };
 
+var sleepDiskStorage$5 = "En disco";
+var sleepEightCores$5 = "8 núcleos";
+var sleepInstant$5 = "Instantánea";
 var sleepHibernateStatus$5 = "Hibernación S4";
 var waitingForSample$5 = "Esperando una lectura";
 var accentBlue$5 = "Azul";
@@ -3058,6 +3073,9 @@ var sleepOff$5 = "Inactivo";
 var sleepThreads$5 = "Hilos de CPU";
 var sleepModule$5 = "Módulo bc250_pm";
 var es = {
+	sleepDiskStorage: sleepDiskStorage$5,
+	sleepEightCores: sleepEightCores$5,
+	sleepInstant: sleepInstant$5,
 	sleepHibernateStatus: sleepHibernateStatus$5,
 	waitingForSample: waitingForSample$5,
 	accentBlue: accentBlue$5,
@@ -3427,6 +3445,9 @@ var es = {
 	sleepModule: sleepModule$5
 };
 
+var sleepDiskStorage$4 = "En disco";
+var sleepEightCores$4 = "8 núcleos";
+var sleepInstant$4 = "Instantánea";
 var sleepHibernateStatus$4 = "Hibernación S4";
 var waitingForSample$4 = "Esperando una lectura";
 var accentBlue$4 = "Azul";
@@ -3795,6 +3816,9 @@ var sleepOff$4 = "Inactivo";
 var sleepThreads$4 = "Hilos de CPU";
 var sleepModule$4 = "Módulo bc250_pm";
 var es419 = {
+	sleepDiskStorage: sleepDiskStorage$4,
+	sleepEightCores: sleepEightCores$4,
+	sleepInstant: sleepInstant$4,
 	sleepHibernateStatus: sleepHibernateStatus$4,
 	waitingForSample: waitingForSample$4,
 	accentBlue: accentBlue$4,
@@ -4164,6 +4188,9 @@ var es419 = {
 	sleepModule: sleepModule$4
 };
 
+var sleepDiskStorage$3 = "Na dysk";
+var sleepEightCores$3 = "8 rdzeni";
+var sleepInstant$3 = "Natychmiast";
 var sleepHibernateStatus$3 = "Hibernacja S4";
 var waitingForSample$3 = "Oczekiwanie na odczyt";
 var accentBlue$3 = "Niebieski";
@@ -4532,6 +4559,9 @@ var sleepOff$3 = "Wyłączone";
 var sleepThreads$3 = "Wątki CPU";
 var sleepModule$3 = "Moduł bc250_pm";
 var pl = {
+	sleepDiskStorage: sleepDiskStorage$3,
+	sleepEightCores: sleepEightCores$3,
+	sleepInstant: sleepInstant$3,
 	sleepHibernateStatus: sleepHibernateStatus$3,
 	waitingForSample: waitingForSample$3,
 	accentBlue: accentBlue$3,
@@ -4901,6 +4931,9 @@ var pl = {
 	sleepModule: sleepModule$3
 };
 
+var sleepDiskStorage$2 = "Em disco";
+var sleepEightCores$2 = "8 núcleos";
+var sleepInstant$2 = "Imediata";
 var sleepHibernateStatus$2 = "Hibernação S4";
 var waitingForSample$2 = "Aguardando leitura";
 var accentBlue$2 = "Azul";
@@ -5269,6 +5302,9 @@ var sleepOff$2 = "Inativo";
 var sleepThreads$2 = "Threads da CPU";
 var sleepModule$2 = "Módulo bc250_pm";
 var pt = {
+	sleepDiskStorage: sleepDiskStorage$2,
+	sleepEightCores: sleepEightCores$2,
+	sleepInstant: sleepInstant$2,
 	sleepHibernateStatus: sleepHibernateStatus$2,
 	waitingForSample: waitingForSample$2,
 	accentBlue: accentBlue$2,
@@ -5638,6 +5674,9 @@ var pt = {
 	sleepModule: sleepModule$2
 };
 
+var sleepDiskStorage$1 = "На диск";
+var sleepEightCores$1 = "8 ядер";
+var sleepInstant$1 = "Мгновенно";
 var sleepHibernateStatus$1 = "Гибернация S4";
 var waitingForSample$1 = "Ожидание показаний";
 var accentBlue$1 = "Синий";
@@ -6006,6 +6045,9 @@ var sleepOff$1 = "Выключено";
 var sleepThreads$1 = "Потоки ЦП";
 var sleepModule$1 = "Модуль bc250_pm";
 var ru = {
+	sleepDiskStorage: sleepDiskStorage$1,
+	sleepEightCores: sleepEightCores$1,
+	sleepInstant: sleepInstant$1,
 	sleepHibernateStatus: sleepHibernateStatus$1,
 	waitingForSample: waitingForSample$1,
 	accentBlue: accentBlue$1,
@@ -6375,6 +6417,9 @@ var ru = {
 	sleepModule: sleepModule$1
 };
 
+var sleepDiskStorage = "На диск";
+var sleepEightCores = "8 ядер";
+var sleepInstant = "Миттєво";
 var sleepHibernateStatus = "Гібернація S4";
 var waitingForSample = "Очікування показань";
 var accentBlue = "Синій";
@@ -6743,6 +6788,9 @@ var sleepOff = "Вимкнено";
 var sleepThreads = "Потоки ЦП";
 var sleepModule = "Модуль bc250_pm";
 var uk = {
+	sleepDiskStorage: sleepDiskStorage,
+	sleepEightCores: sleepEightCores,
+	sleepInstant: sleepInstant,
 	sleepHibernateStatus: sleepHibernateStatus,
 	waitingForSample: waitingForSample,
 	accentBlue: accentBlue,
@@ -7489,20 +7537,17 @@ function onAppLifetime(update) {
 // the controller focus ring, which is fixed white (tokens.colors.focus) on
 // purpose: that ring means "this is where the pad is right now" and must
 // read the same no matter which accent is active.
-const ACCENT_KEYS = ["orange", "cyan", "white", "blue", "purple", "green"];
+const ACCENT_KEYS = ["blue", "orange", "cyan", "white", "purple", "green"];
 const ACCENT_SWATCHES = {
-    // "orange" is the plugin's original, non-configurable brand color — kept
-    // as the default so a player who never opens Settings sees the same
-    // interface they always have.
+    blue: { focus: tokens.colors.blue, focus_soft: tokens.colors.blue_soft, label: text.accentBlue },
     orange: { focus: tokens.colors.orange, focus_soft: tokens.colors.orange_soft, label: text.accentOrange },
     cyan: { focus: tokens.colors.cyan, focus_soft: tokens.colors.cyan_soft, label: text.accentCyan },
     white: { focus: "#FFFFFF", focus_soft: "rgba(255, 255, 255, 0.18)", label: text.accentWhite },
-    blue: { focus: tokens.colors.blue, focus_soft: tokens.colors.blue_soft, label: text.accentBlue },
     purple: { focus: tokens.colors.purple, focus_soft: tokens.colors.purple_soft, label: text.accentPurple },
     green: { focus: tokens.colors.green, focus_soft: tokens.colors.green_soft, label: text.accentGreen },
 };
 const REFRESH_INTERVAL_OPTIONS = [2000, 5000, 10000, 30000];
-const DEFAULT_SETTINGS = { accent: "orange", refreshIntervalMs: 5000, sensorLayout: "grid" };
+const DEFAULT_SETTINGS = { accent: "blue", refreshIntervalMs: 5000, sensorLayout: "grid" };
 // GDDR6 monitoring as on the desktop: nothing is read until the player asks,
 // and each live session ends itself after ten minutes. The SMU it reads
 // through is shared with the GPU governor and the CPU overclock, so it is not
@@ -8665,8 +8710,8 @@ function Content() {
     return SP_JSX.jsx(DFL.Focusable, { "flow-children": "down", style: { background: tokens.colors.panel, border: `1px solid ${tokens.colors.border}`, borderRadius: 12, boxSizing: "border-box", color: tokens.colors.text, minHeight: "100vh", padding: "12px 14px 72px", width: "100%" }, children: SP_JSX.jsxs(SettingsContext.Provider, { value: { settings, setSettings, gddr6: gddr6Session }, children: [SP_JSX.jsx("div", { ref: topRef }), stale ? SP_JSX.jsxs("div", { style: { alignItems: "center", background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, display: "flex", fontSize: 10, gap: 6, marginBottom: 10, padding: "6px 9px" }, children: [SP_JSX.jsx(FaClock, {}), text.stale, staleFailure ? SP_JSX.jsxs("span", { style: { fontFamily: "monospace" }, children: ["\u00B7 ", describeFailure(staleFailure).code] }) : null] }) : null, feedback ? SP_JSX.jsx(Notice, { failure: feedback, dismiss: () => setFeedback(null) }) : null, SP_JSX.jsx(DFL.Focusable, { "flow-children": "row", style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, display: "grid", gap: 4, gridTemplateColumns: "repeat(5,minmax(0,1fr))", marginBottom: 12, padding: 4 }, children: [
                         ["board", text.boardSetup, SP_JSX.jsx(LuSlidersHorizontal, { strokeWidth: NAV_STROKE })],
                         ["monitor", text.monitoring, SP_JSX.jsx(LuActivity, { strokeWidth: NAV_STROKE })],
-                        ["memory", text.memoryAndVideo, SP_JSX.jsx(LuMemoryStick, { strokeWidth: NAV_STROKE })],
                         ["sleep", text.sleepTab, SP_JSX.jsx(LuMoon, { strokeWidth: NAV_STROKE })],
+                        ["memory", text.memoryAndVideo, SP_JSX.jsx(LuMemoryStick, { strokeWidth: NAV_STROKE })],
                         ["settings", text.settingsTab, SP_JSX.jsx(LuSettings, { strokeWidth: NAV_STROKE })],
                     ].map(([tab, label, tabIcon]) => {
                         const active = activeTab === tab;
@@ -8797,9 +8842,10 @@ function GameProfileCard({ state, busy }) {
     return SP_JSX.jsxs("section", { style: { background: tokens.colors.panel_alt, border: `1px solid ${active ? accent.focus : tokens.colors.border}`, borderRadius: 10, marginBottom: 10, padding: "8px 8px 4px" }, children: [SP_JSX.jsx(SectionTitle, { kind: "game", title: text.perGameProfiles, trailing: active ? SP_JSX.jsx("span", { style: { background: accent.focus_soft, borderRadius: 8, color: accent.focus, fontSize: 8, fontWeight: 800, letterSpacing: .4, padding: "1px 6px" }, children: text.gameProfileActive }) : undefined }), SP_JSX.jsx(SwitchRow, { label: text.applyAutomatically, checked: enabled, disabled: working, onChange: toggle }), !game ? SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "0 8px 8px" }, children: text.gameNotRunning }) : SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs("div", { style: { background: tokens.colors.panel, borderRadius: 8, display: "flex", flexDirection: "column", gap: 5, margin: "2px 0 8px", padding: "8px 9px" }, children: [SP_JSX.jsxs("div", { style: { alignItems: "center", display: "flex", gap: 6 }, children: [SP_JSX.jsx(LuGamepad2, { strokeWidth: 1.5, color: active ? accent.focus : tokens.colors.subtle }), SP_JSX.jsx("span", { style: { color: tokens.colors.text, flex: 1, fontSize: 12, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: game.name })] }), saved ? profilePills(saved) : SP_JSX.jsx("span", { style: { color: tokens.colors.subtle, fontSize: 9 }, children: text.gameNoProfile })] }), !editing ? SP_JSX.jsxs(ActionRow, { marginBottom: 8, children: [SP_JSX.jsx(Action, { label: saved ? text.editProfile : text.assignProfile, primary: !saved, disabled: working || busy, onActivate: beginEdit }), saved ? SP_JSX.jsx(Action, { label: text.removeGame, danger: true, disabled: working, onActivate: () => remove(saved.app_id) }) : null] }) : SP_JSX.jsxs(Drawer, { children: [SP_JSX.jsx(DrawerLabel, { children: "GPU" }), SP_JSX.jsx(Segmented, { disabled: working, value: draftGpu ?? "none", columns: Math.min(4, gpuOptions.length), onChange: (key) => setDraftGpu(key === "none" ? null : key), options: gpuOptions }), SP_JSX.jsx(DrawerLabel, { children: text.fans }), SP_JSX.jsx(Segmented, { disabled: working, value: draftFan ?? "none", columns: 3, onChange: (key) => setDraftFan(key === "none" ? null : key), options: fanOptions }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "0 2px 8px" }, children: text.gameCpuNote }), SP_JSX.jsxs(ActionRow, { marginBottom: 2, children: [SP_JSX.jsx(Action, { label: text.gameProfileSave, primary: true, disabled: working || (!draftGpu && !draftFan), onActivate: save }), SP_JSX.jsx(Action, { label: text.cancel, disabled: working, onActivate: () => setEditing(false) })] })] })] }), SP_JSX.jsx(DisclosureRow, { label: text.savedGames, value: String(games.length), open: listOpen, onActivate: () => setListOpen(!listOpen) }), listOpen ? SP_JSX.jsx("div", { style: { background: tokens.colors.panel, borderRadius: 8, marginBottom: 6, padding: "2px 8px" }, children: SP_JSX.jsx(DFL.Focusable, { "flow-children": "down", children: !games.length ? SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9, padding: "7px 0" }, children: text.gamesEmpty }) : games.map((entry, index) => SP_JSX.jsxs(DFL.Focusable, { "flow-children": "row", style: { alignItems: "center", borderTop: index ? `1px solid ${tokens.colors.border_soft}` : "none", display: "grid", gap: 8, gridTemplateColumns: "1fr 30px", padding: "6px 0" }, children: [SP_JSX.jsxs("div", { style: { display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }, children: [SP_JSX.jsx("span", { style: { fontSize: 10.5, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: entry.name || appName(Number(entry.app_id)) }), profilePills(entry)] }), SP_JSX.jsx(PadButton, { label: text.removeGame, disabled: working, onActivate: () => remove(entry.app_id), style: { alignItems: "center", background: tokens.colors.red_soft, border: `1px solid ${tokens.colors.red_soft}`, color: tokens.colors.red, display: "flex", fontSize: 14, height: 30, justifyContent: "center", padding: 0, width: "100%" }, children: SP_JSX.jsx(LuTrash2, { strokeWidth: 1.75 }) })] }, entry.app_id)) }) }) : null] });
 }
 function SleepTab() {
-    const accent = ACCENT_SWATCHES[SP_REACT.useContext(SettingsContext).settings.accent];
+    useAccent();
     const [sleep, setSleep] = SP_REACT.useState(null);
     const [working, setWorking] = SP_REACT.useState(false);
+    const [openDrawer, setOpenDrawer] = SP_REACT.useState(null);
     const load = SP_REACT.useCallback(async () => {
         try {
             setSleep(await getSleepStatus());
@@ -8836,20 +8882,23 @@ function SleepTab() {
     const diskMode = sleep.hibernate_disk_mode ?? "platform";
     const modeDesc = mode === "hibernate" ? text.sleepDescS4 : mode === "pause" ? text.sleepDescPause : text.sleepDescS3;
     const problems = sleep.problems ?? [];
-    return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "sleep", title: text.sleepMode, trailing: sleep.version ? SP_JSX.jsxs("span", { style: { color: tokens.colors.subtle, fontSize: 9 }, children: ["v", sleep.version] }) : undefined }), SP_JSX.jsx(Segmented, { disabled: working, value: mode, columns: 3, onChange: (next) => { if (next !== mode)
-                            void act(text.sleepTab, () => setSleepMode(next)); }, options: [
-                            { key: "s3", label: text.sleepModeS3 },
-                            { key: "hibernate", label: text.sleepModeS4 },
-                            { key: "pause", label: text.sleepModePause },
-                        ] }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }, children: modeDesc }), mode === "s3" && sleep.unlocked_8_cores ? (SP_JSX.jsx("div", { style: { background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9.5, lineHeight: 1.35, marginBottom: 6, padding: "6px 8px" }, children: text.sleepUnlockedWarn })) : null] }), SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "power", title: text.sleepPowerOff }), SP_JSX.jsx(Segmented, { disabled: working, value: shutdownMode, columns: 2, onChange: (next) => { if (next !== shutdownMode)
+    const powerSummary = `${shutdownMode === "wake" ? text.sleepShutdownWake : text.sleepShutdownDefault} · ${diskMode === "shutdown" ? text.sleepDiskShutdown : text.sleepDiskPlatform}`;
+    const statusSummary = problems.length ? `${problems.length}` : sleep.s3_ready ? text.sleepReady : text.sleepOff;
+    const headerPillBg = sleep.pause_active ? tokens.colors.amber_soft : sleep.s3_ready ? tokens.colors.green_soft : tokens.colors.red_soft;
+    const headerPillFg = sleep.pause_active ? tokens.colors.amber : sleep.s3_ready ? tokens.colors.green : tokens.colors.red;
+    const headerPillText = sleep.pause_active ? text.sleepModePause : sleep.bios ? `BIOS ${sleep.bios}` : statusSummary;
+    return SP_JSX.jsxs("section", { style: { marginBottom: 8 }, children: [SP_JSX.jsx(SectionTitle, { kind: "sleep", title: text.sleepTitle, trailing: SP_JSX.jsx("span", { style: { background: headerPillBg, borderRadius: 10, color: headerPillFg, fontSize: 9, fontWeight: 650, padding: "2px 8px", whiteSpace: "nowrap" }, children: headerPillText }) }), SP_JSX.jsxs("div", { style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 10, marginBottom: 8, padding: "8px 8px 7px" }, children: [SP_JSX.jsx(DrawerLabel, { children: text.sleepMode }), SP_JSX.jsxs(DFL.Focusable, { "flow-children": "grid", navEntryPreferPosition: DFL.NavEntryPositionPreferences.PREFERRED_CHILD, style: { display: "grid", gap: 6, gridTemplateColumns: "repeat(3,minmax(0,1fr))", marginBottom: 6 }, children: [SP_JSX.jsx(ProfileCard, { title: text.sleepModeS3, detail: "~10 W \u00B7 ACPI", current: mode === "s3", disabled: working, preferredFocus: mode === "s3", onActivate: () => { if (mode !== "s3")
+                                    void act(text.sleepTab, () => setSleepMode("s3")); } }), SP_JSX.jsx(ProfileCard, { title: text.sleepModeS4, detail: text.sleepDiskStorage, current: mode === "hibernate", disabled: working, preferredFocus: mode === "hibernate", onActivate: () => { if (mode !== "hibernate")
+                                    void act(text.sleepTab, () => setSleepMode("hibernate")); } }), SP_JSX.jsx(ProfileCard, { title: text.sleepModePause, detail: sleep.unlocked_8_cores ? text.sleepEightCores : text.sleepInstant, current: mode === "pause", disabled: working, preferredFocus: mode === "pause", onActivate: () => { if (mode !== "pause")
+                                    void act(text.sleepTab, () => setSleepMode("pause")); } })] }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, padding: "0 2px" }, children: modeDesc }), mode === "s3" && sleep.unlocked_8_cores ? (SP_JSX.jsx("div", { style: { borderLeft: `2px solid ${tokens.colors.amber}`, color: tokens.colors.amber, fontSize: 8.8, lineHeight: 1.35, marginTop: 6, paddingLeft: 7 }, children: text.sleepUnlockedWarn })) : null] }), SP_JSX.jsxs("div", { style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 10, marginBottom: 8, padding: "8px 8px 6px" }, children: [SP_JSX.jsx(DrawerLabel, { children: text.sleepActions }), SP_JSX.jsx(ActionRow, { marginBottom: 6, children: sleep.pause_active ? (SP_JSX.jsx(Action, { label: text.sleepResumeNow, primary: true, disabled: working, onActivate: () => void act(text.sleepResumeNow, triggerWake) })) : (SP_JSX.jsx(Action, { label: text.sleepNow, primary: true, disabled: working, onActivate: () => void act(text.sleepNow, triggerSleep) })) }), SP_JSX.jsxs(ActionRow, { marginBottom: 2, children: [SP_JSX.jsx(Action, { label: sleep.pause_active ? text.sleepNow : text.sleepPauseNow, disabled: working, onActivate: () => void act(sleep.pause_active ? text.sleepNow : text.sleepPauseNow, sleep.pause_active ? triggerSleep : triggerPause) }), SP_JSX.jsx(Action, { label: text.sleepHibernateNow, disabled: working || !sleep.hibernate_ready, onActivate: () => void act(text.sleepHibernateNow, triggerHibernate) })] })] }), SP_JSX.jsx(DisclosureRow, { label: text.sleepPowerOff, value: powerSummary, open: openDrawer === "power", onActivate: () => setOpenDrawer(openDrawer === "power" ? null : "power") }), openDrawer === "power" ? (SP_JSX.jsxs(Drawer, { children: [SP_JSX.jsx(DrawerLabel, { children: text.sleepPowerOff }), SP_JSX.jsx(Segmented, { disabled: working, value: shutdownMode, columns: 2, onChange: (next) => { if (next !== shutdownMode)
                             void act(text.sleepPowerOff, () => setSleepShutdownMode(next)); }, options: [
                             { key: "default", label: text.sleepShutdownDefault },
                             { key: "wake", label: text.sleepShutdownWake },
-                        ] }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }, children: shutdownMode === "wake" ? text.sleepShutdownWakeDesc : text.sleepShutdownDefaultDesc })] }), SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "storage", title: text.sleepHibernateDisk }), SP_JSX.jsx(Segmented, { disabled: working, value: diskMode, columns: 2, onChange: (next) => { if (next !== diskMode)
+                        ] }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "-2px 2px 4px" }, children: shutdownMode === "wake" ? text.sleepShutdownWakeDesc : text.sleepShutdownDefaultDesc }), SP_JSX.jsx(Divider, {}), SP_JSX.jsx(DrawerLabel, { children: text.sleepHibernateDisk }), SP_JSX.jsx(Segmented, { disabled: working, value: diskMode, columns: 2, onChange: (next) => { if (next !== diskMode)
                             void act(text.sleepHibernateDisk, () => setSleepHibernateMode(next)); }, options: [
                             { key: "platform", label: text.sleepDiskPlatform },
                             { key: "shutdown", label: text.sleepDiskShutdown },
-                        ] }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "2px 2px 6px" }, children: text.sleepDiskDesc })] }), SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "sleep", title: text.sleepActions }), SP_JSX.jsxs(ActionRow, { marginBottom: 6, children: [SP_JSX.jsx(Action, { label: text.sleepNow, primary: true, disabled: working, onActivate: () => void act(text.sleepNow, triggerSleep) }), SP_JSX.jsx(Action, { label: text.sleepHibernateNow, disabled: working || !sleep.hibernate_ready, onActivate: () => void act(text.sleepHibernateNow, triggerHibernate) })] }), SP_JSX.jsx(ActionRow, { children: SP_JSX.jsx(Action, { label: sleep.pause_active ? text.sleepResumeNow : text.sleepPauseNow, disabled: working, onActivate: () => void act(sleep.pause_active ? text.sleepResumeNow : text.sleepPauseNow, sleep.pause_active ? triggerWake : triggerPause) }) })] }), SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { kind: "sleep", title: text.sleepStatus, trailing: sleep.bios ? SP_JSX.jsxs("span", { style: { color: accent.focus, fontSize: 9 }, children: ["BIOS ", sleep.bios] }) : undefined }), SP_JSX.jsxs("div", { style: { background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, overflow: "hidden" }, children: [SP_JSX.jsx(StatusRow, { label: "ACPI S3", value: sleep.s3_ready ? text.sleepReady : text.sleepOff, active: Boolean(sleep.s3_ready) }), SP_JSX.jsx(StatusRow, { label: text.sleepHibernateStatus, value: sleep.hibernate_ready ? text.sleepReady : text.sleepOff, active: Boolean(sleep.hibernate_ready) }), SP_JSX.jsx(StatusRow, { label: text.sleepModule, value: sleep.bc250_pm_loaded ? text.sleepReady : text.sleepOff, active: Boolean(sleep.bc250_pm_loaded) }), SP_JSX.jsx(StatusRow, { label: text.sleepThreads, value: `${sleep.cpu_threads_online || "—"} / ${sleep.cpu_threads_present ?? "—"}`, active: null })] }), problems.length ? (SP_JSX.jsx("div", { style: { background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9, lineHeight: 1.4, marginTop: 6, padding: "6px 8px" }, children: problems.map((p, idx) => SP_JSX.jsxs("div", { children: ["\u2022 ", p] }, idx)) })) : null] })] });
+                        ] }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "-2px 2px 2px" }, children: text.sleepDiskDesc })] })) : null, SP_JSX.jsx(DisclosureRow, { label: text.sleepStatus, value: statusSummary, warn: problems.length > 0 || !sleep.s3_ready, open: openDrawer === "status", onActivate: () => setOpenDrawer(openDrawer === "status" ? null : "status") }), openDrawer === "status" ? (SP_JSX.jsxs(Drawer, { children: [SP_JSX.jsx(StatusRow, { label: "ACPI S3", value: sleep.s3_ready ? text.sleepReady : text.sleepOff, active: Boolean(sleep.s3_ready) }), SP_JSX.jsx(StatusRow, { label: text.sleepHibernateStatus, value: sleep.hibernate_ready ? text.sleepReady : text.sleepOff, active: Boolean(sleep.hibernate_ready) }), SP_JSX.jsx(StatusRow, { label: text.sleepModule, value: sleep.bc250_pm_loaded ? text.sleepReady : text.sleepOff, active: Boolean(sleep.bc250_pm_loaded) }), SP_JSX.jsx(StatusRow, { label: text.sleepThreads, value: `${sleep.cpu_threads_online || "—"} / ${sleep.cpu_threads_present ?? "—"}`, active: null }), problems.length ? (SP_JSX.jsx("div", { style: { background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9, lineHeight: 1.4, marginTop: 6, padding: "6px 8px" }, children: problems.map((p, idx) => SP_JSX.jsxs("div", { children: ["\u2022 ", p] }, idx)) })) : null] })) : null] });
 }
 function SettingsTab({ settings, setSettings, state, busy, execute }) {
     const accent = ACCENT_SWATCHES[settings.accent];

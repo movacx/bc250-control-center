@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+import time
 from dataclasses import asdict
 from pathlib import Path
 
 from bc250cc.infrastructure.persistence.recovery_engine import (
     RecoverySnapshotRepository,
+    user_recovery_files,
 )
 from bc250cc.platform.init.services import detect_init_manager
 
@@ -54,7 +57,52 @@ DEFAULT_RECOVERY_SOURCES = (
     "/etc/default/grub.d/bc250-amdgpu.cfg",
     "/etc/kernel/cmdline",
     "/etc/mkinitcpio.conf",
+    "/var/lib/bc250-control-center/fan-policy.json",
+    "/etc/systemd/zram-generator.conf",
+    "/etc/systemd/zram-generator.conf.d/bc250.conf",
+    "/etc/sysctl.d/99-bc250-memory.conf",
+    "/etc/sysctl.d/99-bc250-swap.conf",
+    "/etc/sysctl.d/99-bc250-ttm.conf",
+    "/etc/modprobe.d/bc250-ttm.conf",
+    "/etc/fstab",
 )
+
+
+def recovery_capture_sources() -> list[str]:
+    """System configuration + BC250 user profiles, theme, voltages, fan policy, and swap."""
+    return [*DEFAULT_RECOVERY_SOURCES, *map(str, user_recovery_files())]
+
+
+def summarize_snapshot_categories(entries) -> list[str]:
+    """Classify captured recovery entries into clear user-facing categories."""
+    captured = [
+        str(getattr(e, "source", "") or (e.get("source") if isinstance(e, dict) else ""))
+        for e in entries
+        if (getattr(e, "state", None) or (e.get("state") if isinstance(e, dict) else None)) == "captured"
+    ]
+    categories: list[str] = []
+    rules = (
+        ("GPU / Voltage", ("cyan-skillfish-governor", "oberon-config", "oberon-governor")),
+        ("CPU overclock", ("bc250-smu-oc",)),
+        ("Compute Units", ("bc250-cu-live-manager",)),
+        ("Fans", ("fan-policy.json", "nct6687", "nct6683")),
+        ("Profiles and theme", ("config.json", "ui.conf")),
+        ("Memory & Swap", ("zram-generator", "bc250-memory", "bc250-swap", "bc250-ttm", "/etc/fstab")),
+    )
+    for label, needles in rules:
+        if any(any(n in src for n in needles) for src in captured):
+            categories.append(label)
+    return categories
+
+
+def format_snapshot_timestamp(snapshot_id: str, created_at: float | None) -> str:
+    """Format a snapshot timestamp cleanly as YYYY-MM-DD HH:MM:SS."""
+    if created_at is not None and created_at > 0:
+        try:
+            return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(created_at))
+        except (OSError, OverflowError, ValueError):
+            pass
+    return snapshot_id
 
 # The historical recovery contract was systemd-only.  Keep the public constant
 # as that contract for compatibility with exported snapshots/tests, but select
@@ -190,11 +238,28 @@ class RecoveryRepository:
                     created_at = float(metadata["created_at"])
                 except (OSError, TypeError, ValueError):
                     pass
+                captured_count = 0
+                can_restore_settings = False
+                categories: list[str] = []
+                try:
+                    entries = RecoverySnapshotRepository.load(candidate)
+                    captured_count = sum(1 for entry in entries if entry.state == "captured")
+                    categories = summarize_snapshot_categories(entries)
+                    can_restore_settings = plan.verified and any(
+                        entry.state == "captured" and Path(entry.source) in user_recovery_files()
+                        for entry in entries
+                    )
+                except (OSError, TypeError, ValueError):
+                    pass
                 snapshots.append(
                     {
                         "id": candidate.name,
+                        "display_name": format_snapshot_timestamp(candidate.name, created_at),
                         "label": label,
                         "created_at": created_at,
+                        "captured": captured_count,
+                        "restore_available": can_restore_settings,
+                        "categories": categories,
                         "verified": plan.verified,
                         "blocked": plan.blocked,
                         "actions": len(plan.actions),
@@ -204,27 +269,38 @@ class RecoveryRepository:
         return {
             "root": str(root),
             "snapshots": snapshots,
-            "restore_available": False,
+            "restore_available": any(snapshot["restore_available"] for snapshot in snapshots),
             "readiness": recovery_capture_readiness(init_manager=detect_init_manager().kind),
         }
 
-    def create_recovery_snapshot(self, label: str = "manual-before-change") -> dict[str, object]:
+    def create_recovery_snapshot(self, label: str = "before-system-update") -> dict[str, object]:
         root = self._recovery_snapshot_root()
         snapshot = RecoverySnapshotRepository(root).capture(
-            list(DEFAULT_RECOVERY_SOURCES), label=label
+            recovery_capture_sources(), label=label
         )
         plan = RecoverySnapshotRepository.build_restore_plan(snapshot)
         entries = RecoverySnapshotRepository.load(snapshot)
         states: dict[str, int] = {}
         for entry in entries:
             states[entry.state] = states.get(entry.state, 0) + 1
+        categories = summarize_snapshot_categories(entries)
+        created_at = None
+        try:
+            created_at = float(RecoverySnapshotRepository.metadata(snapshot)["created_at"])
+        except (OSError, TypeError, ValueError):
+            pass
         return {
             "id": snapshot.name,
+            "display_name": format_snapshot_timestamp(snapshot.name, created_at),
             "path": str(snapshot),
             "verified": plan.verified,
             "blocked": plan.blocked,
-            "restore_available": False,
+            "restore_available": plan.verified and any(
+                entry.state == "captured" and Path(entry.source) in user_recovery_files() for entry in entries
+            ),
             "entries": len(entries),
+            "captured": states.get("captured", 0),
+            "categories": categories,
             "states": states,
             "boot_critical": sum(entry.boot_critical for entry in entries),
             "readiness": recovery_capture_readiness(init_manager=detect_init_manager().kind),
@@ -236,7 +312,7 @@ class RecoveryRepository:
             raise ValueError("Invalid recovery snapshot identifier")
         root = self._recovery_snapshot_root()
         snapshot = root / identifier
-        if snapshot.is_symlink() or not snapshot.is_dir():
+        if root.is_symlink() or snapshot.is_symlink() or not snapshot.is_dir():
             raise ValueError("Recovery snapshot does not exist")
         return snapshot
 
@@ -248,13 +324,32 @@ class RecoveryRepository:
             "snapshot": plan.snapshot,
             "verified": plan.verified,
             "blocked": plan.blocked,
-            "restore_available": False,
+            "restore_available": plan.verified and any(
+                action.action == "restore-file" and Path(action.source) in user_recovery_files() for action in plan.actions
+            ),
             "actions": [asdict(action) for action in plan.actions],
             "current_state": [asdict(item) for item in current_state],
             "readiness": recovery_capture_readiness(
                 [action.source for action in plan.actions],
                 init_manager=detect_init_manager().kind,
             ),
+        }
+
+    def restore_recovery_snapshot(self, snapshot_id: str) -> dict[str, object]:
+        """Restore this user's application settings from a local snapshot."""
+        return RecoverySnapshotRepository.restore_user_settings(self._resolve_snapshot(snapshot_id))
+
+    def delete_recovery_snapshot(self, snapshot_id: str) -> dict[str, object]:
+        """Permanently delete a verified local recovery snapshot directory."""
+        snapshot = self._resolve_snapshot(snapshot_id)
+        root = self._recovery_snapshot_root().resolve()
+        resolved = snapshot.resolve()
+        if resolved.parent != root:
+            raise ValueError("Recovery snapshot is outside the recovery directory")
+        shutil.rmtree(resolved)
+        return {
+            "deleted": snapshot.name,
+            "inventory": self.recovery_inventory(),
         }
 
     def export_recovery_snapshot(

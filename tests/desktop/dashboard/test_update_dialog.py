@@ -224,7 +224,10 @@ def test_a_hidden_install_is_brought_back_not_offered_again(qtbot, window):
 
 def test_a_desktop_terminal_install_gets_a_fresh_dialog(qtbot, window):
     # Closed halfway, a desktop terminal never reports; a new dialog is the way out.
-    assert not _installing(qtbot, window, "konsole").resumable()
+    dialog = _installing(qtbot, window, "konsole")
+    assert not dialog.resumable()
+    dialog.show()
+    assert dialog.resumable()
 
 
 def test_a_failed_or_unstarted_update_is_not_resumed(qtbot, window):
@@ -275,14 +278,15 @@ class _KeptDialog:
         pass
 
 
-def test_the_window_reopens_a_resumable_update_instead_of_starting_over(monkeypatch):
+@pytest.mark.parametrize("target_tag", [None, "v1.22.9"])
+def test_the_window_reopens_a_resumable_update_instead_of_starting_over(monkeypatch, target_tag):
     from apps.desktop.app import ControlCenterWindow
 
     created = []
     monkeypatch.setattr(module, "UpdateDialog", lambda *args, **kwargs: created.append(args))
     kept = _KeptDialog(resumable=True)
     fake = type("W", (), {"update_dialog": kept})()
-    ControlCenterWindow.open_update_dialog(fake)
+    ControlCenterWindow.open_update_dialog(fake, target_tag)
     assert kept.shown == 1 and created == []
 
 

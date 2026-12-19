@@ -675,8 +675,10 @@ class Handler:
         self.reply(self.packed(target), kind + ("; charset=utf-8" if kind.startswith("text") or "javascript" in kind
                                                 else ""), extra=headers)
 
+    _COMPRESSIBLE_SUFFIXES = {".wasm", ".js", ".mjs", ".json", ".css", ".ttf", ".otf", ".xml", ".svg"}
+
     def packs(self, target: Path) -> bool:
-        return target.suffix in {".wasm", ".js", ".mjs", ".json", ".css", ".ttf", ".otf", ".xml", ".svg"} and "gzip" in self.headers.get("Accept-Encoding", "")
+        return target.suffix in self._COMPRESSIBLE_SUFFIXES and "gzip" in self.headers.get("Accept-Encoding", "")
 
     def packed(self, target: Path) -> bytes:
         return gzipped(target, target.stat().st_mtime_ns) if self.packs(target) else target.read_bytes()
@@ -685,6 +687,8 @@ class Handler:
         headers = {"Cache-Control": "no-store" if target.name in {"index.html", "sw.js"} else "no-cache"}
         if target.suffix == ".wasm":  # its name carries its own hash
             headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        if target.suffix in self._COMPRESSIBLE_SUFFIXES:
+            headers["Vary"] = "Accept-Encoding"
         if self.packs(target):
             headers["Content-Encoding"] = "gzip"
         return headers
@@ -732,7 +736,7 @@ class Server(WsgiServer):
         self.secure = certificate is not None
         self.allowed_networks = list(networks or [])
         super().__init__(address, self.application, numthreads=4, max=12, request_queue_size=16,
-                         accepted_queue_size=16, accepted_queue_timeout=1, timeout=10, shutdown_timeout=2)
+                         accepted_queue_size=16, accepted_queue_timeout=1, timeout=30, shutdown_timeout=2)
         self.keep_alive_conn_limit = 12
         self.max_request_header_size = 16 * 1024
         self.max_request_body_size = MAX_BODY

@@ -1,4 +1,7 @@
 {
+  "sleepDiskStorage": "To disk",
+  "sleepEightCores": "8 cores",
+  "sleepInstant": "Instant",
   "sleepHibernateStatus": "S4 hibernation",
   "waitingForSample": "Waiting for sample",
   "accentBlue": "Blue",

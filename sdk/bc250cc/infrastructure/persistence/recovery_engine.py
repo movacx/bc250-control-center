@@ -20,6 +20,8 @@ import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from bc250cc.infrastructure.persistence.config_paths import app_config_dir
+
 MAX_SNAPSHOT_FILE_BYTES = 2 * 1024 * 1024
 MAX_MANIFEST_BYTES = 1024 * 1024
 MAX_SNAPSHOT_ENTRIES = 256
@@ -53,6 +55,11 @@ MANUAL_RESTORE_PREFIXES = (
 )
 
 
+def user_recovery_files() -> tuple[Path, Path]:
+    directory = Path(os.path.abspath(app_config_dir()))
+    return directory / "config.json", directory / "ui.conf"
+
+
 def _within(path: Path, prefixes: tuple[Path, ...]) -> bool:
     absolute = Path(os.path.abspath(path))
     return any(absolute == prefix or absolute.is_relative_to(prefix) for prefix in prefixes)
@@ -83,7 +90,7 @@ def _read_bounded_regular_with_metadata(path: Path, maximum: int) -> tuple[bytes
     file rather than a replacement that appeared between observation and open.
     A second descriptor stat also rejects a file modified while it is read.
     """
-    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    flags = os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
     descriptor = os.open(path, flags)
     try:
         metadata = os.fstat(descriptor)
@@ -189,7 +196,7 @@ class RecoverySnapshotRepository:
     @staticmethod
     def _validate_source(source: Path) -> Path:
         absolute = Path(os.path.abspath(source))
-        if not _within(absolute, ALLOWED_SYSTEM_PREFIXES):
+        if not _within(absolute, ALLOWED_SYSTEM_PREFIXES) and absolute not in user_recovery_files():
             raise ValueError(f"Snapshot source is outside the system allow-list: {absolute}")
         return absolute
 
@@ -408,7 +415,9 @@ class RecoverySnapshotRepository:
     @staticmethod
     def _validate_entry(root: Path, entry: SnapshotEntry) -> None:
         source = Path(entry.source)
-        if not source.is_absolute() or not _within(source, ALLOWED_SYSTEM_PREFIXES):
+        if not source.is_absolute() or (
+            not _within(source, ALLOWED_SYSTEM_PREFIXES) and source not in user_recovery_files()
+        ):
             raise ValueError("Recovery entry source is outside the system allow-list")
         if entry.state not in {"captured", "missing", "unsupported", "unreadable"}:
             raise ValueError("Recovery entry has an unsupported state")
@@ -458,7 +467,7 @@ class RecoverySnapshotRepository:
             descriptor = -1
             try:
                 flags = (
-                    os.O_RDONLY
+                    os.O_RDONLY | os.O_NONBLOCK
                     | getattr(os, "O_CLOEXEC", 0)
                     | getattr(os, "O_NOFOLLOW", 0)
                 )
@@ -476,6 +485,51 @@ class RecoverySnapshotRepository:
                 if descriptor >= 0:
                     os.close(descriptor)
         return True
+
+    @classmethod
+    def restore_user_settings(cls, snapshot: Path) -> dict[str, object]:
+        """Restore verified app-owned settings using only the current user's permissions."""
+        if not cls.verify(snapshot):
+            raise ValueError("Snapshot verification failed.")
+        allowed = user_recovery_files()
+        pending: list[tuple[Path, bytes]] = []
+        unchanged: list[str] = []
+        skipped: list[str] = []
+        for entry in cls.load(snapshot):
+            if entry.state != "captured":
+                continue
+            path = Path(entry.source)
+            if path not in allowed or entry.boot_critical:
+                skipped.append(entry.source)
+                continue
+            state = cls._inspect_entry_current_state(entry)
+            if state.matches_snapshot:
+                unchanged.append(entry.source)
+                continue
+            if state.state not in {"changed-since-snapshot", "missing-since-snapshot"}:
+                skipped.append(entry.source)
+                continue
+            backup = snapshot / entry.backup
+            data = _read_bounded_regular(backup, MAX_SNAPSHOT_FILE_BYTES)
+            if hashlib.sha256(data).hexdigest() != entry.sha256.lower():
+                raise ValueError("Snapshot verification failed.")
+            pending.append((path, data))
+
+        restored: list[str] = []
+        for path, data in pending:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            descriptor, name = tempfile.mkstemp(prefix=".restore-", dir=path.parent)
+            temporary = Path(name)
+            try:
+                with os.fdopen(descriptor, "wb") as handle:
+                    handle.write(data)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(temporary, path)
+                restored.append(str(path))
+            finally:
+                temporary.unlink(missing_ok=True)
+        return {"restored": restored, "unchanged": unchanged, "skipped_protected": skipped}
 
     @classmethod
     def build_restore_plan(cls, snapshot: str | Path) -> RecoveryPlan:
