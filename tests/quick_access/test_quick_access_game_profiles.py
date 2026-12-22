@@ -268,3 +268,48 @@ def test_monitoring_shows_gpu_load_from_the_clients_when_the_kernel_exports_none
     asyncio.run(plugin.monitor_snapshot())
     _proc(tmp_path, 340_000_000)
     assert asyncio.run(plugin.monitor_snapshot())["gpu_busy_percent"] == 71
+
+
+def test_decky_uses_saved_desktop_fan_speed_and_restores_previous_duty(monkeypatch, tmp_path):
+    if os.getuid() == 0:
+        import pytest
+        pytest.skip("Desktop profiles are only read from an unprivileged user's home.")
+    module = _module(monkeypatch)
+    monkeypatch.setattr(module.pwd, "getpwuid", lambda _uid: types.SimpleNamespace(pw_dir=str(tmp_path)))
+    home_config = tmp_path / ".config/bc250-control-center/ui.conf"
+    home_config.parent.mkdir(parents=True)
+    home_config.write_text(
+        "[fans]\nprofile_0\\key=quiet\nprofile_0\\name=Night\nprofile_0\\percent=15\n",
+        encoding="utf-8",
+    )
+    (home_config.parent / "config.json").write_text(json.dumps({
+        "fan_active_mode": "Workstation",
+        "fan_channel_labels": {"3": "Rear exhaust", "9": "Unrelated header"},
+    }), encoding="utf-8")
+    helper = _Helper(module, gpu_range=(1000, 2100), fan_preset="boost")
+    helper.status.update(
+        system_fan_shared_profiles=True,
+        system_fan_duty=204,
+        fan_profiles=[
+            {"key": "quiet", "name": "", "percent": 40, "exported": False},
+            {"key": "boost", "name": "Previous export", "percent": 80, "exported": True},
+        ],
+    )
+    plugin = _plugin(module, tmp_path, helper, monkeypatch)
+    monkeypatch.setattr(plugin, "_community_home", lambda: tmp_path)
+    status = asyncio.run(plugin.status())
+    assert status["fan_desktop_mode"] == "Workstation"
+    assert status["fan_channel_labels"] == {"3": "Rear exhaust"}
+    profile = status["fan_profiles"][0]
+    assert profile == {"key": "quiet", "name": "Night", "percent": 20, "desktop_percent": 15, "shared": True}
+    assert asyncio.run(plugin.apply_system_fan_preset("quiet"))["ok"]
+    assert ("fan-system", "quiet", "20") in helper.calls
+
+    asyncio.run(plugin.save_game_profile("42", "Indie", None, "quiet"))
+    assert asyncio.run(plugin.game_started("42", "Indie"))["applied"]
+    home_config.write_text(
+        "[fans]\nprofile_2\\key=maximum\nprofile_2\\name=New preset\nprofile_2\\percent=100\n",
+        encoding="utf-8",
+    )
+    assert asyncio.run(plugin.game_stopped("42"))["restored"]
+    assert ("fan-system", "boost", "80") in helper.calls

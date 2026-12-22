@@ -33,6 +33,32 @@ CACHYOS_BC250_KERNEL_VARIANTS = {
     "bore": "linux-cachyos-bore-bc250",
 }
 CACHYOS_BC250_MESA_PACKAGES = ("mesa", "vulkan-radeon")
+MESA_ONLY_ACTIONS = {"mesa", "mesa-git"}
+# Pacman's package dependency names do not distinguish the libdisplay-info ABI.
+_RADV_ABI_CHECK = r'''bc250_check_radv_abi() (
+  local driver="$1" provider="$2" libdir="$3" work driver_url provider_url dynamic needed
+  for tool in curl bsdtar readelf; do
+    command -v "$tool" >/dev/null || { echo "ERROR: $tool is required to validate the RADV packages."; return 69; }
+  done
+  work="$(mktemp -d)" || return 1
+  trap 'rm -rf -- "$work"' EXIT
+  driver_url="$(pacman -Sddp --cachedir "$work" --print-format '%l' "$driver")" &&
+  provider_url="$(pacman -Sddp --cachedir "$work" --print-format '%l' "$provider")" &&
+  curl -fsSL --retry 2 --output "$work/driver.pkg" -- "$driver_url" &&
+  curl -fsSL --retry 2 --output "$work/provider.pkg" -- "$provider_url" &&
+  bsdtar -xOf "$work/driver.pkg" "$libdir/libvulkan_radeon.so" >"$work/radv.so" &&
+  dynamic="$(readelf -d "$work/radv.so")" &&
+  bsdtar -tf "$work/provider.pkg" >"$work/provider-files" || {
+    echo "ERROR: Could not inspect the RADV and $provider packages from the current repositories."
+    return 74
+  }
+  needed="$(sed -nE 's/.*\(NEEDED\).*\[(libdisplay-info\.so\.[0-9]+)\].*/\1/p' <<<"$dynamic")"
+  if [ -n "$needed" ] && ! grep -Fxq -e "$libdir/$needed" -e "./$libdir/$needed" "$work/provider-files"; then
+    echo "ERROR: $driver requires $needed, but the current $provider package does not provide it."
+    echo "ERROR: No graphics packages were changed. Retry when the BC-250 and distribution repositories offer matching packages."
+    return 74
+  fi
+)'''
 #: Proton builds the same repository ships for the BC-250 (patched for its
 #: GPU). Fixed names: nothing from the UI ever reaches the pacman command.
 CACHYOS_BC250_PROTON_PACKAGES = {
@@ -44,6 +70,8 @@ CACHYOS_BC250_PROTON_PACKAGES = {
 #: packages, and a pacman cache cleanup after every update. Fixed names, too.
 CACHYOS_BC250_EXTRA_PACKAGES = {
     "fixes": "bc250-fixes",
+    "q36": "q36-git",
+    "pytorch": "bc250-pytorch",
     "paccache": "bc250-paccache-cleanup",
     # Only the updater and its firmware images: flashing the UGREEN adapter
     # stays a manual command, as upstream documents it.
@@ -57,7 +85,7 @@ CACHYOS_BC250_EXTRA_PACKAGES = {
 CACHYOS_BC250_META_PACKAGE = "linux-cachyos-bc250-meta"
 #: The RC and BORE kernels, installed beside the stable one (each with headers).
 CACHYOS_BC250_VARIANT_ACTIONS = {"kernel-rc": "rc", "kernel-bore": "bore"}
-CACHYOS_BC250_KERNEL_ACTIONS = {"kernel", "mesa", "full", "meta", *CACHYOS_BC250_VARIANT_ACTIONS}
+CACHYOS_BC250_KERNEL_ACTIONS = {"kernel", "full", "meta", *MESA_ONLY_ACTIONS, *CACHYOS_BC250_VARIANT_ACTIONS}
 CACHYOS_BC250_ACTIONS = (
     CACHYOS_BC250_KERNEL_ACTIONS
     | {"pahole"}
@@ -174,7 +202,7 @@ def _masta_bc250_stack_state(*, distro_id: str, family: str) -> dict:
     )
 
     present = _installed_packages((
-        *CACHYOS_BC250_KERNEL_VARIANTS.values(), "mesa", "vulkan-radeon",
+        *CACHYOS_BC250_KERNEL_VARIANTS.values(), "mesa", "vulkan-radeon", "mesa-git",
         *CACHYOS_BC250_PROTON_PACKAGES.values(), *CACHYOS_BC250_EXTRA_PACKAGES.values(),
         CACHYOS_BC250_META_PACKAGE, "bc250-cec",
     ))
@@ -191,7 +219,8 @@ def _masta_bc250_stack_state(*, distro_id: str, family: str) -> dict:
     mesa_packages = ("mesa", "vulkan-radeon")
     installed_mesa = all(installed(package) for package in mesa_packages)
     mesa_from_bc250_repository = False
-    if repository_configured and installed_mesa:
+    mesa_git = installed("mesa-git")
+    if repository_configured and (installed_mesa or mesa_git):
         try:
             result = subprocess.run(
                 ("pacman", "-Sl", CACHYOS_BC250_PACMAN_REPOSITORY),
@@ -210,7 +239,7 @@ def _masta_bc250_stack_state(*, distro_id: str, family: str) -> dict:
             }
             mesa_from_bc250_repository = all(
                 package in installed_rows for package in mesa_packages
-            )
+            ) or (mesa_git and "mesa-git" in installed_rows)
         except (OSError, subprocess.SubprocessError):
             pass
     release = platform.release()
@@ -240,6 +269,7 @@ def _masta_bc250_stack_state(*, distro_id: str, family: str) -> dict:
         "kernel_variant": running_variant if running_variant in installed_variants
         else (installed_variants[0] if installed_variants else ""),
         "mesa_installed": mesa_from_bc250_repository,
+        "mesa_git": mesa_git,
         "pahole_dependency": pahole_dependency_state() if supported else {},
     }
 
@@ -308,6 +338,8 @@ def build_cachyos_bc250_kernel_command(action: str = "kernel") -> str:
         selected.extend(kernel_packages)
     if action in {"mesa", "full"}:
         selected.extend(CACHYOS_BC250_MESA_PACKAGES)
+    if action == "mesa-git":
+        selected.append("mesa-git")  # The upstream split packages provide RADV too.
     targets = " ".join(f"{repository}/{name}" for name in selected)
     if single_package:
         # Only the chosen package: neither the BC-250 kernel nor the patched
@@ -322,22 +354,48 @@ def build_cachyos_bc250_kernel_command(action: str = "kernel") -> str:
         # the explicit kernel-only action honest while still performing the
         # full Arch system upgrade required by pacman.
         scope_guard = "bc250_scope_guard=(--ignore 'mesa*,lib32-mesa*,vulkan-*,lib32-vulkan-*,opencl-mesa,lib32-opencl-mesa')"
-    elif action == "mesa":
+    elif action in MESA_ONLY_ACTIONS:
         # An already installed BC-250 kernel must not be upgraded as a side
         # effect of the Mesa-only transaction.
         scope_guard = "bc250_scope_guard=(--ignore 'linux-cachyos-bc250*,linux-cachyos-rc-bc250*,linux-cachyos-bore-bc250*')"
+        # During a flavor switch, do not queue the outgoing packages for an
+        # update in the same transaction that replaces them.
+        outgoing = (
+            "mesa,lib32-mesa,vulkan-radeon,lib32-vulkan-radeon,vulkan-intel,lib32-vulkan-intel,"
+            "vulkan-nouveau,lib32-vulkan-nouveau,mesa-vulkan-layers,lib32-mesa-vulkan-layers,"
+            "vulkan-mesa-layers,lib32-vulkan-mesa-layers,opencl-mesa,lib32-opencl-mesa,"
+            "libva-mesa-driver,lib32-libva-mesa-driver,vulkan-swrast,lib32-vulkan-swrast"
+            if action == "mesa-git" else "mesa-git,lib32-mesa-git"
+        )
+        scope_guard += f"\nbc250_scope_guard+=(--ignore '{outgoing}')"
     else:
         scope_guard = "bc250_scope_guard=()"
     # Explicit repository targets (without --needed) also repair a same-version
     # stock installation. Mesa's Vulkan driver is a separate split package.
+    mesa_git_target = action == "mesa-git"
+    radv_target = "mesa-git" if mesa_git_target else "vulkan-radeon"
+    multilib_targets = "lib32-mesa-git" if mesa_git_target else "lib32-mesa lib32-vulkan-radeon"
+    multilib_sources = " ".join(f"{repository}/{name}" for name in multilib_targets.split())
+    mesa_flavor = "experimental Mesa Git" if mesa_git_target else "stable BC-250 patched Mesa and RADV"
     mesa_selection = (
-        f'''echo "== Installing stable BC-250 patched Mesa and RADV =="
+        f'''echo "== Installing {mesa_flavor} =="
+bc250_packages+=(libdisplay-info)
+bc250_multilib=0
 if pacman-conf --repo-list | grep -Fxq multilib || pacman -Qq lib32-glibc >/dev/null 2>&1; then
-  bc250_packages+=({repository}/lib32-mesa {repository}/lib32-vulkan-radeon)
+  bc250_packages+=({multilib_sources} lib32-libdisplay-info)
+  bc250_multilib=1
 else
   echo "[INFO] multilib is unavailable; only the 64-bit Mesa/RADV pair will be installed."
 fi'''
-        if action in {"mesa", "full"} else ""
+        if action in MESA_ONLY_ACTIONS | {"full"} else ""
+    )
+    mesa_abi_check = (
+        f'''echo "== Checking RADV and libdisplay-info compatibility =="
+bc250_check_radv_abi {repository}/{radv_target} libdisplay-info usr/lib
+if [ "$bc250_multilib" -eq 1 ]; then
+  bc250_check_radv_abi {repository}/lib32-{radv_target} lib32-libdisplay-info usr/lib32
+fi'''
+        if action in MESA_ONLY_ACTIONS | {"full"} else ""
     )
     kernel_step = (
         f'''pacman -Q {" ".join(kernel_packages)}
@@ -365,9 +423,9 @@ echo "[INFO] {extra_package} is installed; nothing else was changed."'''
         else ""
     )
     mesa_step = (
-        '''pacman -Q mesa vulkan-radeon
+        f'''pacman -Q {"mesa-git" if mesa_git_target else "mesa vulkan-radeon"}
 echo "[INFO] Log out/restart games after Mesa changes; reboot is recommended when combined with the kernel."'''
-        if action in {"mesa", "full"}
+        if action in MESA_ONLY_ACTIONS | {"full"}
         else ""
     )
     kernel_suffix = kernel_package.removeprefix("linux-")
@@ -490,12 +548,15 @@ else
   fi
   exit "$bc250_status"
 fi
+{_RADV_ABI_CHECK if mesa_abi_check else ""}
+{mesa_abi_check}
 # R-f193b192: a downloaded package failed its checksum, pacman asked whether to
 # delete it, the answer was no, and every retry reused the same damaged copy.
 # The damaged copies are deleted here, the package lists refreshed, and the
 # transaction tried once more, without asking anything.
 bc250_cache_dirs="$(pacman-conf CacheDir 2>/dev/null || echo /var/cache/pacman/pkg/)"
 bc250_attempt=1
+echo "[INFO] Review the package list and answer pacman's installation question in this terminal."
 while :; do
   bc250_out="$(mktemp)"
   set +e
@@ -504,7 +565,15 @@ while :; do
   set -e
   if [ "$bc250_status" -eq 0 ]; then rm -f -- "$bc250_out"; break; fi
   case "$bc250_status" in 130|143) rm -f -- "$bc250_out"; exit "$bc250_status" ;; esac
-  if ! grep -q 'corrupted package (checksum)' "$bc250_out"; then rm -f -- "$bc250_out"; exit "$bc250_status"; fi
+  if ! grep -q 'corrupted package (checksum)' "$bc250_out"; then
+    if [ "$bc250_status" -eq 1 ] && grep -q '^Total Installed Size:' "$bc250_out" &&
+       ! grep -qiE '(^error:|^fatal:|Proceed with installation|Operation aborted)' "$bc250_out"; then
+      echo "ERROR: pacman stopped after listing the packages without confirming the transaction."
+      echo "ERROR: Retry in an interactive terminal and wait for pacman's confirmation question. Keep the terminal open until pacman finishes."
+    fi
+    rm -f -- "$bc250_out"
+    exit "$bc250_status"
+  fi
   if [ "$bc250_attempt" -ge 2 ]; then
     rm -f -- "$bc250_out"
     echo "ERROR: The BC-250 repository is serving a damaged package right now: it failed its checksum again after a fresh download. Nothing was installed and the previous kernel still boots. Try again later."
@@ -522,10 +591,12 @@ while :; do
   done
   rm -f -- "$bc250_out"
   sudo pacman -Syy
+{mesa_abi_check}
   bc250_attempt=2
 done
 for bc250_target in "${{bc250_packages[@]}}"; do
   bc250_name="${{bc250_target#*/}}"
+  [[ "$bc250_target" == "{repository}/"* ]] || continue
   pacman -Sl '{repository}' | awk -v package="$bc250_name" '
     $1 == "{repository}" && $2 == package && $NF == "[installed]" {{ found=1 }}
     END {{ exit(found ? 0 : 1) }}

@@ -64,6 +64,16 @@ def _prepare_project(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     sensor_reader.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "sdk/bc250cc/infrastructure/telemetry/vrm_telemetry_reader.py", sensor_reader)
 
+    for relative in ("infrastructure/telemetry/sensor_inventory.py", "infrastructure/ipc/native_daemon.py"):
+        source = ROOT / "sdk/bc250cc" / relative
+        target = project / "sdk/bc250cc" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+
+    preset_helper = project / "sdk/bc250cc/infrastructure/steam/preset_files.py"
+    preset_helper.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "sdk/bc250cc/infrastructure/steam/preset_files.py", preset_helper)
+
     helper_dest = tmp_path / "protected/bc250-quick-access-helper"
     helper_dest.parent.mkdir(parents=True)
     cpu_helper_dest = tmp_path / "protected/bc250-cpu-smu-helper"
@@ -190,10 +200,14 @@ def test_decky_installer_commits_user_plugin_and_fixed_helper_atomically(tmp_pat
         "bc250cc/domain/__init__.py",
         "bc250cc/domain/gpu/__init__.py",
         "bc250cc/domain/gpu/profiles.py",
+        "bc250cc/infrastructure/ipc/native_daemon.py",
+        "bc250cc/infrastructure/telemetry/sensor_inventory.py",
+        "bc250cc/infrastructure/telemetry/vrm_telemetry_reader.py",
         "dist/index.js",
         "main.py",
         "package.json",
         "plugin.json",
+        "preset_files.py",
         "vrm_telemetry_reader.py",
     ]
     assert (existing / "vrm_telemetry_reader.py").read_bytes() == (

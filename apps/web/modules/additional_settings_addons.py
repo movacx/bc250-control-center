@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import math
 
+from bc250cc.application.preparation.advanced_tools import AI_CATEGORY, AI_PROJECTS, TITLES
+
 from apps.tui.content import Buttons, Field, Note, Panel
 from apps.tui.i18n import tr
 from apps.web.actions import Invalid
@@ -10,6 +12,7 @@ from apps.web.actions import Invalid
 from .additional_settings_compat import Action, Fila, component
 
 PROYECTOS = {
+    **{TITLES[key][0]: url for key, url in AI_PROJECTS.items()},
     "CPU power management · ACPI": "https://github.com/e-tho/bc250-acpi-fix",
     "Cyan Skillfish Governor": "https://github.com/filippor/cyan-skillfish-governor/tree/smu",
     "Oberon Governor": "https://gitlab.com/mothenjoyer69/oberon-governor",
@@ -26,7 +29,8 @@ PROYECTOS = {
     "Power delivery readings (kernel driver)": "https://github.com/Hexxeh/bc250-vrm-dkms",
     "VRAM temperature (kernel driver)": "https://github.com/Hexxeh/bc250-memory-dkms",
     "Sleep · bc250-native-sleep": "https://github.com/movacx/bc250-native-sleep",
-    "DirectMesh": "https://github.com/DryhoppedIPA/DirectMesh",
+    "DirectMesh": "https://github.com/lonewolf0622/Mesh-Shaders-for-Rdna-1-",
+    "Dynamic UMA (512 MiB)": "https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch",
     "BC-250 FSR4 V3": "https://github.com/daniel-h-0/bc250-fsr4-fork/blob/v4/docs/optiscaler-client.md",
     "FSR4 INT8": "https://github.com/daniel-h-0/bc250-fsr4-fork/blob/v4/docs/optiscaler-client.md",
     "HelixSR": "https://github.com/lonewolf0622/HelixSR",
@@ -73,7 +77,10 @@ def completar(ctx, datos, pestaña, paneles):
                 if isinstance(fila, Fila) and fila.label in (tr("Package manager lock · pacman"), tr("Kernel headers · DKMS")):
                     fila.acciones.append(Action(tr("Check again"), show=lambda ui, f=fila: ui.show_text(f.label, f.badge + "\n\n" + f.info.summary)))
                     fila.enabled = True
+        ai_panel = paneles.pop() if paneles and paneles[-1].title == tr(AI_CATEGORY) else None
         _accesorios(ctx, tools, paneles)
+        if ai_panel is not None:
+            paneles.append(ai_panel)
     if pestaña == "drivers":
         _organizar_controladores(paneles)
         _accesorios(ctx, tools, paneles)
@@ -140,17 +147,20 @@ def _escalado(ctx, tools, paneles):
         if fila.label.startswith("BC-250 FSR4 V3"):
             fila.label = tr("FSR4 INT8")
             fila.info = type(fila.info)(tr("AMD's FSR 4 in INT8, installed per game by OptiScaler Client."))
-            fila.acciones.append(Action(tr("Check for new releases"), lambda: ctx.service.gestionar_fsr4_bc250("releases")))
+            fila.acciones.append(Action(tr("Check for new releases"), lambda: ctx.service.gestionar_fsr4_bc250("releases"), placement="releases"))
             if fsr4.get("current"):
                 if not any(a.label == tr("Open configuration") for a in fila.acciones):
                     fila.acciones.append(Action(tr("Open configuration"), lambda: ctx.service.gestionar_fsr4_bc250("launch")))
                 fila.acciones.append(Action(tr("Add to every Steam game"), lambda: ctx.service.gestionar_fsr4_bc250("steam_option_all"), tr(
                     "Every installed Steam game gets the option OptiScaler needs. What each game already had stays, "
-                    "and games without OptiScaler run as before. Close Steam first.")))
+                    "and games without OptiScaler run as before. Close Steam first."), placement="games"))
+                if not fsr4.get("newer"):
+                    position = next(i for i, action in enumerate(fila.acciones) if action.label == tr("Open configuration"))
+                    fila.acciones.insert(0, fila.acciones.pop(position))
             if fsr4.get("legacy_installed") or fsr4.get("legacy"):
                 fila.acciones.append(Action(tr("Remove old FSR4 V3 runtime"), lambda: ctx.service.gestionar_fsr4_bc250("legacy_uninstall"), danger=True))
         if fila.label.startswith("HelixSR"):
-            fila.acciones.append(Action(tr("Check for new releases"), lambda: ctx.service.gestionar_helixsr("releases")))
+            fila.acciones.append(Action(tr("Check for new releases"), lambda: ctx.service.gestionar_helixsr("releases"), placement="releases"))
             if helixsr.get("current"):
                 capacidades = helixsr.get("capabilities") or {}
                 if str(helixsr.get("layout")) == "3":
@@ -162,8 +172,9 @@ def _escalado(ctx, tools, paneles):
                     fila.acciones.append(Action(tr("Build frame generation"), lambda: ctx.service.gestionar_helixsr("fg")))
                 def añadir(ui):
                     ruta = ui.ask_text(tr("Choose the game's folder"))
-                    ui.run(tr("Add OptiScaler game"), lambda: ctx.service.gestionar_helixsr("add_opti_folder:" + ruta))
-                fila.acciones.append(Action(tr("Add OptiScaler game"), show=añadir))
+                    if ruta:
+                        ui.run(tr("Add OptiScaler game"), lambda: ctx.service.gestionar_helixsr("add_opti_folder:" + ruta))
+                fila.acciones.append(Action(tr("Add OptiScaler game"), show=añadir, placement="games"))
         fila.enabled = bool(fila.acciones)
 
 

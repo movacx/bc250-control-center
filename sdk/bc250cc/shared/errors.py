@@ -5,6 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+#: Shared with the standalone hardware guard and classified as BC250-HW-001.
+HARDWARE_GATE_MESSAGE = (
+    "This action changes BC-250 hardware, and no BC-250 (PCI 1002:13fe) was found in this computer. Nothing was changed."
+)
+
+
 @dataclass(frozen=True, slots=True)
 class ErrorDetail:
     code: str

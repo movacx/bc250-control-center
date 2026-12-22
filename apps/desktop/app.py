@@ -312,7 +312,7 @@ class ControlCenterWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.stack.setMinimumSize(0, 0)
         self.stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.dashboard = DashboardPage(controller)
+        self.dashboard = DashboardPage(controller, preferences=self.preferences)
         self.stack.addWidget(self.dashboard)
         self.settings_dialog: SettingsDialog | None = None
         self.current_page_key = "dashboard"
@@ -336,6 +336,7 @@ class ControlCenterWindow(QMainWindow):
             from .pages.additional_settings import AdditionalSettingsPage
             page = AdditionalSettingsPage(state_feed=lambda active: self.dashboard.feed_state(active))
             self.dashboard.state_applied.connect(page.apply_state)
+            page.apply_state(self.dashboard.state)
             page.dependency_action_requested.connect(self._dashboard_dependency_action)
             page.driver_support_requested.connect(self._dashboard_driver_support)
             page.panel.tab_selected.connect(self._preparation_tab_opened)
@@ -1453,8 +1454,13 @@ class ControlCenterWindow(QMainWindow):
         self.stack.setCurrentWidget(self.pages[self.current_page_key])
 
     def _kernel_option_from_settings(self, option: str) -> None:
-        """A kernel boot option switched from Settings: the same path as Compatibility."""
-        self.dashboard.readiness._request_kernel_option(option)
+        """Use the boot snapshot read by Settings, even if dashboard telemetry is stalled."""
+        readiness = self.dashboard.readiness
+        page = getattr(self.settings_dialog, "page", None)
+        setup = getattr(page, "gddr6_system_setup", None)
+        if setup is not None:
+            readiness._update_kernel_options_control({"system_setup": setup})
+        readiness._request_kernel_option(option)
 
     def _open_settings_dialog(self, section: str = "home", then=None) -> None:
         previous_key = self.current_page_key if self.current_page_key in self.sidebar.buttons else "dashboard"
@@ -1491,6 +1497,7 @@ class ControlCenterWindow(QMainWindow):
             dialog.sidebar_collapsed_changed.connect(self.sidebar.set_collapsed)
             dialog.gamepad_navigation_changed.connect(self._set_gamepad_navigation_enabled)
             dialog.report_glow_changed.connect(self.dashboard.footer.set_report_glow)
+            dialog.dashboard_board_header_changed.connect(self.dashboard.board_header.setVisible)
             dialog.gamepad_keypad_changed.connect(self.gamepad.set_onscreen_keypad_enabled)
             dialog.gamepad_keypad_auto_show_changed.connect(self.gamepad.set_onscreen_keypad_auto_show)
             dialog.embedded_terminal_changed.connect(self.set_embedded_terminal_enabled)
@@ -1793,9 +1800,10 @@ class ControlCenterWindow(QMainWindow):
             }:
                 self.controller.manage_accessory(accessory, operation)
             elif accessory == "real_sleep" and operation == "install":
+                title = tr_format("Install or update {program}?", program=program)
                 dialog = ConfirmDialog(
-                    tr_format("Install {program}?", program=program), "\n\n".join((tr(self.REAL_SLEEP_INSTALL), tr(self.REAL_SLEEP_POWER_OFF))),
-                    confirm_text="Install", tone="red", parent=self,
+                    title, "\n\n".join((tr(self.REAL_SLEEP_INSTALL), tr(self.REAL_SLEEP_POWER_OFF))),
+                    confirm_text=tr("Continue"), tone="red", parent=self,
                 )
                 if dialog.exec() == dialog.DialogCode.Accepted:
                     self.controller.manage_accessory(accessory, "install")
@@ -1904,16 +1912,14 @@ class ControlCenterWindow(QMainWindow):
         super().closeEvent(event)
 
     def _confirm_closing_a_running_workflow(self) -> bool:
-        from PyQt6.QtWidgets import QMessageBox
+        from .components.page_widgets import ConfirmDialog
 
-        answer = QMessageBox.question(
-            self,
+        dialog = ConfirmDialog(
             tr("Terminal"),
             tr("A workflow is still running in the terminal. Closing now stops it."),
-            QMessageBox.StandardButton.Cancel | QMessageBox.StandardButton.Close,
-            QMessageBox.StandardButton.Cancel,
+            eyebrow="", confirm_text="Close", tone="orange", parent=self, cancel_default=True,
         )
-        return answer == QMessageBox.StandardButton.Close
+        return dialog.exec() == ConfirmDialog.DialogCode.Accepted
 
     def _outstanding_background_work(self) -> str:
         """Describe what is still running, or return an empty string.
@@ -2021,6 +2027,26 @@ class ControlCenterWindow(QMainWindow):
     def _dashboard_dependency_action(self, request: object) -> None:
         """Run the compact sidebar selection through the governor safety flow."""
         payload = dict(request) if isinstance(request, dict) else {}
+        action = str(payload.get("action") or "")
+        parts = action.split(":", 2)
+        if len(parts) == 3 and parts[0] == "advanced_tool" and parts[2] in {"guide", "upstream"}:
+            from bc250cc.application.preparation.advanced_tools import AI_GUIDES, AI_PROJECTS, LABELS, TITLES
+
+            _, key, operation = parts
+            if key not in AI_PROJECTS:
+                return
+            title = TITLES[key][0]
+            if operation == "guide":
+                guide = "\n\n".join(f"{index}. {tr(step)}" for index, step in enumerate(AI_GUIDES[key], 1))
+                InfoDialog(title, guide, parent=self, eyebrow=LABELS[operation]).exec()
+            else:
+                from .core.external_links import open_external_url
+
+                url = AI_PROJECTS[key]
+                opened, _reason = open_external_url(url)
+                if not opened:
+                    InfoDialog(title, url, parent=self, copy_text=url, copy_button_text="Copy link").exec()
+            return
         try:
             cached_tools = dict(self._state_cache.tools() or {})
         except (AttributeError, OSError, RuntimeError, TypeError, ValueError):

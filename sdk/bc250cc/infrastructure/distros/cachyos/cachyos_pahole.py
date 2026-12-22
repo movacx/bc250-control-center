@@ -10,12 +10,13 @@ from pathlib import Path
 
 from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 
-PAHOLE_VERSION = "1:1.32-2"
+PAHOLE_VERSION = "1:1.32-3"
 PAHOLE_FILES = {
-    "PKGBUILD": "fb30baf67d6cb88dd6839e5cd354daf3127a55b15b3f9c9d3e570b6f407d9468",
+    "PKGBUILD": "58de269745d9e776cca28e2ec169a99508e1e14286871e30b6a9831f71543ba1",
     "0001-CMakeLists.txt-Install-ostra.py-into-Python3_SITELIB.patch": "da917bf681672da406ca599ed3d19f891906de5afdbdca8180c71958e0c209a6",
     "0002-dwarf_loader-Take-the-merged-CU-language-from-a-CU-t.patch": "c9b1c220d839280719802e71086f11e8ebe346c212efcb7995eda2749c87581f",
     "0003-dwarf_loader-Load-types-that-kept-CUs-use-from-exclu.patch": "b58b36951c89fd1d4ccc40c799b1761fdcc213064fe7bb83d4531467cdd55391",
+    "0004-btf_encoder-Keep-the-source-prototype-of-kfuncs.patch": "b6843edf9bfe3b12e95ed05a27404689f37687411ce96f4b4d430abcf2017024",
 }
 PAHOLE_SIGNING_KEY = "2DBF5BAA46FB4DED338A335BD65016F35352AA40"
 DEPENDENCY_NOTE = (

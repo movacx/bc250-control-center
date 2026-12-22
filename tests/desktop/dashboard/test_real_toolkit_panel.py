@@ -456,12 +456,13 @@ def test_other_systems_keep_all_of_ours(qtbot, tmp_path):
     assert not sidebar.hdmi_ac3_card.isHidden() and not sidebar.hdmi_cec_card.isHidden()
 
 
-def test_boot_options_sit_under_the_list_of_tools_not_above_it(qtbot, tmp_path):
-    """Read-only mode, kernel options and mitigations come last, as in the other workflows."""
+def test_readonly_mode_stays_in_compatibility_and_boot_parameters_move(qtbot, tmp_path):
     sidebar = _steamos_with(qtbot, tmp_path, steamos_readonly={'available': True, 'state': 'enabled'})
     layout = sidebar.compatibility_browser.parentWidget().layout()
     widgets = [layout.itemAt(index).widget() for index in range(layout.count())]
-    assert widgets.index(sidebar.compatibility_browser) < widgets.index(sidebar._boot_holder)
+    assert widgets.index(sidebar.compatibility_browser) < widgets.index(sidebar.readonly_panel)
+    assert sidebar._boot_holder not in widgets
+    assert sidebar.stack.widget(sidebar.tab_index("boot")).isAncestorOf(sidebar.kernel_options_panel)
     last = layout.itemAt(layout.count() - 1)
     assert last.spacerItem() is not None, 'the closing stretch stays at the very end'
     between = [layout.itemAt(i) for i in range(layout.count())

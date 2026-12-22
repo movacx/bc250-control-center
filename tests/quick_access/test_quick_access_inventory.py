@@ -84,6 +84,7 @@ def test_quick_access_inventory_reports_ready_only_for_complete_safe_payload(tmp
     for path in (plugin / "plugin.json", plugin / "package.json", plugin / "main.py", plugin / "dist" / "index.js"):
         _root_owned(path)
     _root_owned(plugin / "bc250cc/domain/gpu/profiles.py")
+    _root_owned(plugin / "preset_files.py")
     helper = tmp_path / "libexec" / "helper"
     _root_owned(helper, executable=True)
     import bc250cc.infrastructure.steam.external_tools.quick_access_inventory as module
@@ -117,6 +118,12 @@ def test_quick_access_inventory_reports_ready_only_for_complete_safe_payload(tmp
     assert arch.decky_detected is True
     assert arch.ready is True
 
+    (plugin / "preset_files.py").unlink()
+    incomplete = quick_access_inventory(os_family="arch", home=home, environ={}, helper_path=helper)
+    assert not incomplete.ready
+    assert "Reinstall" in incomplete.next_action
+    _root_owned(plugin / "preset_files.py")
+
     helper.write_text("HELPER_PROTOCOL = 11\n", encoding="utf-8")
     outdated = quick_access_inventory(os_family="arch", home=home, environ={}, helper_path=helper)
     assert not outdated.ready
@@ -148,6 +155,7 @@ def test_inventory_requires_new_decky_for_the_renamed_steam_init_api(
         plugin / "main.py",
         plugin / "dist" / "index.js",
         plugin / "bc250cc/domain/gpu/profiles.py",
+        plugin / "preset_files.py",
     ):
         _root_owned(path)
     services = home / "homebrew" / "services"

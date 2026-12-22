@@ -35,11 +35,11 @@ from ._shared import (
 )
 
 REPOSITORY = "https://github.com/jurkovic-nikola/OpenLinkHub"
-VERSION = "0.9.5"
+VERSION = "0.9.7"
 #: The tag's commit, for the external tools manifest.
-REVIEWED_REVISION = "7fce4873ea3c773aafbc30d3d760d64c0d5cea3f"
+REVIEWED_REVISION = "cad8201df2e44d5f2b2c4aa8e74715f12cd7ee1f"
 ARCHIVE = f"OpenLinkHub_{VERSION}_amd64.tar.gz"
-ARCHIVE_SHA256 = "d91aafafe99b5bc69a82daf0df37774be51c43e40cb3e3a639c6d5ed4bead4e4"
+ARCHIVE_SHA256 = "4c9b96da449c3149a232b8f87538299a85017fd3b885bdfdaab9b82c56de66b3"
 PANEL_URL = "http://127.0.0.1:27003"
 CORSAIR_VENDOR = "1b1c"
 GROUP = "openlinkhub"
@@ -152,19 +152,20 @@ def install_command(tool_dir: Path) -> str:
         'test -x "$bc250_stage/OpenLinkHub/OpenLinkHub" && test -f "$bc250_stage/OpenLinkHub/99-openlinkhub.rules" '
         '|| { echo "ERROR: the archive is not the expected OpenLinkHub release."; exit 29; }',
         f"systemctl --user stop {SERVICE} 2>/dev/null || true",
-        # Copied over the previous copy, as upstream's upgrade does: the
-        # program and its web files are replaced, profiles the owner created
-        # in its database folder stay.
+        # Profiles and macros are user data. Keep an existing RGB database
+        # and LCD assets even when the release also ships files at those paths.
         f"mkdir -p {target}",
+        'for bc250_asset in database/rgb.json database/lcd/background.jpg database/lcd/images/{openlinkhub,concentric}.gif; do',
+        f'  if [ -e {target}/"$bc250_asset" ]; then rm -f -- "$bc250_stage/OpenLinkHub/$bc250_asset"; fi',
+        'done',
         f'cp -a "$bc250_stage/OpenLinkHub/." {target}/',
-        f"printf '%s\\n' {VERSION} > {target}/{VERSION_MARKER}",
         # The rule grants the devices to a group rather than a user, so the
         # service can run as the desktop user.
         f"sed 's/OWNER=\"{GROUP}\"/GROUP=\"{GROUP}\"/g' {target}/99-openlinkhub.rules > \"$bc250_stage/rules\"",
         'bc250_user="$(id -un)"',
-        f'bc250_new_member=0; id -nG "$bc250_user" | grep -qw {GROUP} || bc250_new_member=1',
+        f'bc250_new_member=0; id -nG | grep -qw {GROUP} || bc250_new_member=1',
         (
-            "sudo sh -c '"
+            "sudo sh -c 'set -e; "
             f"getent group {GROUP} >/dev/null || groupadd -r {GROUP}; "
             f"usermod -aG {GROUP} \"$1\"; "
             f"install -m 0644 \"$2\" {RULE_PATH}; "
@@ -182,7 +183,8 @@ def install_command(tool_dir: Path) -> str:
         f"printf '%s' {shlex.quote(unit_text(folder))} > \"{UNIT_DIRECTORY}/{SERVICE}\"",
         "systemctl --user daemon-reload",
         f"systemctl --user enable {SERVICE}",
-        f"systemctl --user restart {SERVICE} || true",
+        f"if [ \"$bc250_new_member\" = 0 ]; then systemctl --user restart {SERVICE}; fi",
+        f"printf '%s\\n' {VERSION} > {target}/{VERSION_MARKER}",
         'if [ "$bc250_new_member" = 1 ]; then',
         "  echo 'BC250_RELOGIN_REQUIRED=1'",
         "  echo 'OK: OpenLinkHub installed. Log out and back in (or restart) once, so this account can reach the Corsair devices.'",

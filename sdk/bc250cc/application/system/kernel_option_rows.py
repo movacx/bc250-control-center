@@ -6,9 +6,11 @@ from bc250cc.infrastructure.ipc.system_setup import (
     CH7218_QUIRK_OPTION,
     CH7218_VRR_OPTION,
     CU_UNLOCK_OPTION,
+    DYNAMIC_UMA_OPTION,
     HDMI21_OFF_OPTION,
     HIDE_BOOT_MESSAGES_OPTION,
     MEMORY_SENSOR_OPTION,
+    MEMORY_SMU_GUARD_OPTION,
     PCON_FORCE_DSC_OPTION,
     RELINK_AT_BOOT_OPTION,
     RELINK_OFF_OPTION,
@@ -31,6 +33,8 @@ ROWS = (
     (RELINK_AT_BOOT_OPTION, "Picture recovery at boot (experimental)", "Recover at boot", "Stop recovering at boot"),
     # Off on purpose: the driver patches the SMU firmware and shares its mailbox.
     (MEMORY_SENSOR_OPTION, "GDDR6 temperature from the kernel (bc250_memory)", "Load at boot", "Stop loading at boot"),
+    (MEMORY_SMU_GUARD_OPTION, "SMU protection for GDDR6", "Enable SMU protection", "Disable SMU protection"),
+    (DYNAMIC_UMA_OPTION, "Dynamic UMA (MastaG kernel)", "Enable Dynamic UMA", "Disable Dynamic UMA"),
 )
 #: Options only the BC-250 kernel has a parameter for: offered where the
 #: kernel reports it (or where one is already staged, to take it back).
@@ -38,6 +42,8 @@ PARAMETER_OPTIONS = frozenset({
     HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
     CH7218_QUIRK_OPTION, CH7218_VRR_OPTION, PCON_FORCE_DSC_OPTION, RELINK_AT_BOOT_OPTION,
     MEMORY_SENSOR_OPTION,
+    MEMORY_SMU_GUARD_OPTION,
+    DYNAMIC_UMA_OPTION,
 })
 #: Options that give something up, and so are drawn as a warning. Unlocking
 #: compute units gives nothing up: it is the BC-250 kernel's own method.
@@ -48,8 +54,81 @@ NEUTRAL = frozenset({
     CH7218_QUIRK_OPTION, CH7218_VRR_OPTION, PCON_FORCE_DSC_OPTION, RELINK_AT_BOOT_OPTION,
 })
 
+#: Concise hover tooltips shown on each boot parameter's action button.
+TOOLTIPS = {
+    "mitigations=off": (
+        "Turns off kernel CPU vulnerability protections to reduce overhead in some workloads. "
+        "Exposes the CPU to security flaws; applies on next boot."
+    ),
+    "nosmt": (
+        "Runs one thread per physical CPU core instead of two. "
+        "Helps frame pacing in some games and hurts others; applies on next boot."
+    ),
+    CU_UNLOCK_OPTION: (
+        "Unlocks all 40 GPU compute units through the BC-250 kernel at boot without umr. "
+        "Turn off the live CU service first; applies on next boot."
+    ),
+    HIDE_BOOT_MESSAGES_OPTION: (
+        "Silences on-screen kernel messages during startup, including the BC-250 RDSEED warning. "
+        "Logs remain available in dmesg; applies on next boot."
+    ),
+    SCHED_POLICY_OPTION: (
+        "Switches amdgpu to the software (non-HWS) GPU scheduler. "
+        "Required for ROCm/KFD and smoother in certain games; applies on next boot."
+    ),
+    HDMI21_OFF_OPTION: (
+        "Disables HDMI 2.1 and DSC negotiation over DisplayPort adapters. "
+        "Use only if 4K120 causes black screens or flicker; applies on next boot."
+    ),
+    RELINK_OFF_OPTION: (
+        "Stops the kernel from re-detecting the display when video drops after a mode change. "
+        "Applies on next boot."
+    ),
+    CH7218_QUIRK_OPTION: (
+        "Fixes black screens at 4K90 or 4K120 on DisplayPort to HDMI 2.1 adapters "
+        "with a Chrontel CH7218 chip (such as UGREEN). Applies on next boot."
+    ),
+    CH7218_VRR_OPTION: (
+        "Forces VRR support on CH7218 adapters running firmware 07.00.69 "
+        "when the TV supports VRR. Applies on next boot."
+    ),
+    PCON_FORCE_DSC_OPTION: (
+        "Experimental: forces Display Stream Compression on VMM7100 adapters "
+        "to get full RGB at 4K120 instead of 4:2:2. Applies on next boot."
+    ),
+    RELINK_AT_BOOT_OPTION: (
+        "Experimental: re-detects the display once on the first screen of startup "
+        "for adapters already stuck before boot. Applies on next boot."
+    ),
+    MEMORY_SENSOR_OPTION: (
+        "Loads the bc250_memory driver at startup to read GDDR6 temperatures continuously. "
+        "Shares the SMU mailbox with Cyan; applies on next boot."
+    ),
+    MEMORY_SMU_GUARD_OPTION: (
+        "Prevents bc250_memory from starting automatically. Use Monitor live with Cyan out of SMU mode. Applies at next boot."
+    ),
+    DYNAMIC_UMA_OPTION: (
+        "Enables MastaG's kernel scanout fix on boards configured with up to 1 GiB "
+        "of reserved UMA VRAM. Applies on next boot."
+    ),
+}
+
 #: What is asked before one is added: (title, text, button, tone). Restoring needs no question.
 CONFIRMATIONS = {
+    MEMORY_SMU_GUARD_OPTION: (
+        "Enable SMU protection",
+        "This keeps bc250_memory from loading automatically from the next boot, including through its hardware alias. "
+        "Monitor live stays available when Cyan is stopped or uses the kernel backend with the SMU frequency fix off. "
+        "Turn the protection off here to restore the previous boot behavior.",
+        "Enable SMU protection",
+        "orange",
+    ),
+    DYNAMIC_UMA_OPTION: (
+        "Enable Dynamic UMA",
+        "Uses MastaG's built-in scanout fix on boards with up to 1 GiB of reserved VRAM. The change applies after reboot.",
+        "Enable Dynamic UMA",
+        "orange",
+    ),
     CU_UNLOCK_OPTION: ("Unlock all 40 compute units with the kernel", (
         "The BC-250 kernel unlocks the compute units by itself when amdgpu starts, so umr "
         "and the CU live manager are not needed. Turn off the live manager's boot service "

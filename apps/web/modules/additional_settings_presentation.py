@@ -8,7 +8,6 @@ what is worth offering on this system, from the tools snapshot.
 from __future__ import annotations
 
 from bc250cc.application.preparation.distribution_rows import (
-    acpi_offered,
     distribution_group,
     native_row_offered,
 )
@@ -16,6 +15,8 @@ from bc250cc.application.preparation.gpu_dependency_plan import (
     build_gpu_dependency_plan,
 )
 from bc250cc.shared.contract import vram_size_choices
+
+from apps.tui.pages import advanced_tools, compatibility_catalog
 
 from apps.desktop.core.upscaling_rows import game_matrix_rows
 from apps.tui.content import Buttons, Choice, Field, Info, Note, Panel
@@ -118,7 +119,8 @@ class AdditionalSettingsPage(Page):
                 state[key] = read()
             except Exception:  # a failed read must not blank the page
                 state[key] = {}
-        return {"tools": tools, "drivers": drivers, **state}
+        return {"tools": tools, "drivers": drivers,
+                "uma_packages": compatibility_catalog.load_uma_packages(tools, os_family(ctx)[0]), **state}
 
     def build(self, ctx, data, tab, ui):
         data = data or {}
@@ -127,47 +129,28 @@ class AdditionalSettingsPage(Page):
             tab or "compatibility", self._compatibility)
         return build(ctx, data, family)
 
-    # -- Compatibility: System, GPU governor, Kernel and graphics, Video, then the reboot options ---------
+    # -- Compatibility: System, GPU governor, kernel and graphics, and video -------------------------------
 
     def _compatibility(self, ctx, data, family):
-        service = ctx.service
         tools = data.get("tools") or {}
-        setup = tools.get("system_setup") or {}
-        accessories, group = tools.get("accessories") or {}, distribution_group(family)
-        out = [Panel(tr("System"), [choice for choice in (
-            self._acpi(service, setup.get("acpi") or {}) if acpi_offered(group, str((setup.get("acpi") or {}).get("status") or "")) else None,
-            compat.pacman_lock(service, data.get("lock") or {}),
-            compat.kernel_headers(service, data.get("headers") or {}),
-            compat.real_sleep(service, accessories.get("real_sleep") or {}),
-            compat.read_only_mode(service, tools.get("steamos_readonly") or {}),
-        ) if choice is not None])]
-        out.append(Panel(tr("GPU governor"), [self._governor(ctx, tools, *entry) for entry in GOVERNORS]))
-
-        mesh = compat.directmesh(service, tools.get("directmesh") or {}) if group != "steamos" else None
-        rows = [graphics.gfx1013(service, tools, family), graphics.mesa(service, tools), mesh, *graphics.mastag(service, tools, family)]
-        if any(rows):
-            out.append(Panel(tr("Kernel and graphics"), [row for row in rows if row is not None]))
-        video = tools.get("vaapi_video") or {}
-        if native_row_offered(group, str(video.get("state") or "")):
-            out.append(Panel(tr("Video"), [compat.vaapi(service, video)]))
-        sensors = [row for row in (compat.accessory(service, key, title, detail, accessories.get(key) or {})
-                                   for key, title, detail in compat.SENSORS) if row is not None]
-        if sensors:
-            out.append(Panel(tr("Board sensors"), sensors))
-        if group == "steamos":
-            out[0].blocks.append(compat.component(tr("BC250 SteamOS diagnostics"), "", "dim", "", [
-                Action(tr("BC250 SteamOS diagnostics"), service.diagnostico_steamos, confirm=False)]))
-        if group == "steamos" and tools.get("steamos_real_toolkit"):
-            session = (tools.get("steamos_readonly") or {}).get("toolkit_session") or {}
-            out += compat.real_toolkit(service, tools, session)
-            out.append(compat.alternative(service, tools))
-        return out
+        return compatibility_catalog.compatibility_panels(
+            ctx.service, tools, data, family, compat, graphics, acpi=self._acpi,
+            governors=[self._governor(ctx, tools, *entry) for entry in GOVERNORS],
+            web=True,
+        )
 
     # -- Kernel boot options -------------------------------------------------------------------------
 
     def _boot_options(self, ctx, data, family):
         service, tools = ctx.service, data.get("tools") or {}
-        options = compat.kernel_options(service, tools.get("system_setup") or {}, ctx.state(self.key))
+        setup = tools.get("system_setup") or {}
+        options = compat.kernel_options(service, setup, ctx.state(self.key))
+        live = compat.live_smt(service, setup)
+        if live is not None:
+            if options is None:
+                options = Panel(tr("Kernel boot options"), [live])
+            else:
+                options.blocks = [*options.blocks, live]
         out = [options] if options else []
         reboot = []
         for key, title, detail, method, disable, restore in REBOOT_CARDS:
@@ -187,13 +170,18 @@ class AdditionalSettingsPage(Page):
         return out
 
     @staticmethod
-    def _acpi(service, acpi):
+    def _acpi(service, acpi, helper_available):
         status, tone = ACPI_STATUS.get(str(acpi.get("status") or ""), ("Not installed", "dim"))
-        actions = [Action(tr("Install correction"), lambda: service.gestionar_acpi("acpi-install"), "", True)]
-        if acpi.get("status") in ("outdated", "needs-repair"):
-            actions.append(Action(tr("Update correction"), lambda: service.gestionar_acpi("acpi-update"), "", True))
-        actions += [Action(tr("Check status"), lambda: service.gestionar_acpi("acpi-check"), confirm=False),
-                    Action(tr("Uninstall"), lambda: service.gestionar_acpi("acpi-uninstall"), "", True)]
+        actions = []
+        if helper_available:
+            if acpi.get("available") and not acpi.get("installed"):
+                actions.append(Action(tr("Install correction"), lambda: service.gestionar_acpi("acpi-install"), "", True))
+            if acpi.get("status") in ("outdated", "needs-repair"):
+                label = "Repair correction" if acpi.get("status") == "needs-repair" else "Update correction"
+                actions.append(Action(tr(label), lambda: service.gestionar_acpi("acpi-update"), "", True))
+            actions.append(Action(tr("Check status"), lambda: service.gestionar_acpi("acpi-check"), confirm=False))
+            if acpi.get("installed"):
+                actions.append(Action(tr("Uninstall"), lambda: service.gestionar_acpi("acpi-uninstall"), "", True))
         return compat.component(tr("CPU power management · ACPI"), tr(status), tone, tr(
             "Upstream CPU idle and frequency tables. The original boot entry remains available for recovery."), actions)
 
@@ -239,11 +227,11 @@ class AdditionalSettingsPage(Page):
                 "DLSS and FSR 4 networks on this GPU, put into each game by HelixSR's own installer."), [
                     *([] if ready else [Action(tr("Build network files"), lambda: service.gestionar_helixsr("network"))]),
                     Action(tr("Find FSR 3.1 games"), lambda: service.gestionar_helixsr("scan"), confirm=False),
-                    Action(tr("Add game"), show=lambda ui: self._add_game(ui, service)),
+                    Action(tr("Add game"), show=lambda ui: self._add_game(ui, service), placement="games"),
                     *([Action(tr_format("Update all games ({count})", count=helixsr["outdated_games"]),
-                              lambda: service.gestionar_helixsr("update_all"))] if helixsr.get("outdated_games") else [])]
+                              lambda: service.gestionar_helixsr("update_all"), placement="games")] if helixsr.get("outdated_games") else [])]
                 if helixsr.get("current") else [])]),
-            *self._games(service, helixsr, fsr4, ready), *[]]
+            *self._games(service, helixsr, fsr4, ready), *advanced_tools.community_panels(service, tools, compat)]
 
     @staticmethod
     def _add_game(ui, service):
@@ -270,7 +258,7 @@ class AdditionalSettingsPage(Page):
                                      else tr("Reinstall") if installed else tr("Install"),
                                      lambda: run(f"upgrade:{tag}" if tag and installed else "install")))
             if state.get("releases"):
-                actions.append(Action(tr("Choose version"), show=version))
+                actions.append(Action(tr("Choose version"), show=version, placement="version"))
         if state.get("steam_launch_option") or state.get("launch_option"):
             actions.append(Action(tr("Steam launch option"), show=lambda ui: ui.show_text(
                 tr("Steam launch option"), str(state.get("steam_launch_option") or state.get("launch_option")))))
@@ -297,12 +285,17 @@ class AdditionalSettingsPage(Page):
                 if not cell:
                     continue
                 text, tone, note, offered = cell
-                shown.append(compat.component(
+                item = compat.component(
                     f"{row['name']} · {title}", tr(text or "Available"), compat.TONES.get(tone or "", "dim"),
                     "\n\n".join(filter(None, (tr(note) if note else "", str(row.get("folder") or "")))),
                     [Action(tr(label), lambda r=run, a=action.partition("_")[2]: r(a), "", label.startswith(("Remove", "Undo")), enabled=enabled)
-                     for label, action, enabled in offered]))
-        return [Panel(tr("Games"), shown, badge=str(len(shown)))] if shown else []
+                     for label, action, enabled in offered])
+                item.game_id = str(row.get("appid") or row.get("folder") or row["name"])
+                item.game_name = str(row["name"])
+                item.upscaler = tool
+                item.id = f"{tool}:{item.game_id}"
+                shown.append(item)
+        return [Panel(tr("Games"), shown, badge=str(len(rows)))]
 
     # -- Memory & Swap -------------------------------------------------------------------------------
 
@@ -379,7 +372,7 @@ class AdditionalSettingsPage(Page):
                 Panel(tr("Settings"), [
                     Choice(tr("Swap") + " ›", set_swap, info=Info(note)),
                     Choice(tr("GPU memory limit (TTM)") + " ›", set_ttm, badge=gib(used), info=Info(ttm_note)),
-                    Choice(tr("VRAM size (UMA_SIZE)") + " ›", set_vram)])]
+                    Choice(tr("VRAM size (UMA_SIZE)") + " ›", set_vram)]), *advanced_tools.couch_panels(service, tools, compat)]
 
     # -- Drivers: network, printing and the external ones -------------------------------------------
 

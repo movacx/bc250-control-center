@@ -3,20 +3,20 @@
 from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 
-def test_the_page_has_only_compatibility_memory_and_drivers_and_opens_on_compatibility(qtbot):
+def test_boot_parameters_follow_compatibility_in_additional_settings(qtbot):
     fed = []
     page = AdditionalSettingsPage(state_feed=fed.append)
     qtbot.addWidget(page)
     panel = page.panel
 
     # Components and Decky stay on the Dashboard.
-    visible = [panel.tab_buttons[i] for i in (1, 5, 2, 4)]
+    visible = [panel.tab_buttons[i] for i in (1, 6, 5, 2, 4)]
     assert all(panel.tab_buttons[i].isHidden() for i in (0, 3))
     assert all(panel.tabs_grid.indexOf(b) >= 0 for b in visible)
     assert all(panel.tabs_grid.indexOf(panel.tab_buttons[i]) < 0 for i in (0, 3))
-    # Upscaling sits right after Compatibility, in that order on screen.
+    # Boot parameters sit right after Compatibility, in that order on screen.
     places = [panel.tabs_grid.getItemPosition(panel.tabs_grid.indexOf(b))[:2] for b in visible]
-    assert places == sorted(places) and len(set(places)) == 4
+    assert places == sorted(places) and len(set(places)) == 5
     assert panel.stack.currentIndex() == 1
     assert panel.tab_buttons[1].isChecked()
     assert not panel.prepare_footer.isVisibleTo(panel)
@@ -71,6 +71,51 @@ def test_each_group_is_one_list_without_a_banner(qtbot):
         assert all(card in cards for card in group)
 
 
+def test_ai_is_the_last_compatibility_group_and_uses_standard_rows(qtbot):
+    from types import SimpleNamespace
+
+    panel = _compatibility(qtbot)
+    browser = panel.compatibility_browser
+    quarkstar, buttons = panel.advanced_tool_cards["q36"]
+    pytorch, _ = panel.advanced_tool_cards["pytorch"]
+    category, cards = panel.compatibility_groups[-1]
+    assert category == "AI - Experimental integration"
+    assert cards[0] is quarkstar and pytorch in cards
+    heading, _, group = browser._captions[-1]
+    assert heading.isHidden() and group.isHidden()
+
+    panel.set_state(SimpleNamespace(preparation_tools={
+        "os_family": "fedora",
+        "quarkstar": {"supported": True, "installed": True},
+    }))
+    row = browser._rows[id(quarkstar)]
+    assert heading.isVisible() and group.isVisible() and row.isVisible()
+    assert browser._rows[id(pytorch)].isHidden()
+    assert row.action.text() == buttons["launch"].text()
+    assert row.more.isVisible()
+    seen = []
+    panel.dependency_action_requested.connect(seen.append)
+    row.action.click()
+    assert seen[-1]["action"] == "advanced_tool:q36:launch"
+
+    llama, llama_buttons = panel.advanced_tool_cards["llama"]
+    llama_row = browser._rows[id(llama)]
+    tools = {"os_family": "fedora", "ai_runtimes": {"llama": {"supported": True}}}
+    panel.set_state(SimpleNamespace(preparation_tools=tools))
+    assert llama_row.action.text() == llama_buttons["install"].text()
+    assert llama_row.more.isVisible()
+    llama_row._fill_menu()
+    assert [action.text() for action in llama_row.menu.actions()] == ["How to use", "Open upstream project"]
+
+    tools["ai_runtimes"]["llama"]["installed"] = True
+    panel.set_state(SimpleNamespace(preparation_tools=tools))
+    assert llama_row.action.text() == llama_buttons["model"].text()
+    tools["ai_runtimes"]["llama"]["starter_ready"] = True
+    panel.set_state(SimpleNamespace(preparation_tools=tools))
+    assert llama_row.action.text() == llama_buttons["launch"].text()
+
+
+
 def test_the_dashboard_copy_keeps_full_cards(qtbot):
     from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
@@ -110,7 +155,8 @@ def test_boot_options_show_on_additional_settings_and_not_on_the_dashboard(qtbot
     page.resize(1200, 900)
     page.show()
     panel = page.panel
-    assert panel._boot_holder.parentWidget() is not None
+    assert panel._boot_holder.parentWidget() is panel.stack.widget(panel.tab_index("boot"))
+    assert not panel.stack.widget(panel.tab_index("compatibility")).isAncestorOf(panel.kernel_options_panel)
     assert panel._boot_holder.isAncestorOf(panel.kernel_options_panel)
     # Nothing to show until the helper reports a manageable boot setup.
     assert panel._boot_holder.isHidden()
@@ -198,8 +244,30 @@ def test_slow_package_checks_do_not_block_navigation_and_pause_rendering_when_hi
         qtbot.waitUntil(lambda: not page._package_refresher.running)
         assert rendered == []
         page.show()
+        assert not page._package_refresher.running  # Memory does not need package probes.
+        page.panel.select_tab(page.panel.tab_index("compatibility"))
         qtbot.waitUntil(lambda: len(rendered) == 2)
         assert len(threads) == 1  # Reopening uses the fresh cached answer.
     finally:
         release.set()
         qtbot.waitUntil(lambda: not page._package_refresher.running)
+
+
+def test_boot_tab_reads_helper_before_the_full_inventory(qtbot, monkeypatch):
+    from apps.desktop.pages import additional_settings as module
+
+    setup = {
+        "helper_available": True,
+        "kernel_options": {"available": True, "smt": {"supported": True, "control": "on"}},
+    }
+    monkeypatch.setattr(module, "read_system_setup", lambda: setup)
+    monkeypatch.setattr(module, "is_bazzite_host", lambda _tools: False)
+    page = module.AdditionalSettingsPage()
+    qtbot.addWidget(page)
+    panel = page.panel
+    panel.select_tab(panel.tab_index("boot"))
+    page.show()
+    assert panel._boot_empty.text() == "Checking…"
+    qtbot.waitUntil(lambda: panel.smt_live_row.isVisible())
+    assert panel._boot_empty.isHidden()
+    assert "system_setup" not in panel._tools

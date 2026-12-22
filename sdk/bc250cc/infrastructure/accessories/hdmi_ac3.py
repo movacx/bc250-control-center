@@ -154,21 +154,13 @@ bc250_profiles() {
 }
 # The profile of that kind on the port with this suffix, unless it is "no".
 bc250_usable() { bc250_profiles "$1" "$2" | awk -v want="output:$2$3" '$1 == want && $2 != "no" { print $1 }'; }
-bc250_select() {
-  local want="$1" card="" active suffix target kind sink sinks name state _
-  if ! pactl info >/dev/null 2>&1; then
-    echo "ERROR: cannot connect to the session audio server. Check pipewire-pulse or PulseAudio and the user session; HDMI card detection was not attempted."
-    return 1
-  fi
-  for _ in $(seq 1 15); do bc250_read_cards; card="$(bc250_card)"; [ -n "$card" ] && break; sleep 1; done
-  [ -n "$card" ] || { echo "ERROR: the BC-250 HDMI/DisplayPort audio card was not found."; return 1; }
+bc250_output_profile() {
+  local card="$1" kind="$2" active suffix target="" name state
   active="$(bc250_active_profile "$card")"
   suffix="$(printf '%s\n' "$active" | sed -n 's/^output:hdmi-[a-z0-9-]*\(-extra[0-9]\+\)$/\1/p')"
-  if [ "$want" = ac3 ]; then kind="hdmi-ac3-surround"; else kind="hdmi-stereo"; fi
   # PipeWire reports the AC-3 profiles' availability as "unknown": the port
   # the sound is on now decides, then any port whose stereo profile is
   # connected, then any profile of the kind that is not unavailable.
-  target=""
   case "$active" in output:hdmi-*) target="$(bc250_usable "$card" "$kind" "$suffix")" ;; esac
   if [ -z "$target" ]; then
     while read -r name state; do
@@ -180,16 +172,52 @@ bc250_select() {
   if [ -z "$target" ]; then
     target="$(bc250_profiles "$card" "$kind" | awk '$2 != "no" && found == "" { found = $1 } END { if (found != "") print found }')"
   fi
-  if [ -z "$target" ]; then
-    echo "ERROR: no connected HDMI/DisplayPort output offers this profile. Is the display or receiver on?"
+  printf '%s\n' "$target"
+}
+bc250_select() {
+  local -x LC_ALL=C
+  local want="$1" card="" target="" kind sink sinks attempt
+  if ! pactl info >/dev/null 2>&1; then
+    echo "ERROR: cannot connect to the session audio server. Check pipewire-pulse or PulseAudio and the user session; HDMI card detection was not attempted."
     return 1
   fi
-  pactl set-card-profile "$card" "$target"
-  sleep 1
-  sinks="$(pactl list sinks short 2>/dev/null || true)"
-  sink="$(awk -v card="${card#alsa_card.}" 'index($2, card) && found == "" { found = $2 } END { if (found != "") print found }' <<<"$sinks")"
-  if [ -n "$sink" ]; then pactl set-default-sink "$sink"; echo "[INFO] Default output: $sink"; fi
-  echo "[INFO] Profile: $target"
+  if [ "$want" = ac3 ]; then kind="hdmi-ac3-surround"; else kind="hdmi-stereo"; fi
+  # WirePlumber can expose the card before its HDMI profiles are ready.
+  for ((attempt=0; attempt<15; attempt++)); do
+    bc250_read_cards
+    card="$(bc250_card)"
+    if [ -n "$card" ]; then
+      target="$(bc250_output_profile "$card" "$kind")"
+      [ -n "$target" ] && break
+    fi
+    sleep 1
+  done
+  [ -n "$card" ] || { echo "ERROR: the BC-250 HDMI/DisplayPort audio card was not found."; return 1; }
+  if [ -z "$target" ]; then
+    echo "ERROR: no connected HDMI/DisplayPort output offers the requested $kind profile."
+    if [ "$want" = ac3 ]; then
+      echo "ERROR: Turn on the AC-3 receiver and retry after reconnecting HDMI, or select Remove to restore stereo."
+    fi
+    return 1
+  fi
+  if ! pactl set-card-profile "$card" "$target"; then
+    echo "ERROR: the audio server rejected the $target profile."
+    return 1
+  fi
+  sink="alsa_output.${card#alsa_card.}.${target#output:}"
+  for ((attempt=0; attempt<5; attempt++)); do
+    sinks="$(pactl list sinks short 2>/dev/null || true)"
+    if awk -v sink="$sink" '$2 == sink { found=1 } END { exit !found }' <<<"$sinks"; then
+      if pactl set-default-sink "$sink"; then
+        echo "[INFO] Default output: $sink"
+        echo "[INFO] Profile: $target"
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  echo "ERROR: the profile was selected, but its HDMI output could not be made the default."
+  return 1
 }"""
 
 
@@ -489,12 +517,14 @@ def remove_command(family: str) -> str:
         f'if [ -e "$bc250_wp" ] && ! grep -qxF {shlex.quote(MARKER)} "$bc250_wp"; then',
         "  echo 'ERROR: the WirePlumber rule was changed by hand; it was left untouched.'; exit 65",
         "fi",
-        'rm -f "$bc250_wp"',
         f"sudo sh -c {shlex.quote(root)}",
+        'rm -f "$bc250_wp"',
         _RESTART_WIREPLUMBER,
         _SELECT,
-        "bc250_select stereo || echo '[INFO] Stereo is chosen the next time the display is connected.'",
-        # The encoder packages stay: other programs may use them.
-        "echo 'OK: HDMI audio is back to stereo.'",
+        "if bc250_select stereo; then",
+        "  echo 'OK: HDMI audio is back to stereo.'",
+        "else",
+        "  echo 'OK: AC-3 configuration removed. Reconnect the display or choose stereo in the system audio settings.'",
+        "fi",
     ]
     return "\n".join(commands)

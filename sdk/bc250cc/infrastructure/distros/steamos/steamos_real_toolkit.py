@@ -93,10 +93,10 @@ GUARDED_FUNCTIONS = {
     # Its revert removes only its own AUR package, so only the install is guarded.
     'install_openlinkhub': 'openlinkhub',
 }
-#: Functions added in newer Real Toolkit releases (v1.15.0+ sleep) that share
-#: ACPI / CMOS state with Control Center's native bc250-sleep management.
+#: Keep legacy cleanup guarded because it shares state with native sleep.
+#: Any nested upstream action that tries to install the legacy provider is refused.
 OPTIONAL_GUARDED_FUNCTIONS = {
-    'install_bc250_sleep': 'acpi',
+    'install_bc250_sleep': '',
     'revert_bc250_sleep': 'acpi',
     'run_sleep_menu': 'acpi',
 }
@@ -104,10 +104,16 @@ OPTIONAL_GUARDED_FUNCTIONS = {
 
 def _guard_shell(extra_guarded: Mapping[str, str] | None = None) -> str:
     merged = {**GUARDED_FUNCTIONS, **(extra_guarded or {})}
-    return '\n'.join(
-        f'{function}() {{ {shlex.join(CONFLICT_CHECK_COMMAND)} {component} || return $?; '
-        f'bc250cc_original_{function} "$@"; }}'
-        for function, component in merged.items()) + '\n'
+    wrappers = []
+    for function, component in merged.items():
+        if not component:
+            wrappers.append(f'{function}() {{ echo "Use bc250-native-sleep in Control Center." >&2; return 79; }}')
+        else:
+            wrappers.append(
+                f'{function}() {{ {shlex.join(CONFLICT_CHECK_COMMAND)} {component} || return $?; '
+                f'bc250cc_original_{function} "$@"; }}'
+            )
+    return '\n'.join(wrappers) + '\n'
 
 
 @dataclass(frozen=True)

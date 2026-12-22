@@ -33,15 +33,21 @@ CH7218_QUIRK_OPTION = "amdgpu.bc250_ch7218_quirk=1"
 CH7218_VRR_OPTION = "amdgpu.bc250_ch7218_vrr=1"
 PCON_FORCE_DSC_OPTION = "amdgpu.bc250_pcon_force_dsc=1"
 RELINK_AT_BOOT_OPTION = "amdgpu.cs_relink_at_boot=1"
+DYNAMIC_UMA_OPTION = "amdgpu.bc250_dynamic_uma=1"
+MASTAG_VALUE_OPTIONS = {
+    "wgp-mask": "amdgpu.bc250_cc_wgp_mask",
+    "hdr10plus": "amdgpu.bc250_hdr10plus_vsif",
+}
 #: Loads Hexxeh's bc250_memory driver (shipped unloaded with that kernel) at
 #: boot, so the GDDR6 temperature is published all the time.
 MEMORY_SENSOR_OPTION = "modules-load=bc250_memory"
+MEMORY_SMU_GUARD_OPTION = "modprobe.blacklist=bc250_memory"
 #: The only kernel boot options the helper manages.
 KERNEL_OPTIONS = (
     "mitigations=off", "nosmt", CU_UNLOCK_OPTION, HIDE_BOOT_MESSAGES_OPTION,
     SCHED_POLICY_OPTION, HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
     CH7218_QUIRK_OPTION, CH7218_VRR_OPTION, PCON_FORCE_DSC_OPTION, RELINK_AT_BOOT_OPTION,
-    MEMORY_SENSOR_OPTION,
+    MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION, DYNAMIC_UMA_OPTION,
 )
 
 
@@ -68,11 +74,12 @@ def inventory() -> dict:
 
 def command(action: str, policy: str = "preserve", ttm_gib: int = 0, uma_size_mb: int = 0,
             takeover_zram: bool = False, target_mount: str = "",
-            kernel_options: tuple[str, ...] = (), smt: str = "") -> str:
+            kernel_options: tuple[str, ...] = (), smt: str = "",
+            mastag_option: str = "", mastag_value: str = "") -> str:
     if action not in {
         "memory-apply", "acpi-install", "acpi-update", "acpi-uninstall", "acpi-check",
         "telemetry-fix", "telemetry-restore", "vram-read", "vram-apply",
-        "kernel-options-set", "ttm-apply", "smt-live", "quick-auth-enable", "quick-auth-disable",
+        "kernel-options-set", "kernel-mastag-value", "ttm-apply", "smt-live", "quick-auth-enable", "quick-auth-disable",
     }:
         raise ValueError("Unsupported system setup action")
     kernel_options = tuple(kernel_options or ())
@@ -104,6 +111,10 @@ def command(action: str, policy: str = "preserve", ttm_gib: int = 0, uma_size_mb
         args = f" --uma-size {uma_size_mb}"
     elif action == "smt-live":
         args = f" --smt {smt}"
+    elif action == "kernel-mastag-value":
+        if mastag_option not in MASTAG_VALUE_OPTIONS or not re.fullmatch(r"[0-9a-fA-FxX,]{0,54}", mastag_value):
+            raise ValueError("Invalid MastaG kernel value")
+        args = f" --mastag-option {MASTAG_VALUE_OPTIONS[mastag_option]} --mastag-value {shlex.quote(mastag_value)}"
     elif action == "kernel-options-set":
         wanted = ",".join(option for option in KERNEL_OPTIONS if option in kernel_options)
         args = f" --kernel-options {shlex.quote(wanted)}"

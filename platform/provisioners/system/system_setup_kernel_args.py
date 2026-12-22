@@ -84,6 +84,7 @@ CH7218_QUIRK = "amdgpu.bc250_ch7218_quirk=1"
 CH7218_VRR = "amdgpu.bc250_ch7218_vrr=1"
 PCON_FORCE_DSC = "amdgpu.bc250_pcon_force_dsc=1"
 RELINK_AT_BOOT = "amdgpu.cs_relink_at_boot=1"
+DYNAMIC_UMA = "amdgpu.bc250_dynamic_uma=1"
 PARAMETER_DIRECTORY = "/sys/module/amdgpu/parameters/"
 #: Hexxeh's GDDR6 memory driver, shipped (unloaded) with MastaG's kernel.
 #: systemd-modules-load reads ``modules-load=`` from the command line, so the
@@ -92,6 +93,7 @@ PARAMETER_DIRECTORY = "/sys/module/amdgpu/parameters/"
 #: offered off, and only where the running kernel ships the module.
 MEMORY_SENSOR = "modules-load=bc250_memory"
 MEMORY_MODULE = "bc250_memory"
+MEMORY_SMU_GUARD = "modprobe.blacklist=bc250_memory"
 #: The options whose parameter only the BC-250 kernel has: without it the
 #: kernel ignores the argument, so it is neither offered nor written.
 KERNEL_PARAMETERS = {
@@ -102,15 +104,22 @@ KERNEL_PARAMETERS = {
     CH7218_VRR: "bc250_ch7218_vrr",
     PCON_FORCE_DSC: "bc250_pcon_force_dsc",
     RELINK_AT_BOOT: "cs_relink_at_boot",
+    DYNAMIC_UMA: "bc250_dynamic_uma",
 }
 ARGUMENTS = (
     "mitigations=off", "nosmt", CU_UNLOCK, HIDE_BOOT_MESSAGES, SCHED_POLICY, HDMI21_OFF, RELINK_OFF,
-    CH7218_QUIRK, CH7218_VRR, PCON_FORCE_DSC, RELINK_AT_BOOT, MEMORY_SENSOR,
+    CH7218_QUIRK, CH7218_VRR, PCON_FORCE_DSC, RELINK_AT_BOOT, MEMORY_SENSOR, MEMORY_SMU_GUARD, DYNAMIC_UMA,
 )
 #: What SteamOS's boot menu takes among the switches.
 STEAMOS_ARGUMENTS = ("mitigations=off", "nosmt", HIDE_BOOT_MESSAGES)
 #: Arguments that carry a value, and the only values each may have.
-VALUE_ARGUMENTS = {"ttm.pages_limit": re.compile(r"[1-9][0-9]{0,9}")}
+WGP_MASK = "amdgpu.bc250_cc_wgp_mask"
+HDR10PLUS = "amdgpu.bc250_hdr10plus_vsif"
+MASTA_VALUE_ARGUMENTS = {
+    WGP_MASK: re.compile(r"0x[01]?[0-9a-f](?:,0x[01]?[0-9a-f]){3}", re.I),
+    HDR10PLUS: re.compile(r"8b8490[0-9a-f]{48}", re.I),
+}
+VALUE_ARGUMENTS = {"ttm.pages_limit": re.compile(r"[1-9][0-9]{0,9}"), **MASTA_VALUE_ARGUMENTS}
 CMDLINE = "/proc/cmdline"
 SMT_CONTROL = "/sys/devices/system/cpu/smt/control"
 BOOT_ID = "/proc/sys/kernel/random/boot_id"
@@ -444,7 +453,7 @@ def status(host: Host) -> dict:
         external = (argument in configured or argument in active) and not mine
         if argument == CU_UNLOCK and foreign_cu_mode and not mine:
             external = True
-        elif argument in (SCHED_POLICY, HDMI21_OFF, RELINK_OFF) and not mine and (
+        elif argument in (SCHED_POLICY, HDMI21_OFF, RELINK_OFF, DYNAMIC_UMA) and not mine and (
             _other_value(configured_tokens, argument) or _other_value(active, argument)
         ):
             external = True
@@ -455,6 +464,17 @@ def status(host: Host) -> dict:
             or (argument in configured and not mine),
             "external": external,
         }
+    dynamic_uma = host.read(PARAMETER_DIRECTORY + KERNEL_PARAMETERS[DYNAMIC_UMA]).strip().lower()
+    if dynamic_uma in {"0", "1", "n", "y"}:
+        arguments[DYNAMIC_UMA]["active"] = dynamic_uma in {"1", "y"}
+    for tokens, field in ((active, "active"), (configured_tokens, "configured")):
+        if any(
+            token.startswith("modprobe.blacklist=")
+            and MEMORY_MODULE in token.partition("=")[2].replace("-", "_").split(",")
+            for token in tokens if token != MEMORY_SMU_GUARD
+        ):
+            arguments[MEMORY_SMU_GUARD][field] = True
+            arguments[MEMORY_SMU_GUARD]["external"] = not arguments[MEMORY_SMU_GUARD]["managed"]
     value_items = {}
     for name in VALUE_ARGUMENTS:
         mine_token = f"{name}={values[name]}" if name in values else ""
@@ -475,10 +495,13 @@ def status(host: Host) -> dict:
             "external": bool(foreign_configured or foreign_active),
             "external_value": _value_of(foreign_configured, name) or _value_of(foreign_active, name),
         }
+        if name in MASTA_VALUE_ARGUMENTS:
+            value_items[name]["supported"] = host.path(PARAMETER_DIRECTORY + name.split(".", 1)[1]).exists()
     mode = host.read(CU_UNLOCK_PARAMETER).strip()
     return {
         "smt": smt_status(host),
         "backend": backend,
+        "distro": host.os_release().get("ID", ""),
         "available": backend != "unsupported" and host.bc250(),
         # The switches this host's boot loader takes; SteamOS not the CU unlock.
         "allowed": list(STEAMOS_ARGUMENTS if backend == "steamos-grub" else ARGUMENTS),
@@ -499,6 +522,7 @@ def status(host: Host) -> dict:
                 "supported": memory_module_present(host),
                 "loaded": host.path(f"/sys/module/{MEMORY_MODULE}").exists(),
             },
+            MEMORY_SMU_GUARD: {"supported": memory_module_can_be_blocked(host)},
         },
         "reboot_required": any(
             item["configured"] != item["active"] for item in arguments.values()
@@ -518,6 +542,17 @@ def memory_module_present(host: Host) -> bool:
         if f"/{MEMORY_MODULE}.ko" in dependencies:
             return True
     return False
+
+
+def memory_module_can_be_blocked(host: Host) -> bool:
+    release = os.uname().release
+    if any(
+        line.endswith(f"/{MEMORY_MODULE}.ko")
+        for root in ("/usr/lib/modules", "/lib/modules")
+        for line in host.read(f"{root}/{release}/modules.builtin").splitlines()
+    ):
+        return False
+    return memory_module_present(host)
 
 
 def _regenerate_grub(host: Host) -> None:
@@ -820,7 +855,7 @@ def _prepare(host: Host) -> tuple[dict, str, dict]:
     saved = host.state(_STATE_KEY)
     originals = saved.get('replaced_values') or {}
     if originals != _values({'values': originals}):
-        raise SetupError('Invalid value for ttm.pages_limit')
+        raise SetupError('Invalid saved kernel argument value')
     if (saved.get("arguments") or _values(saved)) and saved.get("backend") != backend and not (
             saved.get("backend") == "grub" and backend == "refind"):
         raise SetupError("The boot loader changed since these options were set; restore them first")
@@ -867,6 +902,10 @@ def apply(host: Host, wanted: list[str] | tuple[str, ...]) -> dict:
     for argument in wanted_set:
         if current["arguments"][argument]["external"]:
             raise SetupError(f"{argument} is already set outside Control Center and is left as it is")
+    if CU_UNLOCK in wanted_set and not current["arguments"][CU_UNLOCK]["managed"] and (
+        current["values"][WGP_MASK]["configured"] or current["values"][WGP_MASK]["active"]
+    ):
+        raise SetupError("Restore the selective WGP mask and reboot before enabling the 40 CU mode")
     for argument, name in KERNEL_PARAMETERS.items():
         if (
             argument in wanted_set
@@ -888,8 +927,26 @@ def apply(host: Host, wanted: list[str] | tuple[str, ...]) -> dict:
             "This kernel has no bc250_memory driver, so loading it at boot would do nothing. "
             "It comes with the BC-250 kernel (linux-cachyos-bc250)."
         )
+    if (
+        MEMORY_SMU_GUARD in wanted_set
+        and not current["arguments"][MEMORY_SMU_GUARD]["managed"]
+        and not current["parameters"][MEMORY_SMU_GUARD]["supported"]
+    ):
+        raise SetupError("This kernel does not ship the bc250_memory module.")
     wanted_list = [argument for argument in ARGUMENTS if argument in wanted_set]
     return _commit(host, backend, saved, wanted_list, _values(saved))
+
+
+def toggle(host: Host, argument: str, enabled: bool) -> dict:
+    """Update one switch under the system setup lock, preserving other changes."""
+    if argument not in ARGUMENTS:
+        raise SetupError("This kernel argument is not supported")
+    wanted = set(host.state(_STATE_KEY).get("arguments") or ())
+    if enabled:
+        wanted.add(argument)
+    else:
+        wanted.discard(argument)
+    return apply(host, sorted(wanted))
 
 
 def set_value(host: Host, name: str, value: str | None) -> dict:
@@ -898,10 +955,26 @@ def set_value(host: Host, name: str, value: str | None) -> dict:
     The switches above are left exactly as they are.
     """
     if name not in VALUE_ARGUMENTS:
-        raise SetupError("Only ttm.pages_limit can be given a value here")
+        raise SetupError("This kernel argument is not supported")
     if value is not None and not VALUE_ARGUMENTS[name].fullmatch(str(value)):
         raise SetupError(f"Invalid value for {name}")
     current, backend, saved = _prepare(host)
+    if name in MASTA_VALUE_ARGUMENTS and value is not None:
+        if backend == "steamos-grub" or not current["values"][name]["supported"]:
+            raise SetupError(f"The running kernel or boot loader does not support {name}")
+        if current["values"][name]["external"]:
+            raise SetupError(f"{name} is already set outside Control Center")
+        if name == WGP_MASK:
+            if not any(int(mask, 16) for mask in value.split(",")):
+                raise SetupError("At least one WGP must be enabled")
+            cu = current["arguments"][CU_UNLOCK]
+            if cu["configured"] or cu["active"] or cu["external"]:
+                raise SetupError("Restore the 40 CU boot option and reboot before setting the selective WGP mask")
+            live_service = "bc250-cu-live-manager.service"
+            if host.run("systemctl", "is-enabled", live_service, check=False).strip() in {"enabled", "enabled-runtime"} or (
+                host.run("systemctl", "is-active", live_service, check=False).strip() in {"active", "activating", "reloading"}
+            ):
+                raise SetupError("Stop and disable the CU Live Manager service before setting the selective WGP mask")
     if value is not None and current["values"][name]["external"]:
         original = current['values'][name]['external_value']
         configured = {t for t in _configured_tokens(host, backend) if t.startswith(name + '=')}

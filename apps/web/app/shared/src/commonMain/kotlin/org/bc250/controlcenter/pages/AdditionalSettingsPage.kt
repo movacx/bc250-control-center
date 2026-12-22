@@ -90,8 +90,8 @@ internal class EstadoExtras(val aplicacion: Aplicacion, private val tareas: Coro
     }
 
     /** Abre la única operación de una fila con la primera respuesta ya elegida. */
-    fun abrirConRespuesta(pestana: String, fila: JsonObject, respuesta: JsonElement) {
-        val operacion = fila.objetos("actions").firstOrNull() ?: return
+    fun abrirConRespuesta(pestana: String, fila: JsonObject, respuesta: JsonElement, elegida: JsonObject? = null) {
+        val operacion = elegida ?: fila.objetos("actions").firstOrNull() ?: return
         solicitud = JsonObject(mapOf(
             "tab" to JsonPrimitive(pestana),
             "row" to JsonPrimitive(fila.texto("id")),
@@ -166,7 +166,7 @@ fun PaginaAjustesAdicionales(aplicacion: Aplicacion) {
 @Composable
 private fun PestanasExtras(elegida: String, alElegir: (String) -> Unit) {
     val nombres = listOf(
-        "compatibility" to "Compatibility", "upscaling" to "Upscaling",
+        "compatibility" to "Compatibility", "boot" to "Kernel boot options", "upscaling" to "Upscaling",
         "memory" to "Memory & Swap", "drivers" to "Drivers",
     )
     BoxWithConstraints(Modifier.fillMaxWidth()) {

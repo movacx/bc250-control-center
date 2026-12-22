@@ -735,6 +735,10 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     # outlined, with the title bands and table heads a faint tint. The dark
     # themes keep the Compatibility tab's greys, title bands a step darker.
     light = ACTIVE_MODE == "light"
+    dialog_band = c["panel_alt"] if light else c["panel_raised"]
+    dialog_primary = "#1E293B" if light else c["blue"]
+    dialog_primary_hover = "#0F172A" if light else c["blue_hover"]
+    dialog_primary_text = "#FFFFFF" if light else c["on_blue"]
     # CPU / GPU pages in the dark themes follow Additional settings: solid
     # grey groups with a visible border, and buttons that are either a solid
     # colour or a plain outline. No tinted, see-through fills.
@@ -1890,7 +1894,7 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         min-width: 1px;
         max-width: 1px;
     }}
-    QDialog#InfoDialog {{
+    QDialog#InfoDialog, QDialog[rectangularDialog="true"] {{
         background: transparent;
     }}
     /* The outcome of an action, from the window's corner: raised one step
@@ -1926,8 +1930,8 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     }}
     QFrame#ControlDialogCard {{
         background: {c['panel']};
-        border: 1px solid {c['border']};
-        border-radius: 12px;
+        border: 1px solid {c['border_strong']};
+        border-radius: 4px;
     }}
     /* Dialogs are translucent windows: a transparent track shows through to
        nothing and Breeze paints it black. The card's own colour hides it. */
@@ -1944,16 +1948,18 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         border: none;
     }}
     QFrame#DialogHeader {{
-        background: transparent;
+        background: {dialog_band};
         border: none;
-        border-bottom: 1px solid {c['border_soft']};
+        border-bottom: 1px solid {c['border']};
+        border-top-left-radius: 4px;
+        border-top-right-radius: 4px;
     }}
     QFrame#DialogFooter {{
-        background: {c['panel_alt']};
+        background: {dialog_band};
         border: none;
-        border-top: 1px solid {c['border_soft']};
-        border-bottom-left-radius: 12px;
-        border-bottom-right-radius: 12px;
+        border-top: 1px solid {c['border']};
+        border-bottom-left-radius: 4px;
+        border-bottom-right-radius: 4px;
     }}
     QLabel#DialogEyebrow {{
         font-size: 10px;
@@ -1962,13 +1968,12 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     }}
     QLabel#DialogTitle {{
         color: {c['text']};
-        font-size: 16px;
-        font-weight: 750;
+        font-size: 15px;
+        font-weight: 700;
     }}
     QLabel#DialogSubtitle {{
-        color: {c['muted']};
+        color: {c['subtle']};
         font-size: 12px;
-        font-weight: 500;
     }}
     QLabel#DialogSectionLabel {{
         color: {c['text']};
@@ -2080,7 +2085,7 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         background: {c['control']};
         color: {c['text']};
         border: 1px solid {c['border']};
-        border-radius: 8px;
+        border-radius: 3px;
         padding: 7px 14px;
         font-weight: 650;
     }}
@@ -2102,31 +2107,37 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     }}
     QPushButton#DialogClose {{
         background: transparent;
-        border: none;
-        border-radius: 9px;
-        padding: 5px;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        color: {c['muted']};
+        font-size: 16px;
+        font-weight: 600;
+        min-height: 0px;
+        padding: 0px;
     }}
     QPushButton#DialogClose:hover {{
         background: {c['control_hover']};
+        border-color: {c['border']};
+        color: {c['text']};
     }}
     QPushButton#DialogClose:pressed {{
         background: {c['control_pressed']};
     }}
     QPushButton#DialogPrimary {{
-        background: {c['blue']};
-        color: {c['on_blue']};
-        border: 1px solid {c['blue']};
-        border-radius: 8px;
+        background: {dialog_primary};
+        color: {dialog_primary_text};
+        border: 1px solid {dialog_primary};
+        border-radius: 3px;
         padding: 7px 16px;
         font-weight: 700;
     }}
     QPushButton#DialogPrimary:hover {{
-        background: {c['blue_hover']};
-        border-color: {c['blue_hover']};
+        background: {dialog_primary_hover};
+        border-color: {dialog_primary_hover};
     }}
     QPushButton#DialogPrimary:pressed {{
-        background: {c['blue_pressed']};
-        border-color: {c['blue_pressed']};
+        background: {dialog_primary_hover};
+        border-color: {dialog_primary_hover};
     }}
     /* The in-app report form. */
     QFrame[feedbackForm='true'] QLabel[feedbackLabel='true'] {{
@@ -2244,7 +2255,7 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         background: {c['orange']};
         color: {c['on_orange']};
         border: 1px solid {c['orange']};
-        border-radius: 8px;
+        border-radius: 3px;
         padding: 7px 16px;
         font-weight: 700;
     }}
@@ -2329,25 +2340,27 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     QFrame[pageCard='true'][upscalingGames='true'],
     QFrame[pageCard='true'][helixsrSettings='true'] {{
         background: {upscaling_card};
-        border: 1px solid {upscaling_outline};
-        border-radius: 10px;
+        border: 1px solid {c['border_strong'] if ACTIVE_MODE == 'light' else upscaling_outline};
+        border-radius: 4px;
     }}
     QFrame[pageCard='true'][upscalerSection='true'] QPushButton[compactAction='true'],
     QFrame[pageCard='true'][upscalerSection='true'] QPushButton[accentAction='true'],
     QFrame[pageCard='true'][upscalerSection='true'] QPushButton[dangerAction='true'],
-    QFrame[pageCard='true'][upscalingGames='true'] QPushButton[compactAction='true'] {{
-        min-height: 18px;
-        padding: 6px 12px;
-        background: {upscaling_field};
-        border: 1px solid {upscaling_line_strong};
-        border-radius: 7px;
+    QFrame[pageCard='true'][upscalingGames='true'] QPushButton[compactAction='true'],
+    QFrame[pageCard='true'][helixsrSettings='true'] QPushButton[compactAction='true'] {{
+        min-height: 20px;
+        padding: 5px 12px;
+        background: {c['control']};
+        border: 1px solid {c['border']};
+        border-radius: 3px;
         color: {c['text']};
         font-size: 12px;
         font-weight: 600;
     }}
     QFrame[pageCard='true'][upscalerSection='true'] QPushButton[compactAction='true']:hover,
     QFrame[pageCard='true'][upscalerSection='true'] QPushButton[accentAction='true']:hover,
-    QFrame[pageCard='true'][upscalingGames='true'] QPushButton[compactAction='true']:hover {{
+    QFrame[pageCard='true'][upscalingGames='true'] QPushButton[compactAction='true']:hover,
+    QFrame[pageCard='true'][helixsrSettings='true'] QPushButton[compactAction='true']:hover {{
         background: {c['control_hover']};
         border-color: {c['border_strong']};
     }}
@@ -2358,22 +2371,26 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         background: {c['red_soft']};
         border-color: {c['red']};
     }}
-    QFrame[pageCard='true'][upscalerSection='true'] QPushButton#PrimaryAction {{
-        min-height: 18px;
-        padding: 6px 16px;
-        background: {c['blue']};
-        border: 1px solid {c['blue']};
-        border-radius: 7px;
-        color: {c['on_blue']};
+    QFrame[pageCard='true'][upscalerSection='true'] QPushButton#PrimaryAction,
+    QFrame[pageCard='true'][helixsrSettings='true'] QPushButton#PrimaryAction {{
+        min-height: 20px;
+        padding: 5px 16px;
+        background: {'#1E293B' if ACTIVE_MODE == 'light' else c['blue']};
+        border: 1px solid {'#1E293B' if ACTIVE_MODE == 'light' else c['blue']};
+        border-radius: 3px;
+        color: #FFFFFF;
         font-size: 12px;
-        font-weight: 650;
+        font-weight: 600;
     }}
-    QFrame[pageCard='true'][upscalerSection='true'] QPushButton#PrimaryAction:hover {{
-        background: {c['blue_hover']};
-        border-color: {c['blue_hover']};
+    QFrame[pageCard='true'][upscalerSection='true'] QPushButton#PrimaryAction:hover,
+    QFrame[pageCard='true'][helixsrSettings='true'] QPushButton#PrimaryAction:hover {{
+        background: {'#0F172A' if ACTIVE_MODE == 'light' else c['blue_hover']};
+        border-color: {'#0F172A' if ACTIVE_MODE == 'light' else c['blue_hover']};
     }}
-    QFrame[pageCard='true'][upscalerSection='true'] QPushButton:disabled {{
-        background: {upscaling_card};
+    QFrame[pageCard='true'][upscalerSection='true'] QPushButton:disabled,
+    QFrame[pageCard='true'][upscalingGames='true'] QPushButton:disabled,
+    QFrame[pageCard='true'][helixsrSettings='true'] QPushButton:disabled {{
+        background: {c['disabled_bg']};
         border-color: {upscaling_line};
         color: {c['disabled_text']};
     }}
@@ -2381,14 +2398,14 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     QFrame[upscalingGames='true'] QFrame[compactPanel='true']:hover {{
         background: transparent;
         border: 1px solid {upscaling_line};
-        border-radius: 8px;
+        border-radius: 3px;
     }}
     QFrame[upscalingGames='true'] QFrame[compactPanel='true'] QLineEdit {{
         background: {upscaling_field};
         border: 1px solid {upscaling_line};
-        min-height: 18px;
-        padding: 5px 10px;
-        border-radius: 7px;
+        min-height: 20px;
+        padding: 4px 10px;
+        border-radius: 3px;
         font-family: 'JetBrains Mono', 'Noto Sans Mono', monospace;
         font-size: 12px;
     }}
@@ -2401,26 +2418,27 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     QFrame[helixsrSettings='true'] QFrame[dashboardCompatibilityGroupBox='true'] {{
         background: {upscaling_card};
         border: 1px solid {upscaling_line};
+        border-radius: 3px;
     }}
     QFrame[upscalerHead='true'] {{
-        background: {upscaling_head};
+        background: {c['panel_alt'] if ACTIVE_MODE == 'light' else upscaling_head};
         border: none;
-        border-bottom: 1px solid {upscaling_line};
-        border-top-left-radius: 9px;
-        border-top-right-radius: 9px;
+        border-bottom: 1px solid {c['border'] if ACTIVE_MODE == 'light' else upscaling_line};
+        border-top-left-radius: 4px;
+        border-top-right-radius: 4px;
         border-bottom-left-radius: 0px;
         border-bottom-right-radius: 0px;
     }}
     QFrame[settingsGroupHead='true'] {{
-        background: {upscaling_head};
+        background: {c['panel_alt'] if ACTIVE_MODE == 'light' else upscaling_head};
         border: none;
         border-top: 1px solid {upscaling_line};
         border-radius: 0px;
     }}
     QFrame[settingsGroupHead='true'][listFirst='true'] {{
         border-top: none;
-        border-top-left-radius: 10px;
-        border-top-right-radius: 10px;
+        border-top-left-radius: 3px;
+        border-top-right-radius: 3px;
     }}
     QFrame[settingsGroupRow='true'][listFirst='true'] {{
         border-top: none;
@@ -2435,20 +2453,57 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     }}
     QFrame[helixsrSettings='true'] QLabel[settingHint='true'] {{
         color: {c['subtle']};
-        font-size: 11px;
+        font-size: 11.5px;
     }}
+    QFrame[pageCard='true'][upscalerSection='true'] QComboBox,
     QFrame[helixsrSettings='true'] QComboBox {{
-        background: {upscaling_field};
-        border: 1px solid {upscaling_line};
-        min-height: 18px;
-        padding: 4px 8px;
+        background: {c['control']};
+        border: 1px solid {c['border']};
+        border-radius: 3px;
+        color: {c['text']};
+        min-height: 22px;
+        padding: 4px 26px 4px 10px;
+        font-size: 12px;
+        font-weight: 500;
     }}
-    /* The two upscaler cards: thinner buttons, as on the other tabs. */
+    QFrame[pageCard='true'][upscalerSection='true'] QComboBox:hover,
+    QFrame[helixsrSettings='true'] QComboBox:hover {{
+        border-color: {c['border_strong']};
+    }}
+    QFrame[pageCard='true'][upscalerSection='true'] QComboBox:focus,
+    QFrame[helixsrSettings='true'] QComboBox:focus {{
+        border-color: {c['blue']};
+    }}
+    QFrame[pageCard='true'][upscalerSection='true'] QComboBox::drop-down,
+    QFrame[helixsrSettings='true'] QComboBox::drop-down {{
+        border: none;
+        background: transparent;
+        width: 24px;
+    }}
+    QFrame[pageCard='true'][upscalerSection='true'] QComboBox::down-arrow,
+    QFrame[helixsrSettings='true'] QComboBox::down-arrow {{
+        image: url({icon_dir}/chevron_down_gray.svg);
+        width: 11px;
+        height: 11px;
+    }}
+    QFrame[helixsrSettings='true'] QCheckBox::indicator {{
+        width: 15px;
+        height: 15px;
+        border: 1px solid {c['border_strong']};
+        border-radius: 2px;
+        background: {c['control']};
+    }}
+    QFrame[helixsrSettings='true'] QCheckBox::indicator:checked {{
+        background: {c['blue']};
+        border-color: {c['blue']};
+        image: url({icon_dir}/check_white.svg);
+    }}
+    /* Rectangular buttons across the Upscaling tab. */
     QFrame[pageCard='true'][upscalerSection='true'] QPushButton[compactAction='true'],
     QFrame[pageCard='true'][upscalerSection='true'] QPushButton[dangerAction='true'],
     QFrame[pageCard='true'][upscalerSection='true'] QPushButton#PrimaryAction {{
-        min-height: 14px;
-        padding: 4px 12px;
+        min-height: 20px;
+        padding: 5px 14px;
     }}
     QFrame[upscalerSection='true'] QLabel[fieldHint='true'] {{
         color: {c['muted']};
@@ -2457,7 +2512,7 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     QLabel[engineVersion='true'] {{
         color: {c['subtle']};
         font-family: 'JetBrains Mono', 'Noto Sans Mono', monospace;
-        font-size: 12px;
+        font-size: 11.5px;
         padding: 0px;
     }}
     /* An upscaler card's figures: one strip, a small label over each value,
@@ -2483,26 +2538,28 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     }}
     QLabel[statValue='true'] {{
         color: {c['text']};
-        font-size: 14px;
+        font-size: 13.5px;
         font-weight: 650;
         padding: 0px;
     }}
     QLabel[statValue='true'][tone='good'] {{ color: {c['green']}; }}
     QLabel[statValue='true'][tone='warning'] {{ color: {c['orange']}; }}
     QLabel[statValue='true'][tone='danger'] {{ color: {c['red']}; }}
-    /* The guide: a quiet link in the head, not a button. */
-    QFrame[upscalerHead='true'] QPushButton[guideLink='true'],
-    QFrame[upscalerHead='true'] QPushButton[guideLink='true']:hover {{
+    /* The guide: a clean rectangular text link in the head, no icon. */
+    QFrame[upscalerHead='true'] QPushButton[guideLink='true'] {{
         background: transparent;
-        border: none;
-        padding: 0px 2px;
-        min-height: 0px;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        padding: 4px 8px;
+        min-height: 20px;
         color: {c['muted']};
         font-size: 12px;
         font-weight: 600;
     }}
     QFrame[upscalerHead='true'] QPushButton[guideLink='true']:hover {{
-        color: {c['blue']};
+        background: {c['control_hover']};
+        border-color: {c['border']};
+        color: {c['text']};
     }}
     /* A quiet link inside a dialog: the report entry of an error window. */
     QFrame#ControlDialogCard QPushButton[dialogLink='true'],
@@ -2518,36 +2575,35 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     QFrame#ControlDialogCard QPushButton[dialogLink='true']:hover {{
         color: {c['blue']};
     }}
-    /* The trash at the start of a game's row: a small flat square. */
+    /* The remove-from-list mark at the start of a game's row: flat square ×. */
     QPushButton[gameHide='true'] {{
-        background: transparent; border: 1px solid transparent; border-radius: 6px;
-        min-width: 26px; max-width: 26px; min-height: 26px; max-height: 26px; padding: 0px;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        color: {c['subtle']};
+        font-size: 14px;
+        font-weight: 600;
+        min-width: 24px; max-width: 24px; min-height: 24px; max-height: 24px; padding: 0px;
     }}
     QPushButton[gameHide='true']:hover {{
-        background: {c['red_soft']}; border-color: {c['red_border']};
+        background: {c['red_soft']};
+        border-color: {c['red_border']};
+        color: {c['red']};
     }}
-    /* Square buttons that carry only an icon: refresh, copy, a row's menu. */
+    /* Square action buttons such as a row's overflow menu. */
     QFrame[pageCard='true'][upscalerSection='true'] QPushButton[iconAction='true'],
     QFrame[pageCard='true'][upscalingGames='true'] QPushButton[iconAction='true'] {{
         min-width: 28px;
         max-width: 28px;
-        min-height: 28px;
-        max-height: 28px;
+        min-height: 26px;
+        max-height: 26px;
+        border-radius: 3px;
         padding: 0px;
     }}
-    QFrame[pageCard='true'][upscalerSection='true'] QComboBox {{
-        background: {upscaling_field};
-        border: 1px solid {upscaling_line_strong};
-        border-radius: 7px;
-        min-height: 18px;
-        padding: 4px 10px;
-        font-size: 12px;
-        font-weight: 500;
-    }}
     QFrame[launchStrip='true'] {{
-        background: {upscaling_head};
+        background: {c['panel_alt'] if ACTIVE_MODE == 'light' else upscaling_head};
         border: 1px solid {upscaling_line};
-        border-radius: 8px;
+        border-radius: 3px;
     }}
     QFrame[launchStrip='true'] QLabel[settingHint='true'] {{
         color: {c['subtle']};
@@ -2555,17 +2611,17 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     }}
     QFrame[launchStrip='true'] QLineEdit[launchOption='true'],
     QFrame[pageCard='true'][upscalerSection='true'] QLineEdit[launchOption='true'] {{
-        background: {upscaling_field};
-        border: 1px solid {upscaling_line};
-        border-radius: 7px;
-        min-height: 18px;
+        background: {c['control']};
+        border: 1px solid {c['border']};
+        border-radius: 3px;
+        min-height: 20px;
         padding: 4px 10px;
         font-family: 'JetBrains Mono', 'Noto Sans Mono', monospace;
         font-size: 12px;
     }}
     QPushButton[menuAction='true'] {{
-        padding-left: 10px;
-        padding-right: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
     }}
     /* Frame generation in a game: a switch, tinted while it is on. */
     QFrame[pageCard='true'][upscalingGames='true'] QPushButton[toggleAction='true']:checked {{
@@ -2579,9 +2635,7 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         background: {c['panel_raised']};
         color: {c['text']};
         border: 1px solid {c['border']};
-        border-radius: 8px;
-        /* The popup's items must reach both edges.  Padding here creates a
-           visible, but non-selectable, gutter around every PickerRow choice. */
+        border-radius: 4px;
         padding: 0px;
         min-width: 120px;
     }}
@@ -2589,7 +2643,7 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         background: transparent;
         color: {c['text']};
         padding: 7px 18px 7px 12px;
-        border-radius: 6px;
+        border-radius: 2px;
         font-size: 12px;
     }}
     QMenu::item:selected {{
@@ -2615,13 +2669,13 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         background: {c['panel_raised']};
         color: {c['text']};
         border: 1px solid {c['border']};
-        border-radius: 8px;
-        padding: 4px;
+        border-radius: 4px;
+        padding: 3px;
     }}
     QMenu[upscalingMenu='true']::item {{
         background: transparent;
-        padding: 7px 18px 7px 12px;
-        border-radius: 6px;
+        padding: 6px 16px 6px 12px;
+        border-radius: 2px;
         font-size: 12px;
     }}
     QMenu[upscalingMenu='true']::item:selected {{
@@ -2638,32 +2692,33 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     QFrame[gameTable='true'] {{
         background: transparent;
         border: 1px solid {upscaling_line};
-        border-radius: 8px;
+        border-radius: 3px;
     }}
     QFrame[gameTableHead='true'] {{
-        background: {upscaling_head};
+        background: {c['panel_alt'] if ACTIVE_MODE == 'light' else upscaling_head};
         border: none;
         border-bottom: 1px solid {upscaling_line_strong};
-        border-top-left-radius: 8px;
-        border-top-right-radius: 8px;
+        border-top-left-radius: 3px;
+        border-top-right-radius: 3px;
     }}
     QLabel[gameColumn='true'] {{
         color: {c['muted']};
-        font-size: 10px;
-        font-weight: 700;
-        padding: 9px 0px;
+        font-size: 11.5px;
+        font-weight: 650;
+        padding: 8px 0px;
     }}
     QLabel[gameName='true'] {{
         color: {c['text']};
-        font-size: 12px;
-        font-weight: 600;
+        font-size: 12.5px;
+        font-weight: 650;
     }}
     /* Formal type: names at 14 px, readings in regular weight, small
        outlined buttons in the table. */
     QFrame[pageCard='true'][upscalerSection='true'] QLabel[cardTitle='true'],
-    QFrame[pageCard='true'][upscalingGames='true'] QLabel[cardTitle='true'] {{
+    QFrame[pageCard='true'][upscalingGames='true'] QLabel[cardTitle='true'],
+    QFrame[pageCard='true'][helixsrSettings='true'] QLabel[cardTitle='true'] {{
         font-size: 14px;
-        font-weight: 650;
+        font-weight: 700;
     }}
     QFrame[upscalerSection='true'] QLabel[readingValue='true'] {{
         font-size: 12px;
@@ -2673,9 +2728,10 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         font-size: 12px;
     }}
     QFrame[pageCard='true'][upscalingGames='true'] QFrame[gameTable='true'] QPushButton[compactAction='true'] {{
-        min-height: 14px;
-        padding: 4px 10px;
-        font-size: 11px;
+        min-height: 18px;
+        padding: 4px 11px;
+        border-radius: 3px;
+        font-size: 11.5px;
         font-weight: 600;
     }}
     QFrame[pageCard='true'][upscalingGames='true'] QFrame[gameTable='true'] QPushButton[dangerAction='true'] {{
@@ -2683,8 +2739,8 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     }}
     QLabel[gameDetail='true'] {{
         color: {c['subtle']};
-        font-size: 10px;
-        font-weight: 600;
+        font-size: 11px;
+        font-weight: 500;
     }}
     QLabel[gameState='true'] {{
         color: {c['muted']};
@@ -2695,9 +2751,80 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     QLabel[gameState='true'][tone='warning'] {{ color: {c['orange']}; }}
     QLabel[gameState='true'][tone='danger'] {{ color: {c['red']}; }}
     QFrame[upscalingGames='true'] QLineEdit[gameSearch='true'] {{
-        min-height: 18px;
+        background: {c['control']};
+        border: 1px solid {c['border']};
+        min-height: 22px;
         padding: 5px 10px;
-        border-radius: 7px;
+        border-radius: 3px;
+    }}
+    /* Rectangular Kernel Boot Parameters panels and controls. */
+    QFrame[bootFlatSection='true'] {{
+        background: transparent;
+        border: none;
+    }}
+    QFrame[bootFlatSection='true'] QFrame[gameTable='true'] {{
+        background: {upscaling_card};
+        border: 1px solid {c['border'] if ACTIVE_MODE == 'light' else upscaling_outline};
+        border-radius: 3px;
+    }}
+    QFrame[dashboardBootPanel='true'] {{
+        background: {upscaling_card};
+        border: 1px solid {c['border'] if ACTIVE_MODE == 'light' else upscaling_outline};
+        border-radius: 4px;
+    }}
+    QFrame[dashboardBootPanel='true'] QLabel[pill='true'],
+    QWidget[bootPanelsHost='true'] QLabel[pill='true'] {{
+        border-radius: 2px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 650;
+    }}
+    QFrame[dashboardBootPanel='true'] QPushButton[dashboardCardAction='true'],
+    QWidget[bootPanelsHost='true'] QPushButton[dashboardCardAction='true'] {{
+        background: {c['control']};
+        border: 1px solid {c['border']};
+        border-radius: 3px;
+        color: {c['text']};
+        min-height: 20px;
+        padding: 5px 12px;
+        font-size: 11.5px;
+        font-weight: 600;
+    }}
+    QFrame[dashboardBootPanel='true'] QPushButton[dashboardCardAction='true']:hover,
+    QWidget[bootPanelsHost='true'] QPushButton[dashboardCardAction='true']:hover {{
+        background: {c['control_hover']};
+        border-color: {c['border_strong']};
+        color: {c['text']};
+    }}
+    QFrame[dashboardBootPanel='true'] QPushButton[dashboardCardAction='true'][dangerAction='true'],
+    QWidget[bootPanelsHost='true'] QPushButton[dashboardCardAction='true'][dangerAction='true'] {{
+        background: {c['control']};
+        border: 1px solid {c['border']};
+        border-radius: 3px;
+        color: {c['red']};
+        padding: 5px 12px;
+        font-size: 11.5px;
+        font-weight: 600;
+    }}
+    QFrame[dashboardBootPanel='true'] QPushButton[dashboardCardAction='true'][dangerAction='true']:hover,
+    QWidget[bootPanelsHost='true'] QPushButton[dashboardCardAction='true'][dangerAction='true']:hover {{
+        background: {c['red_soft']};
+        border-color: {c['red_border']};
+        color: {c['red']};
+    }}
+    QFrame[dashboardBootPanel='true'] QPushButton[dashboardCardAction='true']:disabled,
+    QWidget[bootPanelsHost='true'] QPushButton[dashboardCardAction='true']:disabled {{
+        background: {c['disabled_bg']};
+        border-color: {upscaling_line};
+        color: {c['disabled_text']};
+    }}
+    QLabel[bootTechnicalNote='true'] {{
+        background: {c['panel_alt'] if ACTIVE_MODE == 'light' else upscaling_head};
+        border: 1px solid {upscaling_line};
+        border-radius: 3px;
+        color: {c['muted']};
+        font-size: 11.5px;
+        padding: 9px 12px;
     }}
     QFrame[metricTile='true'] {{
         background: {c['panel_alt']};

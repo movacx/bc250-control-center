@@ -290,3 +290,21 @@ def test_only_the_missing_umr_keeps_the_error_window_among_the_refusals(qtbot, m
     window = InfoDialog("Compute Units operation failed", str(missing), tone="red", notice="")
     qtbot.addWidget(window)
     assert "Report this problem" in [button.text() for button in window.findChildren(QPushButton)]
+
+
+def test_rectangular_ai_error_opens_prefilled_report(qtbot, monkeypatch):
+    from PyQt6.QtWidgets import QFrame
+
+    from apps.desktop.components.feedback_dialog import FeedbackDialog
+
+    shown = []
+    monkeypatch.setattr("apps.desktop.components.widgets.record_window_error", lambda *a, **k: None)
+    monkeypatch.setattr(FeedbackDialog, "exec", lambda dialog: shown.append(dialog))
+    dialog = InfoDialog("llama.cpp · Vulkan", "BC250_TOOL_FAILURE: BC250_TOOL_AI_SMU", tone="red")
+    qtbot.addWidget(dialog)
+    dialog.show()
+    footer = dialog.findChild(QFrame, "DialogFooter")
+    assert footer.isAncestorOf(dialog.report_button)
+    assert dialog.report_button.isVisible()
+    dialog.report_button.click()
+    assert shown[-1].code.text() == "BC250-AI-002"

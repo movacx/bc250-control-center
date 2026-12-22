@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -105,6 +107,7 @@ internal fun FilaExtras(estado: EstadoExtras, pestana: String, fila: JsonObject)
                 descripcion()
                 Texto(fila.texto("value"), tamano = 12, peso = 600, color = colorExtras(fila.texto("tone")))
                 AccionesFilaExtras(estado, pestana, fila)
+                fila.texto("launch_option").takeIf { it.isNotEmpty() }?.let { OpcionLanzamientoExtras(it) }
             }
         } else {
             Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 18.dp, vertical = 12.dp),
@@ -114,6 +117,32 @@ internal fun FilaExtras(estado: EstadoExtras, pestana: String, fila: JsonObject)
                 AccionesFilaExtras(estado, pestana, fila)
             }
         }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val option = fila.texto("launch_option")
+        if (maxWidth >= 760.dp && option.isNotEmpty()) {
+            Box(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp)) {
+                OpcionLanzamientoExtras(option)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun OpcionLanzamientoExtras(opcion: String, ayuda: String = "") {
+    val paleta = ColoresActuales.current
+    val clipboard = LocalClipboardManager.current
+    Row(
+        Modifier.fillMaxWidth().marco(paleta.panel, paleta.bordeSuave, Medidas.radioBoton).padding(9.dp),
+        Arrangement.spacedBy(10.dp),
+        Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+            Texto(t("Steam launch option"), tamano = 12, peso = 650)
+            if (ayuda.isNotEmpty()) Texto(ayuda, tamano = 11, color = paleta.apagado)
+            Texto(opcion, tamano = 11, color = paleta.apagado)
+        }
+        Boton(t("Copy"), { clipboard.setText(AnnotatedString(opcion)) }, alto = 29.dp, tamano = 12)
     }
 }
 

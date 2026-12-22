@@ -154,7 +154,7 @@ def test_decky_plugin_and_helper_keep_a_finite_root_protocol():
     assert 'recent_actions' not in frontend
     assert 'liveScenes' not in frontend
     assert 'Selecting a scene changes no hardware' not in frontend
-    assert 'function Action' in frontend
+    assert '<Action ' in frontend
     assert 'cuTargets' not in frontend
     assert 'flow-children="grid"' in frontend
     assert 'NavEntryPositionPreferences' in frontend
@@ -188,68 +188,59 @@ def test_decky_plugin_and_helper_keep_a_finite_root_protocol():
         assert operation in bundle
 
 
-def test_decky_frontend_uses_native_buttons_for_every_gamepad_selector_and_cu_cell():
+def test_decky_frontend_uses_native_buttons_for_inline_choices_and_cu_cells():
     frontend = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
+    controls = (ROOT / "apps/decky/src/panel.tsx").read_text(encoding="utf-8")
 
-    # QAM's native Button owns A/click delivery. Focusable is kept only for
-    # directional containers; selection remains inline and independent from
-    # popup/MenuItem callback differences across Steam client builds.
-    assert "DropdownItem" not in frontend
-    assert "showContextMenu" not in frontend
-    assert "function PadButton" in frontend
-    assert "<Button" in frontend
-    assert "focusable" in frontend
-    assert "onClick={activate}" in frontend
-    assert "onOKButton={activate}" in frontend
-    assert "onGamepadFocus={() => setFocused(true)}" in frontend
-    assert "onGamepadBlur={() => setFocused(false)}" in frontend
-    # Controller focus must remain visible without reintroducing the heavy
-    # double halo that made QAM selection look like a custom web control.
-    assert "border: focused ?" in frontend
-    assert "boxShadow: focused ?" in frontend
-    assert "tokens.colors.focus" in frontend
+    # Selection remains in the QAM focus tree across Steam client versions.
+    assert "DropdownItem" not in frontend + controls
+    assert "showContextMenu" not in frontend + controls
+    assert "<ListButton" in controls.split("export function Choice", 1)[1].split("export function SwitchRow", 1)[0]
+    assert "<Button" in controls
+    assert "DialogButton" not in controls
+    assert "repeat(auto-fit, minmax(min(100%, 126px), 1fr))" in controls
+    assert "onClick={activate}" in controls
+    assert "onOKButton={activate}" in controls
+    assert "onGamepadFocus" in controls and "onGamepadBlur" in controls
+    assert 'data-bc250-focused="true"' in controls
     assert 'flow-children="grid"' in frontend
-    # A high TOML button is not painted selected optimistically. It becomes
-    # orange only when the helper has returned the verified live range.
+    assert 'flow-children="down"' in frontend
+    # A high TOML point is selected only after the helper verifies it.
     assert "setHighSelection(point.frequency)" not in frontend
     assert "setHighSelection(result.gpu_range![0] === 1000 && result.gpu_range![1] > 2000 ? result.gpu_range![1] : 0)" in frontend
-    assert 'flow-children="down"' in frontend
-    assert "function SectionTitle" in frontend
 
 
-def test_qam_compact_header_starts_directly_with_gpu_after_a_clean_top_margin():
+def test_qam_menu_links_directly_to_each_module_with_focus_return():
     frontend = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
-    content = frontend.split('return <Focusable flow-children="down"', 1)[1]
+    menu = frontend.split("function PanelMenu(", 1)[1].split("function Content(", 1)[0]
+    content = frontend.split('onCancel={page === "home"', 1)[1]
 
-    # The duplicate brand header and passive dashboard consumed scarce QAM
-    # space. GPU now starts the useful content after one deliberate top inset.
-    assert ">BC</div>" not in content
-    assert "CONTROL CENTER" not in content
-    assert "{stale ? text.stale : text.live}" not in content
-    assert "function DashboardScrollAnchor" not in frontend
-    assert "<DashboardScrollAnchor />" not in content
-    assert "function OverviewItem" not in frontend
-    assert 'padding: "12px 14px 72px"' in content
-    assert content.index('<SectionTitle kind="gpu"') < content.index('<SectionTitle kind="cu"')
+    assert 'rememberedPage: PanelPage = "home"' in frontend
+    assert "panelPages.map" in menu
+    assert "<Reading" not in menu
+    for page in ("monitor", "gpu", "cpu", "cu", "fan", "game", "sleep", "memory", "settings"):
+        assert f'key: "{page}"' in frontend
+        assert f'page === "{page}"' in content
+    assert "restoreFocus && key === previous" in menu
+    assert 'label={text.panelBack}' in content
+    assert 'openPage("home")' in content
 
 
 def test_qam_action_rows_keep_identical_geometry_when_buttons_are_disabled():
     frontend = (ROOT / "apps/decky/src/index.tsx").read_text(encoding="utf-8")
-    pad_button = frontend.split("function PadButton", 1)[1].split("function SectionTitle", 1)[0]
+    controls = (ROOT / "apps/decky/src/panel.tsx").read_text(encoding="utf-8")
+    pad_button = controls.split("function PadButton", 1)[1].split("function ListButton", 1)[0]
 
-    # A disabled action used to become a raw content-box div, adding padding
-    # outside the declared height and visibly colliding with the next module.
-    assert 'if (disabled) return <div' not in pad_button
-    assert 'disabled={disabled}' in pad_button
-    assert 'focusable={!disabled}' in pad_button
-    assert 'boxSizing: "border-box"' in frontend
-    assert 'function ActionRow' in frontend
-    assert 'height: 36' in frontend
-    assert 'minHeight: 78' in frontend
+    assert "if (disabled) return <div" not in pad_button
+    assert "disabled={disabled}" in pad_button
+    assert "focusable={!disabled}" in pad_button
+    assert "box-sizing: border-box" in controls
+    assert "min-height: 38px" in controls
+    assert "function ActionRow" in controls
 
-    cu_section = frontend.split('<SectionTitle kind="cu"', 1)[1].split('<SectionTitle kind="cpu"', 1)[0]
+    cu_section = frontend.split('page === "cu" ? <section', 1)[1].split('page === "cpu" ? <section', 1)[0]
     assert cu_section.count("<ActionRow") >= 3
-    assert '<ActionRow marginBottom={6}>' in cu_section
+    assert "<ActionRow marginBottom={6}>" in cu_section
 
 
 def test_qam_cpu_sliders_use_real_detector_inputs_and_native_gamepad_steps():

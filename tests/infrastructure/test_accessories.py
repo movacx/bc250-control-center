@@ -88,10 +88,10 @@ def test_bazzite_reports_the_pending_deployment(monkeypatch, no_usb):
 @pytest.mark.parametrize(
     ("family", "asset", "installer"),
     [
-        ("cachyos", "trcc-linux-9.11.2-1-any.pkg.tar.zst", "sudo pacman -U --needed --noconfirm"),
-        ("fedora", "trcc-linux-9.11.2-1.fc44.noarch.rpm", "sudo dnf install -y"),
-        ("ubuntu", "trcc-linux_9.11.2-1_all.deb", "sudo apt-get install -y"),
-        ("bazzite", "trcc-linux-9.11.2-1.fc44.noarch.rpm", "sudo rpm-ostree install"),
+        ("cachyos", "trcc-linux-9.12.9-1-any.pkg.tar.zst", "sudo pacman -U --needed --noconfirm"),
+        ("fedora", "trcc-linux-9.12.9-1.fc44.noarch.rpm", "sudo dnf install -y"),
+        ("ubuntu", "trcc-linux_9.12.9-1_all.deb", "sudo apt-get install -y"),
+        ("bazzite", "trcc-linux-9.12.9-1.fc44.noarch.rpm", "sudo rpm-ostree install"),
     ],
 )
 def test_the_package_is_checked_before_it_is_installed(family, asset, installer):
@@ -107,6 +107,12 @@ def test_bazzite_restarts_first_and_starts_nothing_before_it():
     assert "BC250_REBOOT_REQUIRED=1" in command
     assert f"sudo rpm-ostree uninstall {thermalright.PACKAGE} --install" in command
     assert f"systemctl --user restart {thermalright.SERVICE}" not in command
+
+
+def test_bazzite_reports_pending_update_even_when_previous_trcc_is_running(monkeypatch):
+    _thermalright_state(monkeypatch, version="9.12.2-1.fc45", service="active")
+    monkeypatch.setattr(thermalright, "_pending_layer", lambda: True)
+    assert thermalright.inventory("bazzite")["state"] == "reboot-required"
 
 
 def test_removing_keeps_the_owners_themes():
@@ -191,7 +197,7 @@ def test_another_install_of_openlinkhub_is_left_alone(olh, tmp_path):
 def test_openlinkhub_is_verified_and_skips_upstreams_chmod(olh):
     command = openlinkhub.install_command(olh)
     assert command.index(openlinkhub.ARCHIVE_SHA256) < command.index("tar -xzf")
-    assert "/releases/download/0.9.5/OpenLinkHub_0.9.5_amd64.tar.gz" in command
+    assert "/releases/download/0.9.7/OpenLinkHub_0.9.7_amd64.tar.gz" in command
     # Upstream's installer strips the execute bit from /etc/udev/rules.d; the
     # only chmod allowed is the download folder's, so apt can read it.
     assert command.replace('chmod 755 "$bc250_stage"', "").count("chmod") == 0
@@ -246,7 +252,7 @@ def test_trcc_says_so_when_there_is_no_systemd_user_manager():
 def test_fedora_45_gets_the_package_for_its_python(family="bazzite"):
     command = thermalright.install_command(family)
     assert '"$bc250_fedora" -ge 45' in command
-    assert "/releases/download/v9.12.2/trcc-linux-9.12.2-1.fc45.noarch.rpm" in command
-    assert "/releases/download/v9.11.2/trcc-linux-9.11.2-1.fc44.noarch.rpm" in command
+    assert "/releases/download/v9.12.9/trcc-linux-9.12.9-1.fc45.noarch.rpm" in command
+    assert "/releases/download/v9.12.9/trcc-linux-9.12.9-1.fc44.noarch.rpm" in command
     assert 'sudo rpm-ostree install "$bc250_package"' in command
     assert __import__("subprocess").run(["bash", "-n", "-c", command], check=False).returncode == 0

@@ -4,6 +4,7 @@ request builder and a row in Additional settings for each of them."""
 import pytest
 from bc250cc.infrastructure.ipc.system_setup import (
     CU_UNLOCK_OPTION,
+    DYNAMIC_UMA_OPTION,
     HDMI21_OFF_OPTION,
     HIDE_BOOT_MESSAGES_OPTION,
     KERNEL_OPTIONS,
@@ -45,7 +46,8 @@ def _tools(supported=(), items=None, allowed=None):
     state = {
         "available": True, "arguments": arguments,
         "cu_unlock": {"supported": False, "mode": ""},
-        "parameters": {option: {"supported": option in supported} for option in (HDMI21_OFF_OPTION, RELINK_OFF_OPTION)},
+        "parameters": {option: {"supported": option in supported}
+                       for option in (HDMI21_OFF_OPTION, RELINK_OFF_OPTION, DYNAMIC_UMA_OPTION)},
     }
     if allowed is not None:
         state["allowed"] = allowed
@@ -65,6 +67,37 @@ def test_the_new_options_are_managed_and_drawn_plainly():
     for option in NEW:
         assert option in KERNEL_OPTIONS
         assert option in PreparationSidebar.KERNEL_OPTION_NEUTRAL
+
+
+def test_native_dynamic_uma_uses_the_boot_tab_and_keeps_other_options(qtbot):
+    panel = _panel(qtbot)
+    option = DYNAMIC_UMA_OPTION
+    managed = {"nosmt": {**OFF, "active": True, "managed": True, "configured": True}}
+    tools = _tools(supported=(option,), items=managed, allowed=KERNEL_OPTIONS)
+    panel._update_dynamic_uma_card(tools)
+    panel._update_kernel_options_control(tools)
+    _, status, button = panel.kernel_option_controls[option]
+    assert panel.stack.widget(panel.tab_index("boot")).isAncestorOf(button)
+    assert not button.isHidden()
+    assert panel.dynamic_uma_card.isHidden()
+    requests = []
+    panel.dependency_action_requested.connect(requests.append)
+    button.click()
+    assert requests[-1]["kernel_option_changed"] == option
+    assert requests[-1]["kernel_options"] == [option, "nosmt"]
+
+    managed[option] = {**OFF, "active": True, "managed": True, "configured": True}
+    panel._update_kernel_options_control(_tools(supported=(option,), items=managed, allowed=KERNEL_OPTIONS))
+    button.click()
+    assert requests[-1]["kernel_options"] == ["nosmt"]
+
+    external = {option: {**OFF, "active": True, "external": True, "configured": True}}
+    panel._update_kernel_options_control(_tools(supported=(option,), items=external, allowed=KERNEL_OPTIONS))
+    assert status.text() == "Set outside Control Center"
+    assert not button.isEnabled()
+    panel._update_dynamic_uma_card(_tools())
+    assert not panel.dynamic_uma_card.isHidden()
+    assert all(not button.isHidden() for button in panel.dynamic_uma_module_buttons)
 
 
 def test_the_scheduler_row_is_always_offered_where_the_boot_menu_takes_it(qtbot):

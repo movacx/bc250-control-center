@@ -294,6 +294,7 @@ def fan_profiles_payload() -> list[dict[str, object]]:
             "key": key,
             "name": str(overrides.get(key, {}).get("name") or ""),
             "percent": round(int(duties[key]) * 100 / 255),
+            "exported": key in overrides,
         }
         for key in DECKY_FAN_PROFILE_KEYS
     ]
@@ -440,9 +441,10 @@ def run(
         try:
             stdout, stderr = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
+            check = "the GPU memory limit" if command[1:2] == ["ttm-apply"] else "the affected setting"
             return subprocess.CompletedProcess(
                 list(command), 124, "",
-                "ERROR: The change is still running. Wait a minute and check the GPU memory limit again before retrying.",
+                f"ERROR: The change is still running. Wait a minute and check {check} again before retrying.",
             )
         return subprocess.CompletedProcess(list(command), process.returncode, stdout, stderr)
     try:
@@ -691,26 +693,30 @@ def ttm_payload(data: Mapping[str, object]) -> dict[str, object]:
 
 
 def _system_setup_json(arguments: Sequence[str], timeout: int) -> dict[str, object]:
+    action = arguments[0]
+    problem = "QUICK_ACCESS_BOOT" if action.startswith("kernel-") else "QUICK_ACCESS_TTM"
     if not trusted_file(SYSTEM_SETUP_HELPER, executable=True):
         raise RuntimeError(
-            "QUICK_ACCESS_TTM: the protected system setup helper is unavailable. "
+            f"{problem}: the protected system setup helper is unavailable. "
             "Update or reinstall BC250 Control Center from Desktop Mode."
         )
     # A change is never killed half way: a late answer is reported and the
     # helper, which holds the setup lock, is left to finish.
-    changing = bool(arguments) and arguments[0] == "ttm-apply"
+    changing = action in {"ttm-apply", "kernel-option-toggle", "kernel-mastag-value"}
     result = run([str(SYSTEM_SETUP_HELPER), *arguments], timeout=timeout, keep_running=changing)
     line = next((item for item in result.stdout.splitlines() if item.startswith("{")), "")
     if result.returncode != 0 or not line:
         errors = [item.removeprefix("ERROR:").strip() for item in result.stderr.splitlines() if item.startswith("ERROR:")]
         detail = errors[-1] if errors else (result.stderr.strip() or result.stdout.strip() or "no answer")
-        raise RuntimeError(f"QUICK_ACCESS_TTM: {detail}")
+        if problem == "QUICK_ACCESS_BOOT" and "invalid choice" in detail and action in detail:
+            detail = "Update BC250 Control Center's protected system setup helper from Desktop Mode."
+        raise RuntimeError(f"{problem}: {detail}")
     try:
         data = json.loads(line)
     except ValueError as error:
-        raise RuntimeError("QUICK_ACCESS_TTM: the system setup helper answered with invalid data.") from error
+        raise RuntimeError(f"{problem}: the system setup helper answered with invalid data.") from error
     if not isinstance(data, dict):
-        raise RuntimeError("QUICK_ACCESS_TTM: the system setup helper answered with invalid data.")
+        raise RuntimeError(f"{problem}: the system setup helper answered with invalid data.")
     return data
 
 
@@ -734,6 +740,23 @@ def ttm_status_action() -> int:
     except RuntimeError as error:
         return fail(str(error), 51)
     print(json.dumps({"ok": True, "ttm": ttm_payload(data)}))
+    return 0
+
+
+def boot_parameters_action(action: str, option: str = "", value: str = "") -> int:
+    if action == "boot-status":
+        arguments = ["kernel-options-status"]
+    elif action == "boot-option" and value in {"on", "off"}:
+        arguments = ["kernel-option-toggle", f"--kernel-option={option}", f"--kernel-option-state={value}"]
+    elif action == "boot-value":
+        arguments = ["kernel-mastag-value", f"--mastag-option={option}", f"--mastag-value={value}"]
+    else:
+        return fail("QUICK_ACCESS_BOOT: Invalid boot parameter action.", 2)
+    try:
+        result = _system_setup_json(arguments, timeout=20 if action == "boot-status" else 180)
+    except RuntimeError as error:
+        return fail(str(error), 51)
+    print(json.dumps({"ok": True, "boot": result}))
     return 0
 
 
@@ -3315,11 +3338,11 @@ def toolkit_fan_running() -> bool:
 SYSTEM_FAN_LAST_PRESET = pathlib.Path("/run/bc250-control-center/fan-last-preset.json")
 
 
-def note_fan_preset(preset: str, duty: int | None) -> None:
+def note_fan_preset(preset: str, duty: int | None, *, shared: bool = False) -> None:
     try:
         SYSTEM_FAN_LAST_PRESET.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
         temporary = SYSTEM_FAN_LAST_PRESET.with_name(f".{SYSTEM_FAN_LAST_PRESET.name}.{os.getpid()}")
-        temporary.write_text(json.dumps({"preset": preset, "duty": duty}) + "\n", encoding="utf-8")
+        temporary.write_text(json.dumps({"preset": preset, "duty": duty, "shared": shared}) + "\n", encoding="utf-8")
         os.chmod(temporary, 0o644)
         os.replace(temporary, SYSTEM_FAN_LAST_PRESET)
     except OSError:
@@ -3374,19 +3397,23 @@ def note_fan_takeover(channels: Sequence[object]) -> None:
         return
 
 
-def system_fan_ownership() -> dict[str, bool]:
+def system_fan_ownership() -> dict[str, object]:
     """Whether the desktop's root fan service holds a policy, and whether a
     Decky takeover is pausing it right now."""
     policy = SYSTEM_FAN_POLICY.is_file()
     override = False
+    source = None
     try:
         document = json.loads(SYSTEM_FAN_OVERRIDE.read_text(encoding="utf-8"))
         override = isinstance(document, dict) and bool(document.get("channels"))
+        if override:
+            source = "decky" if document.get("source") == "decky" else "desktop"
     except (OSError, ValueError):
         override = False
     return {
         "system_fan_policy": policy,
         "system_fan_override": override,
+        "system_fan_override_source": source,
         "system_fan_external": (SYSTEM_FAN_EXTERNAL.is_file() or toolkit_fan_running()),
     }
 
@@ -3417,7 +3444,34 @@ def _root_json(path: pathlib.Path, limit: int = 64 * 1024) -> dict:
     return document if isinstance(document, dict) else {}
 
 
-def fan_policy_channels() -> dict[int, dict[str, str]]:
+def fan_policy_curves(entry: dict, mode: str) -> list[dict[str, object]]:
+    """Describe saved curves in their original order, without applying them."""
+    if mode == "mix":
+        members = entry.get("mix")
+    elif mode == "curve":
+        members = [entry]
+    else:
+        return []
+    if not isinstance(members, list):
+        return []
+    curves = []
+    for member in members[:4]:
+        if not isinstance(member, dict):
+            continue
+        points = member.get("points")
+        source = member.get("source", "hottest")
+        if (source in ("cpu", "gpu", "vrm", "board", "hottest") and isinstance(points, list)
+                and 2 <= len(points) <= 8 and all(
+                    isinstance(point, list) and len(point) == 2
+                    and type(point[0]) is int and 0 <= point[0] <= 120
+                    and type(point[1]) is int and 0 <= point[1] <= 100
+                    for point in points
+                )):
+            curves.append({"source": source, "points": points})
+    return curves
+
+
+def fan_policy_channels() -> dict[int, dict[str, object]]:
     """Mode and role of every channel the desktop's fan policy names.
 
     Schema 1 policies drive one channel and know no pumps. Anything that does
@@ -3425,11 +3479,11 @@ def fan_policy_channels() -> dict[int, dict[str, str]]:
     firmware drives that header.
     """
     policy = _root_json(SYSTEM_FAN_POLICY)
-    channels: dict[int, dict[str, str]] = {}
+    channels: dict[int, dict[str, object]] = {}
     if policy.get("schema") == 2 and isinstance(policy.get("channels"), dict):
         entries = policy["channels"].items()
     elif type(policy.get("pwm")) is int and isinstance(policy.get("mode"), str):
-        entries = [(policy["pwm"], {"mode": "curve" if policy["mode"] == "curve" else "fixed"})]
+        entries = [(policy["pwm"], {**policy, "mode": "curve" if policy["mode"] == "curve" else "fixed"})]
     else:
         entries = []
     for key, entry in entries:
@@ -3441,7 +3495,16 @@ def fan_policy_channels() -> dict[int, dict[str, str]]:
             continue
         mode = entry.get("mode") if entry.get("mode") in {"firmware", "fixed", "curve", "mix"} else "firmware"
         role = "pump" if entry.get("role") == "pump" else "fan"
-        channels[channel] = {"mode": mode, "role": role}
+        percent = entry.get("percent")
+        points = entry.get("points")
+        preset = entry.get("preset")
+        channels[channel] = {
+            "mode": mode, "role": role,
+            "preset": preset if preset in ("quiet", "balanced", "maximum") else None,
+            "percent": percent if type(percent) is int and 0 <= percent <= 100 else None,
+            "points": len(points) if isinstance(points, list) else None,
+            "curves": fan_policy_curves(entry, mode),
+        }
     return channels
 
 
@@ -3557,6 +3620,10 @@ def system_fan_preset_state(sensor: pathlib.Path | None = None) -> tuple[str | N
             preset for preset, expected_duty in effective_fan_presets().items()
             if expected_duty == duty
         ]
+        record = _root_json(SYSTEM_FAN_LAST_PRESET, 1024)
+        if (record.get("shared") is True and record.get("duty") == duty
+                and record.get("preset") in DECKY_FAN_PROFILE_KEYS):
+            return record["preset"], duty
         if len(matches) == 1:
             return matches[0], duty
         # Presets exported at the same speed: name the one applied last, or
@@ -3624,6 +3691,10 @@ def qam_fan_channel_state(sensor: pathlib.Path | None = None) -> list[dict[str, 
             "bios_fan": BC250_FAN_HEADERS[channel][1] if channel in BC250_FAN_HEADERS else None,
             "policy_mode": policy.get(channel, {}).get("mode", "firmware"),
             "role": policy.get(channel, {}).get("role", "fan"),
+            "policy_preset": policy.get(channel, {}).get("preset"),
+            "policy_percent": policy.get(channel, {}).get("percent"),
+            "policy_points": policy.get(channel, {}).get("points"),
+            "policy_curves": policy.get(channel, {}).get("curves", []),
             "service_state": service.get(channel, {}).get("state") or None,
             "service_fault": service.get(channel, {}).get("fault") or None,
             "service_percent": service.get(channel, {}).get("percent"),
@@ -3810,10 +3881,14 @@ def fan_channel_control(channel_raw: str, target_raw: str) -> int:
     return 0
 
 
-def fan_system_preset(preset: str) -> int:
+def fan_system_preset(preset: str, shared_percent: str | None = None) -> int:
     duty = effective_fan_presets().get(str(preset), "invalid")
     if duty == "invalid":
         return fail("QUICK_ACCESS_FAN: unknown system-fan preset.", 46)
+    if shared_percent is not None:
+        if preset not in DECKY_FAN_PROFILE_KEYS or re.fullmatch(r"(?:[2-9][0-9]|100)", shared_percent) is None:
+            return fail("QUICK_ACCESS_FAN: shared preset must be a fixed speed from 20 to 100%.", 46)
+        duty = round(int(shared_percent) * 255 / 100)
     sensor = nct_sensor()
     channels = system_fan_channels(sensor)
     if not channels:
@@ -3898,7 +3973,10 @@ def fan_system_preset(preset: str) -> int:
             fallback = f" Automatic fallback requested for PWM {restored}."
         return fail(f"QUICK_ACCESS_FAN: {exc}.{fallback}", 48)
     if duty is not None:
-        note_fan_preset(str(preset), duty)
+        if shared_percent is not None:
+            note_fan_preset(str(preset), duty, shared=True)
+        else:
+            note_fan_preset(str(preset), duty)
     print(json.dumps({
         "ok": True,
         "fan_channels": channels,
@@ -4395,6 +4473,9 @@ def status() -> int:
         "system_fan_preset": fan_preset,
         "system_fan_duty": fan_duty,
         "fan_channel_options": fan_channel_options,
+        "fan_profiles": fan_profiles_payload(),
+        "system_fan_shared_profiles": True,
+        **system_fan_ownership(),
         "fan_default_channel": 2,
         "fan_manual_percent_range": [QAM_FAN_MIN_PERCENT, QAM_FAN_MAX_PERCENT],
         # Bounds travel with the state, so the panel has none of its own.
@@ -4510,12 +4591,12 @@ def main(argv: Sequence[str]) -> int:
         or (len(argv) == 3 and argv[1] in {"gpu-profile", "gpu-safe-point", "gpu-high-points", "gpu-service", "gpu-voltage-level", "cu-mode", "cu-service", "fan-auto", "fan-system", "cpu-service", "vram-apply", "ttm-apply"})
         or (3 <= len(argv) <= 20 and argv[1] == "gpu-voltage-custom")
         or (len(argv) in {6, 7} and argv[1] == "gpu-compat")
-        or (len(argv) == 4 and argv[1] in {"fan-channel", "cpu-detect", "cpu-scale"})
+        or (len(argv) == 4 and argv[1] in {"fan-channel", "fan-system", "cpu-detect", "cpu-scale", "boot-option", "boot-value"})
         or (len(argv) == 5 and argv[1] == "cpu-detect")
         or (len(argv) == 6 and argv[1] in {"cu-table", "cu-save"})
     )
     if not valid_arity:
-        return fail("Usage: status | cpu-telemetry | qam-sensors | gddr6-sensors | gddr6-patch | gpu-profile <name> | gpu-safe-point <toml-mhz> | gpu-high-points <0|1> | gpu-service <enable|disable> | gpu-voltage-level <0-3> | gpu-voltage-custom <mhz=mv>... | gpu-compat <smu|kernel> <busy-flag|process|kernel> <0|1> <0|1> [drm|sysfs] | cu-mode <name> | cu-table <m0> <m1> <m2> <m3> | cu-save <m0> <m1> <m2> <m3> | cu-service <install|remove> | fan-auto <channel> | fan-system <preset> | fan-resume | fan-channel <1-5> <automatic|20-100> | cpu-apply-saved | cpu-detect <frequency> <vid> [<temperature>] | cpu-scale <frequency> <scale> | cpu-service <install|remove> | vram-apply <mb> | ttm-status | ttm-apply <8|10|12|14|default>", 2)
+        return fail("Usage: status | cpu-telemetry | qam-sensors | gddr6-sensors | gddr6-patch | gpu-profile <name> | gpu-safe-point <toml-mhz> | gpu-high-points <0|1> | gpu-service <enable|disable> | gpu-voltage-level <0-3> | gpu-voltage-custom <mhz=mv>... | gpu-compat <smu|kernel> <busy-flag|process|kernel> <0|1> <0|1> [drm|sysfs] | cu-mode <name> | cu-table <m0> <m1> <m2> <m3> | cu-save <m0> <m1> <m2> <m3> | cu-service <install|remove> | fan-auto <channel> | fan-system <preset> [percent] | fan-resume | fan-channel <1-5> <automatic|20-100> | cpu-apply-saved | cpu-detect <frequency> <vid> [<temperature>] | cpu-scale <frequency> <scale> | cpu-service <install|remove> | vram-apply <mb> | ttm-status | ttm-apply <8|10|12|14|default>", 2)
     action = argv[1]
     if action == "status" and len(argv) == 2:
         return status()
@@ -4566,33 +4647,25 @@ def main(argv: Sequence[str]) -> int:
             with operation_lock(CU_OPERATION_LOCK, "CU"):
                 return cu_remove_service()
         return fail("QUICK_ACCESS_CU_SERVICE: action must be install or remove.", 2)
-    if action in {"fan-auto", "fan-system", "fan-channel"} and (SYSTEM_FAN_EXTERNAL.is_file() or toolkit_fan_running()):
-        return fail(
-            "QUICK_ACCESS_FAN_EXTERNAL: the fan is handed to another program. "
-            "Take control back on the Desktop's Fans page first.",
-            58,
-        )
-    if action == "fan-auto" and len(argv) == 3:
+    if action in {"fan-auto", "fan-system", "fan-channel"} and len(argv) >= 3:
         with operation_lock(FAN_OPERATION_LOCK, "fan"):
-            code = fan_auto(argv[2])
-        if code == 0:
-            note_fan_takeover([argv[2]])
-        return code
-    if action == "fan-system" and len(argv) == 3:
-        with operation_lock(FAN_OPERATION_LOCK, "fan"):
-            code = fan_system_preset(argv[2])
-        if code == 0:
-            note_fan_takeover(system_fan_channels(nct_sensor()))
-        return code
+            ownership = system_fan_ownership()
+            if ownership["system_fan_external"] or ownership["system_fan_override_source"] == "desktop":
+                return fail(
+                    "QUICK_ACCESS_FAN_EXTERNAL: take control back on the Desktop's Fans page first.", 58,
+                )
+            if action == "fan-system":
+                code = fan_system_preset(*argv[2:])
+                if code == 0:
+                    note_fan_takeover(system_fan_channels(nct_sensor()))
+            else:
+                code = fan_auto(argv[2]) if action == "fan-auto" else fan_channel_control(argv[2], argv[3])
+                if code == 0:
+                    note_fan_takeover([argv[2]])
+            return code
     if action == "fan-resume" and len(argv) == 2:
         with operation_lock(FAN_OPERATION_LOCK, "fan"):
             return fan_resume()
-    if action == "fan-channel" and len(argv) == 4:
-        with operation_lock(FAN_OPERATION_LOCK, "fan"):
-            code = fan_channel_control(argv[2], argv[3])
-        if code == 0:
-            note_fan_takeover([argv[2]])
-        return code
     if action == "cpu-apply-saved" and len(argv) == 2:
         return cpu_apply_saved_profile()
     if action == "cpu-detect" and len(argv) in {4, 5}:
@@ -4611,6 +4684,10 @@ def main(argv: Sequence[str]) -> int:
         return ttm_status_action()
     if action == "ttm-apply" and len(argv) == 3:
         return ttm_apply_action(argv[2])
+    if action == "boot-status" and len(argv) == 2:
+        return boot_parameters_action(action)
+    if action in {"boot-option", "boot-value"} and len(argv) == 4:
+        return boot_parameters_action(action, argv[2], argv[3])
     return fail("Invalid Quick Access action.", 2)
 
 

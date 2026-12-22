@@ -69,9 +69,9 @@ from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
 from bc250cc.infrastructure.web import container_network
 
 UPSTREAM = "https://github.com/simpmix/bc250-encoding-decoding-fix"
-VERSION = "0.5.2"
-REVIEWED_COMMIT = "b8de980fa58806ba34f3cdc91192584fe9e433d5"
-ARCHIVE_SHA256 = "5de910533c508f5625dd4138f459db9165713896ce9dca823c8d09b4781ae598"
+VERSION = "0.5.8"
+REVIEWED_COMMIT = "b2a20ade3f37e9d5d062c6f578f112c9106d9a35"
+ARCHIVE_SHA256 = "896d7f14d66cee6ee401d47914a647cfddf53683f2215abc76b4019141826d3e"
 ARCHIVE_URL = f"https://codeload.github.com/simpmix/bc250-encoding-decoding-fix/tar.gz/{REVIEWED_COMMIT}"
 BUILD_IMAGE = "registry.fedoraproject.org/fedora:44"
 BUILD_PACKAGES = "gcc gcc-c++ cmake make pkgconf libva-devel libdrm-devel vulkan-loader-devel glslang"
@@ -92,6 +92,17 @@ KEEP_FILE = Path("/etc/atomic-update.conf.d/bc250-control-center-vaapi.conf")
 MARKER = "# Managed by BC250 Control Center: VA-API video driver"
 #: The freshly built copy, inside the install workflow's private stage.
 BUILT = '"$bc250_stage/out"'
+# Catch the reported system RADV dependency failure before compiling VA-API.
+_RADV_PREREQUISITE = r'''if [ -z "${VK_DRIVER_FILES:-}${VK_ICD_FILENAMES:-}${VK_ADD_DRIVER_FILES:-}" ] &&
+   [ -r /usr/lib/libvulkan_radeon.so ] && command -v ldd >/dev/null; then
+  bc250_radv_deps="$(LC_ALL=C ldd /usr/lib/libvulkan_radeon.so 2>&1 || true)"
+  if grep -Eq 'libdisplay-info\.so\.[0-9]+[[:space:]]*=> not found' <<<"$bc250_radv_deps"; then
+    printf '%s\n' "$bc250_radv_deps" | grep '=> not found' || true
+    echo 'ERROR: The system RADV driver cannot load because its libdisplay-info ABI is missing.'
+    echo 'ERROR: Update RADV and libdisplay-info together. If you installed BC-250 Mesa from Control Center, run its install/update action again, then retry Hardware video.'
+    exit 65
+  fi
+fi'''
 PROBE = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-vaapi-probe.py"
 FLATPAK_SCRIPT = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-vaapi-flatpak.py"
 PROBE32_SOURCE = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-vaapi-probe.c"
@@ -218,8 +229,8 @@ def vaapi_supported(
     return True, ""
 
 
-def _state32(family: str, ours: bool, lib32_files: Iterable[Path] | None) -> dict:
-    """The 32-bit companion: ``unsupported``, ``not-installed``, ``installed`` or ``needs-libs``."""
+def _state32(family: str, ours: bool, lib32_files: Iterable[Path] | None, installed_version: str) -> dict:
+    """Report the companion independently of the 64-bit driver it shares a directory with."""
     ok, reason = vaapi_supported32(family)
     if not ok:
         return {"state": "unsupported", "reason": reason, "installed": False, "libs": False}
@@ -228,10 +239,10 @@ def _state32(family: str, ours: bool, lib32_files: Iterable[Path] | None) -> dic
     installed = driver32().is_file()
     if not ours:
         state = "not-installed"
-    elif installed and libs:
-        state = "installed"
     elif installed:
-        state = "needs-libs"
+        current = _read(driver32_dir() / "VERSION").strip() == VERSION
+        state = ("outdated" if installed_version == VERSION and not current else
+                 "installed" if libs else "needs-libs")
     else:
         state = "not-installed"
     return {"state": state, "reason": "", "installed": installed, "libs": libs}
@@ -281,7 +292,7 @@ def vaapi_state(
         "session_active": session,
         "flatpak": flatpak_state(),
         "alias": ALIAS.exists(),
-        "driver32": _state32(family, ours, lib32_files),
+        "driver32": _state32(family, ours, lib32_files, installed_version),
     }
 
 
@@ -299,9 +310,7 @@ def _header(title: str) -> list[str]:
 def _probe(directory: str) -> str:
     """Start the driver in ``directory`` through libva; fail unless it offers both codecs."""
     probe = shlex.quote(str(PROBE))
-    return (
-        f"LIBVA_DRIVER_NAME=bc250 LIBVA_DRIVERS_PATH={directory} python3 -I {probe} 2>/dev/null"
-    )
+    return f"LIBVA_MESSAGING_LEVEL=2 LIBVA_DRIVER_NAME=bc250 LIBVA_DRIVERS_PATH={directory} python3 -I {probe}"
 
 
 def libva_driver_path(include32: bool | None = None) -> str:
@@ -415,6 +424,35 @@ def _owned_guard(path: Path) -> str:
     )
 
 
+def _driver_lock() -> tuple[str, ...]:
+    """Serialize installation and removal across clients and login sessions."""
+    return (
+        "command -v flock >/dev/null || { echo 'ERROR: flock is required to change the VA-API driver.'; exit 69; }",
+        "sudo touch /run/bc250-vaapi.lock",
+        "sudo chmod 0644 /run/bc250-vaapi.lock",
+        "exec 8</run/bc250-vaapi.lock",
+        "flock -n 8 || { echo 'ERROR: a VA-API driver change is already running.'; exit 75; }",
+    )
+
+
+def _recover_driver_tree(target: str) -> str:
+    return f"if sudo test -d {target}.old && ! sudo test -e {target}; then sudo mv -T -- {target}.old {target}; fi"
+
+
+def _replace_driver_tree(target: str) -> list[str]:
+    """Publish a probed driver, putting the previous tree back if renaming fails."""
+    return [
+        _recover_driver_tree(target),
+        f"sudo rm -rf -- {target}.old",
+        f"if sudo test -d {target}; then sudo mv -T -- {target} {target}.old; fi",
+        f"if ! sudo mv -T -- {target}.new {target}; then",
+        f"  if sudo test -d {target}.old; then sudo mv -T -- {target}.old {target}; fi",
+        "  echo 'ERROR: could not replace the VA-API driver.'; exit 36",
+        "fi",
+        f"sudo rm -rf -- {target}.old",
+    ]
+
+
 def _install(family: str) -> str:
     steamos = family == "steamos"
     podman_install = PODMAN_PACKAGES.get(family, "")
@@ -428,25 +466,30 @@ def _install(family: str) -> str:
         f"dnf -y -q install {BUILD_PACKAGES} >/tmp/dnf.log 2>&1 || {{ tail -20 /tmp/dnf.log; exit 31; }}; "
         "cmake -S /src/approach1-compute-encoder -B /tmp/build -DCMAKE_BUILD_TYPE=Release "
         "-DBUILD_TESTS=OFF -DBC250_WITH_X264=OFF >/tmp/cmake.log 2>&1 || { tail -30 /tmp/cmake.log; exit 31; }; "
-        'cmake --build /tmp/build -j"$(nproc)" >/tmp/build.log 2>&1 || { grep -E "error" /tmp/build.log | head -20; exit 31; }; '
+        "echo '== Compiling the 64-bit VA-API driver =='; "
+        'cmake --build /tmp/build -j"$(nproc)" || exit 31; '
         "cp /tmp/build/bc250_drv_video.so /tmp/build/*.spv /out/ && cp /src/LICENSE /out/LICENSE"
     )
     runtime = shlex.quote(str(RUNTIME))
     return "\n".join((
         *_header("install"),
         *_foreign_guard(),
+        *((_RADV_PREREQUISITE,) if family in MULTILIB_FAMILIES - {"steamos"} else ()),
         f"if grep -qw {shlex.quote(HARDWARE_VCN_ARGUMENT)} /proc/cmdline; then",
         "  echo 'ERROR: the kernel'\"'\"'s hardware video block is on (amdgpu.bc250_vcn=1); radeonsi drives it.'",
         "  exit 65",
         "fi",
         _owned_guard(ENV_FILE),
         _owned_guard(PROFILE_FILE),
+        *(() if steamos else (_owned_guard(XSESSION_FILE),)),
         *((STEAMOS_PASSWORD_GUARD, "bc250_require_password", STEAMOS_VAR_SPACE_GUARD, "bc250_require_var_space 40")
           if steamos else ()),
         "command -v python3 >/dev/null 2>&1 || { echo 'ERROR: python3 is required to check the driver.'; exit 69; }",
         'echo "[INFO] Your password is asked once now; the install at the end reuses it."',
         "sudo -v",
-        "( while sleep 50; do sudo -n -v 2>/dev/null || exit 0; done ) &",
+        *_driver_lock(),
+        _recover_driver_tree(runtime),
+        "( exec 8<&-; while sleep 50; do sudo -n -v 2>/dev/null || exit 0; done ) &",
         "bc250_sudo_keepalive=$!",
         get_podman,
         *download_and_verify(ARCHIVE_URL, "source.tar.gz", ARCHIVE_SHA256),
@@ -479,13 +522,25 @@ def _install(family: str) -> str:
         f'sudo install -m 0644 "$bc250_stage/out/"* {runtime}.new/',
         f"sudo ln -sf {shlex.quote(DRIVER.name)} {runtime}.new/{shlex.quote(ALIAS.name)}",
         f"printf 'VERSION={VERSION}\\nCOMMIT={REVIEWED_COMMIT}\\nSOURCE={UPSTREAM}\\n' | sudo tee {runtime}.new/VERSION >/dev/null",
-        f"if [ -f {shlex.quote(str(driver32()))} ]; then echo '[INFO] The 32-bit companion goes with this update: add it again from the card.'; fi",
-        f"sudo rm -rf {runtime}.old; if [ -d {runtime} ]; then sudo mv {runtime} {runtime}.old; fi",
-        f"sudo mv {runtime}.new {runtime}; sudo rm -rf {runtime}.old",
+        # The old 32-bit library keeps its own shaders until it is updated. Its
+        # previous relative links would otherwise resolve to the new shaders.
+        f"if [ -f {shlex.quote(str(driver32()))} ]; then",
+        f"  sudo cp -a -- {runtime}/dri32 {runtime}.new/dri32",
+        f"  for bc250_shader in {runtime}/dri32/*.spv; do",
+        f'    sudo cp -L --remove-destination -- "$bc250_shader" {runtime}.new/dri32/',
+        "  done",
+        "  echo '[INFO] The existing 32-bit driver is preserved. Update it separately from the card.'",
+        "fi",
+        *_replace_driver_tree(runtime),
         # SELinux (Fedora, Bazzite): a library under /var/lib is var_lib_t.
         f"if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then sudo chcon -R -t lib_t {runtime} 2>/dev/null || true; fi",
+        f"if [ -f {shlex.quote(str(driver32()))} ]; then",
+        *_environment_lines(steamos, include32=True),
+        *_flatpak_lines(include32=True),
+        "else",
         *_environment_lines(steamos, include32=False),
         *_flatpak_lines(include32=False),
+        "fi",
         f'echo "[OK] Installed v{VERSION}. Log out and back in (or restart) so programs use it."',
         "echo '     Streaming while you play: choose H.264. HEVC encodes mostly on the CPU.'",
     ))
@@ -517,7 +572,8 @@ def _install32(family: str) -> str:
         f"dnf -y -q install {BUILD_PACKAGES32} >/tmp/dnf.log 2>&1 || {{ tail -20 /tmp/dnf.log; exit 31; }}; "
         "cmake -S /src/approach1-compute-encoder -B /tmp/build -DCMAKE_BUILD_TYPE=Release "
         "-DBUILD_TESTS=OFF -DBC250_WITH_X264=OFF -DBUILD_32BIT=ON >/tmp/cmake.log 2>&1 || { tail -30 /tmp/cmake.log; exit 31; }; "
-        'cmake --build /tmp/build -j"$(nproc)" --target bc250_drv_video >/tmp/build.log 2>&1 || { grep -E "error" /tmp/build.log | head -20; exit 31; }; '
+        "echo '== Compiling the 32-bit VA-API driver =='; "
+        'cmake --build /tmp/build -j"$(nproc)" --target bc250_drv_video || exit 31; '
         "cp /tmp/build/bc250_drv_video.so /out/; "
         "readelf -h /out/bc250_drv_video.so | grep -q 'Class: *ELF32' || { echo 'ERROR: the build is not a 32-bit driver.'; exit 31; }; "
         "if readelf -d /out/bc250_drv_video.so | grep -q TEXTREL; then echo 'ERROR: the driver has text relocations and would not load under SELinux.'; exit 31; fi; "
@@ -531,19 +587,25 @@ def _install32(family: str) -> str:
         *_foreign_guard(),
         _owned_guard(ENV_FILE),
         _owned_guard(PROFILE_FILE),
-        f"test -f {shlex.quote(str(DRIVER))} || {{ echo 'ERROR: install the 64-bit driver first.'; exit 29; }}",
+        *(() if steamos else (_owned_guard(XSESSION_FILE),)),
         "command -v python3 >/dev/null 2>&1 || { echo 'ERROR: python3 is required to check the driver.'; exit 69; }",
         *((STEAMOS_PASSWORD_GUARD, "bc250_require_password", STEAMOS_VAR_SPACE_GUARD,
            f"bc250_require_var_space {VAR_SPACE_MB}", STEAMOS_PACMAN_INSTALL) if steamos else ()),
         'echo "[INFO] Your password is asked once now; the install at the end reuses it."',
         "sudo -v",
-        "( while sleep 50; do sudo -n -v 2>/dev/null || exit 0; done ) &",
+        *_driver_lock(),
+        _recover_driver_tree(runtime),
+        _recover_driver_tree(target),
+        f"test -f {shlex.quote(str(DRIVER))} || {{ echo 'ERROR: install the 64-bit driver first.'; exit 29; }}",
+        f"grep -Fxq VERSION={VERSION} {shlex.quote(str(MANIFEST))} || {{ echo 'ERROR: update the 64-bit driver first.'; exit 29; }}",
+        "( exec 8<&-; while sleep 50; do sudo -n -v 2>/dev/null || exit 0; done ) &",
         "bc250_sudo_keepalive=$!",
         'echo "== 32-bit libraries (signed packages) =="',
         *libs,
         f"if ! ( {present} ); then echo 'ERROR: the 32-bit libraries are still missing after the install.'; exit 33; fi",
         # A driver that is already here only needed its libraries back (a SteamOS update removes them).
-        f"if [ -f {shlex.quote(str(driver32()))} ] && ! ldd {shlex.quote(str(driver32()))} 2>&1 | grep -q 'not found'; then",
+        f"if [ -f {shlex.quote(str(driver32()))} ] && grep -Fxq {VERSION} {target}/VERSION"
+        f" && ! ldd {shlex.quote(str(driver32()))} 2>&1 | grep -q 'not found'; then",
         "  kill \"$bc250_sudo_keepalive\" 2>/dev/null || true",
         '  echo "[OK] The 32-bit driver was already here; its libraries are back."',
         "  exit 0",
@@ -582,7 +644,8 @@ def _install32(family: str) -> str:
         f"sudo ln -sf {shlex.quote(DRIVER.name)} {target}.new/{shlex.quote(ALIAS.name)}",
         # The shaders sit beside the 64-bit driver; this folder points at them.
         f'for bc250_spv in {runtime}/*.spv; do sudo ln -sf "../$(basename "$bc250_spv")" {target}.new/; done',
-        f"sudo rm -rf {target}; sudo mv {target}.new {target}",
+        f"printf '%s\\n' {VERSION} | sudo tee {target}.new/VERSION >/dev/null",
+        *_replace_driver_tree(target),
         *_environment_lines(steamos, include32=True),
         *_flatpak_lines(include32=True),
         'echo "[OK] The 32-bit driver is installed. Log out and back in (or restart) so Steam picks it up."',
@@ -683,8 +746,9 @@ def _uninstall(family: str) -> str:
         *(_owned_guard(path) for path in files),
         *((STEAMOS_PASSWORD_GUARD, "bc250_require_password") if steamos else ()),
         "sudo -v",
+        *_driver_lock(),
         *(f"sudo rm -f {shlex.quote(str(path))}" for path in files),
-        f"sudo rm -rf {shlex.quote(str(RUNTIME))}",
+        f"sudo rm -rf -- {shlex.quote(str(RUNTIME))} {shlex.quote(str(RUNTIME) + '.new')} {shlex.quote(str(RUNTIME) + '.old')}",
         f"command -v flatpak >/dev/null 2>&1 && {_flatpak_script('disable')} || true",
         "echo '[OK] The driver was removed. Log out and back in so programs stop asking for it.'",
     ))

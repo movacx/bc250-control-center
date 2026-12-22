@@ -13,7 +13,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from bc250cc.application.system import quick_auth
+from bc250cc.application.system import daemon_service, quick_auth
 from bc250cc.application.system.kernel_option_rows import MEMORY_SENSOR_OPTION
 from bc250cc.application.system.telemetry_settings import (
     apu_telemetry_state,
@@ -48,7 +48,7 @@ from apps.desktop.theme import (
 from apps.tui.i18n import tr, tr_format
 from apps.web.actions import Invalid, choice, flag
 
-SERVICIO_DAEMON = "bc250-control-centerd.service"
+SERVICIO_DAEMON = daemon_service.SERVICE
 GOBERNADORES = ("auto", "cyan-skillfish-governor-smu", "oberon-governor")
 PAGINAS = ("dashboard", "cpu", "gpu", "cu", "performance", "fans", "processes", "settings")
 
@@ -60,6 +60,7 @@ PREFERENCIAS = {
     "reopen_last": ((True, False), True),
     "sidebar_collapsed": ((True, False), False),
     "report_glow": ((True, False), True),
+    "dashboard_board_header": ((True, False), False),
     "theme": (("system", *THEMES), "dark"),
     "style": (STYLES, "formal"),
     "accent": (tuple(ACCENTS), "green"),
@@ -261,7 +262,9 @@ def apariencia(ctx, p) -> list:
                    "more fits on screen; text keeps its size.",
                    segmentos("density", [("Comfortable", "comfortable"), ("Compact", "compact")], p["density"])),
               fila("Interface scale", "Scale fonts, controls, spacing, and technical panels from 70% to 150%.",
-                   {**lista("scale", [(f"{valor}%", valor) for valor in range(70, 151, 10)], p["scale"]), "ancho": 145})),
+                   {**lista("scale", [(f"{valor}%", valor) for valor in range(70, 151, 10)], p["scale"]), "ancho": 145}),
+              fila("Show board header on the dashboard", "",
+                   interruptor("dashboard_board_header", p["dashboard_board_header"]))),
         grupo("Interface style",
               fila("GPU screen", "Only applies to the GPU screen. Original brings back the layout it had before the redesign.",
                    segmentos("gpu_interface", [("Original style", "original"), ("Modern", "modern")], p["gpu_interface"]))),
@@ -415,11 +418,15 @@ def _estado_daemon() -> tuple[str, bool]:
                    "indirect": "Indirect", "masked": "Masked", "masked-runtime": "Masked for this session",
                    "generated": "Generated", "transient": "Transient", "not-found": "Not installed"}
     try:
-        activo = _systemctl("is-active", SERVICIO_DAEMON)
-        habilitado = _systemctl("is-enabled", SERVICIO_DAEMON)
+        resultado = _systemctl(*daemon_service.STATUS_ARGUMENTS)
     except Exception:  # noqa: BLE001 - sin systemd de usuario no hay servicio que mostrar
-        return tr("Unavailable"), detect_init_manager().kind == "systemd"
-    palabras = (activos.get(activo.stdout.strip().lower(), "Unknown"), habilitados.get(habilitado.stdout.strip().lower(), "Unknown"))
+        return tr("Unavailable"), False
+    if resultado.returncode != 0:
+        return tr("Unavailable"), False
+    datos = daemon_service.status_fields(resultado.stdout)
+    if datos.get("LoadState") == "not-found":
+        return tr("Not installed"), False
+    palabras = (activos.get(datos.get("ActiveState"), "Unknown"), habilitados.get(datos.get("UnitFileState"), "Unknown"))
     return " · ".join(tr(palabra) for palabra in palabras), True
 
 
@@ -560,7 +567,7 @@ VUELTAS = {"overview": ("about", "About"), "repositories": ("about", "About"), "
            "support_error_detail": ("support_errors", "Known errors"), "telemetry_guide": ("telemetry", "Telemetry")}
 
 
-def consultar(web, parametros) -> dict:
+def consultar(web, parametros, *, report_job=None) -> dict:
     """Una sección de Configuración, lista para dibujar."""
     from apps.web.modules import soporte
 
@@ -570,7 +577,9 @@ def consultar(web, parametros) -> dict:
         nombre = "general"
     encabezado, construir = secciones[nombre]
     valores = preferencias(web.ctx.settings.read_local_config())
-    if nombre in soporte.SECCIONES:
+    if nombre == "support_report":
+        bloques = construir(web.ctx, valores, parametros, report_job=report_job)
+    elif nombre in soporte.SECCIONES:
         bloques = construir(web.ctx, valores, parametros)
     else:
         bloques = construir(web.ctx, valores)
@@ -734,8 +743,11 @@ MODULOS_RECORRIDO = (("dashboard", "Dashboard"), ("cpu", "CPU"), ("gpu", "GPU"),
 def bienvenida(web, parametros) -> dict:
     """Lo que enseña la primera visita: idiomas, aspecto y las paradas del recorrido por módulo."""
     p = preferencias(web.ctx.settings.read_local_config())
-    temas, estilo, acento = apariencia(web.ctx, p)[0]["bloques"]
-    densidad, escala = apariencia(web.ctx, p)[1]["bloques"]
+    controles = {
+        bloque.get("control", bloque).get("clave", bloque["tipo"]): bloque
+        for grupo_apariencia in apariencia(web.ctx, p)
+        for bloque in grupo_apariencia["bloques"]
+    }
     paradas = [parada["page"] for parada in recorrido(web, {})["stops"]]
     cuentas = {clave: paradas.count(clave) for clave, _nombre in MODULOS_RECORRIDO}
     if cuentas["dashboard"] > 1 and not cuentas["settings"]:  # la última parada señala Configuración desde el panel
@@ -750,8 +762,9 @@ def bienvenida(web, parametros) -> dict:
     return {"idiomas": [{"valor": codigo, "nombre": tr("Automatic") if codigo == "auto" else nombre}
                         for codigo, nombre in LANGUAGE_OPTIONS],
             "idioma": p["language"], "unidad": p["temperature_unit"], "barra": p["sidebar_collapsed"],
-            "mando": p["gamepad_navigation"], "temas": temas, "estilo": estilo, "acento": acento,
-            "densidad": densidad, "escala": escala, "terminal": terminal(web.ctx, p)[2]["bloques"][0], "paradas": fichas}
+            "mando": p["gamepad_navigation"], "temas": controles["temas"], "estilo": controles["style"],
+            "acento": controles["accent"], "densidad": controles["density"], "escala": controles["scale"],
+            "terminal": terminal(web.ctx, p)[2]["bloques"][0], "paradas": fichas}
 
 
 def lectura_preferencias(ctx, live) -> dict:

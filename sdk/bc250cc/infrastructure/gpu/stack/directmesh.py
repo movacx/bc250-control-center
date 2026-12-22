@@ -64,6 +64,8 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 _HOST_IDS = frozenset({"arch", "cachyos", "cachy", "manjaro", "endeavouros"})
 _FEDORA_HOST_IDS = frozenset({"fedora", "nobara"})
+_DEBIAN_HOST_IDS = frozenset({"debian", "ubuntu", "linuxmint", "pop"})
+_SUSE_HOST_IDS = frozenset({"opensuse", "opensuse-leap", "opensuse-tumbleweed", "opensuse-slowroll"})
 _CONTAINER_IDS = frozenset({"bazzite"})
 
 
@@ -248,6 +250,25 @@ def _is_fedora_host(family: str, distro_id: str) -> bool:
     return (family or "").strip().lower() == "fedora" or (distro_id or "").strip().lower() in _FEDORA_HOST_IDS
 
 
+def _host_package_family(family: str, distro_id: str) -> str:
+    family, distro_id = family.strip().lower(), distro_id.strip().lower()
+    if distro_id in _DEBIAN_HOST_IDS or family in {"debian", "ubuntu"}:
+        return "deb"
+    if distro_id in _SUSE_HOST_IDS:
+        return "suse"
+    if _is_fedora_host(family, distro_id):
+        return "fed"
+    if family == "arch" or distro_id in _HOST_IDS:
+        return "arch"
+    return ""
+
+
+_HOST_SCOPES = {
+    "deb": "Debian / Ubuntu / Mint / Pop!_OS", "suse": "openSUSE",
+    "fed": "Fedora / Nobara", "arch": "Arch family",
+}
+
+
 def directmesh_platform(
     *, family: str, distro_id: str, version_id: str = "", immutable: bool = False
 ) -> tuple[str, str]:
@@ -260,7 +281,7 @@ def directmesh_platform(
         return "container", ""
     if family == "steamos" or distro_id == "steamos":
         return "", "DirectMesh's installer does not support SteamOS."
-    if not immutable and (family == "arch" or distro_id in _HOST_IDS or _is_fedora_host(family, distro_id)):
+    if not immutable and _host_package_family(family, distro_id):
         return "host", ""
     return "", "Unsupported"
 
@@ -322,7 +343,7 @@ def directmesh_state(
     return {
         "supported": bool(platform),
         "platform": platform,
-        "host_scope": "Fedora / Nobara" if _is_fedora_host(family, distro_id) else "Arch family",
+        "host_scope": _HOST_SCOPES.get(_host_package_family(family, distro_id), ""),
         "experimental": platform == "container",
         "reason": reason,
         "installed": installed,
@@ -405,6 +426,57 @@ if (( ${#bc250_missing[@]} )); then
 else
   echo "DirectMesh's Fedora build and verification packages are present."
 fi"""
+
+_NATIVE_PACKAGE_CHECK = r"""
+bc250_wanted="$(bc250_packages PACKAGE_LIST)" ||
+  { echo "ERROR: Could not read the build requirements from this DirectMesh installer."; exit 69; }
+read -r -a bc250_required <<< "$bc250_wanted"
+if ! command -v vulkaninfo >/dev/null; then bc250_required+=(vulkan-tools); fi
+if ! command -v awk >/dev/null; then bc250_required+=(gawk); fi
+bc250_missing=()
+for bc250_package in "${bc250_required[@]}"; do
+  if ! bc250_has_package "$bc250_package"; then bc250_missing+=("$bc250_package"); fi
+done
+if (( ${#bc250_missing[@]} )); then
+  printf 'DirectMesh needs these build or verification packages: %s\n' "${bc250_missing[*]}"
+  bc250_install_packages "${bc250_missing[@]}"
+fi
+# Check what the verified installer needs before handing it control. Its older
+# releases cannot run multiline dependency lists through their own fallback.
+for bc250_tool in awk cc c++ cmake pkg-config python3 curl tar glslangValidator wayland-scanner vulkaninfo; do
+  command -v "$bc250_tool" >/dev/null ||
+    { echo "ERROR: Missing DirectMesh build tool: $bc250_tool"; exit 69; }
+done
+python3 -c 'import venv, ensurepip' ||
+  { echo "ERROR: DirectMesh requires Python's venv and ensurepip modules."; exit 69; }
+for bc250_lib in x11 x11-xcb xcb xcb-dri3 xcb-present xcb-xfixes xcb-sync xcb-randr xcb-shm xcb-keysyms xshmfence wayland-client libudev expat zlib libzstd; do
+  pkg-config --exists "$bc250_lib" ||
+    { echo "ERROR: Missing DirectMesh development library: $bc250_lib"; exit 69; }
+done
+"""
+_DEBIAN_PACKAGES = _PACKAGE_LIST + r"""
+command -v dpkg-query >/dev/null
+bc250_has_package() {
+  test "$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null)" = "install ok installed"
+}
+bc250_install_packages() {
+  command -v apt-get >/dev/null && command -v sudo >/dev/null ||
+    { echo "ERROR: apt-get and sudo are required to install the missing packages."; exit 69; }
+  sudo apt-get update
+  sudo apt-get install "$@"
+}
+""" + _NATIVE_PACKAGE_CHECK.replace("PACKAGE_LIST", "PKG_DEB")
+
+_SUSE_PACKAGES = _PACKAGE_LIST + r"""
+command -v rpm >/dev/null
+bc250_has_package() { rpm -q --quiet --whatprovides "$1"; }
+bc250_install_packages() {
+  command -v zypper >/dev/null && command -v sudo >/dev/null ||
+    { echo "ERROR: zypper and sudo are required to install the missing packages."; exit 69; }
+  sudo zypper install "$@"
+}
+""" + _NATIVE_PACKAGE_CHECK.replace("PACKAGE_LIST", "PKG_SUSE")
+
 
 _CONTAINER_PACKAGES = _PACKAGE_LIST + r"""
 bc250_wanted="$(bc250_packages PKG_FED)" || bc250_wanted=""
@@ -579,7 +651,10 @@ fi
 if [[ "$(id -u)" == 0 ]]; then
   echo "ERROR: Run DirectMesh as your normal user. Only package installation uses sudo."; exit 69
 fi'''
-        packages = _FEDORA_PACKAGES if _is_fedora_host(family, distro_id) else _HOST_PACKAGES
+        packages = {
+            "deb": _DEBIAN_PACKAGES, "suse": _SUSE_PACKAGES,
+            "fed": _FEDORA_PACKAGES, "arch": _HOST_PACKAGES,
+        }[_host_package_family(family, distro_id)]
         run = f'''{packages}
 command -v vulkaninfo >/dev/null || {{ echo "ERROR: Install vulkan-tools to verify DirectMesh."; exit 69; }}
 bc250_run_with_build_progress env {environment} bash "$bc250_installer"'''
@@ -598,7 +673,7 @@ bc250_work="$(mktemp -d "$HOME/.cache/bc250-directmesh.XXXXXX")"
 trap 'rm -rf -- "$bc250_work"' EXIT
 bc250_installer="$bc250_work/install.sh"
 bc250_fetch "$bc250_installer" {shlex.quote(_installer_url(tag))}
-bc250_actual="$(sha256sum "$bc250_installer" | awk '{{print $1}}')"
+bc250_actual="$(sha256sum "$bc250_installer" | cut -d ' ' -f 1)"
 if test "$bc250_actual" != {digest}; then
   echo "ERROR: the installer's SHA-256 is $bc250_actual, not the one {source} ({digest})."
   echo "Nothing was run. Check for new releases, or report it upstream."
@@ -706,12 +781,15 @@ if ! flock -n 9; then
   flock -w 900 9 || {{ echo "ERROR: DirectMesh operation is still running after 15 minutes. Close it, then try again."; exit 1; }}
 fi
 bc250_saved={root}/install.sh
-if test -f "$bc250_saved" && test "$(sha256sum "$bc250_saved" | awk '{{print $1}}')" = {shlex.quote(digest)}; then
-  DIRECTMESH_PREFIX={prefix} bash "$bc250_saved" --uninstall
+if test -f "$bc250_saved" && test "$(sha256sum "$bc250_saved" | cut -d ' ' -f 1)" = {shlex.quote(digest)}; then
+  # Control Center installs per game. Do not let the upstream remover
+  # delete the user's independent global environment configuration.
+  bc250_config="$(mktemp -d)"
+  trap 'rmdir -- "$bc250_config"' EXIT
+  XDG_CONFIG_HOME="$bc250_config" DIRECTMESH_PREFIX={prefix} bash "$bc250_saved" --uninstall
 else
   echo "Removing the files DirectMesh's installer puts in place."
-  rm -rf -- {prefix} "${{XDG_CACHE_HOME:-$HOME/.cache}}/directmesh-build" "${{DIRECTMESH_BIN:-$HOME/.local/bin}}/directmesh-run" \\
-    "${{XDG_CONFIG_HOME:-$HOME/.config}}/environment.d/90-directmesh.conf"
+  rm -rf -- {prefix} "${{XDG_CACHE_HOME:-$HOME/.cache}}/directmesh-build" "${{DIRECTMESH_BIN:-$HOME/.local/bin}}/directmesh-run"
 fi
 {container}
 rm -f -- {root}/install.sh {root}/installed.json

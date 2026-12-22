@@ -32,41 +32,39 @@ from ._shared import (
 )
 
 REPOSITORY = "https://github.com/Lexonight1/thermalright-trcc-linux"
-VERSION = "9.11.2"
+VERSION = "9.12.9"
 TAG = f"v{VERSION}"
 #: The tag's commit, for the external tools manifest.
-REVIEWED_REVISION = "19253ca34cdecf93b07bd8d83c9001b893b0301e"
+REVIEWED_REVISION = "706fa7c88930a344fc5e250937390baf75eaa3d3"
 PACKAGE = "trcc-linux"
 BINARY = Path("/usr/bin/trcc")
 
 #: Release asset and the SHA-256 GitHub published for it, per package format.
 ASSETS = {
     "pacman": (
-        "trcc-linux-9.11.2-1-any.pkg.tar.zst",
-        "ac8f523361b9c0bfdb91e20b8ef8ffbf7a8c0308d27ea6970b176d288a4a524a",
+        f"trcc-linux-{VERSION}-1-any.pkg.tar.zst",
+        "79c663dae1658c9bbb2f6dc1a9a8c7e38e2447e0ba08190d1c2300e0940866be",
     ),
     "rpm": (
-        "trcc-linux-9.11.2-1.fc44.noarch.rpm",
-        "fae0c1ab19a88b54603cde6254b4d9969cce766b607445d77e9fbd3696759145",
+        f"trcc-linux-{VERSION}-1.fc44.noarch.rpm",
+        "3d7c6e2970b053c4f1a1f7ab84a9f6f56cbd87f5153385c137b199c0fe649937",
     ),
     "deb": (
-        "trcc-linux_9.11.2-1_all.deb",
-        "2923149262a3263e8a812a40ff03d0c1bc9bb46bf31d89d65aab825f13afb081",
+        f"trcc-linux_{VERSION}-1_all.deb",
+        "54e6431a745622e7afc68ce571015d10616fd08177aaf75b1ae490f6fc5885d4",
     ),
 }
 #: For a release without PySide6 packages (Ubuntu 24.04, Debian 12): the
 #: same program, its Python libraries in a venv. The plain .deb asks apt for
 #: python3-pyside6.* there and apt refuses ("held broken packages").
 LEGACY_DEB = (
-    "trcc-linux_9.11.2-1.legacy_all.deb",
-    "4dca552f44ce9d965ab05c7d0f82f6a9f48fb3bf1279fad73a69288fdc8532c8",
+    f"trcc-linux_{VERSION}-1.legacy_all.deb",
+    "c2fd8f7aad7f0be2df6c206bb831a273047890ac01503d50cb64b3efb3b69834",
 )
-#: Fedora and Bazzite 45 carry Python 3.15, and an RPM is tied to one Python:
-#: the reviewed release has no package for it, so that one comes from the first
-#: release that does (issue 33). Its command line has the same two calls used here.
+#: Fedora and Bazzite 45 carry Python 3.15. Use the matching upstream build.
 FEDORA_RELEASES = {
-    45: ("9.12.2", "trcc-linux-9.12.2-1.fc45.noarch.rpm",
-         "91a17f74ca91eddb48b7007f651e5460c2e788a2c856c441c6bb994d095ce742"),
+    45: (f"trcc-linux-{VERSION}-1.fc45.noarch.rpm",
+         "944f09ed3e53a280b53b8c5bff6110d44b9ffb46e95673bd82eb6e48084fa586"),
 }
 #: How each distribution family installs it.
 ROUTES = {
@@ -80,11 +78,11 @@ ROUTES = {
 }
 _FORMAT = {"pacman": "pacman", "dnf": "rpm", "rpm-ostree": "rpm", "apt": "deb"}
 
-#: Every device TRCC's own udev rule registers (packaging/udev/99-trcc-lcd.rules).
+#: Every display TRCC's udev rule registers (packaging/udev/70-trcc-lcd.rules).
 #: Vendor 0416 alone is Winbond and matches unrelated hardware.
 DEVICE_IDS = frozenset({
-    "0402:3922", "0416:5302", "0416:5406", "0416:8001",
-    "0418:5303", "0418:5304", "87cd:70db",
+    "0402:3922", "0416:5302", "0416:5406", "0416:5408", "0416:5409", "0416:8001",
+    "0418:5303", "0418:5304", "87ad:70db", "87cd:70db",
 })
 
 SERVICE = "bc250-thermalright-display.service"
@@ -138,8 +136,8 @@ def _pending_layer() -> bool:
     pending = next((item for item in deployments if not item.get("booted")), None)
     if not pending or deployments.index(pending) != 0:
         return False
-    names = list(pending.get("requested-local-packages") or []) + list(pending.get("requested-packages") or [])
-    return any(name == PACKAGE or name.startswith(f"{PACKAGE}-") for name in names)
+    names = pending.get("requested-local-packages") or []
+    return any(name.startswith(f"{PACKAGE}-{VERSION}-") for name in names)
 
 
 def inventory(family: str) -> dict:
@@ -156,11 +154,11 @@ def inventory(family: str) -> dict:
         return {**base, "state": "unsupported", "installed_version": "", "service": "missing"}
     installed_version = _installed_version(route) if BINARY.exists() else ""
     service = user_service_state(SERVICE)
-    if not installed_version:
-        state = "reboot-required" if route == "rpm-ostree" and _pending_layer() else "not-installed"
-    elif not installed_version.startswith(tuple(
-        f"{version}-" for version in (VERSION, *(item[0] for item in FEDORA_RELEASES.values()))
-    )):
+    if route == "rpm-ostree" and not installed_version.startswith(f"{VERSION}-") and _pending_layer():
+        state = "reboot-required"
+    elif not installed_version:
+        state = "not-installed"
+    elif not installed_version.startswith(f"{VERSION}-"):
         state = "update-available"
     elif service == "active":
         state = "active"
@@ -200,9 +198,9 @@ def _rpm_download_steps(asset: str, sha256: str) -> list[str]:
     """The RPM for this Fedora's Python, as ``$bc250_package``."""
     steps = ['bc250_fedora="$(rpm -E %fedora)"']
     branch = "if"
-    for release, (version, name, digest) in sorted(FEDORA_RELEASES.items(), reverse=True):
+    for release, (name, digest) in sorted(FEDORA_RELEASES.items(), reverse=True):
         steps.append(f'{branch} [ "$bc250_fedora" -ge {release} ] 2>/dev/null; then')
-        steps += [f"  {line}" for line in download_and_verify(_asset_url(name, f"v{version}"), name, digest)]
+        steps += [f"  {line}" for line in download_and_verify(_asset_url(name), name, digest)]
         steps.append(f'  bc250_package="$bc250_stage/{name}"')
         branch = "elif"
     steps.append("else")

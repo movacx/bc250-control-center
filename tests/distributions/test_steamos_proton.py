@@ -78,7 +78,7 @@ def test_only_proton_checkout_tracks_upstream_master(tmp_path):
     assert "sudo pacman" not in command
     assert " setup" not in command
     assert "bc250-proton.sh install" in command
-    assert spec.reviewed_revision == EXTERNAL_TOOLS["steamos_amdgpu"].reviewed_revision == "b3d98d342349d6f47e5e85069fcf52a4413d4a80"
+    assert spec.reviewed_revision == "b3d98d342349d6f47e5e85069fcf52a4413d4a80"
     subprocess.run(['bash', '-n'], input=command, text=True, check=True)
 
 

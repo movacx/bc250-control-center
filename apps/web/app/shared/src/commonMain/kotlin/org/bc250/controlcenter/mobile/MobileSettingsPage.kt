@@ -57,11 +57,11 @@ fun PaginaConfiguracionMovil(aplicacion: Aplicacion) {
             movil.abrirDetalle(t(nombre ?: "Settings"))
         }
     }
-    LaunchedEffect(aplicacion.seccionAjustes) {
+    LaunchedEffect(aplicacion.seccionAjustes, aplicacion.trabajoParaReporte) {
         // El marco cierra los detalles al cambiar la sección externa; abrir después conserva el destino solicitado.
         yield()
         val pedida = aplicacion.seccionAjustes
-        if (pedida.isNotEmpty() && pedida != "general") ir(pedida, emptyMap())
+        if (pedida.isNotEmpty() && pedida != "general") ir(pedida, aplicacion.parametrosAjustes())
     }
     val enDetalle = movil.detalle.isNotEmpty()
     LaunchedEffect(seccion, parametros, revision, aplicacion.revisionDeTextos, aplicacion.trabajo.terminado, enDetalle) {
@@ -114,7 +114,7 @@ private fun AparienciaMovil(bloques: List<JsonObject>, ordenes: Ordenes, aplicac
     for (fila in filas) {
         val control = fila.objeto("control")
         val clave = control.texto("clave")
-        if (clave == "scale" || clave == "gpu_interface") {
+        if (clave in setOf("scale", "gpu_interface", "dashboard_board_header")) {
             finales += if (clave == "gpu_interface") {
                 JsonObject(fila + ("control" to JsonObject(control + ("tipo" to JsonPrimitive("lista")))))
             } else fila

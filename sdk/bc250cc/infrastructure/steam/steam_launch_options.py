@@ -267,6 +267,15 @@ def add_dll_override(appid: str, dll: str, *, home: Path | None = None,
         raise ValueError("Invalid Steam app id.")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", dll):
         raise ValueError("Invalid DLL name.")
+    result = edit_game_launch_options(appid, lambda options: merge_dll_override(options, dll), home=home, proc=proc)
+    return {**result, "dll": dll}
+
+
+def edit_game_launch_options(appid, edit, *, home: Path | None = None,
+                             proc: Path = Path("/proc")) -> dict:
+    """Use the existing Steam profile lookup, backup and atomic replacement for one game."""
+    if not re.fullmatch(r"[0-9]+", appid):
+        raise ValueError("Invalid Steam app id.")
     if steam_running(proc):
         raise ActionNeeded("Close Steam completely first (Steam > Exit), then try again: Steam rewrites its settings when it closes.")
     files = localconfig_files(home)
@@ -282,26 +291,32 @@ def add_dll_override(appid: str, dll: str, *, home: Path | None = None,
             continue
     # A game never started has no entry yet: use the profile used last.
     targets = known or [max(files, key=lambda item: item.stat().st_mtime)]
-    changed = []
+    pending = []
     for path in targets:
         text = path.read_text(encoding="utf-8")
         try:
             before = read_launch_options(text, appid)
-            after = merge_dll_override(before, dll)
-            if after == before and "value" in _locate(text, appid):
+            after = edit(before)
+            if after == before:
                 continue
             updated = set_launch_options(text, appid, after)
-            _locate(updated, appid)  # refuse to write anything this module cannot read back
+            if read_launch_options(updated, appid) != after:
+                raise SteamConfigError("The launch option could not be read back.")
+            pending.append((path, text, updated, before, after))
         except SteamConfigError as error:
             raise SteamConfigError(f"{path}: {error}") from error
-        backup = path.with_name(path.name + BACKUP_SUFFIX + time.strftime("%Y%m%d-%H%M%S"))
+    changed = []
+    for path, text, updated, before, after in pending:
+        if steam_running(proc) or path.read_text(encoding="utf-8") != text:
+            raise ActionNeeded("Steam settings changed while preparing this action. Close Steam and try again.")
+        backup = path.with_name(path.name + BACKUP_SUFFIX + time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns()}")
         shutil.copy2(path, backup)
         temporary = path.with_name(path.name + ".bc250-tmp")
         temporary.write_text(updated, encoding="utf-8")
         os.replace(temporary, path)
         changed.append({"profile": path.parent.parent.name, "before": before,
                         "after": after, "backup": str(backup)})
-    return {"appid": appid, "dll": dll, "changed": changed}
+    return {"appid": appid, "changed": changed}
 
 
 # ------------------------------------------------------------ the whole library
@@ -648,3 +663,266 @@ def add_dll_override_to_library(dll: str = "dxgi", *, home: Path | None = None,
         "already": len(already - changed_games),
         "backups": backups,
     }
+
+
+# ----------------------------------------------------------- CompatToolMapping
+
+COMPAT_PATH = ("installconfigstore", "software", "valve", "steam", "compattoolmapping")
+_STEAM_PATH = COMPAT_PATH[:-1]
+_BUILTIN_PROTON_TOOLS = frozenset({
+    "proton_experimental",
+    "proton_hotfix",
+    "proton_9",
+    "proton_8",
+    "proton_7",
+    "steamlinuxruntime_sniper",
+})
+
+
+def steam_config_files(home: Path | None = None) -> list[Path]:
+    """Global ``config/config.vdf`` files for each Steam root of this user."""
+    files: list[Path] = []
+    for root in steam_roots(home):
+        path = root / "config" / "config.vdf"
+        if path.is_file() and path not in files:
+            files.append(path)
+    return files
+
+
+def installed_compat_tools(home: Path | None = None) -> set[str]:
+    """Internal names of custom compatibility tools installed for Steam."""
+    base_home = home or Path.home()
+    folders = [
+        base_home / ".local/share/Steam/compatibilitytools.d",
+        base_home / ".steam/root/compatibilitytools.d",
+        base_home / ".steam/steam/compatibilitytools.d",
+        base_home / ".var/app/com.valvesoftware.Steam/data/Steam/compatibilitytools.d",
+        Path("/usr/share/steam/compatibilitytools.d"),
+    ]
+    for root in steam_roots(home):
+        folders.append(root / "compatibilitytools.d")
+    names = set(_BUILTIN_PROTON_TOOLS)
+    seen: set[Path] = set()
+    for folder in folders:
+        try:
+            resolved = folder.resolve()
+        except OSError:
+            continue
+        if resolved in seen or not resolved.is_dir():
+            continue
+        seen.add(resolved)
+        for child in resolved.iterdir():
+            if not child.is_dir():
+                continue
+            names.add(child.name)
+            manifest = child / "compatibilitytool.vdf"
+            if manifest.is_file():
+                try:
+                    raw = manifest.read_text(encoding="utf-8", errors="replace")
+                    for match in re.finditer(r'"compat_tools"\s*\{\s*"([^"]+)"', raw):
+                        names.add(match.group(1))
+                except OSError:
+                    continue
+    return names
+
+
+def _locate_compat_tool(text: str, appid: str) -> dict:
+    """Locate ``CompatToolMapping/<appid>/name`` and its enclosing blocks."""
+    app_path = (*COMPAT_PATH, str(appid).lower())
+    found: dict = {}
+    stack: list[str] = []
+    key: str | None = None
+    last_key_span: tuple[int, int] | None = None
+    block_key_spans: list[tuple[int, int] | None] = []
+    for kind, start, end, value in _tokens(text):
+        if kind == "str":
+            if key is None:
+                key = value
+                last_key_span = (start, end)
+                continue
+            if tuple(stack) == app_path and key.lower() == "name":
+                found["name"] = (start, end, value)
+            key = None
+            last_key_span = None
+        elif kind == "{":
+            if key is None:
+                raise SteamConfigError("Steam configuration is malformed: a block without a name")
+            stack.append(key.lower())
+            block_key_spans.append(last_key_span)
+            key = None
+            last_key_span = None
+            if tuple(stack) == _STEAM_PATH:
+                found["steam_open"] = end
+            elif tuple(stack) == COMPAT_PATH:
+                found["mapping_open"] = end
+            elif tuple(stack) == app_path:
+                found["app_open"] = end
+                if block_key_spans[-1] is not None:
+                    found["app_key_start"] = block_key_spans[-1][0]
+        else:
+            if not stack:
+                raise SteamConfigError("Steam configuration is malformed: unbalanced braces")
+            if tuple(stack) == app_path:
+                found["app_close"] = start
+                found["app_block_end"] = end
+            elif tuple(stack) == COMPAT_PATH:
+                found["mapping_close"] = start
+            elif tuple(stack) == _STEAM_PATH:
+                found["steam_close"] = start
+            stack.pop()
+            block_key_spans.pop()
+    if stack:
+        raise SteamConfigError("Steam configuration is malformed: unbalanced braces")
+    return found
+
+
+def read_all_compat_tools(text: str) -> dict[str, str]:
+    """Every app's assigned Proton tool from ``config.vdf``: ``{appid: name}``."""
+    tools: dict[str, str] = {}
+    stack: list[str] = []
+    key: str | None = None
+    depth = len(COMPAT_PATH)
+    for kind, _start, _end, value in _tokens(text):
+        if kind == "str":
+            if key is None:
+                key = value
+                continue
+            if (len(stack) == depth + 1 and tuple(stack[:depth]) == COMPAT_PATH
+                    and key.lower() == "name" and value):
+                tools[stack[depth]] = value
+            key = None
+        elif kind == "{":
+            if key is None:
+                raise SteamConfigError("Steam configuration is malformed: a block without a name")
+            stack.append(key.lower())
+            key = None
+        else:
+            if not stack:
+                raise SteamConfigError("Steam configuration is malformed: unbalanced braces")
+            stack.pop()
+    if stack:
+        raise SteamConfigError("Steam configuration is malformed: unbalanced braces")
+    return tools
+
+
+def read_compat_tool(text: str, appid: str) -> str:
+    value = _locate_compat_tool(text, appid).get("name")
+    return value[2] if value else ""
+
+
+def set_compat_tool(text: str, appid: str, tool_name: str) -> str:
+    """Update, insert or clear ``CompatToolMapping/<appid>`` in ``config.vdf``."""
+    tool_name = str(tool_name or "").strip()
+    found = _locate_compat_tool(text, appid)
+    if not tool_name:
+        if "app_key_start" in found and "app_block_end" in found:
+            start = found["app_key_start"]
+            line_start = text.rfind("\n", 0, start)
+            if line_start != -1 and not text[line_start + 1:start].strip():
+                start = line_start
+            return text[:start] + text[found["app_block_end"]:]
+        if "name" in found:
+            start, end, _old = found["name"]
+            return text[:start] + _quote("") + text[end:]
+        return text
+    if "name" in found:
+        start, end, _old = found["name"]
+        return text[:start] + _quote(tool_name) + text[end:]
+    if "app_open" in found:
+        inner = _indent_before(text, found["app_close"]) + "\t"
+        lines = (
+            f'\n{inner}"name"\t\t{_quote(tool_name)}'
+            f'\n{inner}"config"\t\t""'
+            f'\n{inner}"priority"\t\t"250"'
+        )
+        return text[:found["app_open"]] + lines + text[found["app_open"]:]
+    if "mapping_open" in found:
+        inner = _indent_before(text, found["mapping_close"]) + "\t"
+        block = (
+            f"\n{inner}{_quote(str(appid))}\n{inner}{{\n"
+            f'{inner}\t"name"\t\t{_quote(tool_name)}\n'
+            f'{inner}\t"config"\t\t""\n'
+            f'{inner}\t"priority"\t\t"250"\n'
+            f"{inner}}}"
+        )
+        return text[:found["mapping_open"]] + block + text[found["mapping_open"]:]
+    if "steam_open" in found:
+        inner = _indent_before(text, found["steam_close"]) + "\t"
+        block = (
+            f'\n{inner}"CompatToolMapping"\n{inner}{{\n'
+            f"{inner}\t{_quote(str(appid))}\n{inner}\t{{\n"
+            f'{inner}\t\t"name"\t\t{_quote(tool_name)}\n'
+            f'{inner}\t\t"config"\t\t""\n'
+            f'{inner}\t\t"priority"\t\t"250"\n'
+            f"{inner}\t}}\n{inner}}}"
+        )
+        return text[:found["steam_open"]] + block + text[found["steam_open"]:]
+    raise SteamConfigError("Steam config.vdf has no Valve/Steam section.")
+
+
+def edit_game_compat_tool(
+    appid: str,
+    tool_name: str,
+    *,
+    home: Path | None = None,
+    proc: Path = Path("/proc"),
+) -> dict:
+    """Atomically set or clear a game's Proton tool in ``config/config.vdf``."""
+    appid = str(appid).strip()
+    if not re.fullmatch(r"[0-9]+", appid):
+        raise ValueError("Invalid Steam app id.")
+    cleaned = str(tool_name or "").strip()
+    if cleaned and (len(cleaned) > 128 or not re.fullmatch(r"[A-Za-z0-9_. +-]+", cleaned)):
+        raise ValueError("Invalid Proton compatibility tool name.")
+    if steam_running(proc):
+        raise ActionNeeded(
+            "Close Steam completely first (Steam > Exit), then try again: Steam rewrites its configuration when it closes."
+        )
+    files = steam_config_files(home)
+    if not files:
+        raise RuntimeError("No Steam config.vdf was found in this home folder.")
+    pending = []
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        try:
+            before = read_compat_tool(text, appid)
+            if before == cleaned:
+                continue
+            updated = set_compat_tool(text, appid, cleaned)
+            if read_compat_tool(updated, appid) != cleaned:
+                raise SteamConfigError("The Proton compatibility tool could not be read back.")
+            pending.append((path, text, updated, before, cleaned))
+        except SteamConfigError as error:
+            raise SteamConfigError(f"{path}: {error}") from error
+    changed = []
+    for path, text, updated, before, after in pending:
+        if steam_running(proc) or path.read_text(encoding="utf-8") != text:
+            raise ActionNeeded("Steam settings changed while preparing this action. Close Steam and try again.")
+        backup = path.with_name(path.name + BACKUP_SUFFIX + time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns()}")
+        shutil.copy2(path, backup)
+        temporary = path.with_name(path.name + ".bc250-tmp")
+        temporary.write_text(updated, encoding="utf-8")
+        os.replace(temporary, path)
+        changed.append({"config": str(path), "before": before, "after": after, "backup": str(backup)})
+    return {"appid": appid, "compat_tool": cleaned, "changed": changed}
+
+
+def read_current_steam_game_settings(home: Path | None = None) -> dict[str, dict[str, str]]:
+    """Read current LaunchOptions and CompatToolMapping for all configured apps."""
+    merged: dict[str, dict[str, str]] = {}
+    files = sorted(localconfig_files(home), key=lambda item: item.stat().st_mtime if item.exists() else 0)
+    for path in files:
+        try:
+            options_map = read_all_launch_options(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, SteamConfigError):
+            continue
+        for appid, opts in options_map.items():
+            merged.setdefault(appid, {"launch_options": "", "compat_tool": ""})["launch_options"] = opts
+    for path in steam_config_files(home):
+        try:
+            compat_map = read_all_compat_tools(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, SteamConfigError):
+            continue
+        for appid, tool in compat_map.items():
+            merged.setdefault(appid, {"launch_options": "", "compat_tool": ""})["compat_tool"] = tool
+    return merged

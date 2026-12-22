@@ -150,20 +150,31 @@ def exit_explanation_shell(translate=None) -> str:
     # A generic status such as 1 says nothing; the tool's own wording often
     # does. Text rules are checked first so pacman's 404 is not reported as
     # "no specific rule matched".
-    text_rules = []
+    text_rules, tool_cases = [], []
     for entry in _CODES_WITH_MARKERS:
+        assignment = (
+            f'summary={shlex.quote(translate(entry.summary))}; '
+            f'cause={shlex.quote(translate(entry.cause))}; '
+            f'action={shlex.quote(translate(entry.action))}; '
+            f'diagnostic={shlex.quote(entry.code)}; matched=1; '
+        )
+        markers = []
+        for marker in entry.markers:
+            if marker.startswith("BC250_TOOL_"):
+                tool_cases.append(f'{shlex.quote(marker)}) {assignment}tool_matched=1;; ')
+            else:
+                markers.append(marker)
+        if not markers:
+            continue
         patterns = "|".join(
-            marker.replace("\\", "\\\\").replace("|", "\\|") for marker in entry.markers
+            marker.replace("\\", "\\\\").replace("|", "\\|") for marker in markers
         )
         required = (
             f' && printf "%s" "$target" | grep -qiF {shlex.quote(entry.requires)}' if entry.requires else ""
         )
         text_rules.append(
             f'if printf "%s" "$target" | grep -qiE {shlex.quote(patterns)}{required}; then '
-            f'summary={shlex.quote(translate(entry.summary))}; '
-            f'cause={shlex.quote(translate(entry.cause))}; '
-            f'action={shlex.quote(translate(entry.action))}; '
-            f'diagnostic={shlex.quote(entry.code)}; matched=1; fi; '
+            f'{assignment}fi; '
         )
 
     workflow = error_catalog.BY_CODE[_WORKFLOW_REPORTED_CODE]
@@ -171,7 +182,7 @@ def exit_explanation_shell(translate=None) -> str:
     return (
         # 130: the user declined or interrupted; no diagnosis (see workflow_wrapper).
         'if [ "$status" -ne 0 ] && [ "$status" -ne 130 ]; then '
-        'matched=0; '
+        'matched=0; tool_matched=0; '
         # When the script explained itself, its own [ERROR] lines are what a
         # rule is matched against: the tail of the log can hold an earlier,
         # unrelated step. Rules run in catalog order and a later match wins.
@@ -182,8 +193,17 @@ def exit_explanation_shell(translate=None) -> str:
         'if [[ "$evidence" == *"SteamOS Real Toolkit combined-install failed."* '
         '&& "$root_cause" == *"GLIBC_2.44"?" not found (required by "*deps/usr/lib/python3.14/* ]]; then '
         'target+=$\'\\nREAL_TOOLKIT_PYTHON_GLIBC\'; fi; '
+        'if [[ "$error_scan" == *"skipping ABI check (stock module or objdump unavailable)"* '
+        '&& "$error_scan" == *"module failed guard checks"* ]]; then '
+        'target+=$\'\\nSTEAMOS_AMDGPU_ABI_UNVERIFIABLE\'; fi; '
         + "".join(text_rules)
-        + 'if [ "$matched" -eq 0 ]; then '
+        + 'bc250_marker="${tool_failure:-}"; '
+        'if [ -z "$bc250_marker" ] && [ "$matched" -eq 0 ] && [ "$status" -ne 124 ] && [ "$status" -ne 127 ]; then '
+        'bc250_marker="${tool_context:-}"; fi; '
+        'case "$bc250_marker" in '
+        + "".join(tool_cases)
+        + 'esac; '
+        'if [ "$matched" -eq 0 ]; then '
         'case "$status" in '
         + "".join(branches)
         + '*) if [ "$status" -gt 128 ] && [ "$status" -le 255 ]; then '
@@ -198,7 +218,7 @@ def exit_explanation_shell(translate=None) -> str:
         # and printing both invites the two to contradict each other.
         'if [[ "$diagnostic" == BC250-NET-001 && "$target" == *"Failed to connect to copr.fedorainfracloud.org "* ]]; then '
         f'summary={shlex.quote(translate(error_catalog.COPR_UNREACHABLE))}; fi; '
-        'if [ -n "$first_error" ]; then summary=$first_error; '
+        'if [ "$tool_matched" -eq 0 ] && [ -n "$first_error" ]; then summary=$first_error; '
         # A rule matched from the exit status would misattribute a failure the
         # workflow already explained: scripts reuse numbers that mean
         # something else for a helper (22 is a Cyan D-Bus fault there), which
@@ -206,6 +226,7 @@ def exit_explanation_shell(translate=None) -> str:
         # matched from the script's own words keeps its code and cause.
         'if [ "$matched" -eq 0 ]; then '
         f'diagnostic={_WORKFLOW_REPORTED_CODE}; cause=""; action={workflow_action}; fi; fi; '
+        'if [ "$tool_matched" -eq 1 ]; then error_hints=""; fi; '
         'if [ -n "$error_hints" ]; then '
         'if [ "$matched" -eq 0 ]; then cause=""; fi; action=$error_hints; fi; '
         # A leftover pacman lock: the catalog's advice (wait, never delete it)
@@ -254,6 +275,11 @@ def _evidence_capture_shell(log_path: object) -> str:
     return (
         f"evidence=$(tail -n 12 {log} 2>/dev/null); "
         f"error_scan=$(tail -n {ERROR_SCAN_LINES} {log} 2>/dev/null); "
+        'tool_failure=""; tool_context=""; if [ "$status" -ne 0 ]; then '
+        f"tool_failure=$(grep -aE '^BC250_TOOL_FAILURE: BC250_TOOL_[A-Z_]+[[:space:]]*$' {log} 2>/dev/null "
+        "| tail -1 | awk '{print $2}' | tr -d '\\r'); "
+        f"tool_context=$(grep -aE '^BC250_TOOL_CONTEXT: BC250_TOOL_[A-Z_]+[[:space:]]*$' {log} 2>/dev/null "
+        "| tail -1 | awk '{print $2}' | tr -d '\\r'); fi; "
         f"root_cause=$(tail -n {ROOT_CAUSE_SCAN_LINES} {log} 2>/dev/null "
         f"| grep -aE {shlex.quote(ROOT_CAUSE_LINES)} | head -n 2 || true)"
     )

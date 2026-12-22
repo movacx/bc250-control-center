@@ -41,6 +41,7 @@ from bc250cc.infrastructure.gpu.governors.governor_toml import (
 from bc250cc.infrastructure.ipc.system_setup import (
     CU_UNLOCK_OPTION,
     CU_UNLOCK_THERMAL_NOTE,
+    MASTAG_VALUE_OPTIONS,
 )
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
@@ -48,6 +49,7 @@ from PyQt6.QtWidgets import (
     QDialog,
     QFileDialog,
     QGridLayout,
+    QInputDialog,
     QScrollArea,
     QSizePolicy,
     QStackedWidget,
@@ -1463,6 +1465,233 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             error_parent=dialog_parent,
         )
 
+    def _refresh_community_presets(self, parent: QWidget | None) -> None:
+        def _after_refresh(data: dict) -> None:
+            tools = self.current_state.get("tools")
+            if isinstance(tools, dict):
+                tools["community_presets"] = data
+            for sidebar in (getattr(self, "preparation_sidebar", None), getattr(parent, "readiness", None)):
+                section = getattr(sidebar, "community_presets_section", None)
+                if section is not None:
+                    section.set_catalog_state(data)
+            failed = data.get("refresh_failed") or []
+            title = tr("Community game presets")
+            if failed:
+                self._show_info(
+                    title,
+                    tr_format(
+                        "Could not refresh: {sources}. Previously downloaded results are kept.",
+                        sources=", ".join(failed),
+                    ),
+                    tone="orange",
+                    parent=parent,
+                )
+            else:
+                counts = data.get("counts") or {}
+                matched = len(data.get("games") or ())
+                self._show_info(
+                    title,
+                    tr_format(
+                        "Catalogs updated ({mastag} MastaG presets, {community} BC-250 community entries, {matched} installed games matched).",
+                        mastag=int(counts.get("mastag") or 0),
+                        community=int(counts.get("community") or 0),
+                        matched=matched,
+                    ),
+                    parent=parent,
+                )
+
+        self._run_backend_action(
+            lambda: self.controller.community_game_presets(refresh=True),
+            lambda data: QTimer.singleShot(0, lambda: _after_refresh(data)),
+            tr("Could not read the game catalogs"),
+            controls=(),
+            error_parent=parent,
+            refresh=True,
+        )
+
+    def _open_community_preset_dialog(self, appid: str, parent: QWidget | None) -> None:
+        self._run_backend_action(
+            lambda: self.controller.detalle_community_game_preset(appid),
+            lambda game: QTimer.singleShot(0, lambda: self._present_community_preset_dialog(game, parent)),
+            tr("Could not read the game preset"),
+            controls=(),
+            error_parent=parent,
+            refresh=False,
+        )
+
+    def _present_community_preset_dialog(self, game: dict, parent: QWidget | None) -> None:
+        from ..components.community_presets_ui import CommunityPresetDialog
+
+        host = parent or self
+        title = tr("Community game presets")
+        if not game.get("found"):
+            self._show_info(title, tr("No matching preset was found for this Steam game."), parent=parent)
+            return
+        dialog = CommunityPresetDialog(game, parent=host)
+        outcome = dialog.exec()
+        if outcome == CommunityPresetDialog.RESTORE:
+            self._restore_community_preset(str(game.get("appid") or ""), parent, game_name=str(game.get("name") or ""))
+            return
+        if outcome != QDialog.DialogCode.Accepted:
+            return
+        plan = dialog.selected_plan()
+        self._run_backend_action(
+            lambda: self.controller.aplicar_plan_community_game_preset(
+                plan["appid"],
+                mastag_mode=plan["mastag_mode"],
+                scaler=plan.get("scaler"),
+                frame_generation=plan.get("frame_generation"),
+                variant_index=plan["variant_index"],
+                apply_launch=plan["apply_launch"],
+                apply_proton=plan["apply_proton"],
+                apply_radv=plan["apply_radv"],
+            ),
+            lambda result: self._show_info(
+                title,
+                tr("Game preset saved to Steam." if result.get("changed") else "The selected game preset is already active."),
+                parent=parent,
+            ),
+            tr("Could not apply the game preset"),
+            controls=(),
+            error_parent=parent,
+            refresh=True,
+        )
+
+    def _restore_community_preset(self, appid: str, parent: QWidget | None, *, game_name: str = "") -> None:
+        host = parent or self
+        title = tr("Restore Steam defaults")
+        confirm = ConfirmDialog(
+            title,
+            tr("Restore the original Steam launch options, Proton assignment and RADV rules for this game? Close Steam first."),
+            summary=((tr("Game"), game_name or f"AppID {appid}"),),
+            confirm_text=tr("Restore"),
+            tone="orange",
+            parent=host,
+        )
+        if confirm.exec() != QDialog.DialogCode.Accepted:
+            return
+        self._run_backend_action(
+            lambda: self.controller.restaurar_community_game_preset(appid),
+            lambda _result: self._show_info(title, tr("Original Steam settings restored for this game."), parent=parent),
+            tr("Could not restore the game settings"),
+            controls=(),
+            error_parent=parent,
+            refresh=True,
+        )
+
+    def _open_couch_memory(self, parent: QWidget | None) -> None:
+        self._run_backend_action(
+            self.controller.couch_memory_profiles,
+            lambda data: QTimer.singleShot(0, lambda: self._choose_couch_memory(data, parent)),
+            tr("Could not read Couch 250 memory profiles"), controls=(), error_parent=parent, refresh=False,
+        )
+
+    def _choose_couch_memory(self, data: dict, parent: QWidget | None) -> None:
+        from bc250cc.infrastructure.distros.cachyos.couch_memory import profile_template
+
+        host = parent or self
+        title = tr("Couch 250 memory profiles")
+        if not (data.get("installed") and data.get("memcfg")):
+            dialog = ConfirmDialog(
+                title, tr("Install the reviewed Couch 250 package and prepare bc250memcfg if it is missing."),
+                confirm_text=tr("Prepare"), tone="orange", parent=host,
+            )
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self._run_backend_action(
+                    lambda: self.controller.gestionar_couch_memory("install"), lambda _result: None,
+                    tr("Could not prepare Couch 250"), controls=(), error_parent=parent,
+                )
+            return
+        status = data.get("status") or {}
+        choices = {f"{profile.get('label') or profile['id']} ({profile['id']})": profile
+                   for profile in data["profiles"]}
+        restore = tr("Restore previous memory settings")
+        choices[restore] = None
+        active = status.get("pending_profile") if status.get("reboot_required") else status.get("profile")
+        label = tr_format("Active or staged profile: {profile}", profile=active or tr("None"))
+        name, accepted = QInputDialog.getItem(host, title, label, list(choices), editable=False)
+        if not accepted:
+            return
+        profile = choices[name]
+        if profile is None:
+            command, fields = "restore", {}
+            description = tr("Restore the last Couch 250 backup. A restart may be required.")
+            summary_rows = ()
+        else:
+            apply_label, save_label = tr("Apply profile"), tr("Save as a custom profile")
+            delete_label = tr("Delete custom profile")
+            actions = [apply_label, save_label]
+            if not profile.get("builtin", True):
+                actions.append(delete_label)
+            selected, accepted = QInputDialog.getItem(
+                host, title, tr("Choose an action"), actions, editable=False,
+            )
+            if not accepted:
+                return
+            if selected == save_label:
+                document, accepted = QInputDialog.getMultiLineText(
+                    host, title, tr("Edit the profile in TOML and choose a unique ID."),
+                    profile_template(profile),
+                )
+                if not accepted:
+                    return
+                self._run_backend_action(
+                    lambda: self.controller.gestionar_couch_memory("save", document=document),
+                    lambda _result: None, tr("Could not save the memory profile"), controls=(), error_parent=parent,
+                )
+                return
+            if selected == delete_label:
+                command, fields = "delete", {"profile_id": profile["id"]}
+                description = tr_format("Delete custom memory profile {profile}?", profile=profile["id"])
+                summary_rows = ((tr("Profile"), str(profile.get("label") or profile["id"])),)
+            else:
+                command, fields = "apply", {"profile_id": profile["id"]}
+                description = str(profile.get("summary") or profile.get("description") or name)
+                summary_rows = tuple(
+                    row for row in (
+                        (tr("Profile"), str(profile.get("label") or profile["id"])),
+                        (tr("UMA"), f"{profile['uma_mb']} MB" if profile.get("uma_mb") is not None else ""),
+                        (tr("Summary"), str(profile.get("summary") or "")),
+                    ) if row[1]
+                )
+        dialog = ConfirmDialog(
+            title, description, summary=summary_rows, confirm_text=tr("Continue"), tone="orange", parent=host,
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._run_backend_action(
+                lambda: self.controller.gestionar_couch_memory(command, **fields),
+                lambda _result: None, tr("Could not change the memory profile"), controls=(), error_parent=parent,
+            )
+
+    def _manage_mastag_value(self, option: str, parent: QWidget | None) -> None:
+        from ..components.boot_parameters_ui import BootParameterDialog
+
+        name = MASTAG_VALUE_OPTIONS[option]
+        tools = self.current_state.get("tools") or {}
+        setup = (tools.get("system_setup") or {}).get("kernel_options") or {}
+        state = (setup.get("values") or {}).get(name) or {}
+        dialog = BootParameterDialog(
+            option_key=option,
+            param_name=name,
+            state=state if isinstance(state, dict) else {},
+            parent=parent or self,
+        )
+        outcome = dialog.exec()
+        if outcome == BootParameterDialog.RESTORE:
+            chosen = ""
+        elif outcome == QDialog.DialogCode.Accepted:
+            chosen = dialog.value_text()
+        else:
+            return
+        title = dialog.param_title
+        self._run_backend_action(
+            lambda: self.controller.gestionar_valor_kernel_mastag(option, chosen),
+            lambda _result: GpuGovernorPage._record_preparation_result(
+                self, title, tr("The change was staged. Reboot after the terminal reports success."),
+            ),
+            tr("Could not change the kernel boot options"), controls=(), error_parent=parent,
+        )
+
     def _prepare_cachyos_bc250(
         self, action: str, *, dialog_parent: QWidget | None
     ) -> None:
@@ -1493,6 +1722,10 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
                 "Install external Arch/CachyOS BC-250 kernel",
                 "linux-cachyos-bc250 + headers",
                 tr("Stock CachyOS kernel remains installed"),
+            ),
+            "mesa-git": (
+                "Install Mesa Git (experimental)", "mesa-git · lib32-mesa-git",
+                tr("Use Switch to stable Mesa to return to the stable packages."),
             ),
             "mesa": (
                 "Install external Arch/CachyOS BC-250 Mesa",
@@ -1617,7 +1850,7 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
                     tr("Unsigned external repository (Optional TrustAll)"),
                 ),
                 (tr("Recovery"), recovery),
-                (tr("Reboot"), tr("Restart Steam after installation") if action.startswith("proton-") else tr("Not required") if action.startswith("extra-") else tr("Required after installation") if action != "mesa" else tr("Recommended after Mesa changes")),
+                (tr("Reboot"), tr("Restart Steam after installation") if action.startswith("proton-") else tr("Not required") if action.startswith("extra-") else tr("Required after installation") if action not in {"mesa", "mesa-git"} else tr("Recommended after Mesa changes")),
             ),
             confirm_text=tr("Open Proton installation terminal") if action.startswith("proton-")
             else tr("Open installation terminal") if action.startswith("extra-")

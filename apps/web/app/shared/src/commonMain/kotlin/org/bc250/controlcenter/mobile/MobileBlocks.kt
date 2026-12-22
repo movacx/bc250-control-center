@@ -399,7 +399,7 @@ private fun EnviadosMovil(bloque: JsonObject, ordenes: Ordenes) {
 
 @Composable
 private fun ReporteMovil(bloque: JsonObject, ordenes: Ordenes, aplicacion: Aplicacion) {
-    val borrador = remember { BorradorReporte(bloque.objeto("valores")) }
+    val borrador = remember(bloque.texto("reporte_trabajo")) { BorradorReporte(bloque) }
     SegmentadoMovil(listOf("problem" to t("Report a problem"), "idea" to t("Suggest an idea")), borrador.clase) {
         borrador.clase = it
     }

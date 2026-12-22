@@ -41,3 +41,18 @@ def test_unrelated_compiler_error_is_not_a_runtime_or_protocol_mismatch(tmp_path
     assert result.returncode == 2
     assert 'BC250-BUILD-002' in result.stdout
     assert 'BC250-PROTOCOL-001' not in result.stdout
+
+
+def test_real_toolkit_abi_check_survives_the_failure_summary(tmp_path):
+    detail = (
+        "vermagic OK: 7.2.15-valve1-nofrl2-1-neptune-72-g6733856ed39d\n"
+        "WARNING: skipping ABI check (stock module or objdump unavailable)\n"
+        "FATAL: module failed guard checks\n" + "Toolkit log saved\n" * 20
+    )
+    command = "printf %s " + shlex.quote(detail) + "; exit 1"
+    result = subprocess.run(
+        ["bash", "-c", workflow_wrapper(command, tmp_path / "status", tmp_path / "log", hold=False)],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 1
+    assert "Diagnostic code: BC250-BUILD-005" in result.stdout

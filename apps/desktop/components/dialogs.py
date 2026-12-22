@@ -183,15 +183,15 @@ def fit_dialog_to_content(dialog: QDialog) -> None:
 
 def center_dialog(dialog: QDialog) -> None:
     parent = dialog.parentWidget()
-    if parent is not None:
-        target = parent.window().frameGeometry()
-    else:
-        screen = dialog.screen() or QApplication.primaryScreen()
-        if screen is None:
-            return
-        target = screen.availableGeometry()
+    screen = (parent.window().screen() if parent is not None else dialog.screen()) or QApplication.primaryScreen()
+    if screen is None:
+        return
+    available = screen.availableGeometry()
+    target = parent.window().frameGeometry() if parent is not None else available
     geometry = dialog.frameGeometry()
     geometry.moveCenter(target.center())
+    geometry.moveLeft(max(available.left(), min(geometry.left(), available.right() - geometry.width() + 1)))
+    geometry.moveTop(max(available.top(), min(geometry.top(), available.bottom() - geometry.height() + 1)))
     dialog.move(geometry.topLeft())
 
 

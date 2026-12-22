@@ -5,10 +5,12 @@ import time
 from typing import NamedTuple
 
 from bc250cc.infrastructure.distros.common.install_source import detect_install_source
+from bc250cc.infrastructure.gpu.governors.smu_contention import Contention, read_smu_contention
 from bc250cc.infrastructure.reports.release_check import (
     RELEASES_PAGE_URL,
     check_for_update,
 )
+from PyQt6 import sip
 from PyQt6.QtCore import QPoint, QRect, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QGridLayout,
@@ -39,7 +41,7 @@ from ..components.responsive import (
     configure_responsive_scroll_area,
 )
 from ..components.style_state import offscreen_in_shown_window
-from ..components.toast import show_toast
+from ..components.toast import Toast, show_toast
 from ..components.widgets import InfoDialog
 from ..core.attention import attention_items
 from ..core.dashboard_presenter import FAN_OWNER_LABELS
@@ -53,12 +55,20 @@ from ..core.error_diagnostics import (
 )
 from ..core.external_links import open_external_url, update_checks_enabled
 from ..core.gddr6_monitor import gddr6_monitor_for
-from ..core.preferences import report_glow_enabled
+from ..core.preferences import DASHBOARD_BOARD_HEADER_KEY, UiPreferences, report_glow_enabled
 from ..core.state import DashboardState, state_cache_for
 from ..core.temperature_unit import format_temperature
 from ..i18n import tr, tr_format
 
 logger = logging.getLogger(__name__)
+
+SMU_NOTICE_INTERVAL = 20
+SMU_NOTICE_LAUNCHES_KEY = "telemetry/smu_notice_launches"
+SMU_TIMEOUT_TITLE = "SMU communication problem"
+SMU_TIMEOUT_DETAIL = (
+    "Cyan is reporting SMU timeouts while the GDDR6 temperature driver is loaded. "
+    "GPU and VRAM readings may be unavailable. If the SMU remains unresponsive, shut down the board completely."
+)
 
 
 def _dict(value) -> dict:
@@ -144,6 +154,7 @@ class DashboardPage(QWidget):
     #: Relative widths of the processor, graphics and cooling panels.
     MODULE_WEIGHTS = (10, 13, 10)
     SENSOR_DISPLAY_GRACE_SECONDS = 10.0
+    LIVE_SAMPLE_MAX_AGE = 3.0
 
     module_requested = pyqtSignal(str)
     action_requested = pyqtSignal(str)
@@ -155,7 +166,7 @@ class DashboardPage(QWidget):
     #: "See what's new" in the update bubble: the window opens the updater.
     update_requested = pyqtSignal()
 
-    def __init__(self, controller, parent: QWidget | None = None):
+    def __init__(self, controller, parent: QWidget | None = None, *, preferences: UiPreferences | None = None):
         super().__init__(parent)
         self.controller = controller
         self.state = DashboardState(loaded=False)
@@ -171,6 +182,22 @@ class DashboardPage(QWidget):
         self._module_columns = 0
         self._live_sample = None
         self._live_sample_at = 0.0
+        self._smu_last_recovered_at: float | None = None
+        self._smu_resume_until = 0.0
+        self._smu_check_timer = QTimer(self)
+        self._smu_check_timer.setSingleShot(True)
+        self._smu_check_timer.timeout.connect(self._recheck_smu_repair)
+        self._smu_contention: Contention | None = None
+        self._smu_notice: Toast | None = None
+        self._smu_notice_preferences = preferences
+        self._smu_notice_due = False
+        if preferences is not None:
+            launches = min(
+                SMU_NOTICE_INTERVAL,
+                preferences.int_value(SMU_NOTICE_LAUNCHES_KEY, 0, maximum=SMU_NOTICE_INTERVAL) + 1,
+            )
+            preferences.settings.setValue(SMU_NOTICE_LAUNCHES_KEY, launches)
+            self._smu_notice_due = launches >= SMU_NOTICE_INTERVAL
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -209,6 +236,7 @@ class DashboardPage(QWidget):
 
         # ── one header, three instruments, and the optional bands ────────
         self.board_header = BoardHeader()
+        self.board_header.setVisible((preferences or UiPreferences()).bool_value(DASHBOARD_BOARD_HEADER_KEY, False))
         self.main_layout.addWidget(self.board_header)
 
         self.gpu_card = InstrumentPanel("gpu", "Graphics", columns=2)
@@ -430,6 +458,14 @@ class DashboardPage(QWidget):
             self._live_failed,
         )
         self.live_timer.timeout.connect(self._live_refresher.request)
+        # Read independently of the telemetry worker, which can itself be
+        # waiting on a sensor when the SMU is unresponsive.
+        self._smu_contention_refresh = AsyncRefresh(
+            self, "dashboard-smu-contention", read_smu_contention, self._apply_smu_contention,
+        )
+        self._smu_contention_timer = QTimer(self)
+        self._smu_contention_timer.setInterval(10000)
+        self._smu_contention_timer.timeout.connect(self._smu_contention_refresh.request)
 
     def _open_module(self, key: str) -> None:
         action = {"cpu": "cpu_configuration", "fans": "fans_manual"}.get(key)
@@ -439,8 +475,11 @@ class DashboardPage(QWidget):
             self.module_requested.emit(key)
 
     def set_updates_active(self, active: bool) -> None:
+        was_active = self._updates_active
         self._updates_active = bool(active)
         if self._updates_active:
+            if not was_active:
+                self._defer_smu_repair_for_live_sample()
             self._check_for_update()
             if not self.timer.isActive():
                 self.timer.start()
@@ -472,6 +511,20 @@ class DashboardPage(QWidget):
     def retranslate_dynamic_copy(self) -> None:
         self.readiness.retranslate_dynamic_copy()
 
+    def _apply_smu_contention(self, status: Contention | None) -> None:
+        if status is None:
+            return
+        if status != self._smu_contention:
+            self._dismiss_smu_notice()
+            self._smu_contention = status
+        if status == "timeout" and self._smu_notice_due:
+            self._announce_attention(self.state)
+
+    def _dismiss_smu_notice(self) -> None:
+        notice, self._smu_notice = self._smu_notice, None
+        if notice is not None and not sip.isdeleted(notice):
+            notice.dismiss(immediate=True)
+
     def refresh_temperature_unit(self) -> None:
         """°C ↔ °F: draw the last state again rather than wait for a sample."""
         if getattr(self.state, "loaded", False):
@@ -482,11 +535,12 @@ class DashboardPage(QWidget):
 
     def _apply_live_sample(self, sample) -> None:
         sampled_at, metrics = sample
-        if time.monotonic() - sampled_at > 3.0:
+        if time.monotonic() - sampled_at > self.LIVE_SAMPLE_MAX_AGE:
             metrics = {}
         self._live_sample_at = sampled_at
         self._live_sample = metrics
         self.state = self.state.with_live_metrics(metrics)
+        self._remember_smu_recovery(self.state)
         self._apply_gpu_card(self.state)
         self._apply_cpu_card(self.state)
         # The board and drive temperatures moved to the cooling card, and this
@@ -494,6 +548,8 @@ class DashboardPage(QWidget):
         # a full refresh while every other sensor ticked.
         self._apply_fan_card(self.state)
         self._mark_still_reading(self.state)
+        if self._smu_repair_needed(self.state):
+            self._announce_attention(self.state)
 
     def _live_failed(self, message: str) -> None:
         self._apply_live_sample((time.monotonic(), {}))
@@ -508,6 +564,8 @@ class DashboardPage(QWidget):
 
     def refresh_now(self) -> None:
         """Something this page shows has just changed: read it again now."""
+        if self.isVisible():
+            self._defer_smu_repair_for_live_sample()
         self._refresher.request_fresh()
 
     def _refresh_failed(self, message: str) -> None:
@@ -667,9 +725,14 @@ class DashboardPage(QWidget):
         self._callout_retry_timer.start(400)
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt API name
-        """Coming back to the dashboard brings the bubble back with it."""
         super().showEvent(event)
+        if self._smu_notice_due:
+            self._smu_contention_refresh.set_active(True)
+            self._smu_contention_refresh.request_fresh()
+            self._smu_contention_timer.start()
+        self._defer_smu_repair_for_live_sample()
         self._render_state()
+        self._sync_smu_repair(self.state)
         if self._update_pending:
             self._show_callout()
 
@@ -680,6 +743,11 @@ class DashboardPage(QWidget):
         would be a bubble with a tail pointing at nothing.
         """
         super().hideEvent(event)
+        self._smu_contention_timer.stop()
+        self._smu_contention_refresh.set_active(False)
+        self._smu_contention = None
+        self._dismiss_smu_notice()
+        self._smu_check_timer.stop()
         self.update_callout.hide()
         self._callout_retry_timer.stop()
         self._callout_follow_timer.stop()
@@ -773,6 +841,42 @@ class DashboardPage(QWidget):
             and 400 <= state.gpu_voltage_mv <= 1400
         )
 
+    def _remember_smu_recovery(self, state: DashboardState) -> None:
+        if self._smu_metrics_recovered(state):
+            self._smu_last_recovered_at = time.monotonic()
+        elif state.gpu_metrics_recommendation != "disable_smu_reporting_patch" or state.gpu_telemetry_repair_pending:
+            self._smu_last_recovered_at = None
+
+    def _defer_smu_repair_for_live_sample(self) -> None:
+        """Give a paused sampler time to refresh before raising a new warning."""
+        now = time.monotonic()
+        if (
+            callable(getattr(self.controller, "metricas_tiempo_real", None))
+            and self.telemetry_repair_button.isHidden()
+            and (not self._live_sample or now - self._live_sample_at > self.LIVE_SAMPLE_MAX_AGE)
+        ):
+            self._smu_resume_until = now + self.LIVE_SAMPLE_MAX_AGE
+
+    def _smu_recovery_wait(self, state: DashboardState) -> float:
+        if state.gpu_metrics_recommendation != "disable_smu_reporting_patch":
+            return 0.0
+        deadline = self._smu_resume_until
+        if self._smu_last_recovered_at is not None:
+            deadline = max(deadline, self._smu_last_recovered_at + self.SENSOR_DISPLAY_GRACE_SECONDS)
+        return max(0.0, deadline - time.monotonic())
+
+    def _smu_repair_needed(self, state: DashboardState) -> bool:
+        return state.gpu_telemetry_repair_pending or (
+            state.gpu_metrics_layout_mismatch
+            and not self._smu_metrics_recovered(state)
+            and self._smu_recovery_wait(state) == 0
+        )
+
+    def _recheck_smu_repair(self) -> None:
+        if self.isVisible():
+            self._sync_smu_repair(self.state)
+            self._announce_attention(self.state)
+
     def _request_telemetry_repair(self) -> None:
         state = getattr(self, "state", None)
         if state is not None and not state.gpu_telemetry_repair_available:
@@ -808,10 +912,10 @@ class DashboardPage(QWidget):
         ).exec()
 
     def apply_state(self, state: DashboardState) -> None:
-        if self._live_sample is not None:
-            metrics = self._live_sample if time.monotonic() - self._live_sample_at <= 3.0 else {}
-            state = state.with_live_metrics(metrics)
+        if self._live_sample and time.monotonic() - self._live_sample_at <= self.LIVE_SAMPLE_MAX_AGE:
+            state = state.with_live_metrics(self._live_sample)
         self.state = state
+        self._remember_smu_recovery(state)
         # While Additional settings is open the Dashboard keeps reading the
         # state for it (feed_state) but is not on screen: its cards and its
         # own copy of the preparation panel are drawn when it is shown again.
@@ -876,8 +980,7 @@ class DashboardPage(QWidget):
         # Announce an unresolved layout mismatch once. The card keeps the
         # repair control available after the toast closes.
         if (
-            ((state.gpu_metrics_layout_mismatch and not self._smu_metrics_recovered(state))
-             or state.gpu_telemetry_repair_pending)
+            self._smu_repair_needed(state)
             and "gpu_telemetry_layout_mismatch" not in self._announced
         ):
             self._announced.add("gpu_telemetry_layout_mismatch")
@@ -896,6 +999,17 @@ class DashboardPage(QWidget):
                 duration_ms=9000,
                 on_click=None if pending else self._request_telemetry_repair,
             )
+        if self._smu_notice_due and self._smu_contention == "timeout" and self._smu_notice is None:
+            self._smu_notice = show_toast(
+                self,
+                SMU_TIMEOUT_TITLE,
+                SMU_TIMEOUT_DETAIL,
+                tone="orange",
+                on_click=lambda: self.action_requested.emit("telemetry_settings"),
+            )
+            if self._smu_notice is not None:
+                self._smu_notice_due = False
+                self._smu_notice_preferences.settings.setValue(SMU_NOTICE_LAUNCHES_KEY, 0)
 
     def announce_pending_attention(self) -> None:
         """Say what was held back while the welcome screen or tour was up."""
@@ -1034,8 +1148,27 @@ class DashboardPage(QWidget):
         )
         details["cu"].set_tone("warning" if unbalanced else "")
 
+        self._sync_smu_repair(state)
+        diagnostic_hint = tr("Advanced GPU diagnostics") if invalid_telemetry else ""
+        details["voltage"].setToolTip(diagnostic_hint)
+        details["mclk"].setToolTip(diagnostic_hint)
+        self._update_vrm_strip(state)
+        self._apply_board_header(state)
+        self._apply_memory_summary()
+
+    def _sync_smu_repair(self, state: DashboardState) -> None:
         repair_pending = state.gpu_telemetry_repair_pending
-        repair_needed = (state.gpu_metrics_layout_mismatch and not smu_patch_recovered) or repair_pending
+        wait = self._smu_recovery_wait(state)
+        if (
+            self.isVisible()
+            and state.gpu_metrics_layout_mismatch
+            and not self._smu_metrics_recovered(state)
+            and not repair_pending
+            and wait
+        ):
+            self._smu_check_timer.start(max(1, round(wait * 1000)))
+        else:
+            self._smu_check_timer.stop()
         # Without a boot argument to apply (every current BC-250 kernel), the
         # same button explains the BIOS setting instead of sitting disabled.
         guide_only = (
@@ -1043,7 +1176,7 @@ class DashboardPage(QWidget):
             and not state.gpu_telemetry_repair_available
             and not repair_pending
         )
-        self.telemetry_repair_button.setVisible(repair_needed)
+        self.telemetry_repair_button.setVisible(self._smu_repair_needed(state))
         self.telemetry_repair_button.setEnabled(
             guide_only
             or (
@@ -1059,12 +1192,6 @@ class DashboardPage(QWidget):
             if guide_only
             else tr("Repair BC250 telemetry")
         )
-        diagnostic_hint = tr("Advanced GPU diagnostics") if invalid_telemetry else ""
-        details["voltage"].setToolTip(diagnostic_hint)
-        details["mclk"].setToolTip(diagnostic_hint)
-        self._update_vrm_strip(state)
-        self._apply_board_header(state)
-        self._apply_memory_summary()
 
     def _apply_memory_summary(self) -> None:
         """Mirror the shared monitor; a page refresh never samples by itself.

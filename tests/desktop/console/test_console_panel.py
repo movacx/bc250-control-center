@@ -554,3 +554,29 @@ def test_closing_an_authorization_failure_forgets_the_retry(qtbot, panel, tmp_pa
     assert not panel.retry_button.isVisible()
     assert panel.active_tab._retry_spec is None
     assert not panel.active_tab._authentication_failed
+
+
+def test_report_button_follows_the_selected_failed_workflow(qtbot, panel, monkeypatch, tmp_path):
+    from apps.desktop.components import feedback_dialog
+
+    opened = []
+    monkeypatch.setattr(feedback_dialog, "open_feedback", lambda _parent, **kwargs: opened.append(kwargs))
+    panel.set_auto_hide(False)
+    log = tmp_path / "ai.log"
+    log.write_text("Old code: BC250-GENERAL-001\nDiagnostic code: BC250-AI-002\n", encoding="utf-8")
+    with qtbot.waitSignal(panel.workflow_finished, timeout=5000):
+        assert panel.run(["/bin/sh", "-c", "exit 69"], title="llama.cpp · Vulkan", log_file=str(log))
+
+    failed = panel.active_tab
+    assert panel.report_button.isVisible()
+    assert "Report this problem" in failed.view.screen.full_text()
+    assert panel.run(["/bin/sleep", "30"], title="Other workflow")
+    running = panel.active_tab
+    assert running is not failed and panel.report_button.isHidden()
+    panel._activate(failed)
+    assert panel.report_button.isVisible()
+    panel.report_button.click()
+    assert opened[-1]["code"] == "BC250-AI-002"
+    assert opened[-1]["opened_from"] == "Terminal"
+    assert opened[-1]["workflow_details"]["exit_status"] == 69
+    assert "BC250-AI-002" in opened[-1]["terminal"]

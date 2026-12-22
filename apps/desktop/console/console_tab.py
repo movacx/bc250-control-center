@@ -90,6 +90,7 @@ class ConsoleTab(QWidget):
         self.duration_seconds = None
         self.origin_page = ""
         self.exit_code: int | None = None
+        self.reportable_failure = False
         #: The user's own shell, opened with F4 the way Dolphin opens its
         #: terminal panel. It is not a workflow: it never makes the panel
         #: "busy", never holds the window open on close, and is never handed
@@ -454,6 +455,7 @@ class ConsoleTab(QWidget):
         """
         self._retry_spec = None
         self._authentication_failed = False
+        self.reportable_failure = False
         previous, self._session = self._session, None
         if previous is None:
             return

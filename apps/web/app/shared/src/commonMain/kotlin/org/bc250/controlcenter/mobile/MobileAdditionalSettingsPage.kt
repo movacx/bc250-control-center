@@ -23,7 +23,7 @@ import org.bc250.controlcenter.paginas.guardarHelix
 import org.bc250.controlcenter.tema.ColoresActuales
 
 private val PestanasAdicionales = listOf(
-    "compatibility" to "Compatibility", "upscaling" to "Upscaling", "memory" to "Memory & Swap", "drivers" to "Drivers",
+    "compatibility" to "Compatibility", "boot" to "Kernel boot options", "upscaling" to "Upscaling", "memory" to "Memory & Swap", "drivers" to "Drivers",
 )
 
 @Composable
@@ -100,6 +100,9 @@ private fun DetalleAdicionalMovil(estado: EstadoExtras, pestana: String, id: Str
         if (fila.texto(clave).isNotEmpty()) {
             SeccionMovil(t(titulo)) { TextoHoja(fila.texto(clave)) }
         }
+    }
+    if (fila.texto("launch_option").isNotEmpty()) {
+        SeccionMovil(t("Steam launch option")) { DocumentoMovil(fila.texto("launch_option")) }
     }
     for (enlace in fila.objetos("links")) {
         BotonMovil(enlace.texto("label"), Modifier.fillMaxWidth()) {

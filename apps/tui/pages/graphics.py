@@ -56,7 +56,8 @@ def gfx1013(service, tools: dict, family: str) -> Choice | None:
         if installed:
             actions.append(Action(tr("Make the fix the default" if active else "Boot with the fix"),
                                   fedora("activate" if active else "boot-patched"), detail, True))
-        actions.append(Action(tr("Install / update"), fedora("install"), detail, True))
+        if state.get("direct_installer_allowed", True):
+            actions.append(Action(tr("Install / update"), fedora("install"), detail, True))
         if installed:
             actions.append(Action(tr("Uninstall"), fedora("uninstall"), detail, True))
     elif reason.startswith("bazzite-release-"):
@@ -151,14 +152,17 @@ def mastag(service, tools: dict, family: str) -> list[Choice]:
         return Action(tr(label), lambda: service.preparar_cachyos_bc250(key), tr(text), True)
 
     kernel, mesa_, active = bool(stack.get("kernel_installed")), bool(stack.get("mesa_installed")), bool(stack.get("kernel_active"))
+    mesa_git = bool(stack.get("mesa_git"))
     pahole = _mapping(stack.get("pahole_dependency"))
     status, tone = (("Full stack installed", "ok") if kernel and mesa_ and active else ("Installed · reboot required", "warn")
                     if kernel and mesa_ else ("Partially installed", "warn") if kernel or mesa_ else ("Available", "dim"))
     main = [*([Action(tr("Prepare dependencies"), lambda: service.preparar_cachyos_bc250("pahole"), tr(DEPENDENCY_NOTE), True)]
               if pahole.get("requirement") and not pahole.get("ready") else []),
-            add("Update / repair full stack" if kernel and mesa_ else "Install kernel + Mesa", "full"),
+            add("Install kernel + stable Mesa" if mesa_git else "Update / repair full stack" if kernel and mesa_ else "Install kernel + Mesa", "full"),
             add("Update / repair kernel" if kernel else "Install kernel", "kernel"),
-            add("Update / repair Mesa" if mesa_ else "Install Mesa", "mesa"),
+            add("Switch to stable Mesa" if mesa_git else "Update / repair Mesa" if mesa_ else "Install Mesa", "mesa"),
+            *([] if mesa_git else [add("Install Mesa Git (experimental)", "mesa-git",
+                                      "Use Switch to stable Mesa to return to the stable packages.")]),
             add("Update / repair RC kernel" if variants.get("rc") else "Install RC kernel", "kernel-rc"),
             add("Update / repair BORE kernel" if variants.get("bore") else "Install BORE kernel", "kernel-bore"),
             add("Update / repair the BC-250 bundle" if stack.get("meta_installed") else "Install the full BC-250 bundle", "meta",

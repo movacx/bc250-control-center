@@ -273,6 +273,22 @@
       "retryable": false
     },
     {
+      "code": "BC250-AI-003",
+      "markers": [
+        "BC250_TOOL_AI_DOWNLOAD"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-UMA-001",
+      "markers": [
+        "BC250_TOOL_DYNAMIC_UMA"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
       "code": "BC250-UPSCALE-003",
       "markers": [
         "helixsr-setup. error:",
@@ -285,6 +301,22 @@
       "code": "BC250-PROTON-001",
       "markers": [
         "STEAMOS_PROTON_FAILED"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-AI-006",
+      "markers": [
+        "BC250_TOOL_AI_RUNTIME"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-MESH-001",
+      "markers": [
+        "BC250_TOOL_DIRECTMESH"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -307,6 +339,14 @@
         62,
         63
       ],
+      "retryable": false
+    },
+    {
+      "code": "BC250-AI-001",
+      "markers": [
+        "BC250_TOOL_AI_VULKAN"
+      ],
+      "exit_statuses": [],
       "retryable": false
     },
     {
@@ -367,6 +407,30 @@
       "markers": [
         "unable to find library -lgcc_s",
         "cannot find -lgcc_s"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-AI-004",
+      "markers": [
+        "BC250_TOOL_AI_BUILD"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-AI-005",
+      "markers": [
+        "BC250_TOOL_AI_INPUT"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-BATOCERA-001",
+      "markers": [
+        "BC250_TOOL_BATOCERA"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -437,6 +501,22 @@
         "sudo: a password is required",
         "Error executing command as another user: Not authorized",
         "QUICK_ACCESS_AUTH"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-AI-002",
+      "markers": [
+        "BC250_TOOL_AI_SMU"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-AI-007",
+      "markers": [
+        "BC250_TOOL_AI_RUN"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -566,8 +646,9 @@
         "nghttp2 shuts down connection",
         "FRAME_SIZE_ERROR",
         "returned error: 5",
-        "Could not connect to server for",
+        "Could not connect to server",
         "Failed to connect to copr.fedorainfracloud.org",
+        "problems accessing Github Api",
         "Connection timed out",
         "Operation timed out",
         "Recv failure: Connection reset",
@@ -825,7 +906,6 @@
     "install the LAN firewall helper",
     "SteamOS reports a writable root",
     "computed checksum did NOT match",
-    "Could not connect to server for",
     "STEAMOS_AMDGPU_ABI_UNVERIFIABLE",
     "could not satisfy dependencies",
     "Could not depsolve transaction",
@@ -839,6 +919,7 @@
     "QUICK_ACCESS_CPU_SCALE_VERIFY",
     "failed to retrieve some files",
     "nghttp2 shuts down connection",
+    "problems accessing Github Api",
     "Untrusted helper dependency:",
     "unable to satisfy dependency",
     "QUICK_ACCESS_GPU_HIGH_POINTS",
@@ -857,6 +938,7 @@
     "database already registered",
     "corrupted package .checksum",
     "cannot be verified and repo",
+    "Could not connect to server",
     "STEAMOS_AMDGPU_BUILD_FAILED",
     "headers for another kernel",
     "incorrect password attempt",
@@ -917,6 +999,8 @@
     "smu returned status 0x",
     "DIGESTS SIGNATURE: BAD",
     "Could not resolve host",
+    "BC250_TOOL_AI_DOWNLOAD",
+    "BC250_TOOL_DYNAMIC_UMA",
     "helixsr-setup. error:",
     "QUICK_ACCESS_GPU_DBUS",
     "QUICK_ACCESS_CU_TABLE",
@@ -929,6 +1013,8 @@
     "QUICK_ACCESS_GPU_BUSY",
     "CPU_BACKEND_UNTRUSTED",
     "STEAMOS_PROTON_FAILED",
+    "BC250_TOOL_AI_RUNTIME",
+    "BC250_TOOL_DIRECTMESH",
     "QUICK_ACCESS_TIMEOUT",
     "patched_freq_metrics",
     "QUICK_ACCESS_CU_MODE",
@@ -937,6 +1023,7 @@
     "CU_BACKEND_UNTRUSTED",
     "Connection timed out",
     "ninja: build stopped",
+    "BC250_TOOL_AI_VULKAN",
     "Timeout was reached",
     "smu timed out after",
     "patched_gpu_metrics",
@@ -948,6 +1035,9 @@
     "returned error: 404",
     "Operation timed out",
     "cannot find -lgcc_s",
+    "BC250_TOOL_AI_BUILD",
+    "BC250_TOOL_AI_INPUT",
+    "BC250_TOOL_BATOCERA",
     "Could not get lock",
     "database is locked",
     "Unmet dependencies",
@@ -965,6 +1055,8 @@
     "CU_HELPER_MISSING",
     "FIRMA: INCORRECTO",
     "returned error: 5",
+    "BC250_TOOL_AI_SMU",
+    "BC250_TOOL_AI_RUN",
     "QUICK_ACCESS_TTM",
     "nothing provides",
     "QUICK_ACCESS_FAN",

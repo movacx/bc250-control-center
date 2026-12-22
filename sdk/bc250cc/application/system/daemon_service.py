@@ -6,6 +6,11 @@ import os
 from pathlib import Path
 
 SERVICE = "bc250-control-centerd.service"
+STATUS_ARGUMENTS = ("show", "--property=LoadState,ActiveState,UnitFileState", SERVICE)
+
+
+def status_fields(output: str) -> dict[str, str]:
+    return dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
 
 
 def running(runtime: Path | None = None) -> bool:

@@ -1,6 +1,6 @@
 """Ajustes adicionales: presentación sin Qt y operaciones con opciones cerradas.
 
-LECTURAS entrega las cinco pestañas. CONSULTAS resuelve los selectores sin
+LECTURAS entrega las pestañas. CONSULTAS resuelve los selectores sin
 cambiar el sistema. ACCIONES reconstruye la fila con un inventario nuevo y
 valida todas las respuestas antes de llamar al servicio en action_worker.
 """
@@ -42,7 +42,7 @@ DETALLES_MEMORIA = {
     "zswap-32": "A verified 32 GiB backing swapfile would be required before enabling ZSWAP and disabling ZRAM.",
     "restore": "Reverts every BC250 memory change back to what it was before.",
 }
-PESTANAS = (("compatibility", "Compatibility"), ("upscaling", "Upscaling"),
+PESTANAS = (("compatibility", "Compatibility"), ("boot", "Kernel boot options"), ("upscaling", "Upscaling"),
             ("memory", "Memory & Swap"), ("drivers", "Drivers"), ("decky", "Decky"))
 
 
@@ -81,13 +81,10 @@ def inventario(ctx):
 
 def paneles(ctx, datos, pestaña):
     pagina = AdditionalSettingsPage()
-    familia, _ = os_family(ctx)
     if pestaña == "decky":
         resultado = []
     else:
         resultado = pagina.build(ctx, datos, pestaña, None)
-    if pestaña == "compatibility":
-        resultado += pagina._boot_options(ctx, datos, familia)
     return completar(ctx, datos, pestaña, resultado)
 
 
@@ -133,13 +130,18 @@ def describir_panel(panel):
             acciones.append({"id": clave_operacion(operacion), "label": operacion.label,
                              "danger": operacion.danger, "enabled": fila.enabled and getattr(operacion, "enabled", True),
                              "removal": operacion.label in retiradas,
+                             "placement": operacion.placement,
                              "window": "tv" if operacion.label == tr("Open TV control") else ""})
         elementos.append({"id": clave_fila(panel, fila), "title": fila.label,
                           "value": fila.badge or fila.detail, "tone": fila.badge_tone,
                           "detail": sin_alcance(fila.label, info.get("summary", "")), "risk": info.get("risk", ""),
                           "undo": info.get("undo", ""), "blocked": info.get("blocked", ""),
                           "enabled": fila.enabled, "on": getattr(fila, "encendida", None),
-                          "actions": acciones, "links": enlaces(fila.label), "scope": alcance(fila.label)})
+                          "actions": acciones, "links": enlaces(fila.label),
+                          "scope": getattr(fila, "scope", "") or alcance(fila.label),
+                          "launch_option": getattr(fila, "launch_option", ""),
+                          "game_id": getattr(fila, "game_id", ""), "game_name": getattr(fila, "game_name", ""),
+                          "upscaler": getattr(fila, "upscaler", "")})
         if not isinstance(fila, Fila) and fila.handler:
             try:
                 fila.handler(Selector([]))

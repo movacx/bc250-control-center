@@ -70,6 +70,7 @@ logger = logging.getLogger(__name__)
 DIST = Path(__file__).resolve().parent / "dist"
 VERSION_FILE = version_file(Path(__file__).resolve().parents[2])
 COOKIE = "bc250_session"
+REPORT_ACTIONS = frozenset({"support.preview", "support.send"})
 SESSION_SECONDS = 8 * 3600
 SESSION_COOKIE_SECONDS = web_devices.MAX_SESSION_SECONDS
 #: Browsers cap a cookie's life at about 400 days; a paired device is renewed on every visit.
@@ -506,18 +507,51 @@ class Handler:
         self.json({"ok": True, "data": self.web.live.page(name)})
 
     def query(self, query: dict) -> None:
-        ask = CONSULTAS.get(query.get("name", ""))
+        name = query.get("name", "")
+        ask = CONSULTAS.get(name)
         if ask is None:
             return self.fail("Not found", 404)
         if query.get("name") == "remote.qr" and not self.may_control():
             return self.fail("This device has monitoring access. Enable hardware control in Remote access on the desktop.", 403)
         self.web.live.touch()
-        data = ask(self.web, query)
+        if name == "settings" and query.get("section") == "support_report" and "report_job" in query:
+            try:
+                job_id = int(query["report_job"])
+            except ValueError:
+                return self.fail("Invalid parameter", 400)
+            data = ask(self.web, query, report_job=self.report_job(job_id))
+        else:
+            data = ask(self.web, query)
         if query.get("name") in {"supervision.download", "remote.certificate"}:
             # Nombre cerrado elegido por el módulo, sin rutas ni nombres del cliente.
             return self.reply(data["text"].encode("utf-8"), "text/plain; charset=utf-8",
                               extra={"Content-Disposition": f'attachment; filename="{data["filename"]}"'})
         self.json({"ok": True, "data": data})
+
+    def report_job(self, job_id: int) -> tuple[str, str] | None:
+        """Read only the failed job that belongs to the browser requesting the report."""
+        owner = self.token()
+        with self.web.job_lock:
+            record = self.web.job_logs.get((owner, job_id))
+            backend = None
+            if record is not None:
+                job, pages = record
+            elif self.web.job_owner == owner:
+                job, pages = self.web.job(), ()
+                backend = self.web.job_backend
+            else:
+                return None
+            if (job_id <= 0 or job.get("id") != job_id or not job.get("done") or job.get("ok")
+                    or job.get("cancelled") or job.get("action_needed")
+                    or job.get("kind") in REPORT_ACTIONS):
+                return None
+            if backend is not None:
+                pages = tuple(backend.log_page(page, job["log_epoch"]) for page in range(job.get("log_pages", 0)))
+        tail = job.get("text", "")
+        if pages and all(page is not None for page in pages):
+            lines = tail.split("\n")
+            tail = "\n".join((*pages, *lines[job.get("log_overlap", 0):]))
+        return job.get("label", ""), tail
 
     def performance(self, query: dict) -> None:
         self.web.live.touch()
@@ -551,12 +585,18 @@ class Handler:
             return self.fail("Unknown action", 400)
         if not isinstance(body.get("params", {}), dict):
             return self.fail("Invalid parameter: params", 400)
+        params = body.get("params") or {}
+        if body["action"] in REPORT_ACTIONS:
+            draft = params.get("draft", "")
+            if set(params) - {"draft"} or not isinstance(draft, str) or (draft and not re.fullmatch(r"[a-f0-9]{32}", draft)):
+                return self.fail("Invalid parameter: draft", 400)
+            params = {"scope": self.report_scope(draft)}
 
         def shell(_command):
             return None  # Validation only; the tty worker executes it.
 
         try:
-            level, _work = build(self.web.ctx, body.get("params") or {}, shell)
+            level, _work = build(self.web.ctx, params, shell)
         except Invalid as error:
             return self.fail(f"Invalid parameter: {error}", 400)
         if level and body.get("confirm") is not True:
@@ -585,7 +625,7 @@ class Handler:
             # Freeze the old terminal before a reusable backend starts its next job.
             pages = tuple(self.web.job_backend.log_page(page, current["log_epoch"])
                           for page in range(current.get("log_pages", 0))) if current.get("id") else ()
-            result = terminal.request("action", action=body["action"], params=body.get("params") or {},
+            result = terminal.request("action", action=body["action"], params=params,
                                       title=str(body.get("title") or body["action"])[:80], confirmed=bool(body.get("confirm")),
                                       language=normalize_language(self.headers.get("X-BC250-Language") or self.web.language))
             if not result.get("ok"):
@@ -607,11 +647,21 @@ class Handler:
         if save is None or not isinstance(body.get("params", {}), dict):
             return self.fail("Unknown action", 400)
         try:
-            answer = save(self.web.ctx, body.get("params") or {})
+            params = body.get("params") or {}
+            if body["action"] == "support.draft":
+                draft = secrets.token_hex(16) if body.get("draft_ref") is True else ""
+                save(self.web.ctx, params, scope=self.report_scope(draft))
+                answer = {"draft": draft}
+            else:
+                answer = save(self.web.ctx, params)
         except Invalid as error:
             return self.fail(f"Invalid parameter: {error}", 400)
         self.web.live.forget()
         self.json({"ok": True, **({"data": answer} if isinstance(answer, dict) else {})})
+
+    def report_scope(self, draft: str) -> str:
+        """A filename derived on the server from the session and the saved form's reference."""
+        return hmac.digest(self.token().encode(), ("report:" + draft).encode(), "sha256").hex()
 
     def job_input(self, body: dict) -> None:
         if not self.can_type_password():

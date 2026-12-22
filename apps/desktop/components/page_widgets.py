@@ -595,6 +595,7 @@ class ConfirmDialog(QDialog):
         tone: str = "blue",
         parent: QWidget | None = None,
         secondary_text: str = "",
+        cancel_default: bool = False,
     ):
         title = tr(title)
         message = tr(message)
@@ -621,9 +622,7 @@ class ConfirmDialog(QDialog):
         layout = QVBoxLayout(card)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        layout.addWidget(dialog_header(
-            self, title, eyebrow, "warning_orange" if tone != "blue" else "info_blue", soft,
-        ))
+        layout.addWidget(dialog_header(self, title, eyebrow))
 
         content_scroll = QScrollArea()
         content_scroll.setObjectName("DialogContentScroll")
@@ -711,7 +710,7 @@ class ConfirmDialog(QDialog):
         cancel.clicked.connect(self.reject)
         confirm = QPushButton(confirm_text)
         confirm.setObjectName("DialogDanger" if tone in {"orange", "red"} else "DialogPrimary")
-        confirm.setDefault(True)
+        (cancel if cancel_default else confirm).setDefault(True)
         confirm.clicked.connect(self.accept)
         footer.addWidget(cancel)
         if secondary_text:
@@ -724,6 +723,8 @@ class ConfirmDialog(QDialog):
         layout.addWidget(footer_frame)
         localize_widget_tree(self)
         self.fit_to_content()
+        if cancel_default:
+            cancel.setFocus()
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)

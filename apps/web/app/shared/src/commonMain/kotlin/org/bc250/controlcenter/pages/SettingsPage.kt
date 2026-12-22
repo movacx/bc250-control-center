@@ -97,7 +97,7 @@ private fun seccionMadre(seccion: String): String {
 fun VentanaConfiguracion(aplicacion: Aplicacion) {
     val paleta = ColoresActuales.current
     var seccion by remember { mutableStateOf(aplicacion.seccionAjustes) }
-    var parametros by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var parametros by remember { mutableStateOf(aplicacion.parametrosAjustes()) }
     var revision by remember { mutableIntStateOf(0) }
     var datos by remember { mutableStateOf(ObjetoVacio) }
 
@@ -110,9 +110,9 @@ fun VentanaConfiguracion(aplicacion: Aplicacion) {
         }
     }
 
-    LaunchedEffect(aplicacion.seccionAjustes) {
+    LaunchedEffect(aplicacion.seccionAjustes, aplicacion.trabajoParaReporte) {
         seccion = aplicacion.seccionAjustes
-        parametros = emptyMap()
+        parametros = aplicacion.parametrosAjustes()
     }
     LaunchedEffect(seccion, parametros, revision, aplicacion.revisionDeTextos, aplicacion.trabajo.terminado) {
         datos = aplicacion.consultar("settings", parametros + mapOf("section" to seccion))

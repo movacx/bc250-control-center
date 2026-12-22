@@ -43,11 +43,10 @@ from PyQt6.QtCore import (
     QVariantAnimation,
     pyqtSignal,
 )
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (
     QDialog,
     QFrame,
-    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
@@ -65,7 +64,7 @@ from .busy_spinner import BusySpinner
 from .buttons import WrappingButton as QPushButton
 from .dialogs import center_dialog, enable_adaptive_dialog
 from .toast import show_toast
-from .widgets import icon
+from .widgets import dialog_card
 
 #: Where each stage's share of the bar starts and ends.
 STAGE_SPANS = {
@@ -143,7 +142,6 @@ def _published_date(value: str) -> str:
     return moment.strftime("%Y-%m-%d")
 
 
-APP_ICON = Path(__file__).resolve().parents[3] / "assets" / "icons" / "bc250-control-center-128.png"
 
 
 class ProgressRail(QWidget):
@@ -475,36 +473,17 @@ class UpdateDialog(QDialog):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 20, 20, 20)
-        card = QFrame()
-        card.setObjectName("ControlDialogCard")
-        card.setProperty("updateCard", True)
-        shadow = QGraphicsDropShadowEffect(card)
-        shadow.setBlurRadius(28)
-        shadow.setOffset(0, 8)
-        shadow.setColor(QColor(0, 0, 0, 70))
-        card.setGraphicsEffect(shadow)
+        card = dialog_card(self)
         outer.addWidget(card)
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(0, 0, 0, 0)
         card_layout.setSpacing(0)
 
-        # --- The release: which version, how it relates to this one.
-        body = QWidget()
-        layout = QVBoxLayout(body)
-        layout.setContentsMargins(24, 22, 24, 18)
-        layout.setSpacing(14)
-        header = QHBoxLayout()
-        header.setSpacing(14)
-        self.logo = QLabel()
-        self.logo.setFixedSize(52, 52)
-        logo = QPixmap(str(APP_ICON))
-        if not logo.isNull():
-            ratio = self.devicePixelRatioF()
-            logo = logo.scaled(round(52 * ratio), round(52 * ratio), Qt.AspectRatioMode.KeepAspectRatio,
-                               Qt.TransformationMode.SmoothTransformation)
-            logo.setDevicePixelRatio(ratio)
-            self.logo.setPixmap(logo)
-        header.addWidget(self.logo, 0, Qt.AlignmentFlag.AlignTop)
+        header_frame = QFrame()
+        header_frame.setObjectName("DialogHeader")
+        header = QHBoxLayout(header_frame)
+        header.setContentsMargins(20, 14, 14, 14)
+        header.setSpacing(12)
         heading = QVBoxLayout()
         heading.setSpacing(2)
         self.title = QLabel("BC250 Control Center")
@@ -524,15 +503,20 @@ class UpdateDialog(QDialog):
         heading.addWidget(self.eyebrow)
         heading.addWidget(self.versions)
         header.addLayout(heading, 1)
-        self.close_button = QPushButton()
+        self.close_button = QPushButton("×")
         self.close_button.setObjectName("DialogClose")
-        self.close_button.setIcon(icon("close_gray"))
-        self.close_button.setFixedSize(30, 30)
+        self.close_button.setFixedSize(28, 28)
         self.close_button.setToolTip(tr("Close"))
+        self.close_button.setAccessibleName(tr("Close"))
+        self.close_button.setAutoDefault(False)
         self.close_button.clicked.connect(self.close)
         header.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignTop)
-        layout.addLayout(header)
+        card_layout.addWidget(header_frame)
 
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(24, 16, 24, 18)
+        layout.setSpacing(14)
         section = QLabel(tr("What's new"))
         section.setProperty("updateSection", True)
         layout.addWidget(section)
@@ -553,7 +537,7 @@ class UpdateDialog(QDialog):
 
         # --- The footer: the actions, and while updating, the progress.
         footer_frame = QFrame()
-        footer_frame.setObjectName("updateFooter")
+        footer_frame.setObjectName("DialogFooter")
         footer_layout = QVBoxLayout(footer_frame)
         footer_layout.setContentsMargins(24, 14, 24, 16)
         footer_layout.setSpacing(12)
@@ -1031,7 +1015,6 @@ class UpdateDialog(QDialog):
 def _update_stylesheet() -> str:
     c = COLORS
     return f"""
-    QFrame#ControlDialogCard[updateCard='true'] {{ border-radius: 12px; }}
     QLabel[updateTitle='true'] {{ color: {c['text']}; font-size: 17px; font-weight: 760; }}
     QLabel[updateLead='true'] {{ color: {c['text']}; font-size: 13px; font-weight: 560; }}
     QLabel[updateVersions='true'] {{ color: {c['muted']}; font-size: 12px; }}
@@ -1042,10 +1025,6 @@ def _update_stylesheet() -> str:
         padding: 10px 14px; font-size: 13px;
     }}
     QLabel[updatePackage='true'] {{ color: {c['muted']}; font-size: 11px; }}
-    QFrame#updateFooter {{
-        background: {c['panel_alt']}; border: none; border-top: 1px solid {c['border_soft']};
-        border-bottom-left-radius: 11px; border-bottom-right-radius: 11px;
-    }}
     QLabel[updateStatus='true'] {{ color: {c['text']}; font-size: 12px; font-weight: 600; }}
     QLabel[updateStatus='true'][state='failed'] {{ color: {c['red']}; }}
     QLabel[updatePercent='true'] {{ color: {c['muted']}; font-size: 12px; font-weight: 700; }}
@@ -1067,11 +1046,11 @@ def _update_stylesheet() -> str:
     QPushButton[updateLink='true']:hover {{ color: {c['blue_hover']}; text-decoration: underline; }}
     QPushButton[updateSecondary='true'] {{
         background: {c['panel']}; color: {c['text']}; border: 1px solid {c['border']};
-        border-radius: 6px; padding: 7px 14px; font-size: 12px; font-weight: 650;
+        border-radius: 3px; padding: 7px 14px; font-size: 12px; font-weight: 650;
     }}
     QPushButton[updateSecondary='true']:hover {{ background: {c['control_hover']}; }}
     QPushButton#DialogPrimary[updatePrimary='true'] {{
-        border-radius: 6px; padding: 7px 16px; font-size: 12px; font-weight: 700;
+        border-radius: 3px; padding: 7px 16px; font-size: 12px; font-weight: 700;
     }}
     QPushButton#DialogPrimary[updatePrimary='true']:disabled {{
         background: {c['control_hover']}; border-color: {c['border']}; color: {c['muted']};

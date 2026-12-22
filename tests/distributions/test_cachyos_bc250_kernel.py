@@ -35,7 +35,7 @@ def test_masta_stack_state_reports_kernel_and_repository_mesa(monkeypatch, tmp_p
     def run(args, **_kwargs):
         if args[1] == "-Qq":
             # One query for every package: pacman lists the installed ones.
-            return Result("".join(f"{package}\n" for package in args[2:]))
+            return Result("".join(f"{package}\n" for package in args[2:] if package != "mesa-git"))
         return Result(
             "bc250-cachyos mesa 26.2.0 [installed]\n"
             "bc250-cachyos vulkan-radeon 26.2.0 [installed]\n"
@@ -53,7 +53,8 @@ def test_masta_stack_state_reports_kernel_and_repository_mesa(monkeypatch, tmp_p
         "kernel_is_bc250": True,
         "kernel_fallbacks": ["7.1.4-1-cachyos"],
         "proton_installed": {"native": True, "ge": True, "slr": True},
-        "extras_installed": {"fixes": True, "paccache": True, "ch7218": True, "dual-audio": True},
+        "extras_installed": {"fixes": True, "paccache": True, "ch7218": True, "dual-audio": True,
+                             "q36": True, "pytorch": True},
         "variants_installed": {"stable": True, "rc": True, "bore": True},
         "meta_installed": True,
         "cec_package_installed": True,
@@ -61,6 +62,7 @@ def test_masta_stack_state_reports_kernel_and_repository_mesa(monkeypatch, tmp_p
         "kernel_active": True,
         "kernel_variant": "stable",
         "mesa_installed": True,
+        "mesa_git": False,
         "pahole_dependency": {"ready": True},
     }
 

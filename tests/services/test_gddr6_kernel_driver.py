@@ -14,10 +14,12 @@ from __future__ import annotations
 import contextlib
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -46,6 +48,31 @@ def _load(name: str, *, loaded: bool, tmp_path: Path):
     if hasattr(module, "HWMON_ROOT"):
         module.HWMON_ROOT = tmp_path / "hwmon"
     return module
+
+
+def test_smu_protection_prevents_direct_reads_even_with_manual_override(tmp_path, monkeypatch, capsys):
+    reader = _load("bc250-gddr6-temp-reader", loaded=True, tmp_path=tmp_path)
+    monkeypatch.setattr(reader, "guarded_cyan_running", lambda: True)
+    monkeypatch.setattr(reader, "smn_window_lock", lambda: pytest.fail("the blocked reader opened the mailbox"))
+    assert reader._do_read(tmp_path, os.getuid(), chips_wanted=True, ignore_governor=True) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["blocked_reason"] == "GDDR6_SMU_PROTECTED"
+    assert result["chips"] == []
+
+
+@pytest.mark.parametrize(("mode", "fix_frequency", "blocked"), [
+    ("smu", False, True),
+    ("kernel", True, True),
+    ("kernel", False, False),
+])
+def test_smu_protection_checks_both_cyan_paths(tmp_path, mode, fix_frequency, blocked):
+    reader = _load("bc250-gddr6-temp-reader", loaded=False, tmp_path=tmp_path)
+    document = f'[gpu]\nset-method = "{mode}"\n[gpu-usage]\nfix-freq = {str(fix_frequency).lower()}\n'.encode()
+    config = SimpleNamespace(
+        stat=lambda: SimpleNamespace(st_mode=0o100644, st_uid=0, st_size=len(document)),
+        open=lambda _mode: io.BytesIO(document),
+    )
+    assert reader._cyan_uses_smu(config) is blocked
 
 
 def _hwmon(tmp_path: Path, millidegrees: list[object]) -> Path:

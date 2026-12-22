@@ -2,6 +2,7 @@ package org.bc250.controlcenter.datos
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,6 +39,8 @@ data class Trabajo(
     val terminado: Boolean = true,
     val correcto: Boolean = false,
     val cancelado: Boolean = false,
+    val requiereAccion: Boolean = false,
+    val accion: String = "",
     val esperaClave: Boolean = false,
     val esperaRespuesta: Boolean = false,
     val hora: String = "",
@@ -48,6 +51,7 @@ data class Trabajo(
 ) {
     /** Terminó mal sin que la persona lo detuviera. */
     val fallo: Boolean get() = id > 0 && terminado && !correcto && !cancelado
+    val puedeReportar: Boolean get() = fallo && !requiereAccion && accion != "support.preview" && accion != "support.send"
 }
 
 private const val PESTANAS_CONSOLA = 5
@@ -107,6 +111,8 @@ class Aplicacion(private val tareas: CoroutineScope) {
 
     /** La ventana de Configuración y la sección que muestra; vacía si está cerrada. */
     var seccionAjustes by mutableStateOf("")
+        private set
+    var trabajoParaReporte by mutableIntStateOf(0)
         private set
     var textoAbierto by mutableStateOf<TextoAbierto?>(null)
     var actualizacionAbierta by mutableStateOf(false)
@@ -305,11 +311,23 @@ class Aplicacion(private val tareas: CoroutineScope) {
     }
 
     fun abrirAjustes(seccion: String) {
+        trabajoParaReporte = 0
         seccionAjustes = seccion
+    }
+
+    fun reportarTrabajo(trabajo: Trabajo) {
+        if (!trabajo.puedeReportar) return
+        trabajoParaReporte = trabajo.id
+        seccionAjustes = "support_report"
+    }
+
+    fun parametrosAjustes(): Map<String, String> {
+        return if (trabajoParaReporte == 0) emptyMap() else mapOf("report_job" to trabajoParaReporte.toString())
     }
 
     fun cerrarAjustes() {
         seccionAjustes = ""
+        trabajoParaReporte = 0
     }
 
     fun abrirActualizacion() {
@@ -437,14 +455,16 @@ class Aplicacion(private val tareas: CoroutineScope) {
             val pedido = buildJsonObject {
                 put("action", JsonPrimitive(ajuste))
                 put("params", datos)
+                if (ajuste == "support.draft") put("draft_ref", JsonPrimitive(true))
             }
             val respuesta = conexion.enviar("/api/setting", pedido)
             if (!respuesta.correcta) {
                 avisar(respuesta.error.ifEmpty { t("Not connected") }, error = true)
-            } else if (mensaje.isEmpty()) {
-                ejecutar(accion, titulo)
             } else {
-                preguntarYEjecutar(accion, titulo, mensaje)
+                val referencia = respuesta.datos.objeto("data").texto("draft")
+                val parametros = if (referencia.isEmpty()) emptyMap() else mapOf("draft" to JsonPrimitive(referencia))
+                if (mensaje.isEmpty()) ejecutar(accion, titulo, parametros)
+                else preguntarYEjecutar(accion, titulo, mensaje, parametros)
             }
         }
     }
@@ -657,6 +677,8 @@ class Aplicacion(private val tareas: CoroutineScope) {
             terminado = datos.logico("done", defecto = true),
             correcto = datos.logico("ok"),
             cancelado = datos.logico("cancelled"),
+            requiereAccion = datos.logico("action_needed"),
+            accion = datos.texto("kind"),
             esperaClave = datos.logico("waiting"),
             esperaRespuesta = datos.logico("interactive"),
         )

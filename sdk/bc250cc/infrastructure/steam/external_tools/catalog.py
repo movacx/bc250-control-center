@@ -137,7 +137,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="cachyos_pahole",
         upstream="https://github.com/CachyOS/CachyOS-PKGBUILDS",
         license="GPL-2.0-only",
-        reviewed_revision="4235eec8e257993ea4d5d0016d2f0845014d2ee8",
+        reviewed_revision="2a97144ba77d5ce83d3fbaee55bdc2cd1185695e",
         privilege_class="package-manager",
         hardware_writes=False,
         automated=True,
@@ -226,8 +226,8 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="steamos_real_toolkit",
         upstream="https://github.com/rpf16rj/bc250-steamos-real-toolkit",
         license="not-declared-upstream",
-        # Last revision a person reviewed (v1.15.0, 2026-12-10). The runtime follows the newest commit.
-        reviewed_revision="2364a557a94aacb6afba95666908bcb47f150f86",
+        # Last revision reviewed for compatibility (v1.17.0). The runtime follows main.
+        reviewed_revision="e064d36e54b465d89bf5c8479c44e57d60291794",
         privilege_class="live-hardware-service-boot-kernel-initramfs",
         hardware_writes=True,
         automated=True,
@@ -238,12 +238,9 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="steamos_amdgpu",
         upstream="https://github.com/keyboardspecialist/bc250-steamos",
         license="mixed-per-subproject",
-        # v0.41.0 (master, 2026-12-08), used unmodified. Adds kernel 7.3 support
-        # (building against exact prepared Valve headers when Rust is configured),
-        # while retaining the GFX1013 d3e6dc06 + smu-8core-metrics-r1 composition,
-        # channel-matched dependencies (fetch-build-deps.sh), and Mesa 26.3.0
-        # RADV with DirectMesh 1.4 and FSR4 (directmesh-1.4-mesa-26.3-fsr4-v7).
-        reviewed_revision="b3d98d342349d6f47e5e85069fcf52a4413d4a80",
+        # v0.41.3 uses the cached Rust toolchain and fixes the full kernel
+        # build when the pristine Valve source tree's .git directory is parked.
+        reviewed_revision="2ab4f3ba2b9b215522517be42bb9b78a8cfa1b5e",
         privilege_class="boot-kernel-initramfs",
         hardware_writes=False,
         automated=True,
@@ -318,7 +315,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="vaapi_video",
         upstream="https://github.com/simpmix/bc250-encoding-decoding-fix",
         license="GPL-3.0-only",
-        reviewed_revision="b8de980fa58806ba34f3cdc91192584fe9e433d5",
+        reviewed_revision="b2a20ade3f37e9d5d062c6f578f112c9106d9a35",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,

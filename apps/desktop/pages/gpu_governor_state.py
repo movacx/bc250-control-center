@@ -30,6 +30,7 @@ from bc250cc.infrastructure.gpu.governors.governor_toml import (
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QAbstractItemView,
+    QDialog,
     QButtonGroup,
     QCheckBox,
     QFrame,
@@ -1159,6 +1160,46 @@ class GpuGovernorStateMixin:
     ) -> None:
         """Execute a dialog or dashboard preparation request through one route."""
         tools = _dict(self.current_state.get("tools"))
+        if action == "couch_launcher":
+            self._run_backend_action(lambda: self.controller.gestionar_couch_memory("launch"),
+                                     lambda _result: None, tr("Could not open Couch 250"),
+                                     controls=(), error_parent=dialog_parent)
+            return
+        if action.startswith("advanced_tool:"):
+            from bc250cc.application.preparation.advanced_tools import LABELS, TITLES, run_tool, tool_rows
+            from ..components.page_widgets import ConfirmDialog
+
+            _, key, choice = action.split(":", 2)
+            allowed = {row[0]: row[3] for row in tool_rows(self.current_state.get("tools") or {})}
+            if choice not in allowed.get(key, ()):
+                return
+            if choice in {"stage", "reboot", "remove", "install", "update"}:
+                dialog = ConfirmDialog(
+                    tr(LABELS[choice]), tr("SteamOS will restart now. Save your work before continuing.")
+                    if choice == "reboot" else tr(TITLES[key][1]),
+                    confirm_text=tr(LABELS[choice]), tone="orange", parent=dialog_parent,
+                )
+                if dialog.exec() != QDialog.DialogCode.Accepted:
+                    return
+            self._run_backend_action(lambda: run_tool(self.controller, key, choice), lambda _result: None,
+                                     tr("Could not complete this action"), controls=(), error_parent=dialog_parent)
+            return
+        if action == "couch_memory":
+            self._open_couch_memory(dialog_parent)
+            return
+        if action in {"community_game_presets", "community_game_presets_refresh"}:
+            self._refresh_community_presets(dialog_parent)
+            return
+        if action.startswith("community_preset_open:"):
+            self._open_community_preset_dialog(
+                action.removeprefix("community_preset_open:"), dialog_parent
+            )
+            return
+        if action.startswith("community_preset_restore:"):
+            self._restore_community_preset(
+                action.removeprefix("community_preset_restore:"), dialog_parent
+            )
+            return
         if action == "helixsr_settings":
             self._save_helixsr_settings(dict(helixsr_settings or {}), dialog_parent=dialog_parent)
             return
@@ -1210,6 +1251,9 @@ class GpuGovernorStateMixin:
                 kernel_options, changed=kernel_option_changed, dialog_parent=dialog_parent
             )
             return
+        if action.startswith("mastag_value_"):
+            self._manage_mastag_value(action.removeprefix("mastag_value_"), dialog_parent)
+            return
         if action.startswith("steamos_readonly_"):
             self._manage_steamos_readonly(
                 action.removeprefix("steamos_readonly_"),
@@ -1226,6 +1270,7 @@ class GpuGovernorStateMixin:
             "cachyos_bc250_kernel",
             "cachyos_bc250_pahole",
             "cachyos_bc250_mesa",
+            "cachyos_bc250_mesa-git",
             "cachyos_bc250_full",
             "cachyos_bc250_proton-native",
             "cachyos_bc250_proton-ge",

@@ -267,7 +267,9 @@ class _ComponentRow(QFrame):
         # A card that never shows a state keeps its default text out of sight.
         self.state.setText("" if explicitly_hidden(card.status) else card.status.text())
         self.state.setToolTip(self.state.text())
-        self.state.setStyleSheet(f"QLabel {{ color:{_tone_color(tone)}; }}")
+        state_style = f"QLabel {{ color:{_tone_color(tone)}; }}"
+        if self.state.styleSheet() != state_style:
+            self.state.setStyleSheet(state_style)
         buttons = _card_buttons(card)
         self._target = _primary(buttons)
         has_more = any(button is not self._target for button in buttons) or self._has_details()
@@ -357,7 +359,11 @@ class CompatibilityBrowser(QWidget):
     def _schedule(self) -> None:
         if not self._pending:
             self._pending = True
-            QTimer.singleShot(0, self.refresh)
+            QTimer.singleShot(0, self._refresh_if_pending)
+
+    def _refresh_if_pending(self) -> None:
+        if self._pending:
+            self.refresh()
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API name
         if event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent):
@@ -366,14 +372,14 @@ class CompatibilityBrowser(QWidget):
 
     def refresh(self) -> None:
         self._pending = False
-        shown = []
+        shown = set()
         for card in self.cards():
             row = self._rows[id(card)]
             visible = not explicitly_hidden(card)
             row.setVisible(visible)
             if visible:
                 row.refresh()
-                shown.append(card)
+                shown.add(card)
         for caption, cards, group in self._captions:
             visible_rows = [self._rows[id(card)] for card in cards if card in shown]
             caption.setVisible(bool(visible_rows))

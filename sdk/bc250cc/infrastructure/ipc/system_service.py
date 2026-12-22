@@ -504,6 +504,65 @@ class SistemaService:
             confirmar_conflictos, desactivar_conflictos, governor_preference, include_pwm, components
         )
 
+    def gestionar_batocera_bc250(self, tool, action):
+        return self.repo.gestionar_batocera_bc250(tool, action)
+
+    def gestionar_imagen_steamos(self, action):
+        return self.repo.gestionar_imagen_steamos(action)
+
+    def gestionar_computo_bc250(self, tool, action):
+        return self.repo.gestionar_computo_bc250(tool, action)
+
+    def verificar_hdr10_dynamic(self):
+        return self.repo.verificar_hdr10_dynamic()
+
+    def estado_perfiles_couch(self):
+        return self.repo.couch_memory_profiles()
+
+    def couch_memory_profiles(self):
+        return self.repo.couch_memory_profiles()
+
+    def gestionar_couch_memory(self, action, *, profile_id="", document=""):
+        return self.repo.gestionar_couch_memory(action, profile_id=profile_id, document=document)
+
+    def community_game_presets(self, *, refresh=False):
+        return self.repo.community_game_presets(refresh=refresh)
+
+    def detalle_community_game_preset(self, appid, name=""):
+        return self.repo.detalle_community_game_preset(appid, name=name)
+
+    def aplicar_plan_community_game_preset(
+        self,
+        appid,
+        *,
+        mastag_mode=None,
+        scaler=None,
+        frame_generation=None,
+        variant_index=None,
+        apply_launch=True,
+        apply_proton=True,
+        apply_radv=True,
+    ):
+        return self.repo.aplicar_plan_community_game_preset(
+            appid,
+            mastag_mode=mastag_mode,
+            scaler=scaler,
+            frame_generation=frame_generation,
+            variant_index=variant_index,
+            apply_launch=apply_launch,
+            apply_proton=apply_proton,
+            apply_radv=apply_radv,
+        )
+
+    def restaurar_community_game_preset(self, appid):
+        return self.repo.restaurar_community_game_preset(appid)
+
+    def aplicar_mastag_game_preset(self, appid, mode):
+        return self.repo.aplicar_mastag_game_preset(appid, mode)
+
+    def aplicar_community_launch_options(self, appid, launch_options):
+        return self.repo.aplicar_community_launch_options(appid, launch_options)
+
     def preparar_memoria_bazzite(self, policy: str, ttm_gib: int):
         return self.repo.preparar_memoria_bazzite(policy, ttm_gib)
 
@@ -554,6 +613,9 @@ class SistemaService:
 
     def gestionar_solo_lectura_steamos(self, action: str):
         return self.repo.gestionar_solo_lectura_steamos(action)
+
+    def gestionar_valor_kernel_mastag(self, option, value):
+        return self.repo.gestionar_valor_kernel_mastag(option, value)
 
     def gestionar_opciones_kernel(self, options):
         return self.repo.gestionar_opciones_kernel(options)

@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import SMU_PROTECTION_MESSAGE
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
 from ..components.async_tools import BackgroundExecutor
@@ -84,6 +85,7 @@ _GOVERNOR_RESTARTING = (
 #: Why a live session ended, for the failures a user can act on. Anything
 #: else keeps the base state's own explanation.
 _SESSION_ERRORS = (
+    ("GDDR6_SMU_PROTECTED", SMU_PROTECTION_MESSAGE),
     ("GDDR6_EXTERNAL_INTERRUPTED", _EXTERNAL_INTERRUPTED),
     (
         "GDDR6_EXTERNAL_COLLECTOR",
@@ -328,6 +330,8 @@ class Gddr6Reading:
             )
         if self.blocked_reason == "GDDR6_GOVERNOR_UNSETTLED":
             return _GOVERNOR_RESTARTING if self.governor_state == "restarting" else _GOVERNOR_STARTING
+        if self.blocked_reason == "GDDR6_SMU_PROTECTED":
+            return SMU_PROTECTION_MESSAGE
         if self.blocked_reason == "GDDR6_PATCH_EXISTING":
             return _PATCH_EXISTING
         if self.blocked_reason == "GDDR6_PATCH_UNKNOWN":

@@ -8,13 +8,14 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from bc250cc.application.system import quick_auth
+from bc250cc.application.system import daemon_service, quick_auth
 from bc250cc.application.system.feedback import reports as sent_reports_store
 from bc250cc.infrastructure import SystemdUserService
 from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
     normalize_governor_preference,
 )
-from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION
+from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION
+from bc250cc.infrastructure.ipc.system_setup import inventory as system_setup_inventory
 from bc250cc.infrastructure.telemetry.apu_telemetry_service import apu_telemetry_state
 from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
     board_bios_version,
@@ -89,7 +90,7 @@ from ..components.responsive import (
 from ..components.toast import show_toast
 from ..components.toggle_switch import ToggleSwitch
 from ..components.wheel_guard import GuardedComboBox
-from ..components.widgets import InfoDialog, PillLabel, icon
+from ..components.widgets import InfoDialog, PillLabel, dialog_footer, dialog_header, icon, rectangular_dialog_layout
 from ..core.diagnostic_history import (
     clear_history,
     current_wording,
@@ -97,7 +98,7 @@ from ..core.diagnostic_history import (
     history_entries,
 )
 from ..core.official_repositories import OFFICIAL_REPOSITORIES as OFFICIAL_REPOSITORIES
-from ..core.preferences import REPORT_GLOW_KEY, UiPreferences, application_settings
+from ..core.preferences import DASHBOARD_BOARD_HEADER_KEY, REPORT_GLOW_KEY, UiPreferences, application_settings
 from ..core.raw_errors import remember
 from ..core.state import state_cache_for
 from ..core.temperature_unit import CELSIUS, FAHRENHEIT, set_temperature_unit
@@ -115,7 +116,7 @@ from ..i18n import (
 )
 from ..theme import COLORS, application_stylesheet, scale_stylesheet
 
-DAEMON_SERVICE = "bc250-control-centerd.service"
+DAEMON_SERVICE = daemon_service.SERVICE
 #: Repositories whose owner has archived them: still the reference for what they were, no longer updated.
 ARCHIVED_REPOSITORIES = frozenset({"duggasco/bc250-40cu-unlock"})
 
@@ -138,18 +139,22 @@ def settings_stylesheet() -> str:
     QDialog[settingsPage='true'] {{
         background:{c['panel']}; color:{c['text']};
     }}
+    QDialog[settingsPage='true'][rectangularDialog='true'] {{
+        background:transparent;
+    }}
     QWidget[settingsPage='true'] QFrame[settingsShell='true'] {{
-        background:{c['panel']}; border:1px solid {c['border_strong']}; border-radius:12px;
+        background:{c['panel']}; border:1px solid {c['border_strong']}; border-radius:4px;
     }}
     QWidget[settingsPage='true'] QFrame[settingsTitleBar='true'] {{
-        background:transparent; border:none; border-bottom:1px solid {c['border']};
+        background:{nav_ground}; border:none; border-bottom:1px solid {c['border']};
+        border-top-left-radius:4px; border-top-right-radius:4px;
     }}
     QWidget[settingsPage='true'] QLabel[titleBarText='true'] {{
         color:{c['text']}; font-size:13px; font-weight:600;
     }}
     QWidget[settingsPage='true'] QFrame[settingsNav='true'] {{
         background:{nav_ground}; border:none; border-right:1px solid {c['border']};
-        border-bottom-left-radius:12px;
+        border-bottom-left-radius:4px;
     }}
     QWidget[settingsPage='true'] QLineEdit[navSearch='true'] {{
         min-height:30px; padding:0 8px; border-radius:8px; font-size:12px;
@@ -187,7 +192,7 @@ def settings_stylesheet() -> str:
     }}
     QWidget[settingsPage='true'] QFrame[settingsFooter='true'] {{
         background:{band}; border:none; border-top:1px solid {c['border']};
-        border-bottom-left-radius:12px; border-bottom-right-radius:12px;
+        border-bottom-left-radius:4px; border-bottom-right-radius:4px;
     }}
     QWidget[settingsPage='true'] QLabel[terminalThemeGroup='true'] {{
         color:{row_note}; font-weight:600; padding-top:6px; background:transparent;
@@ -1091,7 +1096,6 @@ class TextDetailsDialog(QDialog):
         super().__init__(parent)
         self.setModal(True)
         self.setWindowTitle(tr(title))
-        self.setStyleSheet(application_stylesheet() + settings_stylesheet())
         enable_adaptive_dialog(
             self,
             preferred_width=720,
@@ -1101,9 +1105,12 @@ class TextDetailsDialog(QDialog):
         )
         self.setProperty("settingsPage", True)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(10)
+        frame = rectangular_dialog_layout(self, settings_stylesheet())
+        frame.addWidget(dialog_header(self, self.windowTitle(), ""))
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(20, 16, 20, 16)
+        frame.addWidget(body, 1)
         editor = QPlainTextEdit()
         editor.setProperty("aboutText", True)
         editor.setReadOnly(True)
@@ -1113,9 +1120,11 @@ class TextDetailsDialog(QDialog):
         )
         layout.addWidget(editor, 1)
         close = QPushButton("Close")
-        close.setProperty("primaryAction", True)
+        close.setObjectName("DialogPrimary")
         close.clicked.connect(self.accept)
-        layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
+        footer = dialog_footer(frame)
+        footer.addStretch(1)
+        footer.addWidget(close)
         localize_widget_tree(self)
 
 
@@ -1217,7 +1226,6 @@ class RepositoriesDialog(QDialog):
         super().__init__(parent)
         self.setModal(True)
         self.setWindowTitle(tr("Official repositories"))
-        self.setStyleSheet(application_stylesheet() + settings_stylesheet())
         enable_adaptive_dialog(
             self,
             preferred_width=640,
@@ -1226,12 +1234,12 @@ class RepositoriesDialog(QDialog):
             minimum_height=320,
         )
         self.setProperty("settingsPage", True)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 14, 16, 12)
-        layout.setSpacing(8)
-        header_title = QLabel(tr("Official repositories"))
-        header_title.setProperty("bannerTitle", True)
-        layout.addWidget(header_title)
+        frame = rectangular_dialog_layout(self, settings_stylesheet())
+        frame.addWidget(dialog_header(self, self.windowTitle(), ""))
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(20, 16, 20, 16)
+        frame.addWidget(body, 1)
         repository_scroll = QScrollArea()
         repository_scroll.setWidgetResizable(True)
         repository_scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -1243,13 +1251,12 @@ class RepositoriesDialog(QDialog):
         self.repositories = RepositoryList()
         repository_scroll.setWidget(self.repositories)
         layout.addWidget(repository_scroll, 1)
-        footer = QHBoxLayout()
+        footer = dialog_footer(frame)
         footer.addStretch(1)
         close = QPushButton("Close")
-        close.setProperty("primaryAction", True)
+        close.setObjectName("DialogPrimary")
         close.clicked.connect(self.accept)
         footer.addWidget(close)
-        layout.addLayout(footer)
         localize_widget_tree(self)
 
 
@@ -1596,6 +1603,7 @@ class SettingsPage(QWidget):
     sidebar_collapsed_changed = pyqtSignal(bool)
     gamepad_navigation_changed = pyqtSignal(bool)
     report_glow_changed = pyqtSignal(bool)
+    dashboard_board_header_changed = pyqtSignal(bool)
     gamepad_keypad_changed = pyqtSignal(bool)
     gamepad_keypad_auto_show_changed = pyqtSignal(bool)
     embedded_terminal_changed = pyqtSignal(bool)
@@ -2507,6 +2515,10 @@ class SettingsPage(QWidget):
             "Scale fonts, controls, spacing, and technical panels from 70% to 150%.",
             scale_combo,
         ))
+        sizing.add_row(SettingRow(
+            "Show board header on the dashboard", "",
+            self._switch(DASHBOARD_BOARD_HEADER_KEY, False, self.dashboard_board_header_changed.emit),
+        ))
         layout.addWidget(sizing)
 
         # Last on the page: it only concerns one screen.
@@ -2722,21 +2734,44 @@ class SettingsPage(QWidget):
         if not hasattr(self, "gddr6_kernel_state"):
             return
 
-        def success(tools: object) -> None:
-            setup = dict(dict(tools or {}).get("system_setup") or {}) if isinstance(tools, dict) else {}
-            self._apply_gddr6_kernel_driver(setup)
-
-        self._start_task(lambda: self._state_cache.tools(), success, lambda _message: None)
+        # The SMU may be hung while the user is trying to enable this option.
+        self._start_task(system_setup_inventory, self._apply_gddr6_kernel_driver, lambda _message: None)
 
     def _apply_gddr6_kernel_driver(self, setup: dict) -> None:
+        self.gddr6_system_setup = setup
         options = dict(setup.get("kernel_options") or {})
-        item = dict(dict(options.get("arguments") or {}).get(MEMORY_SENSOR_OPTION) or {})
-        support = dict(dict(options.get("parameters") or {}).get(MEMORY_SENSOR_OPTION) or {})
+        arguments = options.get("arguments") or {}
+        parameters = options.get("parameters") or {}
+        item = arguments.get(MEMORY_SENSOR_OPTION) or {}
+        support = parameters.get(MEMORY_SENSOR_OPTION) or {}
+        protected = arguments.get(MEMORY_SMU_GUARD_OPTION) or {}
+        protection_available = (
+            options.get("available") and MEMORY_SMU_GUARD_OPTION in (options.get("allowed") or ())
+            and ((parameters.get(MEMORY_SMU_GUARD_OPTION) or {}).get("supported") or protected.get("managed"))
+        )
+        if hasattr(self, "gddr6_smu_guard_button"):
+            self.gddr6_smu_guard_button.setEnabled(bool(protection_available and not protected.get("external")))
+            self.gddr6_smu_guard_button.setText(tr(
+                "Disable SMU protection" if protected.get("managed") else "Enable SMU protection"
+            ))
+            if protected.get("external"):
+                guard_text = "Set outside Control Center"
+            elif options.get("available") and MEMORY_SMU_GUARD_OPTION not in parameters:
+                guard_text = "Update Control Center's system setup helper first."
+            elif not protection_available:
+                guard_text = "Not available here"
+            elif bool(protected.get("active")) != bool(protected.get("configured")):
+                guard_text = "Reboot required"
+            else:
+                guard_text = "Enabled" if protected.get("active") else "Off"
+            self.gddr6_smu_guard_state.setText(tr(guard_text))
         managed = bool(item.get("managed"))
         if not setup.get("helper_available") or not options.get("available"):
             text, enabled = "Update Control Center's system setup helper first.", False
         elif item.get("external"):
             text, enabled = "Set outside Control Center", False
+        elif protected.get("configured"):
+            text, enabled = "SMU protection blocks automatic loading", False
         elif managed and item.get("active"):
             text, enabled = "Loads at every boot", True
         elif managed:
@@ -2785,6 +2820,23 @@ class SettingsPage(QWidget):
             "Load bc250_memory at boot",
             "BC-250 kernels only. Keeps the temperature on screen all the time.",
             driver,
+        ))
+        protection = QWidget()
+        protection_row = QHBoxLayout(protection)
+        protection_row.setContentsMargins(0, 0, 0, 0)
+        protection_row.setSpacing(10)
+        self.gddr6_smu_guard_state = QLabel(tr("Checking…"))
+        self.gddr6_smu_guard_state.setProperty("rowDescription", True)
+        self.gddr6_smu_guard_button = self._small_button(
+            "Enable SMU protection", lambda: self.kernel_option_requested.emit(MEMORY_SMU_GUARD_OPTION)
+        )
+        self.gddr6_smu_guard_button.setEnabled(False)
+        protection_row.addWidget(self.gddr6_smu_guard_state)
+        protection_row.addWidget(self.gddr6_smu_guard_button)
+        group.add_row(SettingRow(
+            "SMU protection for GDDR6",
+            "Prevents automatic loading from the next boot. Monitor live is available when Cyan is out of SMU mode.",
+            protection,
         ))
         # Manual mode lifts only the channel check: off P3.00 the button stays grey.
         version = board_bios_version()
@@ -3837,23 +3889,23 @@ class SettingsPage(QWidget):
             ) if isinstance(control, QWidget)
         )
 
-        def operation() -> dict[str, object]:
-            active = self._daemon_command("is-active", DAEMON_SERVICE, timeout=5)
-            enabled = self._daemon_command("is-enabled", DAEMON_SERVICE, timeout=5)
-            active_raw = active.stdout.strip() or active.stderr.strip() or "unknown"
-            enabled_raw = enabled.stdout.strip() or enabled.stderr.strip() or "unknown"
-            return {
-                "active": active_raw,
-                "enabled": enabled_raw,
-                "active_code": active.returncode,
-                "enabled_code": enabled.returncode,
-            }
+        def operation() -> dict[str, str]:
+            result = self._daemon_command(*daemon_service.STATUS_ARGUMENTS, timeout=5)
+            if result.returncode != 0:
+                raise RuntimeError(describe_failure(result.returncode, result.stdout, result.stderr))
+            return daemon_service.status_fields(result.stdout)
 
         def success(payload: object) -> None:
             self._daemon_status_busy = False
             data = payload if isinstance(payload, dict) else {}
-            active_raw = str(data.get("active") or "unknown")
-            enabled_raw = str(data.get("enabled") or "unknown")
+            if data.get("LoadState") == "not-found":
+                self.daemon_status_label.setText(tr("Not installed"))
+                self.daemon_status_label.setToolTip(DAEMON_SERVICE)
+                self.daemon_enable_button.setEnabled(False)
+                self.daemon_disable_button.setEnabled(False)
+                return
+            active_raw = str(data.get("ActiveState") or "unknown")
+            enabled_raw = str(data.get("UnitFileState") or "unknown")
             active_label = self._systemctl_state(active_raw, active=True)
             enabled_label = self._systemctl_state(enabled_raw, active=False)
             self.daemon_status_label.setText(f"{tr(active_label)} · {tr(enabled_label)}")
@@ -4336,6 +4388,7 @@ class SettingsPage(QWidget):
             "sidebar_collapsed": "false",
             "settings/gamepad_navigation": "false",
             REPORT_GLOW_KEY: "true",
+            DASHBOARD_BOARD_HEADER_KEY: "false",
             "settings/gamepad_onscreen_keypad": "true",
             "settings/gamepad_keypad_auto_show": "true",
             "settings/appearance": "system",
@@ -4370,6 +4423,7 @@ class SettingsPage(QWidget):
         self.sidebar_collapsed_changed.emit(False)
         self.gamepad_navigation_changed.emit(False)
         self.report_glow_changed.emit(True)
+        self.dashboard_board_header_changed.emit(False)
         self.gamepad_keypad_changed.emit(True)
         self.gamepad_keypad_auto_show_changed.emit(True)
         show_toast(
@@ -4395,6 +4449,7 @@ class SettingsDialog(QDialog):
     sidebar_collapsed_changed = pyqtSignal(bool)
     gamepad_navigation_changed = pyqtSignal(bool)
     report_glow_changed = pyqtSignal(bool)
+    dashboard_board_header_changed = pyqtSignal(bool)
     gamepad_keypad_changed = pyqtSignal(bool)
     gamepad_keypad_auto_show_changed = pyqtSignal(bool)
     embedded_terminal_changed = pyqtSignal(bool)
@@ -4456,6 +4511,7 @@ class SettingsDialog(QDialog):
         self.page.kernel_option_requested.connect(self.kernel_option_requested.emit)
         self.page.gamepad_navigation_changed.connect(self.gamepad_navigation_changed.emit)
         self.page.report_glow_changed.connect(self.report_glow_changed.emit)
+        self.page.dashboard_board_header_changed.connect(self.dashboard_board_header_changed.emit)
         self.page.gamepad_keypad_changed.connect(self.gamepad_keypad_changed.emit)
         self.page.gamepad_keypad_auto_show_changed.connect(self.gamepad_keypad_auto_show_changed.emit)
         self.page.embedded_terminal_changed.connect(self.embedded_terminal_changed.emit)

@@ -9,10 +9,12 @@ sections that already existed did not move, so other pages' links still land.
 from __future__ import annotations
 
 from PyQt6.QtCore import QSettings, Qt
-from PyQt6.QtWidgets import QLabel
+from PyQt6.QtWidgets import QDialog, QLabel
 
 from apps.desktop.components.toggle_switch import ToggleSwitch
-from apps.desktop.pages.settings import SettingsPage
+from apps.desktop.core.preferences import DASHBOARD_BOARD_HEADER_KEY, UiPreferences
+from apps.desktop.pages.dashboard import DashboardPage
+from apps.desktop.pages.settings import ConfirmDialog, SettingsDialog, SettingsPage
 
 
 class _SettingsService:
@@ -78,6 +80,32 @@ def test_settings_switches_are_real_switches_with_a_knob(qtbot, tmp_path):
 
     assert switch.isChecked()
     assert settings.value("settings/reopen_last_module") == "true"
+
+
+def test_dashboard_board_header_is_opt_in_applies_live_and_resets(qtbot, tmp_path, monkeypatch):
+    path = str(tmp_path / "ui.ini")
+    settings = QSettings(path, QSettings.Format.IniFormat)
+    dashboard = DashboardPage(object(), preferences=UiPreferences(settings))
+    dialog = SettingsDialog(object(), settings_service=_SettingsService(),
+                            activity_service=_ActivityService(), app_settings=settings)
+    qtbot.addWidget(dashboard)
+    qtbot.addWidget(dialog)
+    dialog.dashboard_board_header_changed.connect(dashboard.board_header.setVisible)
+    assert "Show board header on the dashboard" in _labels(dialog.page, "appearance")
+    switch = dialog.page.controls[DASHBOARD_BOARD_HEADER_KEY]
+    assert not switch.isChecked() and dashboard.board_header.isHidden()
+
+    switch.setChecked(True)
+    assert not dashboard.board_header.isHidden()
+    settings.sync()
+    reopened = DashboardPage(object(), preferences=UiPreferences(QSettings(path, QSettings.Format.IniFormat)))
+    qtbot.addWidget(reopened)
+    assert not reopened.board_header.isHidden()
+
+    monkeypatch.setattr(ConfirmDialog, "exec", lambda _dialog: QDialog.DialogCode.Accepted)
+    dialog.page._reset_preferences()
+    assert not switch.isChecked() and dashboard.board_header.isHidden()
+    assert not UiPreferences(settings).bool_value(DASHBOARD_BOARD_HEADER_KEY, True)
 
 
 def test_update_application_opens_the_updater_instead_of_a_missing_script(qtbot, tmp_path):

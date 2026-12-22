@@ -68,6 +68,10 @@ class Job:
     console: Console
     outcome: str = "running"  # running, completed, cancelled, stopped (something to do first), failed
 
+    @property
+    def can_report(self) -> bool:
+        return self.page != "report" and self.console.reportable and outcome_of(self.console) == "failed"
+
 
 def detect_light_background(environ=None) -> bool:
     """COLORFGBG ('fg;bg') says whether the terminal is light; unknown is dark."""
@@ -733,7 +737,7 @@ class Screen(PaletteSupport, PointerSupport):
                 self.put(top + 2 + line, width - 1, "┃" if start <= line < start + thumb else self.glyphs.v,
                          self.attrs["accent" if start <= line < start + thumb else "dim"])
         hints = [("Enter Esc", "Close")] if done else [("Esc Ctrl+C", "Cancel"), ("F6", "Hide")]
-        if console.reportable and outcome_of(console) == "failed":
+        if self._can_report_console(console):
             hints.append(("r", "Report this problem"))
         self._draw_hints(hints + [("PgUp", "Scroll"), ("PgDn", "Scroll")], y=height - self._bottom())
 
@@ -872,7 +876,7 @@ class Screen(PaletteSupport, PointerSupport):
         text = "\n".join("".join(run[0] for run in line).rstrip() for line in job.console.view(SCROLLBACK_ALL)[0])
         if job.console.log_file:
             text += f"\n\n{tr('Full log saved to')} {job.console.log_file}"
-        self.show_text(job.label, text)
+        self.show_text(job.label, text, report_job=job if job.can_report else None)
 
     def _focus(self, where: str) -> None:
         """Move between the panes; entering the content picks the first item in view."""
@@ -1263,16 +1267,19 @@ class Screen(PaletteSupport, PointerSupport):
             self.notify(tr("The value must be between {low} and {high}.").format(low=minimum, high=maximum), "warn")
             text = answer
 
-    def show_text(self, title: str, text: str, *, compact: bool = False) -> None:
+    def show_text(self, title: str, text: str, *, compact: bool = False, report_job: Job | None = None) -> None:
         """A pager. Long text takes the whole screen; short text a small box."""
         offset = 0
+        wrap_width = 0
+        lines: list[str] = []
         while True:
             height, width = self.size()
             self._geometry_size = (height, width)
             self._scroll_track = None
-            lines: list[str] = []
-            for line in text.splitlines() or [""]:
-                lines.extend(wrap(line, max(10, width - 4 if not compact else 60)) or [""])
+            available = max(10, 60 if compact else width - 4)
+            if available != wrap_width:
+                wrap_width = available
+                lines = [part for line in text.splitlines() or [""] for part in (wrap(line, wrap_width) or [""])]
             view = max(1, height - 3)
             self._dialog_hits = []
             self._dialog_rect = (0, 0, height, width)
@@ -1286,12 +1293,19 @@ class Screen(PaletteSupport, PointerSupport):
                 self.put(0, 0, pad(f" {title}", width), self.attrs["accent"])
                 for index, line in enumerate(lines[offset:offset + view]):
                     self.put(1 + index, 1, line)
-                self.put(height - 1, 1, pad(f"{offset + 1}-{min(len(lines), offset + view)}/{len(lines)}  "
-                                            f"↑↓ {tr('Scroll')}  PgUp PgDn  Esc", width - 2), self.attrs["dim"])
+                footer = f"{offset + 1}-{min(len(lines), offset + view)}/{len(lines)}  ↑↓ {tr('Scroll')}  PgUp PgDn  Esc"
+                if report_job is not None:
+                    report = f"R {tr('Report this problem')}"
+                    footer = f"{report}  ·  {footer}"
+                    self._dialog_hits.append((height - 1, 1, 1 + min(cell_width(report), width - 2), "r"))
+                self.put(height - 1, 1, pad(footer, width - 2), self.attrs["dim"])
             if not compact:
                 self._dialog_hits.append((height - 1, 0, width, "esc"))
             self._present()
             key = self._read()
+            if key in ("r", "R") and report_job is not None:
+                self._open_job_report(report_job)
+                return
             if key in ("esc", "q", "left", "enter"):
                 return
             step = {"wheelup": -3, "wheeldown": 3, "up": -1, "down": 1, "pgup": -view, "pgdn": view, "space": view, "home": -10**6, "end": 10**6}
@@ -1359,15 +1373,22 @@ class Screen(PaletteSupport, PointerSupport):
             self._repaint()
         error = console.result if isinstance(console.result, BaseException) else None
         # Its own report could not be sent: asking to report that would go round in circles.
-        ask = closed_with == "close" and job.page != "report" and console.reportable and outcome_of(console) == "failed"
+        ask = closed_with == "close" and job.can_report
         if closed_with == "report" or (ask and self._asks_to_report(label, error)):  # its own log goes with the report
-            log = "\n".join("".join(run[0] for run in line).rstrip() for line in console.view(SCROLLBACK_ALL)[0])
-            self.open_report(label, log=log, error=error, page=job.page, details={
-                "action": label, "page": job.page, "exit_status": console.exit_status,
-                "duration_seconds": round(console.finished_at - console.started, 2),
-                "outcome": "timeout" if console.exit_status == 124 else "failed",
-            })
+            self._open_job_report(job)
         return console.succeeded, console.result
+
+    def _can_report_console(self, console: Console) -> bool:
+        return bool(self.activity and self.activity[-1].console is console and self.activity[-1].can_report)
+
+    def _open_job_report(self, job: Job) -> None:
+        console = job.console
+        error = console.result if isinstance(console.result, BaseException) else None
+        self.open_report(job.label, log=console.report_log(), error=error, page=job.page, details={
+            "action": job.label, "page": job.page, "exit_status": console.exit_status,
+            "duration_seconds": round(console.finished_at - console.started, 2),
+            "outcome": "timeout" if console.exit_status == 124 else "failed",
+        })
 
     def _asks_to_report(self, label: str, error: BaseException | None) -> bool:
         """The error in plain words, then whether to report it."""
@@ -1409,7 +1430,7 @@ class Screen(PaletteSupport, PointerSupport):
         elif console.done.is_set():
             if key in ("esc", "enter", "q", "space"):
                 return "close"
-            if key == "r" and console.reportable and outcome_of(console) == "failed":
+            if key in ("r", "R") and self._can_report_console(console):
                 return "report"
             if key in ("up", "down", "home", "end"):
                 self.console_scroll += {"up": 1, "down": -1, "home": 10**6, "end": -10**6}[key]

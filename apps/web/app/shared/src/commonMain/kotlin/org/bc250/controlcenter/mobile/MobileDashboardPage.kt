@@ -52,7 +52,9 @@ fun PaginaPanelMovil(aplicacion: Aplicacion) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(if (Medidas.compacta) 8.dp else 12.dp),
         ) {
-            item { CabeceraPanelMovil(datos) }
+            if (aplicacion.preferencias.logico("dashboard_board_header")) {
+                item(key = "board-header") { CabeceraPanelMovil(datos) }
+            }
             if (lectura.isEmpty() || lectura.texto("error").isNotEmpty()) item { EstadoLecturaMovil(lectura) }
             if (lectura.isNotEmpty() && (tarjetas.isEmpty() || datos.logico("waiting"))) item { NotaMovil(t("Checking…")) }
             items(tarjetas, key = { it.texto("key") }) { tarjeta ->

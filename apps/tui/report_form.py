@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 from dataclasses import dataclass, field
 
@@ -45,7 +46,7 @@ class Draft:
 
 def new_draft(*, title: str = "", log: str = "", error: BaseException | None = None, page: str = "", details=None) -> Draft:
     """A report, with what the failure it is about already says."""
-    from apps.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error, explain_code
 
     draft = Draft(title=title, details=dict(details or {}))
     draft.values["version"] = application_version()
@@ -54,10 +55,15 @@ def new_draft(*, title: str = "", log: str = "", error: BaseException | None = N
     draft.raw = str(error or "").strip()
     if error is not None:
         draft.where = where_of(error)
-    diagnosis = diagnose_error(draft.raw or log or title, context=title)
-    draft.values.update(summary=title, code=diagnosis.code or "", terminal=form.clean_log(log))
+    terminal = form.clean_log(log)
+    # The label is translated. The final code printed by the workflow is stable.
+    emitted = re.findall(r"(?m)^[^\r\n:]+[:：]\s+(BC250-[A-Z0-9-]+-\d{3})[^\S\r\n]*$", terminal)
+    code = next((code for code in reversed(emitted) if explain_code(code)), "")
+    if not code:
+        code = diagnose_error(draft.raw or terminal or title, context=title).code or ""
+    draft.values.update(summary=title, code=code, terminal=terminal)
     draft.seen.add(form.SEEN[1] if log.strip() else form.SEEN[0])
-    area = form.AREA_BY_SECTION.get(AREA_BY_PAGE.get(page, "")) or form.suggested_area(title)
+    area = form.suggested_area(f"{code} {title}") or form.AREA_BY_SECTION.get(AREA_BY_PAGE.get(page, ""))
     if area:
         draft.values["area"] = area
     known = form.earlier_report(draft.get("code"), title, application_version())
@@ -110,13 +116,13 @@ def read_all_facts(draft: Draft) -> None:
     prefill(draft, draft.facts)
 
 
-def report_of(draft: Draft) -> form.Report:
+def report_of(draft: Draft, *, opened_from: str = "tui") -> form.Report:
     """The document, exactly what Send sends and what the preview shows."""
     from apps.desktop.core.error_diagnostics import diagnose_error, explain_code
     from apps.desktop.i18n import canonical_source, current_language
 
     get, facts = draft.get, draft.facts
-    common = {"version": get("version") or application_version(), "opened_from": "tui", "language": current_language(),
+    common = {"version": get("version") or application_version(), "opened_from": opened_from, "language": current_language(),
               "contact": get("contact"), "notes": get("notes")}
     if draft.kind != form.KIND_PROBLEM:
         return form.Report(kind=form.KIND_IDEA, **common)

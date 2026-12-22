@@ -360,3 +360,38 @@ def test_pacman_removal_dependency_conflict_has_actionable_diagnosis():
     entry = for_marker(text)
     assert entry.code == 'BC250-PKG-004'
     assert 'remov' in entry.action.lower() and 'depend' in entry.action.lower()
+
+
+@pytest.mark.parametrize(("phase", "code"), [
+    ("AI_DOWNLOAD", "BC250-AI-003"),
+    ("AI_BUILD", "BC250-AI-004"),
+    ("AI_RUN", "BC250-AI-007"),
+    ("DIRECTMESH", "BC250-MESH-001"),
+    ("DYNAMIC_UMA", "BC250-UMA-001"),
+    ("BATOCERA", "BC250-BATOCERA-001"),
+])
+def test_tool_context_survives_long_terminal_output(tmp_path, phase, code):
+    output = _run_workflow(tmp_path, (
+        f"echo 'BC250_TOOL_CONTEXT: BC250_TOOL_{phase}'; "
+        "for i in {1..700}; do echo 'Compiling source'; done; "
+        "echo '[ERROR] The last operation failed'; exit 2"
+    ))
+    assert f"Diagnostic code: {code}" in output
+    assert "What happened: The last operation failed" not in output
+
+
+def test_tool_failure_beats_an_earlier_phase_and_cancellation_has_no_code(tmp_path):
+    prefix = (
+        "echo 'BC250_TOOL_CONTEXT: BC250_TOOL_AI_RUN'; "
+        "echo 'BC250_TOOL_FAILURE: BC250_TOOL_AI_SMU'; "
+    )
+    assert "Diagnostic code: BC250-AI-002" in _run_workflow(tmp_path, prefix + "exit 69")
+    assert "Diagnostic code:" not in _run_workflow(tmp_path, prefix + "exit 130")
+
+
+def test_tool_phase_preserves_a_more_specific_network_diagnosis(tmp_path):
+    output = _run_workflow(tmp_path, (
+        "echo 'BC250_TOOL_CONTEXT: BC250_TOOL_AI_DOWNLOAD'; "
+        "echo 'curl: (6) Could not resolve host: github.com'; exit 6"
+    ))
+    assert "Diagnostic code: BC250-NET-001" in output

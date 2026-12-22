@@ -64,6 +64,7 @@ AREAS = (
     "Compute Units (40CU)",
     "GPU governor (Cyan)",
     "Upscaling (FSR4, HelixSR, OptiScaler)",
+    "AI tools",
     "Memory (VRAM, TTM, swap)",
     "Kernel, Mesa and distribution support",
     "Fans",
@@ -497,6 +498,7 @@ def suggested_install(installation: str) -> str:
 #: The first match wins: the narrower parts come before the ones they live in
 #: (HelixSR is reached from the GPU governor page, but it is upscaling).
 _AREA_WORDS = (
+    (("LLAMA.CPP", "WHISPER.CPP", "STABLE-DIFFUSION.CPP", "QUARKSTAR", "PYTORCH", "BC250-AI-"), "AI tools"),
     (("HELIXSR", "FSR4", "OPTISCALER", "UPSCAL"), "Upscaling (FSR4, HelixSR, OptiScaler)"),
     (("COMPUTE UNIT", "40CU", " CU "), "Compute Units (40CU)"),
     (("CYAN", "OBERON", "GOVERNOR", "GPU"), "GPU governor (Cyan)"),

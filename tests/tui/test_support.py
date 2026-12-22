@@ -162,6 +162,50 @@ def test_a_failed_action_asks_first_and_opens_the_form_with_its_log(monkeypatch)
             assert any(c.label == "Send" for c in screen.build().choices)
 
 
+def test_workflow_report_uses_unwrapped_transcript_and_the_final_diagnostic(tmp_path):
+    from apps.tui.console import Console
+    from apps.tui.report_form import new_draft, report_of
+
+    console = Console("llama.cpp · Vulkan", columns=28)
+    console.write("partial screen only")
+    log = tmp_path / "workflow.log"
+    log.write_text(
+        "BC250_TOOL_LLAMA_RUNTIME\nCódigo de diagnóstico: BC250-AI-006\n"
+        "Model or input file not found.\nCódigo de diagnóstico: BC250-AI-005\n"
+        "BC250_WORKFLOW exit_status=66 duration_seconds=2\n", encoding="utf-8",
+    )
+    console.log_file = str(log)
+    draft = new_draft(title=console.label, log=console.report_log(), page="extras")
+    report = report_of(draft)
+    assert report.error.code == "BC250-AI-005"
+    assert report.area == "AI tools"
+    assert report.workflow_log == log.read_text(encoding="utf-8")
+    log.unlink()
+    assert console.report_log() == "partial screen only"
+
+
+def test_activity_can_report_the_selected_failure_after_its_console_was_closed(monkeypatch):
+    from apps.tui.console import Console
+    from apps.tui.screen import Job
+    from .test_screen import make_screen
+
+    _window, screen = make_screen()
+    console = Console("First failure")
+    console.write("Diagnostic code: BC250-AI-005")
+    console.finish(False, "wrong model")
+    newer = Console("Second failure")
+    newer.finish(False, "unrelated")
+    screen.activity = [Job(console.label, "extras", 0, console, "failed"),
+                       Job(newer.label, "extras", 1, newer, "failed")]
+    monkeypatch.setattr(screen, "choose", lambda *_args: 0)
+    monkeypatch.setattr(screen, "_read", lambda: "r")
+    monkeypatch.setattr("apps.tui.report_form.read_light_facts", lambda draft: None)
+    screen.show_activity()
+    draft = screen.pages["report"].draft()
+    assert draft.title == "First failure"
+    assert draft.get("code") == "BC250-AI-005"
+
+
 def test_a_refusal_never_asks_to_report(monkeypatch):
     from bc250cc.shared.operation_contract import OperationCancelled
 

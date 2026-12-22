@@ -15,6 +15,14 @@ from pathlib import Path
 
 MODULE = "bc250_memory"
 DENYLIST = "/etc/modprobe.d/bc250-control-center-memory.conf"
+SHELL_DEFER_LOAD = f'''bc250_defer_load=false
+if [[ -e {DENYLIST} ]]; then bc250_defer_load=true; fi
+for bc250_arg in $(</proc/cmdline); do
+  if [[ "$bc250_arg" == modprobe.blacklist=* ]]; then
+    bc250_modules="${{bc250_arg#*=}}"
+    if [[ ",${{bc250_modules//-/_}}," == *,bc250_memory,* ]]; then bc250_defer_load=true; fi
+  fi
+done'''
 MARKER = "# Managed by BC250 Control Center"
 DIRECTORIES = ("/etc/modprobe.d", "/run/modprobe.d", "/usr/local/lib/modprobe.d", "/usr/lib/modprobe.d")
 _ENTRY = re.compile(r"^\s*(?:blacklist\s+bc250[_-]memory\s*|install\s+bc250[_-]memory\s+\S*/(?:true|false)\b.*)$", re.M)
@@ -29,6 +37,14 @@ def _read(path: Path) -> str:
 
 def loaded(root: Path = Path("/")) -> bool:
     return (root / "sys/module" / MODULE).exists()
+
+
+def protected_at_boot(root: Path = Path("/")) -> bool:
+    return any(
+        token.startswith("modprobe.blacklist=")
+        and MODULE in token.partition("=")[2].replace("-", "_").split(",")
+        for token in _read(root / "proc/cmdline").split()
+    )
 
 
 def loads_by_alias(root: Path = Path("/"), release: str = "") -> bool:

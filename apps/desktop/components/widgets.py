@@ -175,50 +175,73 @@ class PillLabel(QLabel):
 
 
 def dialog_card(dialog: QDialog) -> QFrame:
-    """The dialog's single surface, with a soft shadow under it."""
-    card = QFrame()
+    """The rectangular surface shared by the application's dialogs."""
+    card = QFrame(dialog)
     card.setObjectName("ControlDialogCard")
-    shadow = QGraphicsDropShadowEffect(card)
-    shadow.setBlurRadius(28)
-    shadow.setOffset(0, 8)
-    shadow.setColor(QColor(10, 18, 36, 70))
-    card.setGraphicsEffect(shadow)
+    apply_shadow(card, blur=24, y=6, alpha=38)
     return card
 
 
-def dialog_header(dialog: QDialog, title: str, subtitle: str, icon_name: str, soft: str) -> QFrame:
-    """Icon, title and a quiet subtitle, with the close button; a rule under it."""
+def dialog_header(dialog: QDialog, title: str, subtitle: str, *, literal: bool = False) -> QFrame:
+    """Title, subtitle and close button in a flat header band."""
     header = QFrame()
     header.setObjectName("DialogHeader")
     row = QHBoxLayout(header)
-    row.setContentsMargins(22, 18, 14, 16)
+    row.setContentsMargins(20, 14, 14, 14)
     row.setSpacing(12)
-    row.addWidget(IconBadge(icon_name, soft, 36, radius=9), 0, Qt.AlignmentFlag.AlignTop)
     heading = QVBoxLayout()
-    heading.setSpacing(1)
+    heading.setSpacing(2)
     title_label = QLabel(title)
     title_label.setObjectName("DialogTitle")
     title_label.setWordWrap(True)
     title_label.setProperty("naturalHeight", True)
+    title_label.setProperty("i18nLiteral", literal)
     heading.addWidget(title_label)
     if subtitle:
         subtitle_label = QLabel(subtitle)
         subtitle_label.setObjectName("DialogSubtitle")
         subtitle_label.setWordWrap(True)
         subtitle_label.setProperty("naturalHeight", True)
+        subtitle_label.setProperty("i18nLiteral", literal)
         subtitle_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         heading.addWidget(subtitle_label)
-    heading.addStretch(1)
     row.addLayout(heading, 1)
-    close_button = QPushButton()
+    close_button = QPushButton("×")
     close_button.setObjectName("DialogClose")
-    close_button.setIcon(icon("close_gray"))
-    close_button.setFixedSize(30, 30)
+    close_button.setFixedSize(28, 28)
     close_button.setToolTip(tr("Close"))
+    close_button.setAccessibleName(tr("Close"))
+    close_button.setAutoDefault(False)
     close_button.setCursor(Qt.CursorShape.PointingHandCursor)
     close_button.clicked.connect(dialog.reject)
     row.addWidget(close_button, 0, Qt.AlignmentFlag.AlignTop)
     return header
+
+
+def rectangular_dialog_layout(dialog: QDialog, extra_style: str = "") -> QVBoxLayout:
+    """Set up the common frame for windows that need custom contents."""
+    dialog.setProperty("rectangularDialog", True)
+    dialog.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+    dialog.setStyleSheet(application_stylesheet() + extra_style)
+    outer = QVBoxLayout(dialog)
+    outer.setContentsMargins(20, 20, 20, 20)
+    card = dialog_card(dialog)
+    outer.addWidget(card)
+    frame = QVBoxLayout(card)
+    frame.setContentsMargins(0, 0, 0, 0)
+    frame.setSpacing(0)
+    return frame
+
+
+def dialog_footer(frame: QVBoxLayout) -> QHBoxLayout:
+    band = QFrame()
+    band.setObjectName("DialogFooter")
+    footer = QHBoxLayout(band)
+    footer.setContentsMargins(20, 11, 20, 11)
+    footer.setSpacing(8)
+    frame.addWidget(band)
+    return footer
 
 
 def _dialog_section(heading: str, text: str, *, detail: bool = False) -> QWidget:
@@ -303,19 +326,22 @@ def tighten_dialog(dialog: QDialog, scroll: QScrollArea) -> None:
                 needed = max(needed, label.heightForWidth(label.width()) + content.layout().contentsMargins().top()
                              + content.layout().contentsMargins().bottom())
         needed += 2
-        cap = int(dialog.property("contentCap") or 440)
-        # Fixed, not only capped: QScrollArea's own size hint stops at 24 text
-        # lines, which cut a long error short with room left on the screen.
-        scroll.setFixedHeight(max(60, min(cap, needed)))
-        keep = dialog.width()
-        dialog.adjustSize()
         layout = dialog.layout()
+        chrome_height = max(0, layout.totalMinimumSize().height() - scroll.minimumHeight()) if layout else 0
+        cap = max(1, min(int(dialog.property("contentCap") or 440), dialog.maximumHeight() - chrome_height))
+        # Size short content naturally. Longer content scrolls between the fixed
+        # header and footer, even on a screen smaller than the preferred cap.
+        scroll.setFixedHeight(min(cap, max(60, needed)))
+        keep = dialog.width()
+        if layout is not None:
+            layout.invalidate()
+            layout.activate()
         height = (
             layout.totalHeightForWidth(keep)
             if layout is not None and layout.hasHeightForWidth()
             else dialog.sizeHint().height()
         )
-        dialog.resize(keep, max(dialog.minimumHeight(), height))
+        dialog.resize(keep, min(dialog.maximumHeight(), max(dialog.minimumHeight(), height)))
     except RuntimeError:
         return
 
@@ -508,25 +534,16 @@ class InfoDialog(QDialog):
         self.setObjectName("InfoDialog")
         self.setModal(True)
         self.setWindowTitle(title)
+        self.setWindowIcon(icon("warning_orange" if tone == "red" else icon_name))
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setStyleSheet(application_stylesheet())
         # An error carries more (identity, three answers, the raw error): wider,
         # and taller before it scrolls.
         enable_adaptive_dialog(
-            self, preferred_width=640 if tone == "red" else 560, minimum_width=380, minimum_height=200,
+            self, preferred_width=640 if tone == "red" else 620, minimum_width=380, minimum_height=200,
         )
         self.setProperty("contentCap", 600 if tone == "red" else 440)
-
-        tones = {
-            "blue": COLORS["blue_soft"],
-            "purple": COLORS["purple_soft"],
-            "orange": COLORS["orange_soft"],
-            "green": COLORS["green_soft"],
-            "red": COLORS["red_soft"],
-            "gray": COLORS["neutral_soft"],
-        }
-        soft = tones.get(tone, tones["blue"])
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 24, 24, 24)
@@ -542,8 +559,7 @@ class InfoDialog(QDialog):
         if self.origin is not None:
             section = tr(self.origin.section_name)
             subtitle = section if section.casefold() == eyebrow.casefold() else f"{section} · {eyebrow}"
-        header_icon = "warning_orange" if tone == "red" else icon_name
-        layout.addWidget(dialog_header(self, title, subtitle, header_icon, soft))
+        layout.addWidget(dialog_header(self, title, subtitle))
 
         content_scroll = QScrollArea()
         content_scroll.setObjectName("DialogContentScroll")
@@ -581,6 +597,7 @@ class InfoDialog(QDialog):
             body = QLabel(message)
             body.setObjectName("DialogBody")
             body.setWordWrap(True)
+            body.setProperty("naturalHeight", True)
             body.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             if busy:
                 # Something is still running: the ring says so, and whoever

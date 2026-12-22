@@ -154,7 +154,6 @@ class ConsolePanel(QFrame):
         self.report_button.clicked.connect(self._report_failure)
         self.report_button.setVisible(False)
         header_layout.addWidget(self.report_button)
-        self._failed_tab: ConsoleTab | None = None
         self.copy_button = self._header_button(
             tr("Copy"), actions_layout, icon_name="copy_gray", icon_only=True
         )
@@ -321,6 +320,7 @@ class ConsolePanel(QFrame):
         self._set_input_masked(self._masked)
         self._apply_input_surface()
         self.retry_button.setVisible(bool(getattr(tab, '_authentication_failed', False)))
+        self.report_button.setVisible(tab.reportable_failure)
 
     def close_tab(self, tab: ConsoleTab) -> None:
         """Dismiss a finished workflow's tab. The last one is only emptied.
@@ -338,7 +338,6 @@ class ConsolePanel(QFrame):
             tab.show_text("", title="")
             self.retry_button.hide()
             self.report_button.hide()
-            self._failed_tab = None
             if was_shell:
                 self.slide_out()
             return
@@ -733,7 +732,6 @@ class ConsolePanel(QFrame):
         self.retry_button.hide()
         self._activate(tab)
         self.stop_button.setEnabled(True)
-        self._failed_tab = None
         self.report_button.setVisible(False)
         self.slide_in()
         self._announce_running_count()
@@ -891,9 +889,12 @@ class ConsolePanel(QFrame):
 
                 tab.set_state(tr('Linux password'), 'warning')
                 show_toast(self, 'Linux password', 'That password is not right. Try again.', tone='orange')
-        self._failed_tab = tab if code != 0 and not cancelled else None
-        self.report_button.setVisible(code != 0 and not cancelled and not tab._authentication_failed
-                                      and tab is self._active)
+        tab.reportable_failure = code != 0 and not cancelled and not tab._authentication_failed
+        if tab.reportable_failure:
+            hint = tr("Use Report this problem to open the form with this log and diagnostic code.")
+            tab.view.feed(f"\r\n{hint}\r\n".encode("utf-8"))
+        if tab is self._active:
+            self.report_button.setVisible(tab.reportable_failure)
         pending_restore = code == 0 and 'BC250_MEMORY_RESTORE_PENDING=1' in transcript
         if pending_restore:
             from ..components.toast import show_toast
@@ -937,7 +938,9 @@ class ConsolePanel(QFrame):
 
     def _report_failure(self) -> None:
         """Open the report form with this run's whole output and its code."""
-        tab = self._failed_tab or self.active_tab
+        tab = self.active_tab
+        if not tab.reportable_failure:
+            return
         text = ""
         if tab.log_file:
             try:
@@ -946,7 +949,7 @@ class ConsolePanel(QFrame):
                 pass
         if not text:
             text = tab.view.screen.full_text() or ""
-        found = _DIAGNOSTIC_CODE.search(text)
+        codes = _DIAGNOSTIC_CODE.findall(text)
         from ..components.feedback_dialog import open_feedback
 
         # In English whatever the interface language, like an error window's.
@@ -959,7 +962,7 @@ class ConsolePanel(QFrame):
                               "outcome": "timeout" if tab.exit_code == 124 else "failed"},
             summary=f"{title} failed",
             terminal=text,
-            code=found.group(1) if found else "",
+            code=codes[-1] if codes else "",
         )
 
     def _open_external_terminal(self) -> None:

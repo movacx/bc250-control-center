@@ -84,8 +84,7 @@ def require_bc250_hardware() -> None:
         and not _bc250_drm_present()
         and bc250_identity() == "absent"
     ):
-        from bc250cc.shared.error_catalog import HARDWARE_GATE_MESSAGE
-        from bc250cc.shared.errors import ActionNeeded
+        from bc250cc.shared.errors import HARDWARE_GATE_MESSAGE, ActionNeeded
 
         raise ActionNeeded(HARDWARE_GATE_MESSAGE)
 

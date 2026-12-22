@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bc250cc.infrastructure.memory.memory_autoload import DENYLIST
+from bc250cc.infrastructure.memory import memory_autoload
 
 from . import _dkms
 
@@ -84,6 +84,10 @@ def _module_file() -> str:
     return _dkms.module_file(MODULE)
 
 
+def available_on_demand() -> bool:
+    return bool((memory_autoload.protected_at_boot() or memory_autoload.denied_by()) and _module_file())
+
+
 def built_into_kernel(filename: str | None = None) -> bool:
     """The running kernel ships the driver itself (MastaG's kernels do)."""
     return _dkms.built_into_kernel(_module_file() if filename is None else filename)
@@ -115,17 +119,15 @@ def inventory(family: str) -> dict:
 
 
 def install_command(family: str) -> str:
-    command = _dkms.install_command(
+    return _dkms.install_command(
         DRIVER, family, board_name_path=BOARD_NAME_PATH, bios_version_path=BIOS_VERSION_PATH,
         hwmon_root=HWMON_ROOT,
+        defer_load=memory_autoload.SHELL_DEFER_LOAD,
     )
-    # Installing it is asking for it at boot again, after "Stop loading at boot".
-    return f"{command}\nsudo rm -f -- {DENYLIST}"
 
 
 def remove_command(family: str) -> str:
     return _dkms.remove_command(DRIVER, family, after=(
-        f"sudo rm -f -- {DENYLIST}",
         "echo 'OK: the VRAM temperature driver was removed. The SMU patch it applied lasts until the next full "
         "power-off; nothing reads it meanwhile.'",
     ))

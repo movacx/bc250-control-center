@@ -187,6 +187,7 @@ def quick_access_inventory(
     backend = plugin_path / "main.py"
     bundle = plugin_path / "dist" / "index.js"
     policy_runtime = plugin_path / "bc250cc/domain/gpu/profiles.py"
+    preset_runtime = plugin_path / "preset_files.py"
     decky_detected = plugin_root.is_dir()
     decky_loader_version = _decky_loader_version(home)
     steam_client_build = _steam_client_build(home)
@@ -213,7 +214,7 @@ def quick_access_inventory(
         and _decky_plugin_directory(plugin_path / "bc250cc/domain/gpu")
         and all(
             _decky_plugin_file(path)
-            for path in (manifest, package, backend, bundle, policy_runtime)
+            for path in (manifest, package, backend, bundle, policy_runtime, preset_runtime)
         )
     )
     helper_present = helper_path.is_file()

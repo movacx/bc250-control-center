@@ -28,6 +28,11 @@ from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
     leer_memoria_telemetria,
 )
 
+SMU_PROTECTION_MESSAGE = (
+    "To monitor VRAM with SMU protection on, stop Cyan or switch it to the kernel backend "
+    "and turn off the SMU frequency fix."
+)
+
 GDDR6_MEMORY_TEMP_REPOSITORY = EXTERNAL_TOOLS["gddr6_memory_temp"].upstream
 GDDR6_MEMORY_TEMP_DIRECTORY = "bc250-memory-temperature"
 GDDR6_MEMORY_TEMP_ORIGINS = frozenset({

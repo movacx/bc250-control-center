@@ -1606,7 +1606,7 @@ class GamepadNavigationController(QObject):
         self._queue_maintenance(visuals=True)
 
     def defer_focus_current_scope(self) -> None:
-        self._queue_maintenance(normalize=True, visuals=True, focus=True)
+        self._queue_maintenance(visuals=True, focus=True)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
         # This filter sees every event of the application. Paint, style and
@@ -1631,11 +1631,7 @@ class GamepadNavigationController(QObject):
                 normalize=True,
                 visuals=True,
                 focus=event_type == QEvent.Type.Show and self._safe_is_window(watched),
-                # A page rebuilding its rows raises one ChildAdded per widget.
-                # Walking the whole application for each of those turned every
-                # refresh into a tree-wide sweep; the receiving parent already
-                # contains everything that is new.
-                root=watched if event_type == QEvent.Type.ChildAdded else None,
+                root=watched,
             )
         elif event_type in {
             QEvent.Type.Resize,
@@ -1667,7 +1663,7 @@ class GamepadNavigationController(QObject):
         if normalize:
             if root is None:
                 self._pending_normalize_all = True
-            elif not any(existing is root for existing in self._pending_normalize_roots):
+            elif not self._pending_normalize_all:
                 self._pending_normalize_roots.append(root)
         self._pending_normalize = self._pending_normalize or normalize
         self._pending_visuals = self._pending_visuals or visuals
@@ -1696,8 +1692,14 @@ class GamepadNavigationController(QObject):
             if normalize_all:
                 self._normalize_all_top_levels()
             else:
-                for root in roots:
-                    if _qobject_alive(root) and not self._is_overlay_widget(root):
+                root_set = {widget for widget in roots if _qobject_alive(widget)}
+                for root in root_set:
+                    if not root.isVisible():
+                        continue  # Show will schedule it when it becomes visible.
+                    parent = root.parentWidget()
+                    while parent is not None and parent not in root_set:
+                        parent = parent.parentWidget()
+                    if parent is None:
                         self._normalize_focusables(root)
         if focus:
             self.focus_current_scope()

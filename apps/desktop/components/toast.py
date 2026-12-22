@@ -143,7 +143,13 @@ class Toast(QFrame):
             return
         self._timer.start(self._duration)
 
-    def dismiss(self) -> None:
+    def dismiss(self, *, immediate: bool = False) -> None:
+        if immediate:
+            self._closing = True
+            self._timer.stop()
+            self._fade.stop()
+            self._remove()
+            return
         if self._closing:
             return
         self._closing = True

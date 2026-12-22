@@ -29,8 +29,8 @@ from PyQt6.QtWidgets import (
 
 from ..components.dialogs import enable_adaptive_dialog
 from ..components.remote_widgets import GlyphButton, RemoteBody
+from ..components.widgets import dialog_footer, dialog_header, rectangular_dialog_layout
 from ..i18n import localize_widget_tree, tr, tr_format
-from ..theme import application_stylesheet
 from .settings import SettingsTask, settings_stylesheet
 
 POWER_TEXT = {
@@ -84,28 +84,28 @@ class TvControlDialog(QDialog):
         self._automation_state: dict[str, str] = {}
         self.setModal(True)
         self.setWindowTitle(tr("TV control"))
-        self.setStyleSheet(application_stylesheet() + settings_stylesheet())
         self.setProperty("settingsPage", True)
         enable_adaptive_dialog(
-            self, preferred_width=420, preferred_height=650, minimum_width=340, minimum_height=420,
+            self, preferred_width=420, preferred_height=700, minimum_width=340, minimum_height=420,
         )
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 14, 16, 12)
-        layout.setSpacing(8)
-
-        header = QHBoxLayout()
-        header.setSpacing(10)
-        self.title = QLabel(tr("TV control"))
-        self.title.setProperty("bannerTitle", True)
-        header.addWidget(self.title, 1)
+        frame = rectangular_dialog_layout(self, settings_stylesheet())
+        header = dialog_header(self, self.windowTitle(), "")
+        self.title = header.findChild(QLabel, "DialogTitle")
+        header_row = header.layout()
         self.gear_button = GlyphButton("gear", tr("Settings"), width=34)
         self.gear_button.clicked.connect(lambda: self._show(SETTINGS_PAGE))
         self.back_button = GlyphButton("back", tr("Back"), width=34)
         self.back_button.clicked.connect(lambda: self._show(REMOTE_PAGE))
-        header.addWidget(self.gear_button)
-        header.addWidget(self.back_button)
-        layout.addLayout(header)
+        header_row.insertWidget(1, self.gear_button)
+        header_row.insertWidget(2, self.back_button)
+        frame.addWidget(header)
+
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(16, 14, 16, 12)
+        layout.setSpacing(8)
+        frame.addWidget(body, 1)
 
         self.result = QLabel("")
         self.result.setProperty("bannerText", True)
@@ -115,20 +115,24 @@ class TvControlDialog(QDialog):
 
         self.stack = QStackedWidget()
         self.stack.addWidget(self._remote_page())
-        self.stack.addWidget(self._settings_page())
+        settings_scroll = QScrollArea()
+        settings_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        settings_scroll.setWidgetResizable(True)
+        settings_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        settings_scroll.setWidget(self._settings_page())
+        self.stack.addWidget(settings_scroll)
         layout.addWidget(self.stack, 1)
 
-        footer = QHBoxLayout()
+        footer = dialog_footer(frame)
         self.check_button = QPushButton(tr("Check"))
         self.check_button.setProperty("ghostAction", True)
         self.check_button.clicked.connect(self.refresh)
         footer.addWidget(self.check_button)
         footer.addStretch(1)
         close = QPushButton(tr("Close"))
-        close.setProperty("primaryAction", True)
+        close.setObjectName("DialogPrimary")
         close.clicked.connect(self.accept)
         footer.addWidget(close)
-        layout.addLayout(footer)
         # Not on the gear: an arrow or Enter would open the settings by accident.
         close.setFocus()
 

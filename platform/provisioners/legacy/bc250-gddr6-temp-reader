@@ -45,6 +45,7 @@ import json
 import os
 import pathlib
 import pwd
+import shlex
 import re
 import shutil
 import stat
@@ -53,6 +54,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 
 REPOSITORY_NAME = "bc250-memory-temperature"
 
@@ -575,6 +577,78 @@ def governor_unsettled() -> str:
     return _governor_state(properties, time.clock_gettime(time.CLOCK_MONOTONIC))
 
 
+def smu_guard_enabled() -> bool:
+    return any(
+        option.startswith("modprobe.blacklist=")
+        and "bc250_memory" in option.partition("=")[2].replace("-", "_").split(",")
+        for option in pathlib.Path("/proc/cmdline").read_text(encoding="ascii", errors="replace").split()
+    )
+
+
+def _cyan_uses_smu(config: pathlib.Path) -> bool:
+    try:
+        metadata = config.stat()
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != 0 or metadata.st_mode & 0o022:
+            return True
+        if metadata.st_size > 1024 * 1024:
+            return True
+        with config.open("rb") as stream:
+            parsed = tomllib.load(stream)
+        usage = parsed.get("gpu-usage", {})
+        return (
+            parsed.get("gpu", {}).get("set-method", "smu") != "kernel"
+            or bool(usage.get("fix-freq", usage.get("fix_freq", False)))
+        )
+    except (OSError, AttributeError, tomllib.TOMLDecodeError):
+        return True
+
+
+def guarded_cyan_running() -> bool:
+    """With protection enabled, reserve the mailbox for an active SMU-mode Cyan."""
+    if not smu_guard_enabled():
+        return False
+    if not pathlib.Path("/run/systemd/system").is_dir():
+        for process in pathlib.Path("/proc").iterdir():
+            if process.name.isdecimal():
+                try:
+                    if (process / "exe").readlink().name.removesuffix(" (deleted)") == GOVERNOR_UNIT.removesuffix(".service"):
+                        return True
+                except OSError:
+                    continue
+        return False
+    try:
+        result = subprocess.run(
+            ["/usr/bin/systemctl", "show", GOVERNOR_UNIT,
+             "--property=LoadState,ActiveState,SubState,ExecStart,ExecMainStartTimestampMonotonic"],
+            capture_output=True, text=True, timeout=3,
+            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    properties = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    if properties.get("LoadState") == "not-found":
+        return False
+    if result.returncode:
+        return True
+    state = properties.get("ActiveState")
+    if state in {"inactive", "failed"} or properties.get("SubState") == "exited":
+        return False
+    if state != "active":
+        return True  # Start/restart or an unknown unit state.
+    try:
+        command = properties.get("ExecStart", "").partition("argv[]=")[2].partition(" ;")[0]
+        argv = shlex.split(command)
+        if not argv or pathlib.Path(argv[0]).name != GOVERNOR_UNIT.removesuffix(".service"):
+            return True
+        config = pathlib.Path(argv[1] if len(argv) > 1 else "/etc/cyan-skillfish-governor-smu/config.toml")
+        started = int(properties.get("ExecMainStartTimestampMonotonic", "0")) / 1e6
+        if not started or config.stat().st_mtime > time.time() - time.monotonic() + started:
+            return True  # The running process may still be using the old configuration.
+    except (OSError, ValueError):
+        return True
+    return _cyan_uses_smu(config)
+
+
 class ExternalCollectorActive(RuntimeError):
     """BC250-Telemetry's memory collector owns the SMU right now."""
 
@@ -1011,6 +1085,10 @@ def _do_read(
         "blocked_reason": "",
         "chips": [],
     }
+    if guarded_cyan_running():
+        payload.update(blocked_reason="GDDR6_SMU_PROTECTED", governor_state="smu")
+        print(json.dumps(payload))
+        return 0
     if kernel_driver_loaded():
         # Its files are read under the same locks: the driver's own messages
         # then never land in the middle of the governor's or the CPU tool's.
@@ -1061,13 +1139,16 @@ def main(argv: list[str]) -> int:
         argv = argv[:5]
     if len(argv) != 5 or argv[1] != "--repo" or argv[3] != "--action":
         raise RuntimeError(
-            "Expected exactly: --repo PATH --action {status,read} [--ignore-governor]"
+            "Expected exactly: --repo PATH --action {status,read,smu-guard} [--ignore-governor]"
         )
     action = argv[4]
-    if action not in {"status", "read"}:
+    if action not in {"status", "read", "smu-guard"}:
         raise RuntimeError(f"Unsupported action: {action}")
     if not _bc250_identity_present():
         raise RuntimeError("AMD BC-250 hardware identity was not detected.")
+    if action == "smu-guard":
+        print(json.dumps({"blocked": guarded_cyan_running()}))
+        return 0
     uid, gid, home = _invoking_user()
     if kernel_driver_loaded():
         # Nothing of the checkout is imported or run: the kernel reads.

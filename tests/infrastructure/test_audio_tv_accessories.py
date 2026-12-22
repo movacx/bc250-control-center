@@ -156,39 +156,47 @@ Card #47
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash is needed to run the selection")
-@pytest.mark.parametrize(("active", "want", "chosen"), [
+@pytest.mark.parametrize(("active", "want", "chosen", "rejected"), [
     # PipeWire lists the AC-3 profiles as "available: unknown" (measured on a
     # BC-250 with spa-acp-tool); the port the sound is on decides.
-    ("output:hdmi-stereo-extra1", "ac3", "output:hdmi-ac3-surround-extra1"),
-    ("output:hdmi-ac3-surround-extra1", "stereo", "output:hdmi-stereo-extra1"),
+    ("output:hdmi-stereo-extra1", "ac3", "output:hdmi-ac3-surround-extra1", False),
+    ("output:hdmi-ac3-surround-extra1", "stereo", "output:hdmi-stereo-extra1", False),
     # Off: the connected stereo port (extra1) picks the AC-3 port.
-    ("off", "ac3", "output:hdmi-ac3-surround-extra1"),
+    ("off", "ac3", "output:hdmi-ac3-surround-extra1", False),
+    ("off", "ac3", "output:hdmi-ac3-surround-extra1", True),
 ])
-def test_the_ac3_profile_stays_on_the_port_the_sound_was_on(tmp_path, active, want, chosen):
+def test_the_ac3_profile_stays_on_the_port_the_sound_was_on(tmp_path, active, want, chosen, rejected):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (tmp_path / "cards").write_text(_CARDS.replace("@ACTIVE@", active), encoding="utf-8")
+    sink = f"alsa_output.pci-0000_01_00.1.{chosen.removeprefix('output:')}"
     pactl = bin_dir / "pactl"
     pactl.write_text(
         "#!/bin/sh\n"
         f'case "$1 $2" in\n'
         '  "info ") echo "Server Name: PulseAudio (on PipeWire)" ;;\n'
         f'  "list cards") cat {tmp_path / "cards"} ;;\n'
-        f'  "list sinks") echo "1 alsa_output.pci-0000_01_00.1.x module RUNNING" ;;\n'
+        f'  "list sinks") echo "1 alsa_output.pci-0000_01_00.1.old module RUNNING"; echo "2 {sink} module RUNNING" ;;\n'
+        f'  "set-card-profile "*) echo "$*" >> {tmp_path / "calls"}; exit {int(rejected)} ;;\n'
         f'  *) echo "$*" >> {tmp_path / "calls"} ;;\n'
         "esac\n",
         encoding="utf-8",
     )
     pactl.chmod(0o755)
-    script = hdmi_ac3._SELECT + f"\nbc250_select {want}\n"
+    script = hdmi_ac3._SELECT + f"\nif ! bc250_select {want}; then exit 1; fi\n"
     result = subprocess.run(
         ["bash", "-c", script], capture_output=True, text=True, timeout=30,
         env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"},
     )
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.returncode == int(rejected), result.stdout + result.stderr
     calls = (tmp_path / "calls").read_text(encoding="utf-8").splitlines()
     assert calls[0] == f"set-card-profile alsa_card.pci-0000_01_00.1 {chosen}"
-    assert calls[1] == "set-default-sink alsa_output.pci-0000_01_00.1.x"
+    if rejected:
+        assert len(calls) == 1
+        assert "audio server rejected" in result.stdout
+        assert "[INFO] Profile:" not in result.stdout
+    else:
+        assert calls[1] == f"set-default-sink {sink}"
 
 
 # ------------------------------------------------------------------- CEC

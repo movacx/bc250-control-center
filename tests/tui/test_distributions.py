@@ -36,6 +36,24 @@ def test_our_acpi_correction_is_offered_where_the_desktop_offers_it(family, stat
     assert ("CPU power management" in names_in(layout)) is shown
 
 
+@pytest.mark.parametrize("family, flags, expected", [
+    ("fedora", {}, ["Check status", "Build UMA module", "Install UMA module", "Uninstall"]),
+    ("debian", {}, ["Check status", "Build UMA module", "Install UMA module", "Uninstall"]),
+    ("bazzite", {"os_rpm_ostree": True}, ["Check status", "Build UMA module", "Install UMA module", "Uninstall"]),
+    ("steamos", {"os_immutable": True}, ["Check status"]),
+])
+def test_uma_module_choices_follow_the_booted_distribution(family, flags, expected):
+    layout, service, ui = page_for(family, **flags)
+    row = next(choice for choice in layout.choices if choice.label.startswith("Dynamic UMA (512 MiB)"))
+    offered = []
+    ui.choose = lambda _title, options: offered.extend(label for _, label in options)
+    row.handler(ui)
+    if len(expected) == 1:
+        assert ("gestionar_dynamic_uma", ("status",), {}) in service.calls
+    else:
+        assert offered == expected
+
+
 @pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "bazzite", "ubuntu", "debian", "alpine", "gentoo"])
 def test_steamos_rows_never_appear_elsewhere(family):
     toolkit = {"installed": True}

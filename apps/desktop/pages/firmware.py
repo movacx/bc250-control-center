@@ -62,7 +62,6 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QProgressBar,
     QScrollArea,
     QSizePolicy,
@@ -77,7 +76,7 @@ from ..components.buttons import WrappingButton as QPushButton
 from ..components.dashboard_instruments import HeadingLabel
 from ..components.page_widgets import ConfirmDialog, SectionCard, caption
 from ..components.wheel_guard import GuardedComboBox
-from ..components.widgets import icon
+from ..components.widgets import InfoDialog, icon
 from ..core.boot_logo_image import (
     SIZE_RANGE,
     LogoImageError,
@@ -1602,4 +1601,4 @@ class FirmwarePage(QWidget):
 
 def confirm_close_while_writing(parent: QWidget, message: str) -> None:
     """Tell the user why the window stays open."""
-    QMessageBox.information(parent, tr("Firmware (BIOS)"), tr(message))
+    InfoDialog(tr("Firmware (BIOS)"), tr(message), parent=parent, eyebrow="").exec()

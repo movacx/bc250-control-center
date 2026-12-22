@@ -32,7 +32,6 @@ from PyQt6.QtWidgets import (
     QButtonGroup,
     QDialog,
     QFrame,
-    QGraphicsDropShadowEffect,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -56,7 +55,7 @@ from ..components.dialogs import (
 )
 from ..components.style_state import set_style_property
 from ..components.temperature_spin import TemperatureSpinBox
-from ..components.widgets import IconBadge, icon
+from ..components.widgets import IconBadge, dialog_card, dialog_header, icon
 from ..core.preferences import application_settings
 from ..core.raw_errors import remember
 from ..core.temperature_unit import (
@@ -1206,50 +1205,20 @@ class PwmPathsDialog(QDialog):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 24, 24, 24)
-        card = QFrame()
-        card.setObjectName("ControlDialogCard")
-        shadow = QGraphicsDropShadowEffect(card)
-        shadow.setBlurRadius(34)
-        shadow.setOffset(0, 10)
-        shadow.setColor(QColor(20, 33, 61, 55))
-        card.setGraphicsEffect(shadow)
+        card = dialog_card(self)
         outer.addWidget(card)
+        frame = QVBoxLayout(card)
+        frame.setContentsMargins(0, 0, 0, 0)
+        frame.setSpacing(0)
+        frame.addWidget(dialog_header(self, tr("PWM paths by distribution"), tr(
+            "Live hwmon routes, installed driver locations, persistence files, and useful verification commands."
+        )))
 
-        root = QVBoxLayout(card)
-        root.setContentsMargins(22, 20, 22, 20)
+        body = QWidget()
+        root = QVBoxLayout(body)
+        root.setContentsMargins(20, 16, 20, 16)
         root.setSpacing(14)
-
-        header = QHBoxLayout()
-        header.setSpacing(13)
-        header.addWidget(IconBadge("fans_blue", COLORS["blue_soft"], 44, radius=12))
-        titles = QVBoxLayout()
-        titles.setSpacing(2)
-        eyebrow = QLabel(tr("FAN DRIVER INTEGRATION"))
-        eyebrow.setObjectName("DialogEyebrow")
-        eyebrow.setWordWrap(True)
-        eyebrow.setStyleSheet(f".QLabel {{ color:{COLORS['blue']}; }}")
-        title = QLabel(tr("PWM paths by distribution"))
-        title.setObjectName("DialogTitle")
-        title.setWordWrap(True)
-        subtitle = QLabel(tr("Live hwmon routes, installed driver locations, persistence files, and useful verification commands."))
-        subtitle.setObjectName("DialogBody")
-        subtitle.setWordWrap(True)
-        titles.addWidget(eyebrow)
-        titles.addWidget(title)
-        titles.addWidget(subtitle)
-        header.addLayout(titles, 1)
-        close = QPushButton()
-        close.setObjectName("DialogClose")
-        close.setIcon(icon("close_gray"))
-        close.setFixedSize(34, 34)
-        close.clicked.connect(self.accept)
-        header.addWidget(close, 0, Qt.AlignmentFlag.AlignTop)
-        root.addLayout(header)
-
-        divider = QFrame()
-        divider.setObjectName("CardDivider")
-        divider.setFixedHeight(1)
-        root.addWidget(divider)
+        frame.addWidget(body, 1)
 
         workspace = QHBoxLayout()
         workspace.setSpacing(14)
@@ -1288,7 +1257,10 @@ class PwmPathsDialog(QDialog):
         workspace.addWidget(self.stack, 1)
         root.addLayout(workspace, 1)
 
-        footer = QHBoxLayout()
+        footer_frame = QFrame()
+        footer_frame.setObjectName("DialogFooter")
+        footer = QHBoxLayout(footer_frame)
+        footer.setContentsMargins(20, 11, 20, 11)
         note = QLabel(tr("Paths are informational. Driver installation and module changes remain explicit, authenticated actions."))
         note.setProperty("fieldHint", True)
         note.setWordWrap(True)
@@ -1297,7 +1269,7 @@ class PwmPathsDialog(QDialog):
         done.setObjectName("DialogPrimary")
         done.clicked.connect(self.accept)
         footer.addWidget(done)
-        root.addLayout(footer)
+        frame.addWidget(footer_frame)
         localize_widget_tree(self)
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt API name

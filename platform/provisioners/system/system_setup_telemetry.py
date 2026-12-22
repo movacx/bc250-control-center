@@ -148,8 +148,16 @@ def apply(host: Host) -> dict:
         raise SetupError("No supported Limine, GRUB or rpm-ostree boot configuration was detected")
 
     state_path = host.path(f"{STATE}/telemetry.json")
-    if state_path.exists() and host.state("telemetry"):
-        raise SetupError("An existing telemetry repair transaction must be restored or rebooted first")
+    if state_path.exists():
+        # Reaching here means the argument is neither in the boot configuration
+        # nor active, so any journal describes a change that is gone: a system
+        # update (SteamOS image, rpm-ostree deployment, regenerated Limine/GRUB
+        # entries) rewrote the boot files after it was applied. The journal only
+        # serves restore(), and there is nothing left to restore or to wait for,
+        # so refusing, or failing on an unreadable journal, would block the
+        # repair for good. A pending change never gets here: it is "configured"
+        # and returned above.
+        _clear_state(host)
 
     if backend == "limine":
         original = _read_exact(host, LIMINE_CONFIG)

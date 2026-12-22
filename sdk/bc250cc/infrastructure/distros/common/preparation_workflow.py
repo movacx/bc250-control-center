@@ -23,6 +23,7 @@ from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
     GOVERNOR_SPECS,
     OBERON_GOVERNOR,
 )
+from bc250cc.infrastructure.memory.memory_autoload import SHELL_DEFER_LOAD
 
 BAZZITE_REBOOT_NOTICE_LINES = (
     "==========================================================================",
@@ -429,6 +430,7 @@ def _board_sensor_commands(family: str) -> list[str]:
             '{ echo "ERROR: power and VRAM drivers are supported only on an AMD BC-250."; exit 64; }',
             'bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
             'bc250_sensors_missing=0',
+            SHELL_DEFER_LOAD,
             'bc250_sensors=(bc250_vrm)',
             'if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then '
             'bc250_sensors+=(bc250_memory); else '
@@ -437,6 +439,9 @@ def _board_sensor_commands(family: str) -> list[str]:
             'command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet bc250-memory.service; then '
             'echo "ERROR: bc250-memory.service is reading the SMU. Stop the external GDDR6 collector before using the kernel driver."; exit 68; fi',
             'for bc250_sensor in "${bc250_sensors[@]}"; do '
+            'if [ "$bc250_sensor" = bc250_memory ] && $bc250_defer_load && '
+            'command -v modinfo >/dev/null 2>&1 && modinfo "$bc250_sensor" >/dev/null 2>&1; then '
+            'echo "Detected bc250_memory for on-demand use."; continue; fi; '
             'if [ ! -d "/sys/module/$bc250_sensor" ] && command -v modinfo >/dev/null 2>&1 && '
             'modinfo "$bc250_sensor" >/dev/null 2>&1; then '
             'if [ "$bc250_sensor" = bc250_vrm ] && command -v systemctl >/dev/null 2>&1 && '

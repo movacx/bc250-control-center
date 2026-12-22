@@ -2319,3 +2319,22 @@ def test_group_presets_never_write_pwm2(helper_module, tmp_path, monkeypatch, pr
     assert writes
     assert not {"pwm2", "pwm2_enable"}.intersection(writes)
     assert helper_module.QAM_FAN_CHANNELS == (1, 2, 3, 4, 5)
+
+
+def test_shared_system_preset_rejects_out_of_range_and_leaves_pumps_untouched(helper_module, tmp_path, monkeypatch):
+    sensor = tmp_path / "hwmon0"
+    sensor.mkdir()
+    for channel in (1, 2, 3):
+        (sensor / f"pwm{channel}").write_text("200\n", encoding="ascii")
+        (sensor / f"pwm{channel}_enable").write_text("2\n", encoding="ascii")
+    monkeypatch.setattr(helper_module, "nct_sensor", lambda: sensor)
+    monkeypatch.setattr(helper_module, "pump_channels", lambda: {3})
+    monkeypatch.setattr(helper_module.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(helper_module, "SYSTEM_FAN_LAST_PRESET", tmp_path / "last.json")
+
+    assert helper_module.fan_system_preset("quiet", "19") != 0
+    assert helper_module.fan_system_preset("automatic", "45") != 0
+    assert helper_module.fan_system_preset("quiet", "45") == 0
+    assert int((sensor / "pwm1").read_text()) == round(45 * 255 / 100)
+    assert int((sensor / "pwm2").read_text()) == 200
+    assert int((sensor / "pwm3").read_text()) == 200

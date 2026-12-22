@@ -63,7 +63,6 @@ HEADERS_QUESTION = ("The running kernel and its headers do not match, so drivers
                     "terminal; when your distribution no longer has them, it updates the kernel and its headers "
                     "together. Then it rebuilds the DKMS drivers. If the kernel was updated, restart the computer "
                     "afterwards.")
-DIRECTMESH_DETAIL = ("Mesh shaders for DX12 Ultimate games on the BC-250. Development build: a game can hang the GPU.")
 #: VA-API states as the desktop's card words them: (status, tone, sentence).
 VAAPI = {
     "active": ("Active", "ok", "Programs that use VA-API encode and decode with it. For streaming while you play, "
@@ -95,6 +94,7 @@ class Action:
     show: Callable[[Any], None] | None = None  # instead of running: a text, a picker
     enabled: bool = True
     confirm: bool = True
+    placement: str = ""
 
 
 @dataclass
@@ -103,12 +103,17 @@ class Fila(Choice):
 
     acciones: list[Action] | None = None
     encendida: bool | None = None
+    scope: str = ""
+    launch_option: str = ""
+    game_id: str = ""
+    game_name: str = ""
+    upscaler: str = ""
 
 
 def component(title: str, status: str, tone: str, detail: str, actions: list[Action], *, risk: str = "", undo: str = "",
-              blocked: str = "", on: bool | None = None) -> Fila:
+              blocked: str = "", on: bool | None = None, scope: str = "", launch_option: str = "") -> Fila:
     return Fila(label=title, badge=status, badge_tone=tone, info=Info(detail, risk, undo, blocked),
-                enabled=bool(actions), acciones=actions, encendida=on)
+                enabled=bool(actions), acciones=actions, encendida=on, scope=scope, launch_option=launch_option)
 
 
 def more(title: str, detail: str, actions: list[Action]) -> Choice:
@@ -166,8 +171,8 @@ def real_sleep(service, info: dict) -> Choice | None:
         return lambda: service.manage_accessory("real_sleep", action)
 
     actions = []
-    if state != "installed" and not reason and info.get("installable", True):
-        actions.append(Action(tr("Install"), manage("install"), "\n\n".join(
+    if not reason and info.get("installable", True):
+        actions.append(Action(tr("Reinstall" if state == "installed" else "Install"), manage("install"), "\n\n".join(
             (tr(accessory_rows.REAL_SLEEP_INSTALL), tr(accessory_rows.REAL_SLEEP_POWER_OFF))), True))
     if state == "installed":
         if (info.get("s3_supported") if hibernate
@@ -230,7 +235,8 @@ def tv_control(ui, service) -> None:
 
 #: Options whose name already says what switching them on does.
 TITLED = (kernel_option_rows.CU_UNLOCK_OPTION, kernel_option_rows.CH7218_QUIRK_OPTION, kernel_option_rows.CH7218_VRR_OPTION,
-          kernel_option_rows.PCON_FORCE_DSC_OPTION, kernel_option_rows.RELINK_AT_BOOT_OPTION, kernel_option_rows.MEMORY_SENSOR_OPTION)
+          kernel_option_rows.PCON_FORCE_DSC_OPTION, kernel_option_rows.RELINK_AT_BOOT_OPTION, kernel_option_rows.MEMORY_SENSOR_OPTION,
+          kernel_option_rows.DYNAMIC_UMA_OPTION)
 
 
 def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | None:
@@ -242,6 +248,10 @@ def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | No
     managed = {key for key, value in arguments.items() if (value or {}).get("managed")}
     rows, missing = [], []
     for option, title, add, restore in kernel_option_rows.ROWS:
+        if option == kernel_option_rows.MEMORY_SENSOR_OPTION and (
+            arguments.get(kernel_option_rows.MEMORY_SMU_GUARD_OPTION) or {}
+        ).get("configured"):
+            continue
         item = arguments.get(option) or {}
         parameter = option in kernel_option_rows.PARAMETER_OPTIONS
         supported = ((state.get("parameters") or {}).get(option) or {}).get("supported") if parameter else \
@@ -263,15 +273,6 @@ def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | No
                         blocked=tr("Set outside Control Center") if item.get("external") else
                         "" if offered else tr("Not available here"))
         (rows if offered else missing).append(row)
-    smt = state.get("smt") or {}
-    if smt.get("supported") and "nosmt" in allowed:
-        now = str(smt.get("control") or "") == "on"
-        rows.append(component(tr("SMT right now"), "", "dim",
-                              tr("The CPU runs one thread per core until you turn it back on or restart: some games run "
-                                 "smoother, others slower. Nothing is saved: the next boot starts as the kernel boot "
-                                 "options say."),
-                              [Action(tr("Turn SMT off now" if now else "Turn SMT on now"),
-                                      lambda: service.gestionar_smt_vivo("off" if now else "on"))], on=now))
     if missing:  # what this kernel or board cannot offer is there to look up, not to scroll past
         mine = {} if mine is None else mine
         shown = bool(mine.get("missing"))
@@ -281,42 +282,22 @@ def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | No
     return Panel(tr("Kernel boot options"), rows + missing, badge=str(state.get("backend") or "")) if rows or missing else None
 
 
-# -- Graphics ---------------------------------------------------------------------------------------
-
-
-def directmesh(service, state: dict) -> Choice | None:
-    if not state:
+def live_smt(service, setup: dict) -> Choice | None:
+    state = setup.get("kernel_options") or {}
+    smt = state.get("smt") or {}
+    if not (setup.get("helper_available") and state.get("available") and smt.get("supported")):
         return None
-    supported, installed = bool(state.get("supported")), bool(state.get("installed"))
-    newer = state.get("newer") or {}
-    status, tone = (("Unsupported", "dim") if not supported else ("Update available", "warn") if newer and installed else
-                    ("Installed", "ok") if installed else ("Not installed", "dim"))
-    run = service.gestionar_directmesh
-    tag = str(state.get("selected_tag") or "")
+    if "nosmt" not in (state.get("allowed") or ("nosmt",)):
+        return None
+    now = smt.get("control") == "on"
+    return component(tr("SMT right now"), "", "dim",
+                     tr("The CPU runs one thread per core until you turn it back on or restart: some games run "
+                        "smoother, others slower. Nothing is saved: the next boot starts as the kernel boot options say."),
+                     [Action(tr("Turn SMT off now" if now else "Turn SMT on now"),
+                             lambda: service.gestionar_smt_vivo("off" if now else "on"))], on=now)
 
-    def version(ui) -> None:
-        names = [(r["tag"], r["version"] + ("  " + tr("Recommended") if r.get("default") else "")) for r in state.get("releases") or ()]
-        picked = ui.choose(tr("Choose version"), names + [("", tr("Check for new DirectMesh releases"))])
-        if picked == "":
-            guarded(ui, "DirectMesh", lambda: run("releases"))
-        elif picked:
-            guarded(ui, "DirectMesh", lambda: run(f"select:{picked}"))
 
-    actions = []
-    if supported:
-        label = tag.removeprefix("directmesh-v")
-        actions.append(Action(tr("Reinstall") if installed else tr_format("Install {name}", name=label) if label else tr("Install"),
-                              lambda: run(f"upgrade:{tag}" if tag else "install"), tr(DIRECTMESH_DETAIL), True))
-        actions.append(Action(tr("Choose version"), show=version))
-    if installed:
-        actions.append(Action(tr("Steam launch option"), show=lambda ui: ui.show_text(
-            tr("Steam launch option"), str(state.get("launch_option") or ""))))
-        actions.append(Action(tr("Check mesh shaders"), lambda: run("check"), confirm=False))
-        actions.append(Action(tr("Remove"), lambda: run("uninstall"), "", True))
-    version_text = str(state.get("installed_version") or "")
-    return component("DirectMesh" + (f" {version_text}" if version_text else ""), tr(status), tone, tr(DIRECTMESH_DETAIL),
-                     actions, risk=tr("Bazzite · container · experimental") if state.get("experimental") else "",
-                     blocked="" if supported else tr(str(state.get("reason") or "")))
+# -- Graphics ---------------------------------------------------------------------------------------
 
 
 def vaapi(service, state: dict) -> Choice:
@@ -338,8 +319,8 @@ def vaapi(service, state: dict) -> Choice:
             and (not flatpak.get("applied") or not state.get("alias", True)):
         actions.append(Action(tr("Allow Flatpak apps"), manage("flatpak"), tr(dialogs.VAAPI["flatpak"][1])))
     driver32 = str((state.get("driver32") or {}).get("state") or "unsupported")
-    if installed and kind not in ("invalid", "managed-elsewhere") and driver32 in ("not-installed", "needs-libs"):
-        actions.append(Action(tr("Repair 32-bit driver" if driver32 == "needs-libs" else "Add 32-bit driver"), manage("install32"), tr(dialogs.VAAPI["install32"][1]), True))
+    if installed and kind not in ("invalid", "managed-elsewhere") and kind != "outdated" and driver32 in ("not-installed", "needs-libs", "outdated"):
+        actions.append(Action(tr("Update 32-bit driver" if driver32 == "outdated" else "Repair 32-bit driver" if driver32 == "needs-libs" else "Add 32-bit driver"), manage("install32"), tr(dialogs.VAAPI["install32"][1]), True))
     if installed:
         actions.append(Action(tr("Remove"), manage("uninstall"), tr(dialogs.VAAPI["uninstall"][1]), True))
     return component(title, tr(status), tone, tr(sentence), actions,

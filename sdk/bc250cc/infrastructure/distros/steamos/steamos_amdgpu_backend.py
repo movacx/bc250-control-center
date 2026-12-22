@@ -54,12 +54,13 @@ BACKEND_REQUIRED_EXECUTABLES = (
     "bc250-update-persistence.sh",
     "bc250-storage.sh",
 )
-BACKEND_REQUIRED_REGULARS = (
+_PRE_RUST_REQUIRED_REGULARS = (
     "bc250-audio-fix/build-env.sh",
     # bc250-mesh-shader.sh setup refuses to build Mesa 26.3 without this
     # patch next to it (upstream v0.40). It is data for ``patch``, not code.
     "bc250-mesa-patches/libdrm-2.4.134-wrap.patch",
 )
+BACKEND_REQUIRED_REGULARS = (*_PRE_RUST_REQUIRED_REGULARS, "bc250-audio-fix/rust-env.sh")
 #: What is copied from the reviewed commit: the kernel subtree, the RADV
 #: entrypoint, the two parent siblings the boot transaction calls, and the
 #: one Mesa patch file. Upstream's ``tools/`` directory is deliberately not
@@ -85,11 +86,15 @@ BACKEND_EXCLUDED_PATHS = ("scripts",)
 #: contains. Every install, update or removal stages the current revision
 #: first, so an old copy is replaced on the first such action.
 LEGACY_STAGES: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
+    # v0.41.3 leaves the status entrypoints and rollback chain unchanged.
+    "b3d98d342349d6f47e5e85069fcf52a4413d4a80": (
+        "v0.41.0", BACKEND_REQUIRED_EXECUTABLES, _PRE_RUST_REQUIRED_REGULARS,
+    ),
     "0d567d3264faae02006b7324caf4b76fbc2b15c6": (
-        "v0.40.1", BACKEND_REQUIRED_EXECUTABLES, BACKEND_REQUIRED_REGULARS,
+        "v0.40.1", BACKEND_REQUIRED_EXECUTABLES, _PRE_RUST_REQUIRED_REGULARS,
     ),
     "6aee5530a07f2c1a4fd2f23c00a87986030c5b35": (
-        "v0.40.0", BACKEND_REQUIRED_EXECUTABLES, BACKEND_REQUIRED_REGULARS,
+        "v0.40.0", BACKEND_REQUIRED_EXECUTABLES, _PRE_RUST_REQUIRED_REGULARS,
     ),
     "e1563f2051727702a000b6ff6f6c524e2792aa21": (
         "v0.30.0",

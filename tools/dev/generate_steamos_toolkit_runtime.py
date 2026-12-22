@@ -19,7 +19,6 @@ MODULES = (
     'infrastructure/distros/steamos/steamos_toolkit_conflicts.py',
     'infrastructure/distros/steamos/steamos_graphics_ownership.py',
     'shared/errors.py',
-    'shared/error_catalog.py',
 )
 
 
@@ -47,13 +46,39 @@ def build_payload() -> bytes:
     return output.getvalue()
 
 
+def describe_mismatch(current: bytes, expected: bytes) -> str:
+    try:
+        with (zipfile.ZipFile(io.BytesIO(current)) as installed,
+              zipfile.ZipFile(io.BytesIO(expected)) as generated):
+            old = set(installed.namelist())
+            new = set(generated.namelist())
+            differences = [f'added: {name}' for name in sorted(new - old)]
+            differences.extend(f'removed: {name}' for name in sorted(old - new))
+            differences.extend(
+                f'changed: {name}' for name in sorted(old & new)
+                if installed.read(name) != generated.read(name)
+            )
+    except zipfile.BadZipFile:
+        return 'the existing ZIP is invalid'
+    return '; '.join(differences) if differences else 'the ZIP layout or metadata differs'
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     payload = build_payload()
     if args.check:
-        if not DESTINATION.is_file() or DESTINATION.read_bytes() != payload:
-            raise SystemExit('Stale privileged Toolkit runtime; run tools/dev/generate_steamos_toolkit_runtime.py')
+        try:
+            current = DESTINATION.read_bytes()
+        except FileNotFoundError:
+            detail = f'missing: {DESTINATION.relative_to(ROOT)}'
+        else:
+            detail = describe_mismatch(current, payload) if current != payload else ''
+        if detail:
+            raise SystemExit(
+                f'Stale privileged Toolkit runtime ({detail}).\n'
+                'From the repository root, run: python3 tools/dev/generate_steamos_toolkit_runtime.py'
+            )
     else:
         DESTINATION.write_bytes(payload)

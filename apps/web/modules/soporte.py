@@ -419,10 +419,21 @@ def _opciones(valores) -> list:
     return [{"valor": "", "nombre": tr("Choose…")}, *[{"valor": valor, "nombre": tr(valor)} for valor in valores]]
 
 
-def formulario_reporte(ctx, p, parametros) -> list:
+def formulario_reporte(ctx, p, parametros, *, report_job=None) -> list:
     from apps.desktop.core.report_facts import read_report_facts
 
-    borrador = report_form.new_draft()
+    titulo_operacion, registro = report_job or ("", "")
+    borrador = report_form.new_draft(title=titulo_operacion, log=registro)
+    if report_job is None:
+        borrador.values["summary"] = parametros.get("query", "")[:200]
+    if len(borrador.get("terminal")) > LARGOS["terminal"]:
+        limite = LARGOS["terminal"]
+        registro = formulario.condense_log(borrador.get("terminal"), limite)
+        if len(registro) > limite:
+            separador = "\n…\n"
+            mitad = (limite - len(separador)) // 2
+            registro = registro[:mitad] + separador + registro[-mitad:]
+        borrador.values["terminal"] = registro
     try:
         borrador.facts = read_report_facts(attachments=False)
         report_form.prefill(borrador, borrador.facts)
@@ -435,7 +446,9 @@ def formulario_reporte(ctx, p, parametros) -> list:
         (tr("Hardware diagnostics"), tr("Included")),
         (tr("Recent errors"), str(len(anteriores)) if anteriores else tr("None recorded"))]
     return [{
-        "tipo": "reporte", "valores": {**borrador.values, "summary": parametros.get("query", "")[:200]}, "otro": formulario.OTHER,
+        "tipo": "reporte", "valores": borrador.values, "otro": formulario.OTHER,
+        "reporte_trabajo": parametros.get("report_job", ""),
+        "vistos_iniciales": [valor for valor in formulario.SEEN if valor in borrador.seen],
         "areas": _opciones(formulario.AREAS), "frecuencias": _opciones(formulario.FREQUENCIES),
         "antes": _opciones(formulario.WORKED_BEFORE), "distribuciones": _opciones(formulario.DISTRIBUTIONS),
         "instalaciones": _opciones(formulario.INSTALLS), "bios": _opciones(formulario.BIOSES),
@@ -474,20 +487,20 @@ def _borrador(p: dict) -> report_form.Draft:
 
 def _documento(borrador):
     report_form.read_all_facts(borrador)
-    return report_form.report_of(borrador)
+    return report_form.report_of(borrador, opened_from="web")
 
 
-def guardar_borrador(ctx, p) -> None:
+def guardar_borrador(ctx, p, *, scope="") -> None:
     """El reporte se guarda aquí y la acción lo lee: no cabe en una línea de la consola."""
     _borrador(p)
-    temporales.guardar_json("report", p)
+    temporales.guardar_json("report", p, scope=scope)
 
 
 def _guardado(p) -> report_form.Draft:
-    if p:
+    if set(p) - {"scope"}:
         raise Invalid("params")
     try:
-        return _borrador(temporales.leer_json("report"))
+        return _borrador(temporales.leer_json("report", scope=p.get("scope", "")))
     except (OSError, ValueError) as error:
         raise Invalid("report") from error
 
@@ -508,7 +521,7 @@ def enviar_reporte(ctx, p, shell):
             if error.saved is not None:
                 mensaje += " " + tr_format("A copy was saved to {path}.", path=formulario.redact_machine(str(error.saved)))
             raise RuntimeError(mensaje) from error
-        temporales.borrar("report")
+        temporales.borrar("report", scope=p.get("scope", ""))
         return f"{tr('Thanks, it was sent')} ({identificador})"
     return 1, enviar
 

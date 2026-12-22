@@ -17,6 +17,10 @@ from bc250cc.application.preparation.toolkit_rows import (
     toolkit_presentation,
 )
 from bc250cc.application.system.cachyos_kernel import DEPENDENCY_NOTE
+from bc250cc.infrastructure.ipc.system_setup import (
+    DYNAMIC_UMA_OPTION,
+    MASTAG_VALUE_OPTIONS,
+)
 from PyQt6.QtCore import (
     Qt,
 )
@@ -170,12 +174,14 @@ class PreparationRenderMixin:
             )
         driver32 = _mapping(vaapi.get("driver32"))
         state32 = str(driver32.get("state") or "unsupported")
-        offer32 = installed and state not in {"invalid", "managed-elsewhere"} and state32 in {"not-installed", "needs-libs"}
+        offer32 = installed and state not in {"invalid", "managed-elsewhere", "outdated"} and state32 in {"not-installed", "needs-libs", "outdated"}
         if offer32:
             self.vaapi_card.detail.setText(
                 self.vaapi_card.detail.text() + "\n" + tr(
                     "A SteamOS update removed the 32-bit libraries, so Steam Remote Play falls back to software video until they are back."
                     if state32 == "needs-libs" else
+                    "The previous 32-bit driver is still installed. Update it to match the 64-bit driver."
+                    if state32 == "outdated" else
                     "Steam Remote Play and Steam Link encode with a 32-bit driver; without it they use software video."
                 )
             )
@@ -195,7 +201,8 @@ class PreparationRenderMixin:
         )
         self.vaapi_card.update_action(
             self.vaapi_32_button,
-            text="Repair 32-bit driver" if state32 == "needs-libs" else "Add 32-bit driver",
+            text="Update 32-bit driver" if state32 == "outdated" else
+            "Repair 32-bit driver" if state32 == "needs-libs" else "Add 32-bit driver",
             visible=offer32,
         )
         self.vaapi_card.update_action(
@@ -304,8 +311,9 @@ class PreparationRenderMixin:
             if info.get("hibernate_ready") is False else ""
         )
         card.update_action(
-            buttons["install"], text="Install", payload={"accessory": "real_sleep", "op": "install"},
-            visible=state != "installed" and info.get("installable", True), enabled=not reason, tooltip=reason,
+            buttons["install"], text="Reinstall" if state == "installed" else "Install",
+            payload={"accessory": "real_sleep", "op": "install"},
+            visible=info.get("installable", True), enabled=not reason, tooltip=reason,
         )
         card.update_action(
             buttons["configure"], text="Use S3 (memory)" if hibernate else "Use hibernation",
@@ -1254,8 +1262,10 @@ class PreparationRenderMixin:
         )
         self.cachyos_stack_card.setVisible(show_all or selected == "arch")
         self.directmesh_card.setVisible(
-            show_all or selected in {"arch", "bazzite", "fedora"}
-            or (selected == actual and selected != "steamos" and self.directmesh_remove_button.isEnabled())
+            show_all or selected in {"arch", "bazzite", "fedora", "debian"}
+            or (selected == actual and selected != "steamos" and (
+                _mapping(self._tools.get("directmesh")).get("supported") or self.directmesh_remove_button.isEnabled()
+            ))
         )
         self.steamos_proton_card.setVisible(show_all or selected == "steamos")
         self.steamos_proton_card.setEnabled(actual == "steamos" and not preview)
@@ -1364,6 +1374,81 @@ class PreparationRenderMixin:
                         )
                     )
 
+    def _update_dynamic_uma_card(self, tools: Mapping[str, object]) -> None:
+        option = DYNAMIC_UMA_OPTION
+        setup = _mapping(tools.get("system_setup"))
+        kernel = _mapping(setup.get("kernel_options"))
+        arguments = _mapping(kernel.get("arguments"))
+        item = _mapping(arguments.get(option))
+        managed = bool(item.get("managed"))
+        route = distribution_rows.dynamic_uma_route(tools, str(tools.get("os_family") or ""))
+        native = route == "native"
+        can_change = bool(
+            setup.get("helper_available") and kernel.get("available")
+            and option in (kernel.get("allowed") or ()) and not item.get("external")
+        )
+        card = self.dynamic_uma_card
+        if self._standalone:
+            card.setVisible(not native)
+        for button in self.dynamic_uma_module_buttons:
+            button.setVisible(route in {"dkms", "rpm-ostree"})
+        self.dynamic_uma_local_button.setVisible(route == "rpm-ostree")
+
+        detail = (
+            "MastaG's kernel includes the scanout fix. Changes apply after reboot."
+            if native else
+            "Prepare the BC-250 scanout patch for your kernel. The workflow selects DKMS or rpm-ostree for this system."
+        )
+        card.detail.setProperty("i18nSourceText", detail)
+        card.detail.setText(tr(detail))
+        card.set_scope("MastaG kernel" if native else "DKMS / rpm-ostree")
+        active = bool(item.get("active"))
+        if not native:
+            card.set_status("Optional", "gray")
+        elif item.get("external"):
+            card.set_status("Set outside Control Center", "gray")
+            card.detail.setText(f"{tr(detail)} {option.split('=', 1)[0]}: {tr('Enabled' if active else 'Disabled')}")
+        elif bool(item.get("configured")) != active:
+            card.set_status("Reboot required", "orange")
+        else:
+            card.set_status("Enabled" if active else "Disabled", "green" if active else "gray")
+
+        wanted = {key for key, value in arguments.items() if _mapping(value).get("managed")}
+        if managed:
+            wanted.discard(option)
+        else:
+            wanted.add(option)
+        card.update_action(
+            self.dynamic_uma_native_button,
+            text="Disable Dynamic UMA" if managed else "Enable Dynamic UMA",
+            payload={"action": "kernel_options_set", "governor": "", "kernel_options": sorted(wanted),
+                     "kernel_option_changed": option},
+            visible=native and can_change and not self._standalone,
+        )
+
+    def _update_mastag_boot_controls(self, tools) -> None:
+        setup = _mapping(tools.get("system_setup"))
+        kernel = _mapping(setup.get("kernel_options"))
+        values = _mapping(kernel.get("values"))
+        for key, button in self.mastag_value_buttons.items():
+            item = _mapping(values.get(MASTAG_VALUE_OPTIONS[key]))
+            button.setVisible(bool(setup.get("helper_available") and kernel.get("available")
+                                   and (item.get("supported") or item.get("managed"))))
+            is_external = bool(item.get("external") and not item.get("managed"))
+            button.setEnabled(not is_external)
+            tip_source = getattr(self.mastag_boot_card, "TOOLTIPS", {}).get(key, "")
+            if hasattr(self.mastag_boot_card, "tooltip_for"):
+                tip_text = self.mastag_boot_card.tooltip_for(key, external=is_external)
+            else:
+                tip_text = tr("Set outside Control Center") if is_external else ""
+            for tip_target in (button, button.parentWidget()):
+                if tip_target is not None:
+                    tip_target.setProperty("i18nSourceToolTip", "" if is_external else tip_source)
+                    tip_target.setToolTip(tip_text)
+        if hasattr(self.mastag_boot_card, "sync_rows"):
+            self.mastag_boot_card.sync_rows(values)
+        self.mastag_boot_card.setVisible(any(not button.isHidden() for button in self.mastag_value_buttons.values()))
+
     def set_state(self, state) -> None:
         # Restore the last authoritative enabled states before new runtime
         # evidence updates the buttons. Otherwise leaving preview mode could
@@ -1467,7 +1552,15 @@ class PreparationRenderMixin:
         detected = bool(tools.get("os_label") or family)
         self.system_status.setText("Detected" if detected else "Not detected")
         self.system_status.set_tone("green" if detected else "gray")
-        self.dynamic_uma_local_button.setVisible(bool(tools.get("os_rpm_ostree")))
+        couch = _mapping(tools.get("couch_memory"))
+        self.couch_memory_card.setVisible(bool(couch.get("supported") and couch.get("board")))
+        self.couch_launcher_button.setVisible(bool(couch.get("grub") and couch.get("installed") and couch.get("memcfg")))
+        self.couch_memory_card.update_action(
+            self.couch_memory_button, text="Memory profiles" if couch.get("installed") and couch.get("memcfg")
+            else "Prepare memory profiles", enabled=bool(couch.get("grub")),
+            tooltip="" if couch.get("grub") else "Couch 250 requires booting through GRUB.",
+        )
+        self._update_dynamic_uma_card(tools)
         self._update_memory_controls(tools)
 
         family = str(tools.get("os_family") or "").lower()
@@ -1544,7 +1637,7 @@ class PreparationRenderMixin:
             "green" if kernel_active else "gray"
         )
         self.cachyos_mesa_status.setText(
-            tr("Patched installed") if mesa_installed else tr("Not installed")
+            tr("Mesa Git (experimental)") if masta.get("mesa_git") else tr("Patched installed") if mesa_installed else tr("Not installed")
         )
         self.cachyos_mesa_status.set_tone("green" if mesa_installed else "gray")
         unsupported_tip = "Available only on plain Arch Linux or CachyOS"
@@ -1639,15 +1732,17 @@ class PreparationRenderMixin:
             enabled=masta_supported,
             tooltip="" if masta_supported else unsupported_tip,
         )
+        mesa_git = bool(masta.get("mesa_git"))
+        self.cachyos_mesa_git_button.setVisible(masta_supported and not mesa_git)
         self.cachyos_stack_card.update_action(
             self.cachyos_mesa_button,
-            text="Update / repair Mesa" if mesa_installed else "Install Mesa",
+            text="Switch to stable Mesa" if mesa_git else "Update / repair Mesa" if mesa_installed else "Install Mesa",
             enabled=masta_supported,
             tooltip="" if masta_supported else unsupported_tip,
         )
         self.cachyos_stack_card.update_action(
             self.cachyos_full_button,
-            text="Update / repair full stack"
+            text="Install kernel + stable Mesa" if mesa_git else "Update / repair full stack"
             if kernel_installed and mesa_installed
             else "Install kernel + Mesa",
             enabled=masta_supported,
@@ -1963,6 +2058,22 @@ class PreparationRenderMixin:
         self._render_directmesh(_mapping(tools.get("directmesh")))
         self._render_helixsr(_mapping(tools.get("helixsr")))
         self._render_upscaling()
+        if hasattr(self, "community_presets_section"):
+            self.community_presets_section.set_catalog_state(_mapping(tools.get("community_presets")))
+
+        if hasattr(self, "advanced_tool_cards"):
+            from bc250cc.application.preparation.advanced_tools import AI_TOOL_KEYS, LABELS, tool_rows
+
+            rows = {key: (status, detail, actions) for key, status, detail, actions in tool_rows(tools)}
+            for key, (card, buttons) in self.advanced_tool_cards.items():
+                card.setVisible(key in rows)
+                if key in rows:
+                    status, detail, actions = rows[key]
+                    card.set_status(detail or status, "green" if status == "Installed" else "")
+                    for action, button in buttons.items():
+                        if key in AI_TOOL_KEYS:
+                            button.setProperty("rowAction", bool(actions and action == actions[0]))
+                        card.update_action(button, text=LABELS[action], visible=action in actions)
 
         self._render_accessories(_mapping(tools.get("accessories")))
 

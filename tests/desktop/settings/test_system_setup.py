@@ -1242,6 +1242,70 @@ def test_a_kernel_without_the_legacy_parameter_is_never_offered_the_repair(sandb
     assert telemetry.ARGUMENT not in sandbox.host.read(telemetry.LIMINE_CONFIG)
 
 
+def test_a_journal_whose_boot_change_was_wiped_by_a_system_update_does_not_block_the_repair(sandbox):
+    """SteamOS 3.9.10 rewrote the boot entries: the journal outlived the argument."""
+    sandbox.eight_cores()
+    sandbox.put(telemetry.LIMINE_CONFIG, 'KERNEL_CMDLINE[default]+="quiet"\n')
+    telemetry.apply(sandbox.host)
+    # An image update regenerates the boot configuration without the argument.
+    sandbox.put(telemetry.LIMINE_CONFIG, 'KERNEL_CMDLINE[default]+="quiet"\n')
+    assert sandbox.host.path(f"{STATE}/telemetry.json").exists()
+    assert not telemetry.status(sandbox.host)["configured"]
+
+    applied = telemetry.apply(sandbox.host)
+
+    assert applied["configured"] and applied["reboot_required"]
+    assert telemetry.ARGUMENT in sandbox.host.read(telemetry.LIMINE_CONFIG)
+    assert sandbox.host.state("telemetry")["backend"] == "limine"
+
+
+def test_a_stale_journal_on_grub_does_not_block_the_repair(sandbox):
+    """SteamOS boots through GRUB: the real case behind the 3.9.10 report."""
+    sandbox.eight_cores()
+    sandbox.grub()
+    telemetry.apply(sandbox.host)
+    # The update dropped the managed drop-in; the journal stayed behind.
+    sandbox.host.remove_managed(telemetry.GRUB_DROPIN)
+    assert sandbox.host.path(f"{STATE}/telemetry.json").exists()
+    status = telemetry.status(sandbox.host)
+    assert not status["configured"] and status["available"]
+
+    applied = telemetry.apply(sandbox.host)
+
+    assert applied["status"] == "pending-reboot" and applied["reboot_required"]
+    assert telemetry.ARGUMENT in sandbox.host.read(telemetry.GRUB_DROPIN)
+    assert sandbox.host.state("telemetry") == {"backend": "grub"}
+    # The fresh journal still lets the owner undo it.
+    telemetry.restore(sandbox.host)
+    assert not sandbox.host.path(telemetry.GRUB_DROPIN).exists()
+    assert not sandbox.host.path(f"{STATE}/telemetry.json").exists()
+
+
+def test_an_unreadable_journal_does_not_block_the_repair_either(sandbox):
+    sandbox.eight_cores()
+    sandbox.grub()
+    sandbox.put(f"{STATE}/telemetry.json", "{not json")
+
+    applied = telemetry.apply(sandbox.host)
+
+    assert applied["reboot_required"]
+    assert sandbox.host.state("telemetry") == {"backend": "grub"}
+
+
+def test_a_change_waiting_for_its_reboot_keeps_its_journal(sandbox):
+    sandbox.eight_cores()
+    sandbox.grub()
+    telemetry.apply(sandbox.host)
+    journal = sandbox.host.read(f"{STATE}/telemetry.json")
+    calls = len(sandbox.calls)
+
+    again = telemetry.apply(sandbox.host)
+
+    assert again["status"] == "pending-reboot"
+    assert sandbox.host.read(f"{STATE}/telemetry.json") == journal
+    assert len(sandbox.calls) == calls  # nothing was regenerated a second time
+
+
 def test_a_repair_left_from_an_older_kernel_does_not_wait_for_a_reboot_forever(sandbox):
     sandbox.eight_cores()
     sandbox.put(telemetry.LIMINE_CONFIG, 'KERNEL_CMDLINE[default]+="quiet"\n')
@@ -1672,6 +1736,29 @@ def test_hiding_the_boot_messages_is_one_more_reversible_option(sandbox):
     assert sandbox.host.read(kernel_args.GRUB_CONFIG) == main
 
 
+def test_one_boot_parameter_change_preserves_desktop_switches_and_mastag_values(sandbox):
+    sandbox.grub()
+    sandbox.put("/etc/os-release", "ID=cachyos\n")
+    parameter = kernel_args.PARAMETER_DIRECTORY + "bc250_hdr10plus_vsif"
+    sandbox.put(parameter, "")
+    payload = "8b8490" + "12" * 24
+    kernel_args.apply(sandbox.host, ["loglevel=0"])
+    kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, payload)
+    state = kernel_args.toggle(sandbox.host, "nosmt", True)
+    assert state["distro"] == "cachyos"
+    assert state["backend"] == "grub"
+    assert state["arguments"]["nosmt"]["managed"]
+    assert state["arguments"]["loglevel=0"]["managed"]
+    assert state["values"][kernel_args.HDR10PLUS]["configured"] == payload
+    sandbox.host.path(parameter).unlink()
+    state = kernel_args.toggle(sandbox.host, "nosmt", False)
+    assert state["arguments"]["loglevel=0"]["managed"]
+    assert state["values"][kernel_args.HDR10PLUS]["managed"] == payload
+    assert not state["values"][kernel_args.HDR10PLUS]["supported"]
+    state = kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, None)
+    assert state["values"][kernel_args.HDR10PLUS]["configured"] is None
+
+
 def test_a_loglevel_set_outside_control_center_is_left_as_it_is(sandbox):
     sandbox.grub()
     sandbox.put("/proc/cmdline", "BOOT_IMAGE=/boot/vmlinuz-linux root=UUID=aaa-bbb rw quiet loglevel=0")
@@ -1720,6 +1807,32 @@ def test_kernel_options_on_limine_are_one_removable_block(sandbox):
     assert sandbox.host.path(kernel_args.LIMINE_CONFIG).read_text() == original
 
 
+def test_native_dynamic_uma_detects_runtime_state_and_respects_external_limine_config(sandbox):
+    option = kernel_args.DYNAMIC_UMA
+    sandbox.put(kernel_args.LIMINE_CONFIG, 'KERNEL_CMDLINE[default]+="quiet"\n')
+    with pytest.raises(SetupError, match="no amdgpu.bc250_dynamic_uma parameter"):
+        kernel_args.apply(sandbox.host, [option])
+
+    parameter = kernel_args.PARAMETER_DIRECTORY + "bc250_dynamic_uma"
+    sandbox.put(parameter, "0")
+    staged = kernel_args.apply(sandbox.host, [option])
+    assert staged["arguments"][option] == {
+        "managed": True, "configured": True, "active": False, "external": False,
+    }
+    assert staged["reboot_required"]
+    sandbox.put(parameter, "1")
+    assert kernel_args.status(sandbox.host)["arguments"][option]["active"]
+    assert kernel_args.apply(sandbox.host, [])["reboot_required"]
+
+    external = f'KERNEL_CMDLINE[default]+="quiet {option}"\n'
+    sandbox.put(kernel_args.BOOT_ID, "boot-two")
+    sandbox.put(kernel_args.LIMINE_CONFIG, external)
+    assert kernel_args.status(sandbox.host)["arguments"][option]["external"]
+    with pytest.raises(SetupError, match="outside Control Center"):
+        kernel_args.apply(sandbox.host, [option])
+    assert sandbox.host.read(kernel_args.LIMINE_CONFIG) == external.strip()
+
+
 def test_a_failed_limine_regeneration_puts_the_file_back(sandbox):
     original = 'TIMEOUT=5\n'
     sandbox.put(kernel_args.LIMINE_CONFIG, original)
@@ -1728,6 +1841,32 @@ def test_a_failed_limine_regeneration_puts_the_file_back(sandbox):
         kernel_args.apply(sandbox.host, ["nosmt"])
     assert sandbox.host.path(kernel_args.LIMINE_CONFIG).read_text() == original
     assert not sandbox.host.state("kernel-options")
+
+
+def test_mastag_value_options_keep_other_limine_settings(sandbox):
+    original = 'KERNEL_CMDLINE[default]+="quiet"\n'
+    sandbox.put(kernel_args.LIMINE_CONFIG, original)
+    for name in (kernel_args.WGP_MASK, kernel_args.HDR10PLUS):
+        sandbox.put(kernel_args.PARAMETER_DIRECTORY + name.split(".")[1], "")
+    mask = "0x1d,0x1f,0x0f,0x1f"
+    infoframe = "8b8490" + "00" * 24
+    with pytest.raises(SetupError, match="Invalid value"):
+        kernel_args.set_value(sandbox.host, kernel_args.WGP_MASK, "0x20,0x1f,0x1f,0x1f")
+    with pytest.raises(SetupError, match="Invalid value"):
+        kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, "00" * 27)
+    kernel_args.apply(sandbox.host, ["nosmt"])
+    kernel_args.set_value(sandbox.host, kernel_args.WGP_MASK, mask)
+    pending = kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, infoframe)
+    assert pending["values"][kernel_args.WGP_MASK]["configured"] == mask
+    assert pending["values"][kernel_args.HDR10PLUS]["configured"] == infoframe
+    assert pending["reboot_required"]
+    restored = kernel_args.set_value(sandbox.host, kernel_args.WGP_MASK, None)
+    assert restored["values"][kernel_args.WGP_MASK]["configured"] is None
+    assert restored["values"][kernel_args.HDR10PLUS]["configured"] == infoframe
+    assert restored["arguments"]["nosmt"]["managed"]
+    kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, None)
+    kernel_args.apply(sandbox.host, [])
+    assert sandbox.host.path(kernel_args.LIMINE_CONFIG).read_text() == original
 
 
 def test_fedora_uses_grubby_with_only_the_arguments_it_added(sandbox):
@@ -1800,6 +1939,25 @@ def test_the_memory_driver_is_offered_only_where_the_kernel_ships_it(sandbox):
     assert kernel_args.status(sandbox.host)["parameters"][option]["supported"] is True
     kernel_args.apply(sandbox.host, [option])
     assert kernel_args.status(sandbox.host)["arguments"][option]["managed"] is True
+
+
+def test_opt_in_memory_guard_preserves_boot_choices_and_is_reversible(sandbox):
+    import os
+
+    sandbox.grub()
+    guard = kernel_args.MEMORY_SMU_GUARD
+    memory = kernel_args.MEMORY_SENSOR
+    with pytest.raises(SetupError, match="does not ship the bc250_memory module"):
+        kernel_args.apply(sandbox.host, [guard])
+    sandbox.put(f"/usr/lib/modules/{os.uname().release}/modules.dep", "kernel/drivers/hwmon/bc250_memory.ko.zst:\n")
+    baseline = ["nosmt", memory]
+    kernel_args.apply(sandbox.host, baseline)
+    assert not kernel_args.status(sandbox.host)["arguments"][guard]["configured"]
+    guarded = kernel_args.apply(sandbox.host, [*baseline, guard])["arguments"]
+    assert guarded[guard]["managed"] and not guarded[guard]["active"]
+    assert all(guarded[token]["managed"] for token in baseline)
+    restored = kernel_args.apply(sandbox.host, baseline)["arguments"]
+    assert not restored[guard]["configured"] and all(restored[token]["managed"] for token in baseline)
 
 
 # ---------------------------------------------- the kernel's own CU unlock

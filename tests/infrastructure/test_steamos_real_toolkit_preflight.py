@@ -41,6 +41,9 @@ def test_combined_source_fallback_requires_explicit_override(monkeypatch, tmp_pa
     monkeypatch.setattr(provider.subprocess, 'run', lambda *a, **kw: SimpleNamespace(returncode=1))
     assert provider.known_combined_failure('7.2.1-valve')
     assert not provider.known_combined_failure('7.3.1-valve')
+    stock = tmp_path / 'usr/lib/modules/7.2.1-valve' / runtime._STOCK_AMDGPU_PATH
+    stock.parent.mkdir(parents=True)
+    stock.touch()
     lines = runtime.preflight('combined-install', root=tmp_path, home=tmp_path, kernel='7.2.1-valve')
     monkeypatch.setattr(runtime, 'preflight', lambda _: lines)
     monkeypatch.setattr('builtins.input', lambda _: '')
@@ -108,3 +111,6 @@ def test_steamos_398_nofrl_kernel_is_not_misclassified_as_unsupported(tmp_path, 
     check = next(line for line in lines if line.label == 'Kernel')
     assert check.blocks is False
     assert check.result == kernel
+    check = next(line for line in lines if line.label == 'Graphics module')
+    assert check.blocks
+    assert 'stock AMDGPU module' in check.result

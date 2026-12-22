@@ -46,12 +46,33 @@ def monitor(helper):
     return helper._do_monitor(Path("/repo"), 1000, 1000, 0.0001)
 
 
+def test_smu_protection_refuses_a_live_session_before_loading_the_driver(helper, monkeypatch):
+    monkeypatch.setattr(helper, "_read_once", lambda *_a, **_k: {"blocked_reason": "GDDR6_SMU_PROTECTED"})
+    with pytest.raises(RuntimeError, match="GDDR6_SMU_PROTECTED"):
+        helper._do_monitor(Path("/repo"), 1000, 1000, 1, ignore_governor=True)
+    assert not helper.calls
+
+
 def test_it_loads_the_driver_reads_and_leaves_it_unloaded(helper, capsys):
     helper.log = f"[1.0] bc250_memory {helper.DRIVER_PATCHED}"
     assert monitor(helper) == 0
     assert [argv for argv in helper.calls if argv[0] == "modprobe"] == [
         ["modprobe", "bc250_memory"], ["modprobe", "-r", "bc250_memory"]]
     assert json.loads(capsys.readouterr().out.splitlines()[0])["patch_active"]
+
+
+def test_interrupting_the_load_still_unloads_the_temporary_driver(helper, monkeypatch):
+    helper.log = helper.DRIVER_PATCHED
+
+    def interrupted(**_kwargs):
+        helper.published = True
+        raise SystemExit(143)
+
+    monkeypatch.setattr(helper, "_resume_kernel_driver", interrupted)
+    with pytest.raises(SystemExit, match="143"):
+        monitor(helper)
+    assert helper.calls == [["dmesg"], ["modprobe", "-r", "bc250_memory"]]
+    assert not helper.published
 
 
 def test_a_patch_nobody_here_made_is_still_refused(helper, monkeypatch):

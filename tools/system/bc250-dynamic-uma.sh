@@ -7,6 +7,7 @@ action="${1:-}"
 package=kmod-amdgpu-bc250-512mb
 kernel="$(uname -r)"
 parameter=/sys/module/amdgpu/parameters/cyan_skillfish_dynamic_uma
+native_parameter=/sys/module/amdgpu/parameters/bc250_dynamic_uma
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 upstream="$root/platform/kernel-patches/dynamic-uma"
 state="${XDG_DATA_HOME:-$HOME/.local/share}/bc250-control-center/dynamic-uma/$kernel"
@@ -17,6 +18,20 @@ case "$action:$#" in
   status:1|build:1|install:1|install-local:2|remove:1) ;;
   *) die "Expected status, build, install, install-local PACKAGE.rpm or remove." ;;
 esac
+
+if [[ -e "$native_parameter" ]]; then
+  case "$action" in
+    status)
+      value="$(cat "$native_parameter")"
+      printf 'Running kernel: %s\nNative Dynamic UMA (amdgpu.bc250_dynamic_uma): %s\n' "$kernel" "$value"
+      echo 'Use the Dynamic UMA boot option in Control Center. Changes apply after reboot.'
+      exit 0
+      ;;
+    build|install|install-local)
+      die 'The running kernel already supplies Dynamic UMA. Use its boot option in Control Center.'
+      ;;
+  esac
+fi
 
 source /etc/os-release
 route=dkms

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from bc250cc.infrastructure.ipc.system_setup import KERNEL_OPTIONS, MEMORY_SENSOR_OPTION
+from bc250cc.infrastructure.ipc.system_setup import KERNEL_OPTIONS, MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION
 from PyQt6.QtCore import QSettings
 
 from apps.desktop.components.dashboard_widgets import PreparationSidebar
@@ -71,3 +71,23 @@ def test_compatibility_lists_it_only_where_the_kernel_ships_it(qtbot):
     assert name.isHidden()
     sidebar._update_kernel_options_control({"system_setup": _setup(supported=True)})
     assert not name.isHidden() and button.text() == tr("Load at boot")
+
+
+def test_settings_offers_smu_protection_as_an_explicit_toggle(qtbot, tmp_path):
+    page = _settings(qtbot, tmp_path)
+    setup = _setup()
+    guard = MEMORY_SMU_GUARD_OPTION
+    kernel = setup["kernel_options"]
+    kernel["parameters"][guard] = {"supported": True}
+    kernel["arguments"][guard] = {"managed": False, "active": False, "configured": False}
+    requests = []
+    page.kernel_option_requested.connect(requests.append)
+    page._apply_gddr6_kernel_driver(setup)
+    assert page.gddr6_smu_guard_button.text() == tr("Enable SMU protection")
+    page.gddr6_smu_guard_button.click()
+    assert requests == [guard]
+    kernel["arguments"][guard].update(managed=True, configured=True)
+    page._apply_gddr6_kernel_driver(setup)
+    assert page.gddr6_smu_guard_button.text() == tr("Disable SMU protection")
+    assert page.gddr6_smu_guard_state.text() == tr("Reboot required")
+    assert not page.gddr6_kernel_button.isEnabled()

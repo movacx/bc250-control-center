@@ -36,7 +36,7 @@ from ..components.system_setup_controls import (
     vram_size_label,
 )
 from ..components.wheel_guard import GuardedComboBox
-from ..components.widgets import IconBadge, InfoDialog, PillLabel, apply_shadow, icon
+from ..components.widgets import IconBadge, InfoDialog, PillLabel, apply_shadow, dialog_card, dialog_header, icon
 from ..core.external_links import open_external_url
 from ..core.feature_visibility import (
     GFX1013_FSR4_UI_ENABLED,
@@ -206,40 +206,20 @@ class DependencyPreparationDialog(QDialog):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(18, 18, 18, 18)
-        panel = QFrame()
-        panel.setObjectName("ControlDialogCard")
-        apply_shadow(panel, blur=34, y=10, alpha=55)
+        panel = dialog_card(self)
         outer.addWidget(panel)
+        frame = QVBoxLayout(panel)
+        frame.setContentsMargins(0, 0, 0, 0)
+        frame.setSpacing(0)
+        frame.addWidget(dialog_header(self, tr("Prepare BC250 system"), tr(
+            "Install what you need and choose the features you want to use."
+        )))
 
-        root = QVBoxLayout(panel)
-        root.setContentsMargins(22, 18, 22, 16)
+        body = QWidget()
+        root = QVBoxLayout(body)
+        root.setContentsMargins(20, 16, 20, 16)
         root.setSpacing(12)
-
-        heading = QHBoxLayout()
-        heading.setSpacing(12)
-        heading.addWidget(
-            IconBadge("download_blue", COLORS["blue_soft"], 40, radius=11)
-        )
-        heading_copy = QVBoxLayout()
-        heading_copy.setSpacing(3)
-        title = QLabel(tr("Prepare BC250 system"))
-        title.setProperty("dialogTitle", True)
-        subtitle = QLabel(
-            tr("Install what you need and choose the features you want to use.")
-        )
-        subtitle.setProperty("dialogBody", True)
-        subtitle.setWordWrap(False)
-        heading_copy.addWidget(title)
-        heading_copy.addWidget(subtitle)
-        heading.addLayout(heading_copy, 1)
-        close = QPushButton()
-        close.setObjectName("DialogClose")
-        close.setIcon(icon("close_gray"))
-        close.setFixedSize(34, 34)
-        close.setToolTip(tr("Close"))
-        close.clicked.connect(self.reject)
-        heading.addWidget(close, 0, Qt.AlignmentFlag.AlignTop)
-        root.addLayout(heading)
+        frame.addWidget(body, 1)
 
         system = QFrame()
         system.setProperty("dependencySystemBar", True)
@@ -350,7 +330,12 @@ class DependencyPreparationDialog(QDialog):
         if is_bazzite_host(self.tools) or bazzite_ui_preview_enabled():
             components_layout.addWidget(self._bazzite_mitigations_card())
         components_layout.addWidget(self._memory_component_card())
-        self.section_stack.addWidget(components_page)
+        components_scroll = QScrollArea()
+        components_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        components_scroll.setWidgetResizable(True)
+        components_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        components_scroll.setWidget(components_page)
+        self.section_stack.addWidget(components_scroll)
 
         advanced_content = QWidget()
         advanced_layout = QVBoxLayout(advanced_content)
@@ -427,14 +412,16 @@ class DependencyPreparationDialog(QDialog):
         self.section_stack.addWidget(self._drivers_page())
         self._select_dependency_section(0)
 
-        footer = QHBoxLayout()
-        footer.setContentsMargins(0, 0, 0, 0)
+        footer_frame = QFrame()
+        footer_frame.setObjectName("DialogFooter")
+        footer = QHBoxLayout(footer_frame)
+        footer.setContentsMargins(20, 11, 20, 11)
         footer.addStretch(1)
         cancel = QPushButton(tr("Cancel"))
-        cancel.setProperty("compactAction", True)
+        cancel.setObjectName("DialogSecondary")
         cancel.clicked.connect(self.reject)
         footer.addWidget(cancel)
-        root.addLayout(footer)
+        frame.addWidget(footer_frame)
 
     def _select_dependency_section(self, index: int) -> None:
         previous_key = (
@@ -1542,43 +1529,26 @@ class GpuProfileEditDialog(QDialog):
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(18, 18, 18, 18)
-        panel = QFrame()
-        panel.setObjectName("ControlDialogCard")
-        apply_shadow(panel, blur=34, y=10, alpha=55)
+        panel = dialog_card(self)
         outer.addWidget(panel)
+        frame = QVBoxLayout(panel)
+        frame.setContentsMargins(0, 0, 0, 0)
+        frame.setSpacing(0)
+        frame.addWidget(dialog_header(self, tr("Edit profile"), tr(
+            "Pick a validated safe-point and set the range this profile applies."
+        )))
 
-        root = QVBoxLayout(panel)
-        root.setContentsMargins(22, 18, 22, 16)
+        body = QWidget()
+        root = QVBoxLayout(body)
+        root.setContentsMargins(20, 16, 20, 16)
         root.setSpacing(12)
-
-        heading = QHBoxLayout()
-        heading.setSpacing(12)
-        heading.addWidget(IconBadge("settings_blue", COLORS["blue_soft"], 40, radius=11))
-        heading_copy = QVBoxLayout()
-        heading_copy.setSpacing(3)
-        title = QLabel(tr("Edit profile"))
-        title.setProperty("dialogTitle", True)
-        subtitle = QLabel(
-            tr("Pick a validated safe-point and set the range this profile applies.")
-        )
-        subtitle.setProperty("dialogBody", True)
-        subtitle.setWordWrap(True)
-        heading_copy.addWidget(title)
-        heading_copy.addWidget(subtitle)
-        heading.addLayout(heading_copy, 1)
-        close = QPushButton()
-        close.setObjectName("DialogClose")
-        close.setIcon(icon("close_gray"))
-        close.setFixedSize(34, 34)
-        close.setToolTip(tr("Close"))
-        close.clicked.connect(self.reject)
-        heading.addWidget(close, 0, Qt.AlignmentFlag.AlignTop)
-        root.addLayout(heading)
-
-        divider = QFrame()
-        divider.setObjectName("CardDivider")
-        divider.setFixedHeight(1)
-        root.addWidget(divider)
+        scroll = QScrollArea()
+        scroll.setObjectName("DialogContentScroll")
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(body)
+        frame.addWidget(scroll, 1)
 
         name_label = QLabel(tr("Profile name"))
         name_label.setProperty("fieldLabel", True)
@@ -1616,10 +1586,13 @@ class GpuProfileEditDialog(QDialog):
         root.addWidget(self.minimum_field)
         root.addWidget(self.maximum_field)
 
-        footer = QHBoxLayout()
+        footer_frame = QFrame()
+        footer_frame.setObjectName("DialogFooter")
+        footer = QHBoxLayout(footer_frame)
+        footer.setContentsMargins(20, 11, 20, 11)
         footer.addStretch(1)
         cancel = QPushButton(tr("Cancel"))
-        cancel.setProperty("compactAction", True)
+        cancel.setObjectName("DialogSecondary")
         cancel.clicked.connect(self.reject)
         save = QPushButton(tr("Save profile"))
         save.setObjectName("DialogPrimary")
@@ -1627,7 +1600,7 @@ class GpuProfileEditDialog(QDialog):
         save.clicked.connect(self._validate_and_accept)
         footer.addWidget(cancel)
         footer.addWidget(save)
-        root.addLayout(footer)
+        frame.addWidget(footer_frame)
 
     def _validate_and_accept(self) -> None:
         minimum = self.minimum_field.value()

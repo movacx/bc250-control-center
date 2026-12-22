@@ -103,3 +103,16 @@ def test_generated_scripts_are_valid_shell(family):
         assert proc.returncode == 0, proc.stderr
     assert real_sleep.UPSTREAM in scripts[0]
     assert "bc250-native-sleep" in scripts[0]
+
+
+@pytest.mark.parametrize("saved_mode", ("s3", "hibernate", "pause", ""))
+def test_reinstall_only_sets_a_default_when_no_mode_was_saved(tmp_path, saved_mode):
+    mode_file = tmp_path / "mode"
+    if saved_mode:
+        mode_file.write_text(saved_mode + "\n")
+    command = real_sleep.install_command("steamos")
+    apply_mode = next(line for line in command.splitlines() if f"then sudo {real_sleep.BINARY} mode " in line)
+    probe = apply_mode.replace(f"{real_sleep.DIRECTORY}/mode", str(mode_file))
+    result = subprocess.run(["bash", "-ec", 'sudo() { printf "%s\\n" "$*"; }; ' + probe],
+                            text=True, capture_output=True, check=True)
+    assert result.stdout.strip() == ("" if saved_mode else f"{real_sleep.BINARY} mode s3")

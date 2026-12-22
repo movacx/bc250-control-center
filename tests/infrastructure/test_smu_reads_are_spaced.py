@@ -115,3 +115,16 @@ def test_a_hung_read_is_not_repeated_at_once(monkeypatch):
     poller._stop = Stop()
     poller._metrics_loop()
     assert waits == [runtime.BACK_OFF]
+
+
+def test_inventory_with_separate_gddr6_session_never_reads_memory_hwmon(tmp_path, monkeypatch):
+    memory_driver(tmp_path)
+    inventory = sensor_inventory.SensorInventory(hwmon_root=tmp_path)
+
+    def read_memory(_channel):
+        raise AssertionError("The general inventory must not start a GDDR6 read.")
+
+    monkeypatch.setattr(inventory, "_raw", read_memory)
+    rows = inventory.read({}, include_gddr6=False, gddr6_chips=[(0, 71.0)])
+    assert rows
+    assert all(row.group != sensor_inventory.GROUP_GDDR6 for row in rows)

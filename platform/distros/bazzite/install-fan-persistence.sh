@@ -186,6 +186,11 @@ if grep -q '^nct6687 ' /proc/modules; then
   is_ready && exit 0
 fi
 
+if [[ -r /proc/sys/kernel/modules_disabled ]] && grep -qx 1 /proc/sys/kernel/modules_disabled; then
+  echo "[ERROR] This boot has disabled kernel module loading. The NCT6687 driver cannot be loaded in this session." >&2
+  exit 1
+fi
+
 if try_packaged_module; then
   echo "OK: loaded the nct6687 module supplied by the active Bazzite deployment" >&2
   exit 0
@@ -203,6 +208,9 @@ for attempt in $(seq 1 12); do
     if grep -q '^nct6687 ' /proc/modules && is_ready; then
       exit 0
     fi
+  elif grep -qiE 'Operation not permitted|Key was rejected|Required key not available' "$ERRLOG"; then
+    # Retrying cannot change this boot's module-loading permissions.
+    break
   fi
   sleep 2
 done
@@ -210,6 +218,10 @@ done
 cat "$ERRLOG" >&2 2>/dev/null || true
 if command -v mokutil >/dev/null 2>&1; then mokutil --sb-state >&2 || true; fi
 if command -v getenforce >/dev/null 2>&1; then echo "SELinux: $(getenforce)" >&2; fi
+if [[ -r /sys/kernel/security/lockdown ]]; then
+  printf 'Kernel lockdown: ' >&2
+  cat /sys/kernel/security/lockdown >&2
+fi
 if [[ -r "$MODULE_PATH" ]]; then
   ls -lZ "$MODULE_PATH" >&2 2>/dev/null || ls -l "$MODULE_PATH" >&2 || true
 fi

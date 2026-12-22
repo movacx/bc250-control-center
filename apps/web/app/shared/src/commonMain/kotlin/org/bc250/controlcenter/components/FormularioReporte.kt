@@ -30,6 +30,7 @@ import org.bc250.controlcenter.datos.objeto
 import org.bc250.controlcenter.datos.objetos
 import org.bc250.controlcenter.datos.t
 import org.bc250.controlcenter.datos.texto
+import org.bc250.controlcenter.datos.textos
 import org.bc250.controlcenter.tema.ColoresActuales
 import org.bc250.controlcenter.tema.Medidas
 
@@ -37,7 +38,7 @@ private const val PROBLEMA = "problem"
 private const val IDEA = "idea"
 
 /** Lo que la persona ha escrito en el reporte. */
-class BorradorReporte(iniciales: JsonObject) {
+class BorradorReporte(bloque: JsonObject) {
     var clase by mutableStateOf(PROBLEMA)
     var adjuntar by mutableStateOf(true)
     val valores = mutableStateMapOf<String, String>()
@@ -45,9 +46,11 @@ class BorradorReporte(iniciales: JsonObject) {
     val herramientas = mutableStateListOf<String>()
 
     init {
+        val iniciales = bloque.objeto("valores")
         for (clave in iniciales.keys) {
             valores[clave] = iniciales.texto(clave)
         }
+        vistos.addAll(bloque.textos("vistos_iniciales"))
     }
 
     fun leer(clave: String): String {
@@ -76,7 +79,7 @@ class BorradorReporte(iniciales: JsonObject) {
 @Composable
 fun FormularioReporte(bloque: JsonObject, ordenes: Ordenes) {
     val paleta = ColoresActuales.current
-    val borrador = remember { BorradorReporte(bloque.objeto("valores")) }
+    val borrador = remember(bloque.texto("reporte_trabajo")) { BorradorReporte(bloque) }
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Column(Modifier.padding(horizontal = 22.dp, vertical = 16.dp), Arrangement.spacedBy(14.dp)) {
             ClaseReporte(borrador)

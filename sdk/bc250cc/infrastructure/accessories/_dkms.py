@@ -302,7 +302,7 @@ def _package_setup_lines(family: str) -> list[str]:
 
 
 def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_version_path: Path,
-                    hwmon_root: Path) -> str:
+                    hwmon_root: Path, defer_load: str = "") -> str:
     family = str(family or "").strip().lower()
     if family not in FAMILIES:
         raise RuntimeError(
@@ -333,12 +333,15 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         ]
     commands += list(driver.preflight)
     commands += [
+        *([defer_load] if defer_load else []),
         'export PATH="$PATH:/usr/sbin:/sbin"',
         'bc250_kernel="$(uname -r)"',
         # MastaG's kernels carry the driver already: building a second copy
         # would only shadow it.
         f"bc250_current=\"$(modinfo -F filename {driver.module} 2>/dev/null || true)\"",
         'if [ -n "$bc250_current" ] && [[ "$bc250_current" != */updates/* && "$bc250_current" != */extra/* ]]; then',
+        *(['  if $bc250_defer_load; then echo "OK: the kernel driver is available on demand."; exit 0; fi']
+          if defer_load else []),
         f"  echo 'OK: this kernel already includes {driver.module}. Nothing to build; loading it.'",
         f"  sudo modprobe {driver.module} || true",
         "  exit 0",
@@ -387,6 +390,8 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         f'echo "== Installing {driver.module} and running distribution post-install hooks =="',
         'echo "DKMS may regenerate the initramfs here; this step is separate from compilation."',
         f'sudo dkms install {driver.package}/{driver.version} -k "$bc250_kernel"',
+        *(['if $bc250_defer_load; then echo "OK: the driver is installed for on-demand use."; exit 0; fi']
+          if defer_load else []),
         f'echo "== Loading {driver.module} and checking the first reading =="',
         # An older copy still in memory would keep running instead of this one.
         f"sudo modprobe -r {driver.module} 2>/dev/null || true",

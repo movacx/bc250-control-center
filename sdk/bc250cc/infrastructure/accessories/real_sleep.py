@@ -221,7 +221,10 @@ def install_command(family: str, *, mode: str = "s3", core_mask: int | None = No
     norm_family = str(family or "").strip().lower()
     if norm_family not in OFFERED:
         raise RuntimeError("This distribution is not supported by bc250-native-sleep.")
-    commands = _header(f"bc250-native-sleep {VERSION}") + [_board_check()] + _mode_check(mode)
+    mode_file = shlex.quote(f"{DIRECTORY}/mode")
+    commands = _header(f"bc250-native-sleep {VERSION}") + [_board_check()]
+    commands += [f"if ! grep -Exq 's3|hibernate|pause' {mode_file} 2>/dev/null; then",
+                 *_mode_check(mode), "fi"]
 
     probe = "import json, re\nfrom pathlib import Path\n"
     probe += (
@@ -243,7 +246,7 @@ def install_command(family: str, *, mode: str = "s3", core_mask: int | None = No
     commands += [
         "cargo build --release",
         "sudo ./target/release/bc250-native-sleep install .",
-        f"sudo {BINARY} mode {mode}",
+        f"if ! grep -Exq 's3|hibernate|pause' {mode_file} 2>/dev/null; then sudo {BINARY} mode {mode}; fi",
         "echo 'OK: bc250-native-sleep installed. Reboot once so the ACPI table and boot parameters take effect before using Sleep.'",
     ]
     return "\n".join(commands)

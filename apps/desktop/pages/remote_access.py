@@ -19,7 +19,6 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QMessageBox,
     QScrollArea,
     QSizePolicy,
     QTableWidget,
@@ -658,9 +657,7 @@ class RemoteAccessPage(QWidget):
             message += "\n\n" + tr("Configure LAN firewall") + ": " + tr("Allow this web port only from the connected private networks? Existing firewall rules are preserved. Administrator authorization is required.")
         if follow or web_setup.NAME in steps:
             message += "\n\n" + tr("Repair local address") + ": " + tr("Repair local name discovery and lookup? This may install Avahi and its resolver module, enable the Avahi service and update the system resolver configuration. A configuration backup is saved and failed resolver changes are reverted. Administrator authorization is required.")
-        if QMessageBox.question(self, tr("Prepare the connection"), message,
-                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+        if not self._confirm_connection_change("Prepare the connection", message):
             return
         self._background.start(
             "prepare_connection", web_setup.apply,
@@ -670,6 +667,11 @@ class RemoteAccessPage(QWidget):
             on_finished=self.refresh,
         )
         self._render_web()
+
+    def _confirm_connection_change(self, title: str, message: str) -> bool:
+        dialog = ConfirmDialog(title, message, eyebrow="Remote access", confirm_text="Continue",
+                               parent=self, cancel_default=True)
+        return dialog.exec() == QDialog.DialogCode.Accepted
 
     def _repair_firewall(self):
         if self._firewall_repair_pending:
@@ -684,9 +686,7 @@ class RemoteAccessPage(QWidget):
             self._firewall_repair_pending = False
             self._render_web()
             self.refresh()
-        if QMessageBox.question(self, tr("Configure LAN firewall"), message,
-                               QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                               QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+        if not self._confirm_connection_change("Configure LAN firewall", message):
             finished()
             return
         if not self._background.start(
@@ -701,12 +701,10 @@ class RemoteAccessPage(QWidget):
             return
         self._name_repair_pending = True
         self._render_web()
-        if QMessageBox.question(
-            self, tr("Repair local address"),
+        if self._confirm_connection_change(
+            "Repair local address",
             tr("Repair local name discovery and lookup? This may install Avahi and its resolver module, enable the Avahi service and update the system resolver configuration. A configuration backup is saved and failed resolver changes are reverted. Administrator authorization is required.") + "\n\n" + tr("On SteamOS, local name publishing will also be enabled.") + "\n" + tr("A local address entry lets this computer reach bc250cc.local even when its browser cannot use mDNS."),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        ) == QMessageBox.StandardButton.Yes:
+        ):
             def finished():
                 self._name_repair_pending = False
                 self._name_ready_samples = 0

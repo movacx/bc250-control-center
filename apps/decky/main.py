@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import configparser
 import functools
 import importlib.util
 import inspect
@@ -16,6 +17,7 @@ import math
 import mmap
 import os
 import pathlib
+import pwd
 import re
 import socket
 import stat
@@ -24,6 +26,7 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import asdict
 
 import decky
 
@@ -398,6 +401,109 @@ GAME_FAN_PRESETS = FAN_PRESETS
 MAX_APP_ID = 2 ** 64 - 1
 
 
+def _read_desktop_fan_config(home: pathlib.Path, filename: str) -> str:
+    """Read one bounded preference file owned by the Steam desktop user."""
+    path = home / ".config/bc250-control-center" / filename
+    owner = home.stat().st_uid
+    if owner == 0 or pathlib.Path(pwd.getpwuid(owner).pw_dir).resolve() != home.resolve():
+        return ""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(fd, "r", encoding="utf-8") as stream:
+        metadata = os.fstat(stream.fileno())
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != owner or metadata.st_size > 262144:
+            return ""
+        contents = stream.read(262145)
+        return contents if len(contents) <= 262144 else ""
+
+
+def _desktop_fan_board(home: pathlib.Path) -> dict:
+    try:
+        config = json.loads(_read_desktop_fan_config(home, "config.json"))
+    except (OSError, KeyError, ValueError):
+        return {}
+    if not isinstance(config, dict):
+        return {}
+    labels = config.get("fan_channel_labels")
+    mode = config.get("fan_active_mode")
+    return {
+        "fan_desktop_mode": mode.strip()[:48] if isinstance(mode, str) else "",
+        "fan_channel_labels": {
+            key: labels[key].strip()[:40]
+            for key in map(str, FAN_CHANNELS)
+            if isinstance(labels, dict) and isinstance(labels.get(key), str)
+        },
+    }
+
+
+# QSettings stores slash-separated keys as backslashes inside [fans].
+def _desktop_fan_profiles(home: pathlib.Path) -> dict[str, dict[str, object]]:
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        parser.read_string(_read_desktop_fan_config(home, "ui.conf"))
+    except (OSError, KeyError, ValueError, configparser.Error):
+        return {}
+    if not parser.has_section("fans"):
+        return {}
+    profiles = {}
+    slots = (("quiet", "quiet"), ("balanced", "balanced"), ("maximum", "boost"))
+    for index, (desktop, decky_key) in enumerate(slots):
+        prefix = f"profile_{index}\\"
+        if parser.get("fans", prefix + "key", fallback="") != desktop:
+            continue
+        name = parser.get("fans", prefix + "name", fallback="").strip()[:40]
+        # QSettings may quote strings containing punctuation.
+        if len(name) > 1 and name[0] == name[-1] == '"':
+            name = name[1:-1]
+        try:
+            percent = parser.getint("fans", prefix + "percent")
+        except (ValueError, configparser.Error):
+            continue
+        if name and 0 <= percent <= 100:
+            profiles[decky_key] = {
+                "key": decky_key, "name": name, "percent": max(FAN_MIN_PERCENT, percent),
+                "desktop_percent": percent, "shared": True,
+            }
+    return profiles
+
+
+def _inventory_sample(snapshot: dict) -> dict:
+    """Translate the current Decky sample into the shared sensor inventory model."""
+    def used(total: str, available: str) -> int | None:
+        capacity, free = snapshot.get(total), snapshot.get(available)
+        return max(0, capacity - free) if type(capacity) is int and type(free) is int else None
+
+    def share(amount: int | None, total: str) -> float | None:
+        capacity = snapshot.get(total)
+        return 100.0 * amount / capacity if amount is not None and type(capacity) is int and capacity > 0 else None
+
+    def mib(key: str) -> int | None:
+        value = snapshot.get(key)
+        return value * 1048576 if type(value) is int else None
+
+    ram = used("memory_ram_total_bytes", "memory_ram_available_bytes")
+    swap = used("memory_swap_total_bytes", "memory_swap_free_bytes")
+    storage = snapshot.get("storage_used_bytes")
+    return {
+        "cpu": {"usage_percent": snapshot.get("cpu_usage_percent")},
+        "gpu": {
+            "usage_percent": snapshot.get("gpu_busy_percent"),
+            "compute_busy_percent": snapshot.get("ace_busy_percent"),
+            "memory_frequency_mhz": snapshot.get("gpu_memory_clock_mhz"),
+            "soc_frequency_mhz": snapshot.get("gpu_soc_clock_mhz"),
+            "fabric_frequency_mhz": snapshot.get("gpu_fabric_clock_mhz"),
+            "vram_used": mib("gpu_vram_used_mib"), "vram_total": mib("gpu_vram_total_mib"),
+            "gtt_used": mib("gpu_gtt_used_mib"), "gtt_total": mib("gpu_gtt_total_mib"),
+        },
+        "sensors": {**snapshot, "vrm_source": "pmbus" if snapshot.get("vrm_available") else None},
+        "memory": {
+            "used": ram, "available": snapshot.get("memory_ram_available_bytes"),
+            "usage_percent": share(ram, "memory_ram_total_bytes"),
+            "swap_used": swap, "swap_percent": share(swap, "memory_swap_total_bytes"),
+        },
+        "disk": {"usage_percent": share(storage, "storage_total_bytes")},
+    }
+
+
 def _app_id(value: object) -> str | None:
     """A Steam app id (or a non-Steam shortcut's) as a canonical string."""
     if isinstance(value, bool):
@@ -438,6 +544,8 @@ def _game_snapshot(value: object) -> dict[str, object]:
         "gpu_safe_point": safe_point if type(safe_point) is int and 100 <= safe_point <= 3000 else None,
         "fan": fan if fan in GAME_FAN_PRESETS else None,
         "fan_service": source.get("fan_service") is True,
+        **({"fan_percent": source["fan_percent"]}
+           if type(source.get("fan_percent")) is int and FAN_MIN_PERCENT <= source["fan_percent"] <= FAN_MAX_PERCENT else {}),
     }
 
 
@@ -834,6 +942,7 @@ ERROR_CODES: dict[str, tuple[str, str, str]] = {
     # Memory.
     "QUICK_ACCESS_VRAM": ("vramFailed", "vramAction", "BC250-VRAM-001"),
     "QUICK_ACCESS_TTM": ("ttmFailed", "ttmAction", "BC250-TTM-001"),
+    "QUICK_ACCESS_BOOT": ("bootParameters", "bootRecheck", "BC250-WORKFLOW-001"),
     "QUICK_ACCESS_GDDR6": ("gddr6Failed", "gddr6Action", "BC250-WORKFLOW-001"),
     # Per-game profiles.
     "QUICK_ACCESS_GAME_PROFILES": ("gameProfilesFailed", "gameProfilesAction", "BC250-DECKY-900"),
@@ -919,6 +1028,8 @@ def _diagnosed(method):
 
 class Plugin:
     def __init__(self) -> None:
+        self._sensor_inventory = None
+        self._sensor_inventory_lock = asyncio.Lock()
         self._operation_lock = asyncio.Lock()
         # Serialize every helper subprocess, including passive status reads.
         # Polling therefore waits behind a write instead of racing UMR/hwmon,
@@ -938,6 +1049,7 @@ class Plugin:
         # status() while a CPU run may hold the helper lock for minutes.  It
         # gets the last good scan plus what is running instead of waiting.
         self._last_status: dict | None = None
+        self._last_monitor: dict = {}
         self._running_operation: dict[str, object] | None = None
         self._gpu_write_result: dict[str, object] = {}
         self._last_cpu_times: dict[int, tuple[int, int]] = {}
@@ -1341,6 +1453,34 @@ class Plugin:
         result = await asyncio.to_thread(self._run, *args, timeout=30)
         return self._note_gpu_write(result)
 
+    def _shared_fan_profiles(self, status: dict) -> None:
+        if not status.get("system_fan_shared_profiles"):
+            return
+        home = self._community_home()
+        desktop = _desktop_fan_profiles(home)
+        status.update(_desktop_fan_board(home))
+        # Match Desktop's shipped fixed tiers when there is no saved export.
+        defaults = {"quiet": 45, "balanced": 60, "boost": 100}
+        profiles = status.get("fan_profiles") or []
+        status["fan_profiles"] = [
+            desktop.get(profile["key"]) or (
+                {**profile, "percent": defaults[profile["key"]], "shared": True}
+                if not profile.get("exported") else profile
+            )
+            for profile in profiles
+            if isinstance(profile, dict) and profile.get("key") in defaults
+        ]
+
+    def _fan_preset_args(
+        self, preset: str, status: dict, percent: int | None = None,
+    ) -> tuple[str, ...]:
+        if preset == "automatic" or not status.get("system_fan_shared_profiles"):
+            return ("fan-system", preset)
+        if percent is None:
+            profile = next((row for row in status.get("fan_profiles", []) if row.get("key") == preset), None)
+            percent = profile.get("percent") if profile else None
+        return ("fan-system", preset, str(percent)) if percent is not None else ("fan-system", preset)
+
     async def status(self) -> dict:
         if self._helper_lock.locked() and self._running_operation and self._last_status:
             cached = dict(self._last_status)
@@ -1355,6 +1495,7 @@ class Plugin:
                 result.update(self._gpu_write_result)
         if result.get("ok") is not False:
             self._decorate_status(result)
+            await asyncio.to_thread(self._shared_fan_profiles, result)
             result["gpu_resets"] = await self._gpu_reset_state()
             result["recent_actions"] = list(reversed(self._recent_actions))
             result["helper_protected"] = True
@@ -1573,6 +1714,17 @@ class Plugin:
                 "vrm_gpu_current_a": None if raw[65] == unavail else round(raw[65] / 1000.0, 2),
                 "vrm_gpu_power_w": None if raw[66] == unavail else round(raw[66] / 1000.0, 2),
                 "ace_busy_percent": ot10(raw[88]),
+                **{key: value * 1048576 for key, value in zip(
+                    ("memory_ram_total_bytes", "memory_ram_available_bytes",
+                     "memory_swap_total_bytes", "memory_swap_free_bytes"), raw[89:93],
+                ) if value != 0xFFFFFFFF},
+                "fan_samples": [
+                    {"channel": index + 1, "duty": oi(raw[67 + index]),
+                     "rpm": oi(raw[77 + index]), "mode": (
+                         "automatic" if raw[72 + index] == 2 else
+                         "manual" if raw[72 + index] == 1 else None)}
+                    for index in range(5)
+                ],
             }
             if not snap.get("vrm_driver_present"):
                 # Older daemon snapshots reserve no VRM source bit; retain
@@ -1580,6 +1732,7 @@ class Plugin:
                 vrm = await asyncio.to_thread(_validated_vrm_telemetry)
                 snap.update(vrm)
                 snap["vrm_source"] = "validated" if vrm.get("vrm_available") else None
+            self._last_monitor = snap
             return snap
         result = await asyncio.to_thread(self._run, "qam-sensors", timeout=10)
         if result.get("ok") is False:
@@ -1607,7 +1760,22 @@ class Plugin:
         # the clients' engine time, fills in, as on the desktop.
         if result.get("gpu_busy_percent") is None and fdinfo_busy is not None:
             result["gpu_busy_percent"] = fdinfo_busy
+        self._last_monitor = result
         return result
+
+    async def sensor_inventory(self) -> dict:
+        async with self._sensor_inventory_lock:
+            try:
+                if self._sensor_inventory is None:
+                    from bc250cc.infrastructure.telemetry.sensor_inventory import SensorInventory
+                    self._sensor_inventory = SensorInventory()
+                current = {**(self._last_status or {}), **self._last_monitor}
+                rows = await asyncio.to_thread(
+                    self._sensor_inventory.read, _inventory_sample(current), include_gddr6=False,
+                )
+            except (ImportError, OSError) as error:
+                return {"ok": False, "error": str(error)}
+            return {"ok": True, "sensors": [asdict(row) for row in rows]}
 
     async def _run_single_operation(self, *args: str, timeout: int = 190) -> dict:
         """Run one protected helper operation at a time, never queue clicks."""
@@ -1839,7 +2007,8 @@ class Plugin:
     async def apply_system_fan_preset(self, preset: str) -> dict:
         if preset not in FAN_PRESETS:
             return _failure("QUICK_ACCESS_INVALID_REQUEST", "Unsupported system-fan preset.")
-        result = await self._run_single_operation("fan-system", preset, timeout=30)
+        args = self._fan_preset_args(preset, self._last_status or {})
+        result = await self._run_single_operation(*args, timeout=30)
         return self._record_action("fan", preset, result)
 
     async def resume_fan_service(self) -> dict:
@@ -1967,6 +2136,20 @@ class Plugin:
         # rpm-ostree writes a whole new deployment on Bazzite.
         result = await self._run_single_operation("ttm-apply", normalized, timeout=260)
         return self._record_action("ttm", normalized, result)
+
+    async def boot_parameters(self) -> dict:
+        return await asyncio.to_thread(self._run, "boot-status", timeout=30)
+
+    async def set_boot_parameter(self, kind: str, option: str, value: str) -> dict:
+        if (
+            not isinstance(kind, str) or kind not in {"switch", "value"}
+            or not isinstance(option, str) or not re.fullmatch(r"[a-zA-Z0-9_.=-]{1,80}", option)
+            or not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9,]{0,64}", value)
+        ):
+            return _failure("QUICK_ACCESS_INVALID_REQUEST", "Invalid boot parameter.")
+        action = "boot-option" if kind == "switch" else "boot-value"
+        result = await self._run_single_operation(action, option, value, timeout=200)
+        return self._record_action("boot-parameters", option, result)
 
     # ------------------------------------------------------------ per game
     def _game_store_path(self) -> pathlib.Path:
@@ -2103,6 +2286,7 @@ class Plugin:
                 "error_code": status.get("error_code"), "session": None,
             }
         self._decorate_status(status)
+        self._shared_fan_profiles(status)
         gpu_key, safe_point = _current_gpu_choice(status)
         live_fan = status.get("system_fan_preset")
         snapshot = {
@@ -2110,6 +2294,8 @@ class Plugin:
             "gpu_safe_point": safe_point,
             "fan": live_fan if live_fan in GAME_FAN_PRESETS else None,
             "fan_service": status.get("system_fan_policy") is True,
+            "fan_percent": round(status["system_fan_duty"] * 100 / 255)
+            if type(status.get("system_fan_duty")) is int else None,
         }
         applied: dict[str, str | None] = {"gpu": None, "fan": None}
         errors: list[str] = []
@@ -2121,8 +2307,11 @@ class Plugin:
                 codes.append(str(result.get("error_code") or ""))
             else:
                 applied["gpu"] = str(entry["gpu"])
-        if entry.get("fan") and entry["fan"] != snapshot["fan"]:
-            result = self._record_action("fan", f"game-{entry['fan']}", self._run("fan-system", str(entry["fan"]), timeout=30))
+        fan = entry.get("fan")
+        fan_args = self._fan_preset_args(fan, status) if fan else ()
+        needs_fan_change = fan != snapshot["fan"] or (len(fan_args) == 3 and int(fan_args[2]) != snapshot["fan_percent"])
+        if fan and needs_fan_change:
+            result = self._record_action("fan", f"game-{fan}", self._run(*fan_args, timeout=30))
             if result.get("ok") is False:
                 errors.append(str(result.get("error") or "Fan preset failed."))
                 codes.append(str(result.get("error_code") or ""))
@@ -2160,7 +2349,7 @@ class Plugin:
                 # The desktop's fan service follows its curve or preset again.
                 operations.append(("fan", ("fan-resume",)))
             elif snapshot["fan"]:
-                operations.append(("fan", ("fan-system", str(snapshot["fan"]))))
+                operations.append(("fan", self._fan_preset_args(str(snapshot["fan"]), status, snapshot.get("fan_percent"))))
             else:
                 # The fans ran on a custom duty set elsewhere: the safe
                 # return is the board's own automatic control.
@@ -2282,6 +2471,519 @@ class Plugin:
     async def trigger_wake(self) -> dict:
         code, out = await asyncio.to_thread(self._run_native_sleep, "wake", timeout=15)
         return {"ok": code == 0, "error": "" if code == 0 else (out or "Wake failed")}
+
+    def _community_home(self) -> pathlib.Path:
+        home = getattr(decky, "DECKY_USER_HOME", "") or os.environ.get("HOME") or str(pathlib.Path.home())
+        return pathlib.Path(home)
+
+    async def couch_memory(self, action: str = "status", profile: str = "") -> dict:
+        result = await asyncio.to_thread(_couch_memory, self._community_home(), action, profile)
+        return {"ok": True, **result}
+
+    async def game_community_presets(
+        self,
+        app_id: int | str = "",
+        name: str = "",
+        refresh: bool = False,
+    ) -> dict:
+        key = _app_id(app_id) if str(app_id or "").strip() else ""
+        if str(app_id or "").strip() and key is None:
+            return _failure("QUICK_ACCESS_INVALID_REQUEST", "Unsupported game id.")
+        home = self._community_home()
+        refresh_failed: list[str] = []
+        if refresh:
+            refresh_failed = await asyncio.to_thread(_refresh_community_catalogs, home)
+        result = await asyncio.to_thread(_lookup_community_presets, key or "", _game_name(name), home)
+        return {"ok": True, **result, "refresh_failed": refresh_failed}
+
+    async def community_preset_transaction(
+        self, app_id: int | str, account: str, action: str, data: dict | None = None,
+    ) -> dict:
+        key = _app_id(app_id)
+        if key is None or action not in {"status", "begin", "commit", "abort"}:
+            return _failure("QUICK_ACCESS_INVALID_REQUEST", "Unsupported preset transaction.")
+        data = data or {}
+        choice = data.get("choice")
+        request = {k: data[k] for k in ("before", "after", "id", "restore") if k in data}
+        if isinstance(choice, dict):
+            value = {
+                k: choice[k] for k in ("mastag_mode", "variant_index", "applied_variant", "scaler", "frame_generation") if k in choice
+            }
+            if "radv" in choice:
+                value["radv"] = _sanitize_decky_radv(choice["radv"])
+            request["choice"] = value
+        request.update(action=action, account=account, appid=key)
+        result = await asyncio.to_thread(_run_community_transaction, self._community_home(), request)
+        if not result.get("ok"):
+            return _failure("QUICK_ACCESS_INVALID_REQUEST", str(result.get("error") or "Preset transaction failed."))
+        return result
+
+
+_MASTAG_PRESETS_URL = (
+    "https://github.com/MastaG/linux-cachyos-bc250/releases/download/bc250-game-presets/game-presets.json.gz"
+)
+_COMMUNITY_DB_URL = "https://raw.githubusercontent.com/Necrosiak/bc250-toolkit-decky/main/games_db.json"
+_COMMUNITY_MAX_BYTES = 4 * 1024 * 1024
+_RADV_KEY_RE = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
+_TOOL_PREFIXES = ("proton", "steam linux runtime", "steamworks common")
+
+
+def _chown_like_home(path: pathlib.Path, home: pathlib.Path | None) -> None:
+    if home is None or os.geteuid() != 0:
+        return
+    try:
+        st = home.stat()
+        os.chown(path, st.st_uid, st.st_gid)
+    except OSError:
+        pass
+
+
+def _community_cache_dir(home: pathlib.Path | None = None) -> pathlib.Path:
+    base = home if home is not None else pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache")
+    return base / ".cache" if home is not None else base
+
+
+def _community_state_path(home: pathlib.Path | None = None) -> pathlib.Path:
+    base = (home / ".config") if home is not None else pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config")
+    return base / "bc250-control-center" / "community_game_state.json"
+
+
+def _load_community_state(home: pathlib.Path | None = None) -> dict:
+    try:
+        data = json.loads(_community_state_path(home).read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("games"), dict):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"version": 1, "games": {}}
+
+
+def _desktop_credentials(home: pathlib.Path) -> dict:
+    if os.geteuid() != 0:
+        return {}
+    user = pwd.getpwuid(home.stat().st_uid)
+    if not user.pw_uid or pathlib.Path(user.pw_dir).resolve() != home.resolve():
+        raise ValueError("Could not identify the desktop user.")
+    return {"user": user.pw_uid, "group": user.pw_gid,
+            "extra_groups": os.getgrouplist(user.pw_name, user.pw_gid)}
+
+
+def _couch_memory(home: pathlib.Path, action: str, profile: str) -> dict:
+    from platform import freedesktop_os_release
+
+    cli = pathlib.Path("/usr/bin/couch250-ctl")
+    release = freedesktop_os_release()
+    grub = pathlib.Path("/boot/grub/grub.cfg")
+    board = pathlib.Path("/sys/class/dmi/id/board_name")
+    available = (release.get("ID") in {"cachyos", "cachy"} and grub.is_file() and cli.is_file()
+                 and board.is_file() and board.read_text().strip() == "AMD BC-250"
+                 and any(arg.startswith("BOOT_IMAGE=") for arg in pathlib.Path("/proc/cmdline").read_text().split()))
+    if not available:
+        if action == "status":
+            return {"available": False}
+        raise ValueError("Couch 250 requires CachyOS with GRUB and must be prepared from Desktop Mode.")
+    creds = _desktop_credentials(home)
+    runtime = f"/run/user/{creds.get('user', os.getuid())}"
+    env = {"HOME": str(home), "PATH": os.defpath, "XDG_RUNTIME_DIR": runtime,
+           "DBUS_SESSION_BUS_ADDRESS": f"unix:path={runtime}/bus"}
+
+    def run(*args, timeout=8):
+        result = subprocess.run((str(cli), *args), capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                                timeout=timeout, env=env, **creds)
+        if result.returncode:
+            raise ValueError(result.stderr.strip()[-500:] or "Couch 250 could not complete the operation.")
+        return result.stdout
+
+    if action == "apply" and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", profile):
+        run("apply", profile, timeout=None)
+    elif action == "restore":
+        run("restore", timeout=None)
+    elif action != "status":
+        raise ValueError("Unsupported Couch 250 operation.")
+    return {"available": True, "status": json.loads(run("status", "--json")),
+            "profiles": json.loads(run("list-profiles", "--json"))}
+
+
+def _run_community_transaction(home: pathlib.Path, request: dict) -> dict:
+    helper = PLUGIN_ROOT / "preset_files.py"
+    if not helper.is_file():
+        helper = PLUGIN_ROOT.parent.parent / "sdk/bc250cc/infrastructure/steam/preset_files.py"
+    result = subprocess.run(
+        ["/usr/bin/python3", "-I", str(helper), str(home)],
+        input=json.dumps(request), capture_output=True, text=True, check=True, timeout=8,
+        env={"HOME": str(home), "PATH": os.defpath}, **_desktop_credentials(home),
+    )
+    return json.loads(result.stdout)
+
+
+def _sanitize_decky_radv(radv: object) -> dict | None:
+    if not isinstance(radv, dict):
+        return None
+    match = str(radv.get("match") or "").strip()
+    opts = radv.get("options")
+    if not match or len(match) > 160 or any(ord(c) < 32 for c in match) or not isinstance(opts, dict):
+        return None
+    cleaned: dict[str, bool | int | str] = {}
+    for k, v in opts.items():
+        key = str(k).strip()
+        if not _RADV_KEY_RE.match(key):
+            continue
+        if isinstance(v, bool) or isinstance(v, int):
+            cleaned[key] = v
+        elif isinstance(v, str) and len(v) <= 80 and not any(ord(c) < 32 for c in v):
+            cleaned[key] = v
+    return {"match": match, "options": cleaned} if cleaned else None
+
+
+def _parse_community_blob(blob: bytes, *, compressed: bool) -> dict:
+    import gzip
+    import io
+    import zlib
+
+    if len(blob) > _COMMUNITY_MAX_BYTES:
+        raise ValueError("The preset catalog is too large.")
+    if compressed:
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(blob)) as stream:
+                blob = stream.read(_COMMUNITY_MAX_BYTES + 1)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise ValueError(f"Invalid gzip catalog: {exc}") from exc
+    if len(blob) > _COMMUNITY_MAX_BYTES:
+        raise ValueError("The preset catalog is too large.")
+    data = json.loads(blob)
+    if not isinstance(data, dict):
+        raise ValueError("Invalid preset catalog.")
+    if compressed and (data.get("schema") != 1 or not isinstance(data.get("games"), list)):
+        raise ValueError("Unsupported MastaG preset catalog.")
+    if not compressed and not isinstance(data.get("_meta"), dict):
+        raise ValueError("Unsupported community catalog.")
+    return data
+
+
+def _read_community_file(path: pathlib.Path, *, compressed: bool) -> dict:
+    try:
+        with path.open("rb") as stream:
+            return _parse_community_blob(stream.read(_COMMUNITY_MAX_BYTES + 1), compressed=compressed)
+    except (OSError, ValueError):
+        return {}
+
+
+def _refresh_community_catalogs(home: pathlib.Path | None = None) -> list[str]:
+    import tempfile
+    import urllib.request
+
+    cache_root = _community_cache_dir(home)
+    folder = cache_root / "bc250-control-center"
+    folder.mkdir(parents=True, exist_ok=True)
+    _chown_like_home(cache_root, home)
+    _chown_like_home(folder, home)
+    failures: list[str] = []
+    for filename, url, compressed in (
+        ("mastag-game-presets.json.gz", _MASTAG_PRESETS_URL, True),
+        ("community-game-presets.json", _COMMUNITY_DB_URL, False),
+    ):
+        temporary: pathlib.Path | None = None
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "BC250-Quick-Access/2.0"})
+            with urllib.request.urlopen(req, timeout=8) as response:
+                blob = response.read(_COMMUNITY_MAX_BYTES + 1)
+            _parse_community_blob(blob, compressed=compressed)
+            with tempfile.NamedTemporaryFile(dir=folder, delete=False) as stream:
+                temporary = pathlib.Path(stream.name)
+                stream.write(blob)
+            _chown_like_home(temporary, home)
+            temporary.replace(folder / filename)
+        except (OSError, ValueError):
+            failures.append("MastaG" if compressed else "Necrosiak")
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+    return failures
+
+
+def _normalize_game_title(name: str) -> str:
+    import unicodedata
+
+    cleaned = re.sub(r"[™®©'’`]", "", str(name or "").lower()).replace("&", " and ")
+    cleaned = "".join(c for c in unicodedata.normalize("NFKD", cleaned) if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^0-9a-z]+", " ", cleaned).split())
+
+
+def _decky_applies_to_amd(when: object) -> bool:
+    if not isinstance(when, dict):
+        return True
+    gpu = str(when.get("gpu") or "").strip().lower()
+    if not gpu:
+        return True
+    tokens = {part.strip() for part in gpu.split(",") if part.strip()}
+    return not tokens or "amd" in tokens
+
+
+def _decky_mastag_details(entry: dict) -> dict:
+    compat = str(entry.get("compat") or "working").strip().lower()
+    raw_proxy = entry.get("proxy")
+    proxies = [str(p).strip()[:40] for p in (raw_proxy if isinstance(raw_proxy, list) else []) if isinstance(p, str) and p.strip()][:6]
+    fg_advice: list[dict[str, str]] = []
+    if isinstance(entry.get("notes"), list):
+        for item in entry["notes"]:
+            if isinstance(item, dict) and isinstance(item.get("fg_advice"), dict):
+                fg = item["fg_advice"]
+                if _decky_applies_to_amd(fg.get("when")):
+                    when = fg.get("when") if isinstance(fg.get("when"), dict) else {}
+                    fg_advice.append({
+                        "advice": str(fg.get("advice") or "")[:60],
+                        "input": str(fg.get("input") or "")[:40],
+                        "upscaler_input": str(when.get("upscaler_input") or "")[:40],
+                    })
+    settings_detail: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    if isinstance(entry.get("settings"), list):
+        for item in entry["settings"]:
+            if not isinstance(item, dict) or not isinstance(item.get("key"), str):
+                continue
+            if not _decky_applies_to_amd(item.get("when")):
+                continue
+            key = item["key"].strip()[:80]
+            val = str(item.get("value") if item.get("value") is not None else "").strip()[:60]
+            if key and (key, val) not in seen:
+                seen.add((key, val))
+                settings_detail.append({"key": key, "value": val})
+            if len(settings_detail) >= 12:
+                break
+    return {
+        "compat": compat,
+        "proxy": proxies,
+        "fg_advice": fg_advice,
+        "has_frame_gen": any(x.get("advice") == "works" for x in fg_advice),
+        "settings_detail": settings_detail,
+        "settings": [x["key"] for x in settings_detail],
+    }
+
+
+def _summarize_community_entry(row: dict, *, index: int = 0, base: dict | None = None) -> dict:
+    fields = ("label", "stability", "compat_tool", "proton", "proton_branch", "proton_note", "launch_options", "notes", "tested_on")
+    result: dict[str, object] = {"index": index}
+    for key in fields:
+        val = row.get(key)
+        if not isinstance(val, str) and base is not None and key in {"notes", "tested_on", "proton_note", "proton_branch"}:
+            val = base.get(key)
+        if isinstance(val, str) and val.strip():
+            result[key] = val.strip()[:2000]
+    if "label" not in result:
+        result["label"] = "Recommended" if index == 0 else f"Option {index + 1}"
+    req_src = row.get("requires") if isinstance(row.get("requires"), dict) else (base.get("requires") if base else None)
+    if isinstance(req_src, dict):
+        reqs = {
+            key: value
+            for key, value in req_src.items()
+            if key in {"uma_min_mb", "gttsize", "note"} and type(value) in {str, int}
+        }
+        if reqs:
+            result["requires"] = reqs
+    radv = _sanitize_decky_radv(row.get("radv"))
+    if radv:
+        result["radv"] = radv
+    return result
+
+
+def _steam_libraries(home: pathlib.Path | None) -> list[pathlib.Path]:
+    if home is None:
+        return []
+    candidates = (
+        home / ".local/share/Steam",
+        home / ".steam/steam",
+        home / ".steam/root",
+        home / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+    )
+    libraries: list[pathlib.Path] = []
+    for cand in candidates:
+        try:
+            root = cand.resolve()
+        except OSError:
+            continue
+        if not (root / "steamapps").is_dir():
+            continue
+        if root not in libraries:
+            libraries.append(root)
+        vdf = root / "steamapps" / "libraryfolders.vdf"
+        if vdf.is_file():
+            try:
+                raw = vdf.read_text(encoding="utf-8", errors="replace")
+                for p in re.findall(r'"path"\s+"([^"]+)"', raw):
+                    lib = pathlib.Path(p.replace("\\\\", "\\"))
+                    if (lib / "steamapps").is_dir() and lib not in libraries:
+                        libraries.append(lib)
+            except OSError:
+                pass
+    return libraries
+
+
+def _discover_installed_steam_games(home: pathlib.Path | None) -> list[dict[str, str]]:
+    found: dict[str, dict[str, str]] = {}
+    for lib in _steam_libraries(home):
+        for manifest in sorted((lib / "steamapps").glob("appmanifest_*.acf")):
+            try:
+                txt = manifest.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            m_id = re.search(r'"appid"\s+"([0-9]+)"', txt, re.IGNORECASE)
+            m_name = re.search(r'"name"\s+"([^"]+)"', txt, re.IGNORECASE)
+            if not m_id or not m_name:
+                continue
+            aid, gname = m_id.group(1), m_name.group(1)
+            if not gname.lower().startswith(_TOOL_PREFIXES):
+                found.setdefault(aid, {"app_id": aid, "name": gname})
+    return sorted(found.values(), key=lambda g: g["name"].lower())
+
+
+_VALVE_PROTON_APPS = {
+    "1493710": "proton_experimental",
+    "2180100": "proton_hotfix",
+    "2805730": "proton_9",
+    "3658110": "proton_10",
+    "4628710": "proton_11",
+}
+
+
+def _installed_valve_proton(home: pathlib.Path) -> list[str]:
+    installed: set[str] = set()
+    for library in _steam_libraries(home):
+        apps = library / "steamapps"
+        for appid, name in _VALVE_PROTON_APPS.items():
+            if name in installed:
+                continue
+            try:
+                text = (apps / f"appmanifest_{appid}.acf").read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            flags = re.search(r'"StateFlags"\s+"([0-9]+)"', text, re.IGNORECASE)
+            install = re.search(r'"installdir"\s+"([^"/\\]+)"', text, re.IGNORECASE)
+            if not flags or not (int(flags[1]) & 4) or not install or install[1] in {".", ".."}:
+                continue
+            root = apps / "common" / install[1]
+            if (root / "toolmanifest.vdf").is_file() and (root / "proton").is_file():
+                installed.add(name)
+    return [name for name in _VALVE_PROTON_APPS.values() if name in installed]
+
+
+def _lookup_community_presets(app_id: str, name: str = "", home: pathlib.Path | None = None) -> dict:
+    cache = _community_cache_dir(home)
+    copies = (
+        _read_community_file(cache / "bc250-fsr4/game-presets.json.gz", compressed=True),
+        _read_community_file(cache / "bc250-control-center/mastag-game-presets.json.gz", compressed=True),
+    )
+    mastag = max(copies, key=lambda data: str(data.get("generated", "")))
+    community = _read_community_file(cache / "bc250-control-center/community-game-presets.json", compressed=False)
+    mastag_games = mastag.get("games") if isinstance(mastag.get("games"), list) else []
+    community_count = sum(1 for k, v in community.items() if not str(k).startswith("_") and isinstance(v, dict))
+    counts = {"mastag": len(mastag_games), "community": community_count}
+
+    ids_idx: dict[str, dict] = {}
+    titles_idx: dict[str, dict] = {}
+    for item in mastag_games:
+        if not isinstance(item, dict) or not isinstance(item.get("match"), dict):
+            continue
+        match = item["match"]
+        for s_id in (match.get("steam") if isinstance(match.get("steam"), list) else ()):
+            if isinstance(s_id, str) and s_id.strip():
+                ids_idx.setdefault(s_id.strip(), item)
+        for t_val in (match.get("title") if isinstance(match.get("title"), list) else ()):
+            if isinstance(t_val, str) and t_val.strip():
+                titles_idx.setdefault(_normalize_game_title(t_val), item)
+
+    state = _load_community_state(home)
+    saved_games = state.get("games") if isinstance(state.get("games"), dict) else {}
+
+    tool_names = ("proton-cachyos-native-bc250", "proton-cachyos-slr-bc250", "protonge-latest-bc250")
+    base = home or pathlib.Path.home()
+    directories = (
+        pathlib.Path("/usr/share/steam/compatibilitytools.d"),
+        base / ".steam/root/compatibilitytools.d",
+        base / ".steam/steam/compatibilitytools.d",
+        base / ".local/share/Steam/compatibilitytools.d",
+        base / ".var/app/com.valvesoftware.Steam/data/Steam/compatibilitytools.d",
+        base / ".var/app/com.valvesoftware.Steam/.local/share/Steam/compatibilitytools.d",
+    )
+    installed_mastag_tools = [tool for tool in tool_names
+                              if any((directory / tool / "compatibilitytool.vdf").is_file()
+                                     for directory in directories)]
+    graphics_available = bool(installed_mastag_tools)
+    installed = _discover_installed_steam_games(home)
+    installed_matches: list[dict] = []
+    for inst in installed:
+        aid = inst["app_id"]
+        gname = inst["name"]
+        m_hit = ids_idx.get(aid) or titles_idx.get(_normalize_game_title(gname))
+        c_hit = community.get(aid) if isinstance(community.get(aid), dict) else None
+        if not m_hit and not c_hit and not graphics_available:
+            continue
+        rec = saved_games.get(aid) if isinstance(saved_games.get(aid), dict) else {}
+        installed_matches.append({
+            "app_id": aid,
+            "name": gname,
+            "mastag": bool(m_hit),
+            "community_count": (1 + len(c_hit.get("configs") or ())) if isinstance(c_hit, dict) else 0,
+            "applied_variant": rec.get("applied_variant"),
+            "has_radv": bool(rec.get("radv")),
+            "mastag_mode": rec.get("mastag_mode", "automatic"),
+        })
+
+    if not name and app_id:
+        for item in installed_matches:
+            if item["app_id"] == app_id:
+                name = item["name"]
+                break
+        if not name and isinstance(community.get(app_id), dict):
+            name = str(community[app_id].get("name") or "")
+
+    norm_title = _normalize_game_title(name) if name else ""
+    entry = ids_idx.get(app_id) or (titles_idx.get(norm_title) if norm_title else None)
+    other = community.get(app_id) if app_id and isinstance(community.get(app_id), dict) else None
+
+    mastag_details = _decky_mastag_details(entry) if isinstance(entry, dict) else None
+    settings = mastag_details["settings"] if mastag_details else []
+
+    community_rows: list[dict] = []
+    if isinstance(other, dict):
+        community_rows.append(_summarize_community_entry(other, index=0))
+        configs = other.get("configs")
+        if isinstance(configs, list):
+            for idx, cfg in enumerate(configs[:8], start=1):
+                if isinstance(cfg, dict):
+                    community_rows.append(_summarize_community_entry(cfg, index=idx, base=other))
+
+    saved_cur = saved_games.get(app_id) if app_id and isinstance(saved_games.get(app_id), dict) else {}
+    suggested_tools = {row["compat_tool"] for row in community_rows if row.get("compat_tool")}
+    valve_tools = _installed_valve_proton(base) if app_id else []
+    coach_tools = list(dict.fromkeys((*installed_mastag_tools, *valve_tools)))
+    for tool in sorted(suggested_tools - set(coach_tools)):
+        if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}", tool) and any(
+            (directory / tool / "compatibilitytool.vdf").is_file() for directory in directories
+        ):
+            coach_tools.append(tool)
+    return {
+        "loaded": bool(mastag or community or graphics_available),
+        "found": bool(entry or community_rows or (graphics_available and any(x["app_id"] == app_id for x in installed))),
+        "graphics_supported": bool(entry or graphics_available),
+        "coach_graphics": graphics_available,
+        "coach_proton": coach_tools,
+        "coach_mastag": installed_mastag_tools,
+        "installed_game": any(row["app_id"] == app_id for row in installed),
+        "app_id": app_id,
+        "name": name,
+        "mastag": bool(entry),
+        "mastag_details": mastag_details,
+        "settings": settings,
+        "community": community_rows,
+        "counts": counts,
+        "installed_matches": installed_matches[:80],
+        "current": {
+            "mastag_mode": saved_cur.get("mastag_mode", "automatic"),
+            "applied_variant": saved_cur.get("applied_variant"),
+            "variant_index": saved_cur.get("variant_index"),
+            "radv": saved_cur.get("radv"),
+        },
+    }
 
 
 # Every public coroutine is a Decky RPC. Wrapping them here rather than one by

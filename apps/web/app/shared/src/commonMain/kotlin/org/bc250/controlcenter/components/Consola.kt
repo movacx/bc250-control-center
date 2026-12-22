@@ -118,10 +118,10 @@ private fun CabeceraConsola(aplicacion: Aplicacion, trabajo: Trabajo, arrastre: 
                 Texto(t("Terminal"), tamano = 13, peso = 760, modifier = Modifier.padding(horizontal = 8.dp))
             }
         }
-        if (trabajo.fallo) {
+        if (trabajo.puedeReportar) {
             Boton(
                 texto = t("Report this problem"),
-                alPulsar = { aplicacion.abrirAjustes("support_report") },
+                alPulsar = { aplicacion.reportarTrabajo(trabajo) },
                 clase = ClaseBoton.CONTORNO,
                 alto = 30.dp,
                 tamano = 12,

@@ -57,6 +57,7 @@ from ..core.upscaling_rows import game_matrix_rows as game_matrix_rows
 from ..i18n import tr, tr_format
 from .buttons import WrappingButton as QPushButton
 from .dashboard_instruments import HeadingLabel
+from .dialogs import enable_adaptive_dialog
 from .page_widgets import SectionCard
 from .style_state import repolish
 from .system_setup_controls import (
@@ -67,8 +68,7 @@ from .system_setup_controls import (
     update_memory_controls,
 )
 from .wheel_guard import GuardedComboBox
-from .widgets import InfoDialog, PillLabel
-from .widgets import icon as theme_icon
+from .widgets import InfoDialog, PillLabel, dialog_header, rectangular_dialog_layout
 
 
 def _label(text: str, property_name: str, *, wrap: bool = True) -> QLabel:
@@ -347,20 +347,16 @@ class _DeckyScreenshotDialog(QDialog):
         self.setObjectName("DeckyScreenshotPreview")
         self.setWindowTitle(tr("Decky Quick Access preview"))
         self.setModal(False)
-        self.setMinimumSize(720, 460)
-        available = parent.screen().availableGeometry() if parent.screen() else None
-        if available is None:
-            self.resize(1440, 920)
-        else:
-            self.resize(
-                max(720, min(1440, available.width() - 80)),
-                max(460, min(920, available.height() - 80)),
-            )
+        enable_adaptive_dialog(
+            self, preferred_width=1440, preferred_height=920, minimum_width=560, minimum_height=380,
+        )
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(8)
-        layout.addWidget(_label("Decky Quick Access preview", "dashboardComponentTitle"))
+        frame = rectangular_dialog_layout(self)
+        frame.addWidget(dialog_header(self, self.windowTitle(), ""))
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(16, 14, 16, 14)
+        frame.addWidget(body, 1)
 
         self.image = QLabel()
         self.image.setObjectName("DeckyScreenshotPreviewImage")
@@ -378,6 +374,7 @@ class _DeckyScreenshotDialog(QDialog):
         scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
         scroll.setWidget(self.image)
         layout.addWidget(scroll, 1)
+        self.fit_to_content()
 
 
 class DashboardScrollArea(QScrollArea):
@@ -1204,6 +1201,22 @@ class _StatTile(QFrame):
             repolish(self.value)
 
 
+def _frame_upscaling_card(card: SectionCard) -> None:
+    """Give an Upscaling panel a sharp rectangular header band without drop shadow."""
+    card.setGraphicsEffect(None)
+    card.root.removeItem(card._header_grid)
+    card._header_grid.setParent(None)
+    card._header_grid.setContentsMargins(16, 11, 16, 11)
+    header_band = QFrame()
+    header_band.setProperty("upscalerHead", True)
+    header_band.setLayout(card._header_grid)
+    card.header_band = header_band  # type: ignore[attr-defined]
+    card.root.insertWidget(0, header_band)
+    card.root.setContentsMargins(0, 0, 0, 14)
+    card.body.setContentsMargins(16, 2, 16, 0)
+    card._divider.hide()
+
+
 class _UpscalerSection(SectionCard):
     """One upscaler on the Upscaling tab, built like the GPU page's cards.
 
@@ -1222,19 +1235,7 @@ class _UpscalerSection(SectionCard):
         super().__init__(title, subtitle, icon_name="", compact=True)
         self.setProperty("upscalerSection", True)
         self.setProperty("upscalerEngine", engine)
-        # Name, description and guide button sit on a darker title band.
-        self.root.removeItem(self._header_grid)
-        self._header_grid.setParent(None)
-        self._header_grid.setContentsMargins(14, 11, 14, 11)
-        self.header_band = QFrame()
-        self.header_band.setProperty("upscalerHead", True)
-        self.header_band.setLayout(self._header_grid)
-        self.root.insertWidget(0, self.header_band)
-        # The band runs edge to edge as the card's head and is its own
-        # separator: the card's padding moves to the body below it.
-        self.root.setContentsMargins(0, 0, 0, 12)
-        self.body.setContentsMargins(14, 0, 14, 0)
-        self._divider.hide()
+        _frame_upscaling_card(self)
         # The release sits beside the name, in the console face.
         title_box = self._title_host.layout()
         title_label = title_box.itemAt(0).widget()
@@ -1281,8 +1282,6 @@ class _UpscalerSection(SectionCard):
         self.more_button = QPushButton(tr("More"), self)
         self.more_button.setProperty("compactAction", True)
         self.more_button.setProperty("menuAction", True)
-        self.more_button.setIcon(theme_icon("chevron_down_gray"))
-        self.more_button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.more_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.more_button.setAccessibleName(tr("More actions"))
         self.more_button.clicked.connect(self._open_menu)
@@ -1401,7 +1400,8 @@ class _UpscalerSection(SectionCard):
         secondary, primary = getattr(self, "_footer_buttons", ([], None))
         shown = [b for b in (*secondary, *([primary] if primary else [])) if not b.isHidden()]
         for button in shown:
-            button.setMinimumWidth(IconButton.sizeHint(button).width())
+            text_room = button.fontMetrics().horizontalAdvance(button.text()) + 28
+            button.setMinimumWidth(max(IconButton.sizeHint(button).width(), text_room))
         needed = sum(b.minimumWidth() for b in shown) + self.footer.horizontalSpacing() * len(shown)
         width = self.footer_panel.width()
         wrapped = bool(primary is not None and len(shown) > 1 and 0 < width < needed)
@@ -1466,6 +1466,7 @@ class _UpscalingGames(SectionCard):
             icon_name="",
         )
         self.setProperty("upscalingGames", True)
+        _frame_upscaling_card(self)
         self.search = QLineEdit()
         self.search.setPlaceholderText(tr("Search games"))
         self.search.setClearButtonEnabled(True)
@@ -1516,10 +1517,9 @@ class _UpscalingGames(SectionCard):
         self._layout_header_buttons(self._header_compact)
 
     @staticmethod
-    def _head(text: str, column: int) -> HeadingLabel:
-        label = HeadingLabel()
-        label.source_text = text
-        label.setText(tr(text))
+    def _head(text: str, column: int) -> QLabel:
+        label = QLabel(tr(text))
+        label.source_text = text  # type: ignore[attr-defined]
         label.setProperty("gameColumn", True)
         label.setContentsMargins(14 if column == 0 else 0, 0, 0, 0)
         return label
@@ -1561,12 +1561,10 @@ class _UpscalingGames(SectionCard):
             name_row.setContentsMargins(6, 8, 0, 8)
             name_row.setSpacing(6)
             # Takes the game off this list only; nothing in the game changes.
-            hide = QPushButton("")
-            hide.setIcon(theme_icon("trash_gray"))
+            hide = QPushButton("×")
             hide.setProperty("gameHide", True)
-            # A small square: the name stays what the eye lands on.
-            hide.setFixedSize(26, 26)
-            hide.setIconSize(QSize(14, 14))
+            hide.setProperty("i18nLiteral", True)
+            hide.setFixedSize(24, 24)
             hide.setCursor(Qt.CursorShape.PointingHandCursor)
             hide.setToolTip(tr("Remove from this list"))
             hide.setAccessibleName(tr("Remove from this list"))
@@ -1619,7 +1617,9 @@ class _UpscalingGames(SectionCard):
         return rule
 
     def _cell(self, cell) -> QLabel:
-        state = QLabel("—" if cell is None else tr(cell["text"]))
+        state = QLabel("-" if cell is None else tr(cell["text"]))
+        if cell is None:
+            state.setProperty("i18nLiteral", True)
         state.setProperty("gameState", True)
         state.setProperty("tone", "" if cell is None else self.TONES.get(cell["tone"], ""))
         state.setWordWrap(True)
@@ -1796,6 +1796,7 @@ class _HelixSRSettings(SectionCard):
             icon_name="",
         )
         self.setProperty("helixsrSettings", True)
+        _frame_upscaling_card(self)
         self.controls: dict[str, QWidget] = {}
         self._defaults: dict[str, object] = {}
         self._saved: dict[str, object] = {}
@@ -2269,6 +2270,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         self._settings = settings or application_settings()
         self._standalone = bool(standalone)
         self._tools = initial_distribution_tools()
+        self._boot_status_known = False
         self.setProperty("dashboardPreparation", True)
         self.setMinimumWidth(0)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -2311,7 +2313,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         # Stack order (TAB_KEYS) is append-only so saved indices keep their
         # meaning; the row shows the tabs in TAB_ORDER.
         for index, text in enumerate(
-            ("Components", "Compatibility", "Memory & Swap", "Decky", "Drivers", "Upscaling")
+            ("Components", "Compatibility", "Memory & Swap", "Decky", "Drivers", "Upscaling", "Kernel boot options")
         ):
             button = _PreparationTabButton(text)
             button.setCheckable(True)
@@ -2322,12 +2324,9 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
                 lambda _checked=False, value=index: self.select_tab(value)
             )
             self.tab_buttons.append(button)
-        # The Dashboard keeps the tabs that act on the machine as a whole:
-        # Components and Decky. Compatibility, Memory & Swap and Drivers live
-        # on the Additional settings page, which shows a copy of this panel
-        # with those three tabs, without Components and without Decky. The pages behind the
-        # hidden buttons stay built so the state they read keeps flowing.
-        self._hidden_tabs = frozenset({0, 3}) if self._standalone else frozenset({1, 2, 4, 5})
+        # The Dashboard shows Components and Decky. Additional settings shows
+        # the other tabs. Keep all the pages built so their state keeps flowing.
+        self._hidden_tabs = frozenset({0, 3}) if self._standalone else frozenset({1, 2, 4, 5, 6})
         for hidden in self._hidden_tabs:
             self.tab_buttons[hidden].hide()
         root.addWidget(self.tabs_host)
@@ -2343,6 +2342,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         self.stack.addWidget(self._decky_page())
         self.stack.addWidget(self._drivers_page())
         self.stack.addWidget(self._upscaling_page())
+        self.stack.addWidget(self._boot_page())
         root.addWidget(self.stack, 1)
 
         footer = QWidget()
@@ -2667,6 +2667,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         self.mitigations_apply_button = QPushButton(tr("Disable mitigations"))
         self.mitigations_apply_button.setProperty("dashboardCardAction", True)
         self.mitigations_apply_button.setProperty("dangerAction", True)
+        self.mitigations_apply_button.setToolTip(tr(kernel_option_rows.TOOLTIPS["mitigations=off"]))
         self.mitigations_apply_button.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
         )
@@ -2708,6 +2709,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
 
         self.smt_apply_button = QPushButton(tr("Disable SMT"))
         self.smt_apply_button.setProperty("dashboardCardAction", True)
+        self.smt_apply_button.setToolTip(tr(kernel_option_rows.TOOLTIPS["nosmt"]))
         self.smt_apply_button.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
         )
@@ -2818,6 +2820,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
     KERNEL_OPTION_ROWS = kernel_option_rows.ROWS
     KERNEL_PARAMETER_OPTIONS = kernel_option_rows.PARAMETER_OPTIONS
     KERNEL_OPTION_NEUTRAL = kernel_option_rows.NEUTRAL
+    KERNEL_OPTION_TOOLTIPS = kernel_option_rows.TOOLTIPS
 
 
     def _request_smt_live(self) -> None:
@@ -2851,9 +2854,11 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         available = bool(setup.get("helper_available") and state.get("available"))
         self.kernel_options_panel.setVisible(available)
         if not available:
+            self._show_smt_live(False)
             return
         arguments = _mapping(state.get("arguments"))
         allowed = set(state.get("allowed") or (option for option, *_ in self.KERNEL_OPTION_ROWS))
+        smu_protected = _mapping(arguments.get(kernel_option_rows.MEMORY_SMU_GUARD_OPTION)).get("configured")
         cu_item = _mapping(arguments.get(CU_UNLOCK_OPTION))
         # Only a kernel that has the parameter can use the unlock. A row that
         # was staged, or set by hand, stays so that it can still be taken back.
@@ -2865,8 +2870,12 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         )
         self.kernel_cu_note.setVisible(cu_visible)
         self.kernel_cu_heat.setVisible(cu_visible)
+        first_shown = True
         for option, _title, disable_text, restore_text in self.KERNEL_OPTION_ROWS:
             name, pill, button = self.kernel_option_controls[option]
+            param_lbl = getattr(self, "kernel_option_params", {}).get(option)
+            row_host = getattr(button, "_row_host", None)
+            rule = self.kernel_option_rules.get(option)
             item = _mapping(arguments.get(option))
             row_visible = option in allowed and (option != CU_UNLOCK_OPTION or cu_visible)
             gated = option in self.KERNEL_PARAMETER_OPTIONS
@@ -2877,17 +2886,21 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
                     or item.get("configured")
                     or item.get("external")
                 )
-            if option == CU_UNLOCK_OPTION or gated or option not in allowed:
-                for widget in (name, pill, button, self.kernel_option_rules.get(option)):
-                    if widget is not None:
-                        widget.setVisible(row_visible and (widget is not pill))
-                # A hidden row still kept its minimum height and left an empty
-                # band under SMT wherever the kernel has no CU unlock.
-                self.kernel_option_grid.setRowMinimumHeight(
-                    self.kernel_option_rows[option], self._KERNEL_ROW_HEIGHT if row_visible else 0
-                )
+            if option == kernel_option_rows.MEMORY_SENSOR_OPTION and smu_protected:
+                row_visible = False
+            for widget in (name, param_lbl, button, row_host):
+                if widget is not None:
+                    widget.setVisible(row_visible)
+            if rule is not None:
+                rule.setVisible(row_visible and not first_shown)
+            if not row_visible:
+                pill.setVisible(False)
+            self.kernel_option_grid.setRowMinimumHeight(
+                self.kernel_option_rows[option], self._KERNEL_ROW_HEIGHT if row_visible else 0
+            )
             if not row_visible:
                 continue
+            first_shown = False
             if item.get("external"):
                 status, tone = "Set outside Control Center", "blue"
             elif bool(item.get("configured")) != bool(item.get("active")):
@@ -2905,14 +2918,25 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             pill.setVisible(status not in {"Enabled", "Disabled"} and row_visible)
             managed = bool(item.get("managed"))
             button.setText(tr(restore_text if managed else disable_text))
-            button.setProperty("dangerAction", not managed and option not in self.KERNEL_OPTION_NEUTRAL)
-            button.style().unpolish(button)
-            button.style().polish(button)
-            button.setEnabled(not item.get("external"))
+            danger = not managed and option not in self.KERNEL_OPTION_NEUTRAL
+            if button.property("dangerAction") != danger:
+                button.setProperty("dangerAction", danger)
+                button.style().unpolish(button)
+                button.style().polish(button)
+            is_external = bool(item.get("external"))
+            button.setEnabled(not is_external)
+            tip_source = self.KERNEL_OPTION_TOOLTIPS.get(option, "")
+            tip_text = tr(tip_source) if tip_source else ""
+            if is_external:
+                ext_note = tr("Set outside Control Center")
+                tip_text = f"{tip_text}\n({ext_note})" if tip_text else ext_note
+            for tip_target in (button, row_host):
+                if tip_target is not None:
+                    tip_target.setProperty("i18nSourceToolTip", "" if is_external else tip_source)
+                    tip_target.setToolTip(tip_text)
         smt = _mapping(state.get("smt"))
         live = bool(smt.get("supported")) and "nosmt" in allowed
-        self.smt_live_rule.setVisible(live)
-        self.smt_live_row.setVisible(live)
+        self._show_smt_live(live, separator=not first_shown)
         if live:
             is_on = str(smt.get("control") or "") == "on"
             self._smt_live_target = "off" if is_on else "on"
@@ -2921,6 +2945,14 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             # The button says it ("Turn SMT off now" means it is on).
             self.smt_live_pill.setVisible(False)
             self.smt_live_button.setText(tr("Turn SMT off now" if is_on else "Turn SMT on now"))
+
+    def _show_smt_live(self, visible: bool, *, separator: bool = False) -> None:
+        for widget in (self.smt_live_label, self.smt_live_scope, self.smt_live_row):
+            widget.setVisible(visible)
+        self.smt_live_rule.setVisible(visible and separator)
+        self.kernel_option_grid.setRowMinimumHeight(
+            self.smt_live_grid_row, self._KERNEL_ROW_HEIGHT if visible else 0
+        )
 
     def _request_steamos_readonly(self) -> None:
         self.dependency_action_requested.emit(
@@ -3011,15 +3043,22 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         Each group is a single surface with the tools as rows divided by thin
         lines; the description and actions of a row open on demand.
         """
+        from bc250cc.application.preparation.advanced_tools import AI_CATEGORY, AI_TOOL_KEYS
+
         self.compatibility_groups = (
-            ("System", (self.acpi_card, self.pacman_lock_card, self.kernel_headers_card, self.real_sleep_card,
-                        *self.real_toolkit_rows.cards_for("system"))),
+            ("System", (
+                self.acpi_card, self.pacman_lock_card, self.kernel_headers_card, self.real_sleep_card,
+                *self.real_toolkit_rows.cards_for("system"),
+                *(card for key, (card, _) in self.advanced_tool_cards.items()
+                  if key not in AI_TOOL_KEYS and key != "hdr_dynamic"),
+            )),
             ("GPU governor", (self.cyan_card, self.oberon_card)),
             # Mesa first: it is what leaves the desktop on the CPU, whatever the kernel does.
             ("Kernel and graphics", (
                 self.mesa_card, self.gfx_card,
                 *((self.directmesh_card,) if hasattr(self, "directmesh_card") else ()),
                 self.dynamic_uma_card,
+                self.advanced_tool_cards["hdr_dynamic"][0],
                 self.steamos_proton_card, *self.cachyos_cards,
                 *self.real_toolkit_rows.cards_for("graphics"),
                 *self.steamos_alternative_rows.cards_for("graphics"),
@@ -3027,6 +3066,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             ("Video", (self.vaapi_card, *self.real_toolkit_rows.cards_for("video"))),
             ("Board sensors", (self.apu_telemetry_card, self.vrm_sensor_card, self.vram_sensor_card)),
             ("SteamOS toolkit", tuple(self.real_toolkit_rows.cards_for("toolkit"))),
+            (AI_CATEGORY, tuple(self.advanced_tool_cards[key][0] for key in AI_TOOL_KEYS)),
         )
         layout.setSpacing(0)
         from .compat_browser import CompatibilityBrowser
@@ -3041,11 +3081,6 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             page.setProperty("compatPage", True)
         self.compatibility_browser = CompatibilityBrowser(self.compatibility_groups)
         layout.insertWidget(index, self.compatibility_browser)
-        # Boot options (read-only mode, kernel options, mitigations) come last,
-        # under the tools, as in the other workflows.
-        position = layout.indexOf(self.compatibility_browser)
-        layout.insertSpacing(position + 1, 12)
-        layout.insertWidget(position + 2, self._boot_holder)
         # The page's closing stretch stays under everything; it must not sit between
         # the filter and the list, where it would push a short list to the bottom.
         for number in range(layout.count() - 1, -1, -1):
@@ -3053,6 +3088,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             if item is not None and item.spacerItem() is not None and \
                     item.expandingDirections() & Qt.Orientation.Vertical:
                 layout.takeAt(number)
+        layout.addWidget(self.readonly_panel)
         layout.addStretch(1)
         self._refresh_compatibility_summary()
 
@@ -3060,9 +3096,18 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         """The list follows its cards; the boot panels show when one has something."""
         if not self._standalone or not hasattr(self, "compatibility_browser"):
             return
-        self._boot_holder.setVisible(any(not panel.isHidden() for panel in self._boot_panels))
+        self._refresh_boot_summary()
         self.compatibility_browser.refresh()
 
+    def _refresh_boot_summary(self) -> None:
+        if not self._standalone or not hasattr(self, "_boot_empty"):
+            return
+        has_boot_options = any(not panel.isHidden() for panel in self._boot_panels)
+        self._boot_holder.setVisible(has_boot_options)
+        message = "No boot parameters are available on this system." if self._boot_status_known else "Checking…"
+        self._boot_empty.source_text = message
+        self._boot_empty.setText(tr(message))
+        self._boot_empty.setVisible(not has_boot_options)
 
     def _handle_decky_action(self, payload: object) -> None:
         values = dict(payload) if isinstance(payload, Mapping) else {}
@@ -3101,9 +3146,9 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
     #: Stable names for the tabs, in order. The guided tour used to address
     #: them by position and pointed at the wrong one after "Memory & Swap"
     #: was inserted in the middle.
-    TAB_KEYS = ("components", "compatibility", "memory", "decky", "drivers", "upscaling")
+    TAB_KEYS = ("components", "compatibility", "memory", "decky", "drivers", "upscaling", "boot")
     #: Upscaling sits next to Compatibility, where its tools used to live.
-    TAB_ORDER = (0, 1, 5, 2, 3, 4)
+    TAB_ORDER = (0, 1, 6, 5, 2, 3, 4)
 
     def tab_index(self, key: str) -> int:
         return self.TAB_KEYS.index(key) if key in self.TAB_KEYS else -1
@@ -3112,9 +3157,10 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         self.stack.setCurrentIndex(index)
         self.prepare_footer.setVisible(index == 0)
         for button_index, button in enumerate(self.tab_buttons):
-            button.setChecked(button_index == index)
-            button.style().unpolish(button)
-            button.style().polish(button)
+            checked = button_index == index
+            if button.isChecked() != checked:
+                button.setChecked(checked)
+            button.setProperty("gamepadEntry", checked)
         if 0 <= index < len(self.TAB_KEYS):
             self.tab_selected.emit(self.TAB_KEYS[index])
 
@@ -3369,15 +3415,22 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             )
         self.mitigations_apply_button.setToolTip(tooltip)
 
+    def _update_boot_controls(self, tools: Mapping[str, object], *, actionable: bool) -> None:
+        self._boot_status_known = "system_setup" in tools
+        self._update_mitigation_control(tools, actionable=actionable)
+        self._update_boot_messages_control(tools, actionable=actionable)
+        self._update_smt_boot_control(tools, actionable=actionable)
+        self._update_kernel_options_control(tools)
+        self._update_mastag_boot_controls(tools)
+        self._refresh_boot_summary()
+
     def _update_memory_controls(self, tools: Mapping[str, object]) -> None:
         self._tools_snapshot = tools
         self._update_vram_control()
         actionable = is_bazzite_host(tools)
-        self._update_mitigation_control(tools, actionable=actionable)
-        self._update_boot_messages_control(tools, actionable=actionable)
-        self._update_smt_boot_control(tools, actionable=actionable)
+        if not self._boot_status_known or "system_setup" in tools:
+            self._update_boot_controls(tools, actionable=actionable)
         self._update_steamos_readonly_control(tools)
-        self._update_kernel_options_control(tools)
         runtime = _mapping(tools.get("memory_runtime"))
         zram = runtime.get("zram_total_bytes")
         zram_label = (
@@ -3466,7 +3519,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
     @staticmethod
     def _games_reading(active: int, total: int, installed: bool) -> str:
         """Games where the upscaler works, of the games it can go into."""
-        return f"{active} / {total}" if installed else "—"
+        return f"{active} / {total}" if installed else "-"
 
 
     def _select_fsr4_release(self, index: int) -> None:

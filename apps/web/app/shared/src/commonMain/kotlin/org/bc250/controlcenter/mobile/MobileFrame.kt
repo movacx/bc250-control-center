@@ -423,6 +423,12 @@ fun EstadoMovil.abrirConsola(aplicacion: Aplicacion) {
                     AccionRegistro(t("Back")) { anterior = null }
                 }
                 RegistroMovil(elegido, aplicacion)
+                if (elegido.puedeReportar) {
+                    AccionRegistro(t("Report this problem")) {
+                        cerrarHoja()
+                        aplicacion.reportarTrabajo(elegido)
+                    }
+                }
             }
             historial -> {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -454,8 +460,11 @@ fun EstadoMovil.abrirConsola(aplicacion: Aplicacion) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             AccionRegistro(t("Stop")) { aplicacion.interrumpirTrabajo() }
                         }
-                    } else if (actual.fallo) {
-                        AccionRegistro(t("Report this problem")) { aplicacion.abrirAjustes("support_report") }
+                    } else if (actual.puedeReportar) {
+                        AccionRegistro(t("Report this problem")) {
+                            cerrarHoja()
+                            aplicacion.reportarTrabajo(actual)
+                        }
                     }
                 }
             }

@@ -60,7 +60,7 @@ def web(monkeypatch, tmp_path):
             if op == "job":
                 return self.job
             if op == "action":
-                _, work = actions.ACTIONS[values["action"]](httpd.web.ctx, values["params"], lambda _: "")
+                _, work = actions.all_actions()[values["action"]](httpd.web.ctx, values["params"], lambda _: "")
                 work()
                 self.job = {"id": self.job["id"] + 1, "done": True, "ok": True}
                 return {"ok": True, "job": self.job["id"]}
@@ -262,7 +262,18 @@ def test_only_listed_actions_run_and_their_parameters_are_checked(client):
     assert client.httpd.service.calls == []
 
 
-def test_changes_need_confirmation_but_never_repeat_the_web_login_key(client):
+def test_changes_need_confirmation_but_never_repeat_the_web_login_key(client, monkeypatch):
+    from tools.qa.web.servicio_ejemplo import CU, GPU
+
+    gpu = {
+        **GPU,
+        "allowed_min": 500,
+        "allowed_max": 2400,
+        "safe_points": [*GPU["safe_points"], {"frequency": 2400, "voltage": 1100}],
+        "high_frequency_points": {"enabled": True, "ceiling_mhz": 2400},
+    }
+    monkeypatch.setattr(client.httpd.service, "estado_bc250", lambda: gpu)
+    monkeypatch.setattr(client.httpd.service, "obtener_estado_cu_cache", lambda: CU)
     client.login()
     assert client.action("gpu.profile", {"min": 500, "max": 1800}) == 403
     assert client.action("gpu.profile", {"min": 500, "max": 1800}, confirm=True) == 200
@@ -811,6 +822,82 @@ def test_previous_log_is_frozen_before_backend_reuse_and_private_to_its_owner(cl
         assert client.post('/api/action', {'action': 'gpu.status'})[0].status == 200
     assert len(client.httpd.web.job_logs) == 5
     assert client.call('GET', path)[0].status == 404
+
+
+def test_report_uses_the_selected_failed_job_and_never_another_sessions_log(client, monkeypatch):
+    from apps.web.modules import soporte
+
+    monkeypatch.setattr("apps.desktop.core.report_facts.read_report_facts", lambda **kwargs: {})
+    client.login()
+    assert client.post("/api/action", {"action": "gpu.status"})[0].status == 200
+    backend = client.httpd.web.job_backend
+    first = backend.job["id"]
+    path = f"/api/query?name=settings&section=support_report&report_job={first}"
+    backend.job.update(
+        label="llama.cpp · Vulkan", kind="ai.run", done=True, ok=False,
+        log_pages=1, log_epoch=3, log_overlap=1,
+        text="overlap\nBC250_TOOL_LLAMA_RUNTIME\nDiagnostic code: BC250-AI-005\n"
+             "BC250_WORKFLOW exit_status=66 duration_seconds=2",
+    )
+    backend.log_page = lambda page, epoch: "compiler output\noverlap"
+
+    for key, value in (("cancelled", True), ("action_needed", True), ("done", False), ("ok", True),
+                       ("kind", "support.send"), ("kind", "support.preview")):
+        old = backend.job.get(key)
+        backend.job[key] = value
+        data = client.call("GET", path)[1]["data"]["bloques"][0]
+        assert not data["valores"].get("terminal")
+        backend.job[key] = old
+
+    assert client.post("/api/action", {"action": "gpu.status"})[0].status == 200
+    backend.job.update(label="Unrelated newer log", text="unrelated details")
+    response, data = client.call("GET", path)
+    block = data["data"]["bloques"][0]
+    values = block["valores"]
+    assert response.status == 200 and values["summary"] == "llama.cpp · Vulkan"
+    assert values["code"] == "BC250-AI-005" and values["area"] == "AI tools"
+    assert values["terminal"].startswith("compiler output\noverlap\nBC250_TOOL_LLAMA_RUNTIME")
+    assert values["terminal"].count("overlap") == 1
+    assert "unrelated details" not in values["terminal"]
+    draft = soporte._borrador({"kind": "problem", "values": values, "seen": block["vistos_iniciales"], "attach": False})
+    document = soporte.formulario.payload(soporte._documento(draft))
+    assert document["error"]["code"] == "BC250-AI-005"
+    assert document["app"]["opened_from"] == "web"
+    assert document["workflow"]["exit_status"] == 66 and document["workflow"]["duration_seconds"] == 2
+
+    other = Client(client.httpd)
+    other.login()
+    data = other.call("GET", path)[1]["data"]["bloques"][0]
+    assert not data["valores"].get("terminal") and not data["valores"].get("code")
+
+
+def test_web_report_previews_and_sends_the_saved_draft_from_this_session(client, monkeypatch):
+    from apps.web.modules import soporte
+
+    sent = []
+    monkeypatch.setattr(soporte.formulario, "submit", lambda report: sent.append(report.summary) or "R-test")
+    client.login()
+
+    def save(browser, title, *, referenced=True):
+        response, body = browser.post("/api/setting", {
+            "action": "support.draft", "draft_ref": referenced,
+            "params": {"kind": "problem", "values": {"summary": title}, "attach": False},
+        })
+        assert response.status == 200
+        return body["data"]["draft"]
+
+    first = save(client, "first")
+    second = save(client, "second")
+    other = Client(client.httpd)
+    other.login()
+    save(other, "other browser", referenced=False)
+    assert other.action("support.preview", {"draft": first}) == 400
+    assert other.action("support.preview", {"scope": first}) == 400
+    assert client.action("support.preview", {"draft": first}) == 200
+    assert client.action("support.send", {"draft": first}, confirm=True) == 200
+    assert client.action("support.send", {"draft": second}, confirm=True) == 200
+    assert other.action("support.send", {}, confirm=True) == 200
+    assert sent == ["first", "second", "other browser"]
 
 
 @pytest.mark.parametrize('enabled', [False, True])

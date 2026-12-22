@@ -44,19 +44,19 @@ def test_qr_carries_a_one_time_token_never_the_access_key(qtbot, monkeypatch):
 
 
 def test_everything_missing_is_offered_as_one_press_and_hidden_when_nothing_is(qtbot, monkeypatch):
+    from apps.desktop.pages.remote_access import ConfirmDialog
     from bc250cc.application.system import web_setup
-    from PyQt6.QtWidgets import QMessageBox
 
     page = RemoteAccessPage()
     qtbot.addWidget(page)
     page._apply_web({"running": False, "lan": False})
     assert not page.web_prepare_button.isHidden()
     asked, started = [], []
-    monkeypatch.setattr(QMessageBox, "question", lambda _parent, _title, text, *_more: asked.append(text) or QMessageBox.StandardButton.No)
+    monkeypatch.setattr(ConfirmDialog, "exec", lambda dialog: asked.append(dialog) or QDialog.DialogCode.Rejected)
     monkeypatch.setattr(page._background, "start", lambda name, work, **_more: started.append((name, work)) or True)
     page.web_prepare_button.click()
     assert asked and not started
-    monkeypatch.setattr(QMessageBox, "question", lambda *_args: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(ConfirmDialog, "exec", lambda _dialog: QDialog.DialogCode.Accepted)
     page.web_prepare_button.click()
     assert started == [("prepare_connection", web_setup.apply)]
     page._apply_web({"running": True, "lan": True, "urls": ["https://192.0.2.1:8250"], "key": "K", "firewall": {"state": "ready"},

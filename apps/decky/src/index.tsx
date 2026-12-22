@@ -1,7 +1,8 @@
 import {
-  Button,
+  DialogHeader,
   ConfirmModal,
   Focusable,
+  ModalRoot,
   NavEntryPositionPreferences,
   Router,
   showModal,
@@ -11,9 +12,7 @@ import {
 import { callable, definePlugin, toaster } from "@decky/api";
 import {
   type CSSProperties,
-  type ReactElement,
   type ReactNode,
-  cloneElement,
   createContext,
   useCallback,
   useContext,
@@ -22,21 +21,14 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  FaBolt,
-  FaClock,
-  FaCog,
-  FaExclamationTriangle,
-  FaFan,
-  FaGamepad,
-  FaHdd,
-  FaMemory,
-  FaMicrochip,
-  FaMoon,
-  FaTh,
-} from "react-icons/fa";
-import { LuActivity, LuCpu, LuFan, LuGamepad2, LuGrid3X3, LuLayoutGrid, LuMemoryStick, LuMicrochip, LuMoon, LuSettings, LuSlidersHorizontal, LuTrash2 } from "react-icons/lu";
+import { FaMicrochip } from "react-icons/fa";
+import { LuActivity, LuArrowLeft, LuCpu, LuFan, LuGamepad2, LuGrid3X3, LuLibrary, LuListStart, LuMemoryStick,
+  LuMicrochip, LuMonitor, LuMoon, LuSettings, LuSlidersHorizontal } from "react-icons/lu";
+import { accentStyle, Action, ActionRow, Choice, KeepNativeFocus, ListButton, PadButton, PanelStyles, Reading, SectionTabs, SwitchRow } from "./panel";
+
 import { tokens } from "./theme";
+import { BootParameters } from "./boot_parameters";
+import { activeAccount, changeSteamPreset, mastagGraphicsOption, presetStatus, selectedSteamProton, type PresetChoice, type PresetRPC, type SteamValues } from "./steam_presets";
 // Generated from sdk/bc250cc/shared/error_catalog.py; rollup inlines it.
 import errorCatalog from "./generated/error_catalog.json";
 import { text } from "./i18n";
@@ -79,6 +71,10 @@ type FanOption = {
   header?: string | null;
   bios_fan?: number | null;
   policy_mode?: "firmware" | "fixed" | "curve" | "mix";
+  policy_preset?: "quiet" | "balanced" | "maximum" | null;
+  policy_percent?: number | null;
+  policy_points?: number | null;
+  policy_curves?: { source: "cpu" | "gpu" | "vrm" | "board" | "hottest"; points: [number, number][] }[];
   role?: "fan" | "pump";
   service_state?: string | null;
   service_fault?: string | null;
@@ -246,6 +242,12 @@ type Result = Failed & {
   fan_profiles?: FanPreset[];
   system_fan_policy?: boolean;
   system_fan_override?: boolean;
+  system_fan_override_source?: "decky" | "desktop" | null;
+  system_fan_external?: boolean;
+  system_fan_shared_profiles?: boolean;
+  fan_desktop_mode?: string;
+  fan_channel_labels?: Record<string, string>;
+  fan_samples?: { channel: number; duty: number | null; rpm: number | null; mode: string | null }[];
   ace_available?: boolean;
   ace_busy_percent?: number | null;
   ace_process?: string;
@@ -253,11 +255,71 @@ type Result = Failed & {
 };
 // GPU hangs this boot, from the kernel log; null when the log cannot be read.
 type GpuResets = { full_resets: number; ring_timeouts: number; ring_resets_failed: number; vram_lost: boolean; last_at: string; last_process: string; last_ring: string; label: string };
-type FanPreset = { key: string; name: string; percent: number };
+type FanPreset = { key: string; name: string; percent: number; shared?: boolean; desktop_percent?: number };
 type GameProfile = { app_id: string; name: string; gpu: string | null; fan: string | null };
 type GameSession = { app_id: string; name: string; applied: { gpu: string | null; fan: string | null } };
 type GameStore = Failed & { ok?: boolean; enabled?: boolean; games?: GameProfile[]; session?: GameSession | null };
 type GameEvent = Failed & { ok?: boolean; applied?: boolean; restored?: boolean; name?: string; gpu?: string | null; fan?: string | null; reason?: string };
+type CommunityEntry = {
+  index?: number;
+  label?: string;
+  stability?: string;
+  compat_tool?: string;
+  proton?: string;
+  proton_branch?: string;
+  proton_note?: string;
+  launch_options?: string;
+  notes?: string;
+  tested_on?: string;
+  requires?: { uma_min_mb?: number; gttsize?: number; note?: string };
+  radv?: { match: string; options: Record<string, string | number | boolean> };
+};
+type MastagDetails = {
+  compat?: string;
+  proxy?: string[];
+  fg_advice?: { advice?: string; input?: string; upscaler_input?: string }[];
+  has_frame_gen?: boolean;
+  settings_detail?: { key: string; value: string }[];
+  settings?: string[];
+};
+type InstalledPresetMatch = {
+  app_id: string;
+  name: string;
+  mastag?: boolean;
+  community_count?: number;
+  applied_variant?: string | null;
+  has_radv?: boolean;
+  mastag_mode?: string;
+};
+type CommunityPresetResult = Failed & {
+  ok?: boolean;
+  loaded?: boolean;
+  found?: boolean;
+  app_id?: string;
+  name?: string;
+  mastag?: boolean;
+  graphics_supported?: boolean;
+  coach_graphics?: boolean;
+  coach_proton?: string[];
+  coach_mastag?: string[];
+  installed_game?: boolean;
+  mastag_details?: MastagDetails | null;
+  settings?: string[];
+  community?: CommunityEntry[];
+  installed_matches?: InstalledPresetMatch[];
+  current?: {
+    backup?: Record<string, unknown>;
+    pending?: boolean;
+    mastag_mode?: string;
+    scaler?: string;
+    frame_generation?: string;
+    applied_variant?: string | null;
+    variant_index?: number | null;
+    radv?: { match: string; options: Record<string, string | number | boolean> } | null;
+  };
+  refresh_failed?: string[];
+  counts?: { mastag?: number; community?: number };
+};
 // Cyan's kernel compatibility, as the helper reads it from the protected TOML.
 type GpuCompatibility = {
   set_method: "smu" | "kernel";
@@ -266,6 +328,12 @@ type GpuCompatibility = {
   fix_frequency: boolean;
   temp_read: "drm" | "sysfs";
 };
+type KernelSensor = {
+  key: string; group: string; device: string; label: string; kind: string; unit: string;
+  value: number | null; fields: [string, number][];
+};
+const getSensorInventory = callable<[], Failed & { ok?: boolean; sensors?: KernelSensor[] }>("sensor_inventory");
+
 type Status = Result;
 
 const SENSOR_DISPLAY_GRACE_MS = 10000;
@@ -312,6 +380,12 @@ const applyCpuScale = callable<[frequency: number, scale: number], Result>("appl
 const installCpuService = callable<[], Result>("install_cpu_service");
 const removeCpuService = callable<[], Result>("remove_cpu_service");
 const applyVramSize = callable<[sizeMb: number], Result>("apply_vram_size");
+type CouchResult = Failed & {
+  ok?: boolean; available?: boolean;
+  status?: { profile?: string; pending_profile?: string; reboot_required?: boolean };
+  profiles?: { id: string; label?: string; summary?: string; description?: string }[];
+};
+const couchMemory = callable<[action: string, profile: string], CouchResult>("couch_memory");
 const getTtmState = callable<[], Result & { ttm?: TtmState }>("ttm_state");
 const applyTtmLimit = callable<[value: string], Result & { ttm?: TtmState }>("apply_ttm_limit");
 const applySystemFanPreset = callable<[preset: string], Result>("apply_system_fan_preset");
@@ -322,6 +396,31 @@ const removeGameProfile = callable<[appId: string], GameStore>("remove_game_prof
 const setGameProfilesEnabled = callable<[enabled: boolean], GameStore>("set_game_profiles_enabled");
 const gameStarted = callable<[appId: string, name: string, refresh: boolean], GameEvent>("game_started");
 const gameStopped = callable<[appId: string], GameEvent>("game_stopped");
+const getCommunityPresets = callable<[appId: string, name: string, refresh: boolean], CommunityPresetResult>("game_community_presets");
+const communityTransaction = callable("community_preset_transaction") as PresetRPC;
+
+const MASTAG_PREFIX_RE = /^BC250_GAME_PRESET=(?:matching|everything|0)(?:\s+|$)/;
+
+function composeDeckyLaunchOptions(existing: string, opts: { mastagMode?: string; communityLaunch?: string }): string {
+  let body = existing.trim();
+  const prevMatch = MASTAG_PREFIX_RE.exec(body);
+  const prevModeToken = prevMatch ? prevMatch[0].trim().split("=")[1] : "";
+  if (opts.communityLaunch !== undefined) {
+    body = opts.communityLaunch.trim();
+  } else {
+    body = body.replace(MASTAG_PREFIX_RE, "").trim();
+  }
+  const mode = opts.mastagMode;
+  const token = mode === undefined
+    ? prevModeToken
+    : mode === "automatic" ? "" : mode === "off" ? "0" : mode;
+  body = body.replace(MASTAG_PREFIX_RE, "").trim();
+  if (/\bBC250_GAME_PRESET\s*=/.test(body)) throw new Error("Edit the existing BC250_GAME_PRESET in Steam first.");
+  if (!token) return body;
+  if (!body) return `BC250_GAME_PRESET=${token} %command%`;
+  const cmd = body.includes("%command%") ? body : `%command% ${body}`;
+  return `BC250_GAME_PRESET=${token} ${cmd}`;
+}
 
 type NativeSleepState = {
   ok?: boolean;
@@ -367,6 +466,19 @@ function fanFault(option?: FanOption): string {
   return option.service_fault === "pump-stalled" || option.service_fault === "stalled" ? text.fanStopped : option.service_fault;
 }
 const fanTitle = (channel: number, option?: FanOption) => option?.bios_fan ? `PWM ${channel} · BIOS ${option.bios_fan}` : `PWM ${channel}`;
+function fanReadings(state: Status) {
+  return (state.fan_channel_options ?? []).map((option) => {
+    const sample = state.fan_samples?.find(({ channel }) => channel === option.channel);
+    if (!sample) return option;
+    return {
+      ...option,
+      rpm: sample.rpm ?? option.rpm,
+      rpm_observed: sample.rpm == null ? option.rpm_observed : sample.rpm > 0,
+      percent: sample.duty == null ? option.percent : Math.round(sample.duty * 100 / 255),
+      mode: sample.mode ?? option.mode,
+    };
+  });
+}
 const cuRows = ["SE0.SH0", "SE0.SH1", "SE1.SH0", "SE1.SH1"] as const;
 // Same ladder the desktop's own VRAM control offers; used only until the
 // first status() reply carries the contract-sourced list, so the dropdown
@@ -578,8 +690,7 @@ async function onGameStart(appId: string, name: string, refresh = false) {
     toaster.toast({ title: `BC250 · ${name}`, body: `${text.gameProfileNotApplied}: ${failureLine(failed(error))}` });
   } finally { notifyGameStore(); }
 }
-async function onGameStop(appId: string) {
-  if (runningGame?.appId === appId) setRunningGame(null);
+async function restoreGameProfile(appId: string) {
   try {
     const result = await gameStopped(appId);
     if (result.ok === false) toaster.toast({ title: "BC250", body: failureLine(result) });
@@ -587,6 +698,10 @@ async function onGameStop(appId: string) {
   } catch (error) {
     toaster.toast({ title: "BC250", body: failureLine(failed(error)) });
   } finally { notifyGameStore(); }
+}
+async function onGameStop(appId: string) {
+  if (runningGame?.appId === appId) setRunningGame(null);
+  await restoreGameProfile(appId);
 }
 function onAppLifetime(update: { unAppID: number; nInstanceID: number; bRunning: boolean }) {
   const appId = String(update.unAppID ?? "");
@@ -598,7 +713,11 @@ function onAppLifetime(update: { unAppID: number; nInstanceID: number; bRunning:
     const first = instances.size === 0;
     instances.add(update.nInstanceID);
     runningInstances.set(appId, instances);
-    if (first) void onGameStart(appId, appName(update.unAppID));
+    if (first) {
+      const name = appName(update.unAppID);
+      void onGameStart(appId, name);
+      void offerLaunchCoach(appId, name);
+    }
     return;
   }
   instances.delete(update.nInstanceID);
@@ -615,31 +734,38 @@ function onAppLifetime(update: { unAppID: number; nInstanceID: number; bRunning:
 // needs and no more.
 type AccentKey = "orange" | "cyan" | "white" | "blue" | "purple" | "green";
 type SensorLayout = "grid" | "list";
-type QuickAccessSettings = { accent: AccentKey; refreshIntervalMs: number; sensorLayout: SensorLayout };
+type EntryView = "home" | "last" | "monitor";
+type QuickAccessSettings = {
+  accent: AccentKey; refreshIntervalMs: number; sensorLayout: SensorLayout; launchCoach: boolean;
+  entryView: EntryView; monitorSection: MonitorSection; gddr6Minutes: number;
+};
 
-// The accent recolors every selected/active/primary-action surface in the
-// interface (active tab, selected profile, primary button, section icons
-// that used the brand color) — everything that isn't a fixed per-module
-// identity color (CPU=blue, GPU=purple, Fan=cyan stay put). It never touches
-// the controller focus ring, which is fixed white (tokens.colors.focus) on
-// purpose: that ring means "this is where the pad is right now" and must
-// read the same no matter which accent is active.
 const ACCENT_KEYS: AccentKey[] = ["blue", "orange", "cyan", "white", "purple", "green"];
 const ACCENT_SWATCHES: Record<AccentKey, { focus: string; focus_soft: string; label: string }> = {
   blue: { focus: tokens.colors.blue, focus_soft: tokens.colors.blue_soft, label: text.accentBlue },
   orange: { focus: tokens.colors.orange, focus_soft: tokens.colors.orange_soft, label: text.accentOrange },
   cyan: { focus: tokens.colors.cyan, focus_soft: tokens.colors.cyan_soft, label: text.accentCyan },
-  white: { focus: "#FFFFFF", focus_soft: "rgba(255, 255, 255, 0.18)", label: text.accentWhite },
+  white: { focus: "#b5c1d0", focus_soft: "#2a3541", label: text.accentWhite },
   purple: { focus: tokens.colors.purple, focus_soft: tokens.colors.purple_soft, label: text.accentPurple },
   green: { focus: tokens.colors.green, focus_soft: tokens.colors.green_soft, label: text.accentGreen },
 };
 const REFRESH_INTERVAL_OPTIONS = [2000, 5000, 10000, 30000] as const;
-const DEFAULT_SETTINGS: QuickAccessSettings = { accent: "blue", refreshIntervalMs: 5000, sensorLayout: "grid" };
+const GDDR6_TIMEOUT_OPTIONS = [2, 5, 10] as const;
+const ENTRY_VIEW_OPTIONS: { key: EntryView; label: string }[] = [
+  { key: "home", label: text.panelHome }, { key: "last", label: text.panelLastView }, { key: "monitor", label: text.monitoring },
+];
+const MONITOR_SECTIONS: { key: MonitorSection; label: string }[] = [
+  { key: "cpu", label: "CPU" }, { key: "gpu", label: "GPU" },
+  { key: "cooling", label: text.fans }, { key: "all", label: text.allSensors },
+];
+const DEFAULT_SETTINGS: QuickAccessSettings = {
+  accent: "blue", refreshIntervalMs: 5000, sensorLayout: "list", launchCoach: false,
+  entryView: "last", monitorSection: "cpu", gddr6Minutes: 10,
+};
 // GDDR6 monitoring as on the desktop: nothing is read until the player asks,
-// and each live session ends itself after ten minutes. The SMU it reads
+// and each live session is limited to the selected duration. The SMU it reads
 // through is shared with the GPU governor and the CPU overclock, so it is not
 // a setting that stays on. Module scope: the panel remounts with Quick Access.
-const GDDR6_SESSION_MS = 10 * 60 * 1000;
 let gddr6LiveUntil = 0;
 type Gddr6Session = { live: boolean; minutesLeft: number; setLive: (on: boolean) => void; merge: (fields: Partial<Status>) => void };
 const SETTINGS_STORAGE_KEY = "bc250-quick-access:settings";
@@ -653,7 +779,11 @@ function loadSettings(): QuickAccessSettings {
       accent: ACCENT_KEYS.includes(parsed.accent as AccentKey) ? (parsed.accent as AccentKey) : DEFAULT_SETTINGS.accent,
       refreshIntervalMs: REFRESH_INTERVAL_OPTIONS.includes(parsed.refreshIntervalMs as typeof REFRESH_INTERVAL_OPTIONS[number])
         ? (parsed.refreshIntervalMs as number) : DEFAULT_SETTINGS.refreshIntervalMs,
-      sensorLayout: parsed.sensorLayout === "list" ? "list" : "grid",
+      sensorLayout: parsed.sensorLayout === "grid" ? "grid" : "list",
+      launchCoach: parsed.launchCoach === true,
+      entryView: ENTRY_VIEW_OPTIONS.find(({ key }) => parsed.entryView === key)?.key ?? DEFAULT_SETTINGS.entryView,
+      monitorSection: MONITOR_SECTIONS.find(({ key }) => parsed.monitorSection === key)?.key ?? DEFAULT_SETTINGS.monitorSection,
+      gddr6Minutes: GDDR6_TIMEOUT_OPTIONS.find((value) => value === parsed.gddr6Minutes) ?? DEFAULT_SETTINGS.gddr6Minutes,
     };
   } catch { return DEFAULT_SETTINGS; }
 }
@@ -664,7 +794,7 @@ function saveSettings(settings: QuickAccessSettings) {
 // A record of "the last VRAM size this browser asked CMOS to hold, and the
 // boot it asked during" -- a plain useRef does not survive this: the Memory
 // tab remounts every time the player leaves and returns to it (see
-// PanelTab's ternary render below), which was silently dropping the
+// the conditional page render below), which was silently dropping the
 // pending-reboot notice the moment someone switched tabs. localStorage plus
 // the backend's boot_id survives that, survives a Decky reload, and clears
 // itself correctly the moment a real reboot changes the boot id.
@@ -686,8 +816,8 @@ function saveVramPending(record: VramPendingRecord | null) {
   } catch { /* best-effort only */ }
 }
 
-const SettingsContext = createContext<{ settings: QuickAccessSettings; setSettings: (next: QuickAccessSettings) => void; gddr6: Gddr6Session }>({
-  settings: DEFAULT_SETTINGS, setSettings: () => {},
+const SettingsContext = createContext<{ settings: QuickAccessSettings; gddr6: Gddr6Session }>({
+  settings: DEFAULT_SETTINGS,
   gddr6: { live: false, minutesLeft: 0, setLive: () => {}, merge: () => {} },
 });
 
@@ -696,83 +826,31 @@ function useAccent() {
   return ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
 }
 
-// Lucide's default stroke is 2; navigation icons are drawn finer.
-const NAV_STROKE = 1.25;
-
-function PadButton({ children, disabled = false, onActivate, style, preferredFocus = false, label }: {
-  children: ReactNode; disabled?: boolean; onActivate: () => void; style?: CSSProperties; preferredFocus?: boolean; label?: string;
-}) {
-  const [focused, setFocused] = useState(false);
-  const locked = useRef(false);
-  const activate = () => {
-    if (disabled || locked.current) return;
-    locked.current = true;
-    onActivate();
-    globalThis.setTimeout(() => { locked.current = false; }, 180);
-  };
-  return (
-    <Button aria-label={label} disabled={disabled} focusable={!disabled} onClick={activate} onOKButton={activate} preferredFocus={preferredFocus}
-      onGamepadFocus={() => setFocused(true)} onGamepadBlur={() => setFocused(false)}
-      style={{
-        background: tokens.colors.panel_raised,
-        borderRadius: 6,
-        boxSizing: "border-box",
-        color: tokens.colors.text,
-        outline: "none",
-        transition: "border-color 90ms ease",
-        ...style,
-        opacity: disabled ? .38 : (style?.opacity ?? 1),
-        border: focused ? `1px solid ${tokens.colors.focus}` : (style?.border ?? `1px solid ${tokens.colors.border}`),
-        boxShadow: focused ? `inset 0 0 0 1px ${tokens.colors.focus_soft}` : "none",
-      }}>
-      {children}
-    </Button>
-  );
+function SectionTitle({ title, trailing }: { title: string; trailing?: ReactNode }) {
+  return <div className="bc250-heading"><h3>{title}</h3>{trailing}</div>;
 }
-
-function SectionTitle({ kind, title, trailing }: { kind: "gpu" | "cu" | "cpu" | "fan" | "power" | "memory" | "storage" | "sleep" | "settings" | "game"; title: string; trailing?: ReactNode }) {
-  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
-  const data = {
-    gpu: [<FaMicrochip />, accent.focus, accent.focus_soft],
-    cu: [<FaTh />, accent.focus, accent.focus_soft],
-    cpu: [<FaBolt />, accent.focus, accent.focus_soft],
-    fan: [<FaFan />, accent.focus, accent.focus_soft],
-    power: [<FaBolt />, accent.focus, accent.focus_soft],
-    memory: [<FaMemory />, tokens.colors.green, tokens.colors.green_soft],
-    storage: [<FaHdd />, tokens.colors.green, tokens.colors.green_soft],
-    sleep: [<FaMoon />, accent.focus, accent.focus_soft],
-    settings: [<FaCog />, accent.focus, accent.focus_soft],
-    game: [<FaGamepad />, accent.focus, accent.focus_soft],
-  }[kind] as [ReactNode, string, string];
-  return <div style={{ alignItems: "center", display: "flex", gap: 6, margin: "0 2px 6px" }}>
-    <span style={{ alignItems: "center", background: data[2], borderRadius: 4, color: data[1], display: "flex", fontSize: 10, height: 16, justifyContent: "center", width: 16 }}>{data[0]}</span>
-    <span style={{ color: tokens.colors.subtle, flex: 1, fontSize: 10, fontWeight: 650, letterSpacing: ".05em" }}>{title}</span>
-    {trailing}
-  </div>;
-}
-
-const noticeButton: CSSProperties = { fontSize: 10, minHeight: 30, padding: "4px 8px" };
 
 function Notice({ failure, dismiss }: { failure: Failed; dismiss: () => void }) {
   const [open, setOpen] = useState(false);
   const view = describeFailure(failure);
   const details = failureDetails(view);
   const copy = async () => { toaster.toast({ title: view.code, body: await copyText(details) ? text.copied : text.copyFailed }); };
-  return <div role="alert" style={{ background: tokens.colors.red_soft, border: `1px solid ${tokens.colors.red}`, borderRadius: 8, marginBottom: 10, padding: 9 }}>
+  return <div role="alert" style={{ borderLeft: `2px solid ${tokens.colors.red}`, margin: "8px 0", padding: "4px 8px" }}>
     <div style={{ display: "flex", gap: 7 }}>
-      <FaExclamationTriangle color={tokens.colors.red} style={{ flexShrink: 0, marginTop: 2 }} />
       <div style={{ minWidth: 0 }}>
-        <b style={{ fontSize: 11 }}>{view.title}</b>
-        <div style={{ color: tokens.colors.red, fontFamily: "monospace", fontSize: 9, marginTop: 3, overflowWrap: "anywhere" }}>{view.code}</div>
-        <div style={{ color: tokens.colors.muted, fontSize: 10, marginTop: 4 }}><b>{text.next}:</b> {view.hint}</div>
+        <b style={{ fontSize: 13 }}>{view.title}</b>
+        <div style={{ color: tokens.colors.red, fontFamily: "monospace", fontSize: 13, marginTop: 3, overflowWrap: "anywhere" }}>{view.code}</div>
+        <div style={{ color: tokens.colors.muted, fontSize: 13, marginTop: 4 }}><b>{text.next}:</b> {view.hint}</div>
       </div>
     </div>
-    <Focusable flow-children="row" style={{ display: "flex", gap: 6, marginTop: 7 }}>
-      <PadButton onActivate={() => setOpen(!open)} style={noticeButton}>{open ? text.hide : text.details}</PadButton>
-      {open ? <PadButton onActivate={() => void copy()} style={noticeButton}>{text.copyDetails}</PadButton> : null}
-      <PadButton onActivate={dismiss} style={noticeButton}>{text.close}</PadButton>
-    </Focusable>
-    {open ? <pre style={{ background: tokens.colors.console_bg, color: tokens.colors.red, fontSize: 9, margin: "7px 0 0", overflowWrap: "anywhere", padding: 6, whiteSpace: "pre-wrap" }}>{details}</pre> : null}
+    <div className="bc250-profile-actions">
+      <ActionRow>
+        <Action label={open ? text.hide : text.details} disabled={false} onActivate={() => setOpen(!open)} />
+        {open ? <Action label={text.copyDetails} disabled={false} onActivate={() => void copy()} /> : null}
+        <Action label={text.close} disabled={false} onActivate={dismiss} />
+      </ActionRow>
+    </div>
+    {open ? <pre style={{ background: tokens.colors.console_bg, color: tokens.colors.red, fontSize: 13, margin: "7px 0 0", overflowWrap: "anywhere", padding: 6, whiteSpace: "pre-wrap" }}>{details}</pre> : null}
   </div>;
 }
 
@@ -782,11 +860,27 @@ function Notice({ failure, dismiss }: { failure: Failed; dismiss: () => void }) 
 function InlineError({ failure, reason = false }: { failure: Failed; reason?: boolean }) {
   const view = describeFailure(failure);
   const said = reason ? view.raw.replace(/^(?:ERR\s+)?(?:(?:QUICK_ACCESS_[A-Z0-9_]+|HARDWARE_CONTEXT):\s*)+/, "") : "";
-  return <div style={{ background: tokens.colors.red_soft, border: `1px solid ${tokens.colors.red}`, borderRadius: 6, color: tokens.colors.red, fontSize: 9, lineHeight: 1.35, marginBottom: 7, overflowWrap: "anywhere", padding: "6px 8px" }}>
+  return <div style={{ background: tokens.colors.red_soft, border: `1px solid ${tokens.colors.red}`, borderRadius: 6, color: tokens.colors.red, fontSize: 13, lineHeight: 1.35, marginBottom: 7, overflowWrap: "anywhere", padding: "6px 8px" }}>
     <b>{view.title}</b> · <span style={{ fontFamily: "monospace" }}>{view.code}</span>
     {said ? <div style={{ color: tokens.colors.muted, marginTop: 3 }}>{said}</div> : null}
     <div style={{ color: tokens.colors.muted, marginTop: 3 }}>{view.hint}</div>
   </div>;
+}
+
+function InlineConfirm({ message, confirmLabel, disabled, danger, confirm, cancel }: {
+  message: string; confirmLabel: string; disabled: boolean; danger?: boolean; confirm: () => void; cancel: () => void;
+}) {
+  return <Focusable className="bc250-callout" flow-children="down" onCancel={(event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    cancel();
+  }}>
+    <p className="bc250-note" role="status">{message}</p>
+    <ActionRow>
+      <Action label={text.cancel} disabled={false} focusOnMount onActivate={cancel} />
+      <Action label={confirmLabel} primary danger={danger} disabled={disabled} onActivate={confirm} />
+    </ActionRow>
+  </Focusable>;
 }
 
 // The installed governor's service, under the frequency controls it serves.
@@ -796,27 +890,34 @@ function GovernorServiceRow({ state, busy, execute }: {
   state: Status; busy: boolean;
   execute: (title: string, operation: () => Promise<Result>, kind?: DraftKind) => Promise<void>;
 }) {
-  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
   const target = state.gpu_service_target ?? "";
   const name = target === "oberon" ? "Oberon" : target === "cyan" ? "Cyan Skillfish" : "";
   const installed = Boolean(state.gpu_service_installed && target);
   const running = Boolean(state.gpu_service_active);
   const atBoot = Boolean(state.gpu_service_enabled);
   const conflict = Boolean(state.gpu_service_conflict);
-  const confirm = (enable: boolean) => showModal(<ConfirmModal
-    strTitle={enable ? text.enableService : text.disableService}
-    strDescription={(enable ? text.enableServiceHint : text.disableServiceHint).replace("{name}", name)}
-    strOKButtonText={enable ? text.enableService : text.disableService}
-    bDestructiveWarning={!enable}
-    onOK={() => void execute(`GPU · ${text.governorService}`, () => setGpuGovernorService(enable), "gpu")}
-  />);
-  return <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, marginTop: 6, padding: "9px 9px 9px" }}>
-    <div style={{ color: tokens.colors.text, fontSize: 11, fontWeight: 650, margin: "0 2px 8px" }}>{text.governorService}</div>
-    <ActionRow height={32}>
-      <Action label={text.enableService} primary={installed && !running} disabled={busy || !installed || conflict || (running && atBoot)} onActivate={() => confirm(true)} />
-      <Action label={text.disableService} danger disabled={busy || !installed || conflict || (!running && !atBoot)} onActivate={() => confirm(false)} />
+  const [review, setReview] = useState<{ enable: boolean; target: string } | null>(null);
+  const pending = review?.target === target ? review.enable : null;
+  const mayEnable = installed && !conflict && !(running && atBoot);
+  const mayDisable = installed && !conflict && (running || atBoot);
+  const confirmAction = () => {
+    if (pending === null) return;
+    setReview(null);
+    void execute(`GPU · ${text.governorService}`, () => setGpuGovernorService(pending), "gpu");
+  };
+  return <section>
+    <SectionTitle title={text.governorService} />
+    <ActionRow>
+      <Action label={text.enableService} disabled={busy || !mayEnable} onActivate={() => setReview({ enable: true, target })} />
+      <Action label={text.disableService} disabled={busy || !mayDisable} onActivate={() => setReview({ enable: false, target })} />
     </ActionRow>
-  </div>;
+    {pending === null ? null : <InlineConfirm
+      message={(pending ? text.enableServiceHint : text.disableServiceHint).replace("{name}", name)}
+      confirmLabel={pending ? text.enableService : text.disableService}
+      disabled={busy || !(pending ? mayEnable : mayDisable)} danger={!pending}
+      confirm={confirmAction} cancel={() => setReview(null)}
+    />}
+  </section>;
 }
 
 // Cyan's commented TOML points above 2000 MHz, as the switch it is. It sits at
@@ -843,25 +944,13 @@ function HighPointsSwitch({ state, busy, execute }: {
   return <SwitchRow key={`${revision}-${enabled}`} label={text.unlockFrequencies} description={cyanActive ? text.highFrequencyPoints : text.highFrequencyCyanOnly} checked={enabled} danger disabled={busy || !cyanActive} onChange={request} />;
 }
 
-function Action({ label, disabled, primary, danger, onActivate }: { label: string; disabled: boolean; primary?: boolean; danger?: boolean; onActivate: () => void }) {
-  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
-  return <PadButton disabled={disabled} onActivate={onActivate} style={{
-    background: danger ? tokens.colors.red_soft : primary ? accent.focus : tokens.colors.panel_raised,
-    border: `1px solid ${danger ? tokens.colors.red_soft : primary ? accent.focus : tokens.colors.border}`,
-    color: danger ? tokens.colors.red : primary ? tokens.colors.selection : tokens.colors.text,
-    alignItems: "center", boxSizing: "border-box", display: "flex", flex: 1, fontSize: 10, fontWeight: primary ? 700 : 600, height: "100%", minHeight: 32, justifyContent: "center", lineHeight: 1.15, minWidth: 0, padding: "4px 7px", textAlign: "center", whiteSpace: "normal", width: "100%",
-  }}>{label}</PadButton>;
-}
 
-function ActionRow({ children, marginBottom = 0, height = 36 }: { children: ReactNode; marginBottom?: number; height?: number }) {
-  return <Focusable flow-children="right" style={{ alignItems: "stretch", display: "flex", gap: 6, height, marginBottom, minHeight: height, width: "100%" }}>{children}</Focusable>;
-}
 
-function CompactSlider({ label, value, suffix, min, max, step, disabled, onChange, formatValue }: {
-  label: string; value: number; suffix: string; min: number; max: number; step: number; disabled: boolean; onChange: (value: number) => void; formatValue?: (value: number) => string;
+function CompactSlider({ label, value, suffix, min, max, step, disabled, onChange }: {
+  label: string; value: number; suffix: string; min: number; max: number; step: number; disabled: boolean; onChange: (value: number) => void;
 }) {
-  return <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border_soft}`, borderRadius: 6, marginBottom: 4, padding: "4px 8px 0" }}>
-    <div style={{ alignItems: "baseline", display: "flex", justifyContent: "space-between", marginBottom: -2 }}><span style={{ color: tokens.colors.subtle, fontSize: 9 }}>{label}</span><b style={{ color: tokens.colors.text, fontSize: 11 }}>{formatValue ? formatValue(value) : value}{suffix}</b></div>
+  return <div className="bc250-slider">
+    <div style={{ alignItems: "baseline", display: "flex", justifyContent: "space-between", marginBottom: -2 }}><span style={{ color: tokens.colors.subtle, fontSize: 13 }}>{label}</span><b style={{ color: tokens.colors.text, fontSize: 13 }}>{value}{suffix}</b></div>
     <SliderField label="" layout="below" childrenContainerWidth="max" bottomSeparator="none" highlightOnFocus value={value} min={min} max={max} step={step} minimumDpadGranularity={step} validValues="steps" showValue={false} disabled={disabled} onChange={onChange} />
   </div>;
 }
@@ -887,58 +976,49 @@ function CuMatrix({ live, driver, draft, disabled, change, minimum }: { live: nu
     const background = pending ? tokens.colors.amber_soft : selected ? inDriver ? tokens.colors.green_soft : tokens.colors.cyan_soft : inDriver ? tokens.colors.red_soft : tokens.colors.panel_raised;
     return <PadButton key={`${rowName}-${wgp}`} label={`${rowName} WGP ${wgp} ${token}`} disabled={disabled} preferredFocus={row === 0 && wgp === 0}
       onActivate={() => { if (selected && active <= 12) { minimum(); return; } const next = draft.slice(); next[row] = selected ? next[row] & ~(1 << wgp) : next[row] | (1 << wgp); change(next); }}
-      style={{ alignItems: "center", background, border: `1px solid ${pending ? tokens.colors.amber : tokens.colors.border}`, color, display: "flex", flexDirection: "column", fontSize: 9, fontWeight: 700, height: 30, justifyContent: "center", lineHeight: 1, minWidth: 0, padding: 0, width: "100%" }}>
-      <span style={{ color: tokens.colors.muted, fontSize: 8, opacity: .72 }}>{row}.{wgp}</span><span style={{ color, marginTop: 2 }}>{token}</span>
+      style={{ alignItems: "center", background, border: `1px solid ${pending ? tokens.colors.amber : tokens.colors.border}`, color, display: "flex", flexDirection: "column", fontSize: 13, fontWeight: 700, height: 30, justifyContent: "center", lineHeight: 1, minWidth: 0, padding: 0, width: "100%" }}>
+      <span style={{ color: tokens.colors.muted, fontSize: 13, opacity: .72 }}>{row}.{wgp}</span><span style={{ color, marginTop: 2 }}>{token}</span>
     </PadButton>;
   }));
-  return <><Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, boxSizing: "border-box", display: "grid", gap: 4, gridTemplateColumns: "repeat(5,minmax(0,1fr))", padding: 7, width: "100%" }}>{cells}</Focusable>
-    <div style={{ color: tokens.colors.muted, display: "flex", fontSize: 10, gap: 8, margin: "6px 0" }}>{[[tokens.colors.green,"D+"],[tokens.colors.cyan,"S+"],[tokens.colors.amber,text.pending],[tokens.colors.red,"D!"]].map(([color,label]) => <span key={label} style={{ alignItems: "center", display: "flex", gap: 3 }}><i style={{ background: color, borderRadius: 2, height: 7, width: 7 }} />{label}</span>)}</div></>;
+  return <><Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ boxSizing: "border-box", display: "grid", gap: 4, gridTemplateColumns: "repeat(5,minmax(0,1fr))", padding: 7, width: "100%" }}>{cells}</Focusable>
+    <div style={{ color: tokens.colors.muted, display: "flex", fontSize: 13, gap: 8, margin: "6px 0" }}>{[[tokens.colors.green,"D+"],[tokens.colors.cyan,"S+"],[tokens.colors.amber,text.pending],[tokens.colors.red,"D!"]].map(([color,label]) => <span key={label} style={{ alignItems: "center", display: "flex", gap: 3 }}><i style={{ background: color, borderRadius: 2, height: 7, width: 7 }} />{label}</span>)}</div></>;
 }
 
-function MetricTile({ label, value, row = false, status }: { label: string; value: string; row?: boolean; status?: string }) {
-  const statusStyle: CSSProperties = status ? { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : {};
-  if (row) {
-    return <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", padding: "7px 9px" }}>
-      <span title={status} style={{ color: tokens.colors.subtle, fontSize: 9, ...statusStyle }}>{status ?? label}</span>
-      <span style={{ fontSize: 11, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span>
-    </div>;
-  }
-  return <div style={{ minWidth: 0, padding: "7px 8px" }}>
-    <div title={status} style={{ color: tokens.colors.subtle, fontSize: 8, ...statusStyle }}>{status ?? label}</div>
-    <div style={{ fontSize: 11, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</div>
-  </div>;
+function SensorReadings({ children }: { children: ReactNode }) {
+  const { settings } = useContext(SettingsContext);
+  return <div className="bc250-sensor-readings" data-layout={settings.sensorLayout}>{children}</div>;
 }
 
 function MetricGrid({ tiles, status }: { tiles: { label: string; value: string }[]; status?: string }) {
-  const { settings } = useContext(SettingsContext);
-  const list = settings.sensorLayout === "list";
-  return <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 6, display: "grid", gridTemplateColumns: list ? "1fr" : "1fr 1fr", marginBottom: 10, overflow: "hidden" }}>
-    {tiles.map((tile, index) => <div key={tile.label} style={{ minWidth: 0, borderLeft: !list && index % 2 === 1 ? `1px solid ${tokens.colors.border}` : "none", borderTop: index >= (list ? 1 : 2) ? `1px solid ${tokens.colors.border}` : "none" }}><MetricTile label={tile.label} value={tile.value} row={list} status={index === 0 ? status : undefined} /></div>)}
+  return <div style={{ marginBottom: 8 }}>
+    {status ? <p className="bc250-note" role="status">{status}</p> : null}
+    <SensorReadings>
+      {tiles.map(({ label, value }) => <Reading key={label} label={label} value={value} />)}
+    </SensorReadings>
+  </div>;
+}
+
+function SensorLayoutSelector({ value, onChange }: { value: SensorLayout; onChange: (value: SensorLayout) => void }) {
+  return <div className="bc250-layout-control">
+    <span>{text.sensorLayout}</span>
+    <SectionTabs label={text.sensorLayout} value={value} onChange={onChange} items={[
+      { key: "list", label: text.layoutList }, { key: "grid", label: text.layoutGrid },
+    ]} />
   </div>;
 }
 
 function UsageBar({ label, used, total, color }: { label: string; used: number | null; total: number | null; color: string }) {
   const percent = used != null && total != null && total > 0 ? Math.min(100, Math.round((used / total) * 100)) : null;
-  return <div style={{ marginBottom: 8 }}>
-    <div style={{ alignItems: "baseline", display: "flex", fontSize: 9, justifyContent: "space-between", marginBottom: 3 }}>
-      <span style={{ color: tokens.colors.subtle }}>{label}</span>
-      <span style={{ color: tokens.colors.text, fontWeight: 650 }}>
-        {used != null && total != null ? `${formatBytes(used)} / ${formatBytes(total)}` : "—"}
-        {percent != null ? ` · ${percent}%` : ""}
-      </span>
-    </div>
-    <div style={{ background: tokens.colors.progress_track, borderRadius: 3, height: 6, overflow: "hidden", width: "100%" }}>
-      <div style={{ background: color, height: "100%", width: `${percent ?? 0}%` }} />
-    </div>
+  return <div className="bc250-usage">
+    <Reading label={label} value={`${formatBytes(used)} / ${formatBytes(total)}${percent == null ? "" : ` · ${percent}%`}`} />
+    {percent != null ? <div className="bc250-meter" role="progressbar" aria-label={label} aria-valuenow={percent}>
+      <span style={{ backgroundColor: color, width: `${percent}%` }} />
+    </div> : null}
   </div>;
 }
 
 function StatusRow({ label, value, active }: { label: string; value: string; active: boolean | null }) {
-  const color = active == null ? tokens.colors.subtle : active ? tokens.colors.green : tokens.colors.disabled_text;
-  return <div style={{ alignItems: "center", display: "flex", fontSize: 10, justifyContent: "space-between", padding: "7px 9px" }}>
-    <span style={{ color: tokens.colors.subtle }}>{label}</span>
-    <span style={{ color, fontWeight: 650 }}>{value}</span>
-  </div>;
+  return <Reading label={label} value={value} tone={active === true ? tokens.colors.green : undefined} />;
 }
 
 type CoreEntry = { core: number; core_id?: number | null; percent: number | null; frequency_mhz: number | null };
@@ -968,8 +1048,8 @@ function CoreGrid({ cores, slots }: { cores: CoreEntry[]; slots?: number | null 
   };
   // One column per physical core: the bar's height is the core's load, its
   // clock and number underneath. Locked cores keep their column, empty.
-  return <div style={{ background: tokens.colors.panel_alt, borderRadius: 6, marginBottom: 10, padding: "7px 8px 6px" }}>
-    <div style={{ color: tokens.colors.subtle, fontSize: 9, marginBottom: 6 }}>{text.cpuCoresSummary.replace("{active}", String(active)).replace("{total}", String(groups.length)).replace("{threads}", String(cores.length))}</div>
+  return <div style={{ marginBottom: 10, padding: "7px 8px 6px" }}>
+    <div style={{ color: tokens.colors.subtle, fontSize: 13, marginBottom: 6 }}>{text.cpuCoresSummary.replace("{active}", String(active)).replace("{total}", String(groups.length)).replace("{threads}", String(cores.length))}</div>
     <div style={{ display: "grid", gap: 4, gridTemplateColumns: `repeat(${groups.length},minmax(0,1fr))` }}>
       {groups.map((group) => {
         const locked = !group.threads.length;
@@ -981,8 +1061,8 @@ function CoreGrid({ cores, slots }: { cores: CoreEntry[]; slots?: number | null 
           <div style={{ alignItems: "flex-end", background: tokens.colors.panel, border: locked ? `1px dashed ${tokens.colors.border}` : "none", borderRadius: 3, display: "flex", height: 34, overflow: "hidden", width: "100%" }}>
             {locked ? null : <div style={{ background: tone, height: `${Math.max(4, Math.min(100, load))}%`, transition: "height .4s ease", width: "100%" }} />}
           </div>
-          <div style={{ fontSize: 9, fontWeight: 650, whiteSpace: "nowrap" }}>{lead?.frequency_mhz != null ? (lead.frequency_mhz / 1000).toFixed(1) : "—"}</div>
-          <div style={{ color: tokens.colors.subtle, fontSize: 8 }}>{group.id + 1}</div>
+          <div style={{ fontSize: 13, fontWeight: 650, whiteSpace: "nowrap" }}>{lead?.frequency_mhz != null ? (lead.frequency_mhz / 1000).toFixed(1) : "—"}</div>
+          <div style={{ color: tokens.colors.subtle, fontSize: 13 }}>{group.id + 1}</div>
         </div>;
       })}
     </div>
@@ -991,41 +1071,11 @@ function CoreGrid({ cores, slots }: { cores: CoreEntry[]; slots?: number | null 
 
 type MonitorSection = "cpu" | "gpu" | "cooling" | "all";
 
-function SubNav<T extends string>({ value, onChange, items }: { value: T; onChange: (next: T) => void; items: { key: T; label: string; icon: ReactNode; color: string; colorSoft: string }[] }) {
-  return <Focusable flow-children="row" style={{ display: "grid", gap: 5, gridTemplateColumns: `repeat(${items.length},minmax(0,1fr))`, marginBottom: 10 }}>
-    {items.map((item) => {
-      const active = item.key === value;
-      return <PadButton key={item.key} label={item.label} onActivate={() => onChange(item.key)} style={{ alignItems: "center", background: active ? item.colorSoft : tokens.colors.panel_alt, border: `1px solid ${active ? item.color : tokens.colors.border}`, color: active ? item.color : tokens.colors.subtle, display: "flex", fontSize: 18, height: 36, justifyContent: "center", padding: 0 }}>
-        {item.icon}
-      </PadButton>;
-    })}
-  </Focusable>;
-}
 
-// The GDDR6 panel's own switch, one slim row: on starts a live session (and,
-// quietly, this boot's SMU patch when it is missing); off stops every GDDR6
-// read, so nothing reaches the SMU for it until it is turned on again.
-// The one switch design of the whole panel: the name on the left, an optional
-// quiet description under it, and a slim pill on the right -- off is dark with
-// a grey knob, on takes the accent (red for a dangerous setting). A single
-// controller stop that A toggles; Steam's own ToggleField is no longer used.
-function SwitchRow({ label, description, checked, disabled = false, danger = false, onChange }: { label: string; description?: string; checked: boolean; disabled?: boolean; danger?: boolean; onChange: (next: boolean) => void }) {
-  const accent = useAccent();
-  const tone = danger ? tokens.colors.red : accent.focus;
-  return <PadButton label={label} disabled={disabled} onActivate={() => onChange(!checked)} style={{ alignItems: "center", background: "transparent", border: "none", display: "flex", gap: 10, justifyContent: "space-between", minHeight: 34, padding: "4px 8px", textAlign: "left", width: "100%" }}>
-    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      <span style={{ color: tokens.colors.text, fontSize: 11, fontWeight: 650 }}>{label}</span>
-      {description ? <span style={{ color: tokens.colors.subtle, fontSize: 9, fontWeight: 400, lineHeight: 1.3 }}>{description}</span> : null}
-    </span>
-    <span style={{ background: checked ? tone : tokens.colors.panel_raised, border: `1px solid ${checked ? tone : tokens.colors.border}`, borderRadius: 10, display: "inline-block", flex: "0 0 auto", height: 18, position: "relative", transition: "background .2s ease", width: 34 }}>
-      <span style={{ background: checked ? "#FFFFFF" : tokens.colors.subtle, borderRadius: "50%", height: 14, left: checked ? 17 : 2, position: "absolute", top: 1, transition: "left .2s ease", width: 14 }} />
-    </span>
-  </PadButton>;
-}
 
 function Gddr6Switch() {
   const { gddr6 } = useContext(SettingsContext);
-  return <div style={{ margin: "2px 0 6px" }}><SwitchRow label={text.memoryMonitoring} checked={gddr6.live} onChange={gddr6.setLive} /></div>;
+  return <div style={{ margin: "2px 0 6px" }}><SwitchRow label={text.memoryMonitoring} description={gddr6.live ? text.panelMinutesLeft.replace("{minutes}", String(gddr6.minutesLeft)) : undefined} checked={gddr6.live} onChange={gddr6.setLive} /></div>;
 }
 
 // The switch sits OUTSIDE any ScrollStop: a ScrollStop is a Focusable with a
@@ -1034,7 +1084,6 @@ function Gddr6Switch() {
 // temperatures below it are a scroll stop.
 function Gddr6Panel({ state }: { state: Status }) {
   const panelContext = useContext(SettingsContext);
-  const accent = ACCENT_SWATCHES[panelContext.settings.accent];
   if (!panelContext.gddr6.live) return <div style={{ marginBottom: 6 }}><Gddr6Switch /></div>;
   const chips = new Map(state.gddr6_chips?.map((chip) => [chip.chip, chip.temperature_c]));
   const available = state.gddr6_display_present || chips.size > 0;
@@ -1044,101 +1093,52 @@ function Gddr6Panel({ state }: { state: Status }) {
       {!available
         ? state.gddr6_patch_failure
           ? <InlineError failure={state.gddr6_patch_failure} reason />
-          : <div style={{ color: tokens.colors.subtle, fontSize: 9, margin: "0 2px 6px" }}>{state.gddr6_reason === "GDDR6_PATCH_INACTIVE" ? text.gddr6Patching : text.gddr6Unavailable}</div>
+          : <div style={{ color: tokens.colors.subtle, fontSize: 13, margin: "0 2px 6px" }}>{state.gddr6_reason === "GDDR6_PATCH_INACTIVE" ? text.gddr6Patching : text.gddr6Unavailable}</div>
         : <>
           <MetricGrid status={state.gddr6_waiting ? text.waitingForSample : undefined} tiles={[
             { label: "AVG", value: state.gddr6_average_c != null ? `${state.gddr6_average_c.toFixed(1)} °C` : "—" },
             { label: "HOTSPOT", value: state.gddr6_hotspot_c != null ? `${state.gddr6_hotspot_c.toFixed(1)} °C` : "—" },
           ]} />
-          <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 6, display: "grid", gap: 1, gridTemplateColumns: "repeat(4,minmax(0,1fr))", overflow: "hidden" }}>
-            {Array.from({ length: 8 }, (_, chip) => <div key={chip} style={{ background: chip === state.gddr6_hotspot_chip ? accent.focus_soft : tokens.colors.panel_raised, padding: "6px 7px" }}>
-              <div style={{ color: tokens.colors.subtle, fontSize: 8 }}>CHIP {chip}</div>
-              <div style={{ fontSize: 10, fontWeight: 650 }}>{chips.has(chip) ? `${chips.get(chip)!.toFixed(1)} °C` : "—"}</div>
-            </div>)}
-          </div>
+          <MetricGrid tiles={Array.from({ length: 8 }, (_, chip) => {
+            const temperature = chips.get(chip);
+            return { label: `Chip ${chip}`, value: temperature != null ? `${temperature.toFixed(1)} °C` : "—" };
+          })} />
         </>}
     </ScrollStop>
   </div>;
 }
 
-// Read-only sensor tiles are plain divs, and a Quick Access panel scrolls only
-// to reveal the element the controller has focused: with nothing focusable
-// under the sub-tabs, "down" had nowhere to go and every sensor below the
-// fold was out of reach. Each block is a quiet focus stop -- outlined in the
-// accent while focused, so the player sees where they are -- and an invisible
-// stop at the very end carries the scroll to the bottom of the section.
-function ScrollStop({ children, end = false }: { children?: ReactNode; end?: boolean }) {
-  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
-  const [focused, setFocused] = useState(false);
-  const focusEvents = {
-    onGamepadFocus: () => setFocused(true),
-    onGamepadBlur: () => setFocused(false),
-  } as Record<string, unknown>;
-  return <Focusable noFocusRing onActivate={() => undefined} {...focusEvents}
-    style={end
-      ? { height: 16 }
-      : { borderRadius: 8, boxShadow: focused ? `0 0 0 1px ${accent.focus}` : "none", marginBottom: 2, padding: 1, transition: "box-shadow 90ms ease" }}>
-    {children ?? <span />}
+// Give read-only groups a focus target so Steam scrolls them into view with the D-pad.
+function ScrollStop({ children }: { children: ReactNode }) {
+  return <Focusable tabIndex={0} onActivate={() => undefined} style={{ marginBottom: 6 }}>
+    {children}
   </Focusable>;
 }
 
-// A GPU or CPU profile as one card: its name and the figure it sets. The one in
-// force carries the accent and a small dot in the corner.
-function ProfileCard({ title, detail, current, disabled, preferredFocus, onActivate }: { title: string; detail: string; current: boolean; disabled: boolean; preferredFocus?: boolean; onActivate: () => void }) {
-  const accent = useAccent();
-  return <PadButton label={title} disabled={disabled} preferredFocus={preferredFocus} onActivate={onActivate} style={{ alignItems: "stretch", background: current ? accent.focus_soft : tokens.colors.panel_raised, border: `1px solid ${current ? accent.focus : tokens.colors.border}`, display: "flex", flexDirection: "column", gap: 3, height: 54, justifyContent: "center", minWidth: 0, padding: "7px 8px", position: "relative", textAlign: "left", width: "100%" }}>
-    {current ? <span style={{ background: accent.focus, borderRadius: "50%", height: 6, position: "absolute", right: 8, top: 8, width: 6 }} /> : null}
-    <span style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
-      <span style={{ WebkitBoxOrient: "vertical", WebkitLineClamp: 2, color: current ? accent.focus : tokens.colors.text, display: "-webkit-box", fontSize: 10.5, fontWeight: 650, lineHeight: 1.15, overflow: "hidden", overflowWrap: "anywhere", paddingRight: current ? 8 : 0 }}>{title}</span>
-      <span style={{ color: tokens.colors.subtle, fontSize: 8.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{detail}</span>
-    </span>
-  </PadButton>;
+function ProfileRow({ title, detail, current, disabled, preferredFocus, onActivate }: {
+  title: string; detail: string; current: boolean; disabled: boolean; preferredFocus?: boolean; onActivate: () => void;
+}) {
+  return <ListButton label={title} detail={detail} value={current ? text.panelSelected : undefined}
+    current={current} disabled={disabled} preferredFocus={preferredFocus} onActivate={onActivate} />;
 }
 
 // 500 -> "0.5", 1850 -> "1.85", 2000 -> "2": gigahertz without trailing zeros.
 const ghz = (mhz: number) => String(Number((mhz / 1000).toFixed(2)));
 
 
-// ---- the drawers of the settings tab -------------------------------------
-// One look for what opens under a DisclosureRow: a quiet panel, small spaced
-// labels, joined segmented choices instead of a row of separate buttons, and
-// hairline dividers between groups.
 function Drawer({ children }: { children: ReactNode }) {
-  return <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, marginBottom: 8, padding: "8px 8px 6px" }}>{children}</div>;
-}
-
-function DrawerLabel({ children }: { children: ReactNode }) {
-  return <div style={{ color: tokens.colors.subtle, fontSize: 8.5, fontWeight: 650, letterSpacing: ".08em", margin: "2px 2px 5px", textTransform: "uppercase" }}>{children}</div>;
+  return <div className="bc250-drawer">{children}</div>;
 }
 
 function Divider() {
-  return <div style={{ background: tokens.colors.border_soft, height: 1, margin: "6px 0" }} />;
+  return <hr style={{ border: 0, borderTop: "1px solid var(--bc250-divider)", margin: "8px 0" }} />;
 }
 
-function Segmented({ options, value, onChange, disabled = false, columns }: { options: { key: string; label: string }[]; value: string | null; onChange: (key: string) => void; disabled?: boolean; columns?: number }) {
-  const accent = useAccent();
-  return <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ background: tokens.colors.panel, borderRadius: 8, display: "grid", gap: 2, gridTemplateColumns: `repeat(${columns ?? options.length},minmax(0,1fr))`, marginBottom: 8, padding: 2 }}>
-    {options.map((option) => {
-      const selected = option.key === value;
-      return <PadButton key={option.key} label={option.label} disabled={disabled} preferredFocus={selected} onActivate={() => onChange(option.key)} style={{ alignItems: "center", background: selected ? accent.focus_soft : "transparent", border: selected ? `1px solid ${accent.focus}` : "1px solid transparent", borderRadius: 6, color: selected ? accent.focus : tokens.colors.muted, display: "flex", fontSize: 10, fontWeight: 650, height: 28, justifyContent: "center", overflow: "hidden", padding: "0 4px", textOverflow: "ellipsis", whiteSpace: "nowrap", width: "100%" }}>{option.label}</PadButton>;
-    })}
-  </Focusable>;
-}
-
-// One header for every drop-down row of the GPU settings (more frequencies,
-// voltage lab, kernel compatibility): the name on the left, which may shorten
-// but never collides, the current choice as a small pill and the chevron on
-// the right.
-function DisclosureRow({ label, value, open, onActivate, disabled = false, warn = false }: { label: string; value?: string; open: boolean; onActivate: () => void; disabled?: boolean; warn?: boolean }) {
-  const accent = useAccent();
-  const tone = warn ? tokens.colors.amber : accent.focus;
-  return <PadButton onActivate={onActivate} disabled={disabled} style={{ alignItems: "center", display: "flex", fontSize: 11, gap: 10, height: 34, justifyContent: "space-between", marginBottom: 6, padding: "5px 10px", width: "100%" }}>
-    <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textAlign: "left", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
-    <span style={{ alignItems: "center", display: "flex", flex: "0 0 auto", gap: 6 }}>
-      {value ? <span style={{ background: warn ? tokens.colors.amber_soft : accent.focus_soft, borderRadius: 10, color: tone, fontSize: 9, fontWeight: 650, padding: "2px 8px", whiteSpace: "nowrap" }}>{value}</span> : null}
-      <span style={{ color: tone, fontSize: 10 }}>{open ? "▴" : "▾"}</span>
-    </span>
-  </PadButton>;
+function DisclosureRow({ label, value, open, onActivate, disabled = false, warn = false }: {
+  label: string; value?: string; open: boolean; onActivate: () => void; disabled?: boolean; warn?: boolean;
+}) {
+  return <ListButton label={label} value={value}
+    warning={warn} expanded={open} disabled={disabled} onActivate={onActivate} />;
 }
 
 const VOLTAGE_LEVELS = [0, 1, 2, 3] as const;
@@ -1156,10 +1156,10 @@ const COMPAT_USAGE_METHODS = ["busy-flag", "process", "kernel"] as const;
 const COMPAT_TEMP_READ_METHODS = ["drm", "sysfs"] as const;
 
 function CyanCompatibility({ state, busy, execute }: { state: Status; busy: boolean; execute: (title: string, operation: () => Promise<Result>, kind?: DraftKind) => Promise<void> }) {
-  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
   const current = state.gpu_compatibility ?? null;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<GpuCompatibility | null>(null);
+  const [reviewedSignature, setReviewedSignature] = useState<string | null>(null);
   const keyOf = (value: GpuCompatibility) => `${value.set_method}:${value.usage_method}:${value.fix_metrics}:${value.fix_frequency}:${value.temp_read}`;
   const signature = current ? keyOf(current) : "";
   useEffect(() => { setDraft(null); }, [signature]);
@@ -1171,32 +1171,38 @@ function CyanCompatibility({ state, busy, execute }: { state: Status; busy: bool
   // made that choice impossible to undo from Game Mode.
   const cyanActive = state.gpu_governor !== "conflict" && state.gpu_service_target === "cyan" && Boolean(state.gpu_service_installed);
   const cyanRunningNow = state.gpu_governor === "cyan";
-  const choose = (patch: Partial<GpuCompatibility>) => setDraft({ ...value, ...patch });
-  const confirm = () => showModal(<ConfirmModal
-    strTitle={text.compatTitle}
-    strDescription={text.compatConfirm}
-    strOKButtonText={text.compatApply}
-    onOK={() => void execute(`GPU · ${text.compatTitle}`, () => applyGpuCompatibility(value.set_method, value.usage_method, value.fix_metrics, value.fix_frequency, value.temp_read), "gpu")} />);
+  const choose = (patch: Partial<GpuCompatibility>) => {
+    setReviewedSignature(null);
+    setDraft({ ...value, ...patch });
+  };
+  const confirming = reviewedSignature === `${signature}/${keyOf(value)}`;
+  const apply = () => {
+    setReviewedSignature(null);
+    void execute(`GPU · ${text.compatTitle}`, () => applyGpuCompatibility(value.set_method, value.usage_method, value.fix_metrics, value.fix_frequency, value.temp_read), "gpu");
+  };
   return <>
-    <DisclosureRow label={text.compatTitle} value={`${current.set_method === "smu" ? "SMU" : "Kernel"} · ${current.usage_method}`} open={open} warn={current.usage_method === "process"} onActivate={() => setOpen(!open)} />
+    <DisclosureRow label={text.compatTitle} value={`${current.set_method === "smu" ? "SMU" : "Kernel"} · ${current.usage_method}`} open={open} warn={current.usage_method === "process"} onActivate={() => { setReviewedSignature(null); setOpen(!open); }} />
     {open ? <Drawer>
-      {!cyanActive ? <div style={{ color: tokens.colors.amber, fontSize: 9, margin: "0 2px 6px" }}>{text.compatNeedsCyan}</div> : null}
-      {cyanActive && !cyanRunningNow ? <div style={{ color: tokens.colors.amber, fontSize: 9, margin: "0 2px 6px" }}>{text.compatStaged}</div> : null}
-      <DrawerLabel>{text.compatSetMethod}</DrawerLabel>
-      <Segmented disabled={busy || !cyanActive} value={value.set_method} onChange={(method) => choose({ set_method: method as GpuCompatibility["set_method"] })}
+      {!cyanActive ? <div style={{ color: tokens.colors.amber, fontSize: 13, margin: "0 2px 6px" }}>{text.compatNeedsCyan}</div> : null}
+      {cyanActive && !cyanRunningNow ? <div style={{ color: tokens.colors.amber, fontSize: 13, margin: "0 2px 6px" }}>{text.compatStaged}</div> : null}
+      <Choice label={text.compatSetMethod} disabled={busy || !cyanActive} value={value.set_method} onChange={(method) => choose({ set_method: method as GpuCompatibility["set_method"] })}
         options={COMPAT_SET_METHODS.map((method) => ({ key: method, label: method === "smu" ? "SMU" : "Kernel" }))} />
-      <DrawerLabel>{text.compatUsage}</DrawerLabel>
-      <Segmented disabled={busy || !cyanActive} value={value.usage_method} onChange={(method) => choose({ usage_method: method as GpuCompatibility["usage_method"] })}
+      <Choice label={text.compatUsage} disabled={busy || !cyanActive} value={value.usage_method} onChange={(method) => choose({ usage_method: method as GpuCompatibility["usage_method"] })}
         options={COMPAT_USAGE_METHODS.map((method) => ({ key: method, label: method }))} />
-      <DrawerLabel>{text.compatTemperature}</DrawerLabel>
-      <Segmented disabled={busy || !cyanActive} value={value.temp_read} onChange={(method) => choose({ temp_read: method as GpuCompatibility["temp_read"] })}
+      <Choice label={text.compatTemperature} disabled={busy || !cyanActive} value={value.temp_read} onChange={(method) => choose({ temp_read: method as GpuCompatibility["temp_read"] })}
         options={COMPAT_TEMP_READ_METHODS.map((method) => ({ key: method, label: method === "drm" ? "DRM" : "sysfs" }))} />
-      {value.usage_method === "process" ? <div style={{ color: tokens.colors.amber, fontSize: 9, lineHeight: 1.35, margin: "-2px 2px 6px" }}>{text.compatProcessWarning}</div> : null}
+      {value.usage_method === "process" ? <div style={{ color: tokens.colors.amber, fontSize: 13, lineHeight: 1.35, margin: "-2px 2px 6px" }}>{text.compatProcessWarning}</div> : null}
       <Divider />
       <SwitchRow label={text.compatFixMetrics} checked={value.fix_metrics} disabled={busy || !cyanActive} onChange={(checked) => choose({ fix_metrics: checked })} />
       <SwitchRow label={text.compatFixFrequency} checked={value.fix_frequency} disabled={busy || !cyanActive} onChange={(checked) => choose({ fix_frequency: checked })} />
-      <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "2px 8px 8px" }}>{text.compatHint}</div>
-      <ActionRow marginBottom={2}><Action label={text.compatApply} primary disabled={busy || !cyanActive || !changed} onActivate={confirm} /><Action label={text.voltageDiscard} disabled={busy || !changed} onActivate={() => setDraft(null)} /></ActionRow>
+      <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.35, margin: "2px 8px 8px" }}>{text.compatHint}</div>
+      {confirming ? <InlineConfirm message={text.compatConfirm} confirmLabel={text.compatApply}
+        disabled={busy || !cyanActive || !changed} confirm={apply} cancel={() => setReviewedSignature(null)} />
+      : <ActionRow marginBottom={2}>
+        <Action label={text.compatApply} primary disabled={busy || !cyanActive || !changed}
+          onActivate={() => setReviewedSignature(`${signature}/${keyOf(value)}`)} />
+        <Action label={text.voltageDiscard} disabled={busy || !changed} onActivate={() => setDraft(null)} />
+      </ActionRow>}
     </Drawer> : null}
   </>;
 }
@@ -1239,20 +1245,19 @@ function VoltageLab({ state, busy, execute }: { state: Status; busy: boolean; ex
   return <>
     <DisclosureRow label={text.voltageLab} value={points.length ? levelLabel : text.unavailable} open={open} disabled={!points.length} onActivate={() => setOpen(!open)} />
     {open ? <Drawer>
-      {!cyanRunning ? <div style={{ color: tokens.colors.amber, fontSize: 9, margin: "0 2px 6px" }}>{text.voltageNeedsCyan}</div> : null}
-      <DrawerLabel>{text.voltageLab}</DrawerLabel>
-      <Segmented disabled={busy || !cyanRunning} value={level == null ? null : String(level)} onChange={(key) => { if (Number(key) !== level) confirmLevel(Number(key)); }}
+      {!cyanRunning ? <div style={{ color: tokens.colors.amber, fontSize: 13, margin: "0 2px 6px" }}>{text.voltageNeedsCyan}</div> : null}
+      <Choice label={text.voltageLab} disabled={busy || !cyanRunning} value={level == null ? null : String(level)} onChange={(key) => { if (Number(key) !== level) confirmLevel(Number(key)); }}
         options={VOLTAGE_LEVELS.map((value) => ({ key: String(value), label: value === 0 ? text.voltageGovernor : `+${value * 10} mV` }))} />
-      <div style={{ background: tokens.colors.panel, borderRadius: 8, padding: "2px 8px" }}>
+      <div style={{ padding: "2px 8px" }}>
         <Focusable flow-children="down">
           {points.map((point, index) => {
             const value = valueOf(point);
             const moved = value !== point.voltage;
-            return <Focusable key={point.frequency} flow-children="row" style={{ alignItems: "center", borderTop: index ? `1px solid ${tokens.colors.border_soft}` : "none", display: "grid", gap: 6, gridTemplateColumns: "1fr 28px 64px 28px", padding: "5px 0" }}>
-              <span style={{ color: tokens.colors.muted, fontSize: 10, fontWeight: 650 }}>{ghz(point.frequency)} GHz</span>
-              <PadButton label="-5 mV" disabled={busy || !cyanRunning || value <= floorOf(point)} onActivate={() => nudge(point, -VOLTAGE_STEP_MV)} style={{ borderRadius: 14, fontSize: 13, height: 26, padding: 0, width: "100%" }}>−</PadButton>
-              <span style={{ color: moved ? accent.focus : tokens.colors.text, fontSize: 11, fontWeight: 650, textAlign: "center" }}>{value} mV</span>
-              <PadButton label="+5 mV" disabled={busy || !cyanRunning || value >= floorOf(point) + VOLTAGE_MAX_ABOVE_DEFAULT_MV} onActivate={() => nudge(point, VOLTAGE_STEP_MV)} style={{ borderRadius: 14, fontSize: 13, height: 26, padding: 0, width: "100%" }}>+</PadButton>
+            return <Focusable key={point.frequency} flow-children="row" style={{ alignItems: "center", borderTop: index ? `1px solid ${tokens.colors.border_soft}` : "none", display: "grid", gap: 6, gridTemplateColumns: "minmax(0, 1fr) 32px max-content 32px", padding: "5px 0" }}>
+              <span style={{ color: tokens.colors.muted, fontSize: 13, fontWeight: 650 }}>{ghz(point.frequency)} GHz</span>
+              <PadButton label="-5 mV" disabled={busy || !cyanRunning || value <= floorOf(point)} onActivate={() => nudge(point, -VOLTAGE_STEP_MV)} className="bc250-nudge">−</PadButton>
+              <span style={{ color: moved ? accent.focus : tokens.colors.text, fontSize: 13, fontWeight: 650, textAlign: "center" }}>{value} mV</span>
+              <PadButton label="+5 mV" disabled={busy || !cyanRunning || value >= floorOf(point) + VOLTAGE_MAX_ABOVE_DEFAULT_MV} onActivate={() => nudge(point, VOLTAGE_STEP_MV)} className="bc250-nudge">+</PadButton>
             </Focusable>;
           })}
         </Focusable>
@@ -1271,7 +1276,7 @@ const cpuPresetName = (preset: CpuPreset) => preset.default || SHIPPED_CPU_NAMES
 // Monitoring › CPU: what a CPU run is doing while it runs, then the result on top.
 // The player is not moved here; the run's progress is also in the CPU settings.
 function cpuRunNotice(state: Status, cpuRun: { target: number; elapsed: number } | null | undefined) {
-  const box: CSSProperties = { alignItems: "center", background: tokens.colors.green_soft, border: `1px solid ${tokens.colors.green}`, borderRadius: 6, display: "flex", fontSize: 9, gap: 6, justifyContent: "space-between", marginBottom: 7, padding: "6px 8px" };
+  const box: CSSProperties = { alignItems: "center", background: tokens.colors.green_soft, border: `1px solid ${tokens.colors.green}`, borderRadius: 6, display: "flex", fontSize: 13, gap: 6, justifyContent: "space-between", marginBottom: 7, padding: "6px 8px" };
   if (cpuRun) return <div role="status" aria-live="polite" style={box}><span style={{ color: tokens.colors.green, lineHeight: 1.35 }}>{text.cpuMonitorApplying.replace("{target}", String(cpuRun.target))}</span><b style={{ color: tokens.colors.green, whiteSpace: "nowrap" }}>{cpuRun.elapsed}s</b></div>;
   const detected = state.cpu_detected_profile;
   if (!detected?.ready) return null;
@@ -1281,40 +1286,30 @@ function cpuRunNotice(state: Status, cpuRun: { target: number; elapsed: number }
   return <div style={box}><span style={{ color: tokens.colors.subtle }}>{text.cpuDetected}</span><b style={{ color: tokens.colors.green }}>{`${frequency} MHz · scale ${scale}`}</b></div>;
 }
 
-// Monitoring › CPU, as two cards instead of an eight-row list: what the CPU
-// is doing now (clock, temperature, load, voltage) and what overclock it runs.
-// The list mixed the sensor voltage and the overclock's estimated VID under
-// the same label, and called the live average a "target".
+// The live voltage and the overclock's estimated VID are separate readings.
 function heatTone(celsius: number | null | undefined, normal: string = tokens.colors.green) {
   if (celsius == null) return tokens.colors.text;
   return celsius >= 85 ? tokens.colors.red : celsius >= 75 ? tokens.colors.amber : normal;
 }
 
-// Clock and temperature as headlines, a thin load bar, load and voltage under
-// it: shared by Monitoring › CPU and › GPU so the two read alike.
 function ChipOverview({ mhz, celsius, usage, millivolts }: { mhz: number | null | undefined; celsius: number | null | undefined; usage: number | null | undefined; millivolts: number | null | undefined }) {
-  const accent = useAccent();
-  const ghz = mhz != null ? (mhz / 1000).toFixed(2) : "—";
-  return <div style={{ background: tokens.colors.panel_alt, borderRadius: 6, marginBottom: 8, padding: "8px 10px" }}>
-    <div style={{ alignItems: "flex-end", display: "flex", justifyContent: "space-between" }}>
-      <div><div style={{ color: tokens.colors.subtle, fontSize: 9 }}>{text.cpuNow}</div><div style={{ fontSize: 18, fontWeight: 700 }}>{ghz} <span style={{ color: tokens.colors.subtle, fontSize: 10, fontWeight: 500 }}>GHz</span></div></div>
-      <div style={{ textAlign: "right" }}><div style={{ color: tokens.colors.subtle, fontSize: 9 }}>{text.cpuTemperature}</div><div style={{ color: heatTone(celsius, accent.focus), fontSize: 18, fontWeight: 700 }}>{celsius != null ? celsius.toFixed(1) : "—"} <span style={{ color: tokens.colors.subtle, fontSize: 10, fontWeight: 500 }}>°C</span></div></div>
-    </div>
-    <div style={{ background: tokens.colors.panel, borderRadius: 2, height: 3, margin: "7px 0 5px", overflow: "hidden" }}><div style={{ background: accent.focus, height: "100%", transition: "width .4s ease", width: `${Math.max(1, Math.min(100, usage ?? 0))}%` }} /></div>
-    <div style={{ color: tokens.colors.subtle, display: "flex", fontSize: 9, justifyContent: "space-between" }}><span>{text.usage} <b style={{ color: tokens.colors.text }}>{usage != null ? `${usage}%` : "—"}</b></span><span>{text.gpuVoltage} <b style={{ color: tokens.colors.text }}>{millivolts != null ? `${millivolts} mV` : "—"}</b></span></div>
-  </div>;
+  return <SensorReadings>
+    <Reading label={text.cpuNow} value={mhz == null ? "—" : `${(mhz / 1000).toFixed(2)} GHz`} />
+    <Reading label={text.cpuTemperature} value={celsius == null ? "—" : `${celsius.toFixed(1)} °C`}
+      tone={heatTone(celsius, tokens.colors.text)} />
+    <Reading label={text.usage} value={usage == null ? "—" : `${usage}%`} />
+    <Reading label={text.gpuVoltage} value={millivolts == null ? "—" : `${millivolts} mV`} />
+  </SensorReadings>;
 }
 
 function CpuOverview({ state }: { state: Status }) {
   return <ChipOverview mhz={state.cpu_frequency_mhz} celsius={state.cpu_temperature_c} usage={state.cpu_usage_percent} millivolts={state.cpu_voltage_mv} />;
 }
 
-// Rows of name and value on one panel: the overclock and GPU detail cards.
-function DetailCard({ title, status, statusOn, rows, children }: { title: string; status?: string; statusOn?: boolean; rows: [string, string][]; children?: ReactNode }) {
-  const accent = useAccent();
-  return <div style={{ background: tokens.colors.panel_alt, borderRadius: 6, marginBottom: 8, padding: "6px 10px 4px" }}>
-    <div style={{ display: "flex", fontSize: 10, justifyContent: "space-between", padding: "2px 0 5px" }}><b>{title}</b>{status ? <span style={{ color: statusOn ? accent.focus : tokens.colors.subtle, fontSize: 9 }}>{status}</span> : null}</div>
-    {rows.map(([name, value]) => <div key={name} style={{ borderTop: `1px solid ${tokens.colors.border}`, display: "flex", fontSize: 10, gap: 8, justifyContent: "space-between", padding: "4px 0" }}><span style={{ color: tokens.colors.subtle, whiteSpace: "nowrap" }}>{name}</span><span style={{ overflow: "hidden", textAlign: "right", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</span></div>)}
+function DetailSection({ title, status, statusOn, rows, children }: { title: string; status?: string; statusOn?: boolean; rows: [string, string][]; children?: ReactNode }) {
+  return <div>
+    <SectionTitle title={title} trailing={status ? <small style={{ color: statusOn ? tokens.colors.green : undefined }}>{status}</small> : undefined} />
+    <SensorReadings>{rows.map(([name, value]) => <Reading key={name} label={name} value={value} />)}</SensorReadings>
     {children}
   </div>;
 }
@@ -1330,28 +1325,23 @@ function CpuOcCard({ state }: { state: Status }) {
     [text.cpuOnBoot, state.cpu_service_enabled === true ? text.enabled : text.disabled],
     [text.cpuThermalLimit, `${active?.temperature ?? state.cpu_tuning_temperature ?? "—"} °C`],
   ];
-  return <DetailCard title={text.cpuOcTitle} status={active ? text.enabled : text.disabled} statusOn={Boolean(active)} rows={rows} />;
+  return <DetailSection title={text.cpuOcTitle} status={active ? text.enabled : text.disabled} statusOn={Boolean(active)} rows={rows} />;
 }
 
 // A missing or unavailable sensor gets one line instead of four empty rows.
 function RailVrm({ state, label, tiles }: { state: Status; label: string; tiles: { label: string; value: string }[] }) {
   if (state.vrm_display_present) return <MetricGrid tiles={tiles} status={state.vrm_waiting ? text.waitingForSample : undefined} />;
-  return <div style={{ alignItems: "center", border: `1px dashed ${tokens.colors.border}`, borderRadius: 6, color: tokens.colors.subtle, display: "flex", fontSize: 9, gap: 6, justifyContent: "space-between", marginBottom: 10, padding: "6px 8px" }}><b style={{ color: tokens.colors.text, fontSize: 9, whiteSpace: "nowrap" }}>{label}</b><span style={{ textAlign: "right" }}>{text.vrmUnavailable}</span></div>;
+  return <Reading label={label} value={text.vrmUnavailable} />;
 }
 
-// Async compute as one slim meter: share of time on the compute queues.
-function AceMeter({ state }: { state: Status }) {
-  const accent = useAccent();
+function AceReading({ state }: { state: Status }) {
   const game = useRunningGame();
   const percent = state.ace_busy_percent;
-  const available = Boolean(state.ace_available);
-  const active = typeof percent === "number" && percent > 0;
-  const who = active ? (game?.name || state.ace_process || "") : "";
-  return <div title={who || undefined} style={{ alignItems: "center", background: tokens.colors.panel_alt, borderRadius: 6, display: "flex", fontSize: 9, gap: 8, marginBottom: 8, padding: "6px 10px" }}>
-    <span style={{ color: tokens.colors.subtle, whiteSpace: "nowrap" }}>Async compute</span>
-    <div style={{ background: tokens.colors.panel, borderRadius: 2, flex: 1, height: 3, overflow: "hidden" }}><div style={{ background: accent.focus, height: "100%", transition: "width .4s ease", width: `${active ? Math.max(2, Math.min(100, percent ?? 0)) : 0}%` }} /></div>
-    <b style={{ color: active ? accent.focus : tokens.colors.subtle, minWidth: 26, textAlign: "right" }}>{!available || percent == null ? "—" : `${percent}%`}</b>
-  </div>;
+  const process = (percent ?? 0) > 0 ? game?.name || state.ace_process : "";
+  const value = !state.ace_available ? "—"
+    : percent == null ? text.aceMeasuring
+    : `${percent}%${process ? ` · ${process}` : ""}`;
+  return <Reading label={text.aceInUse} value={value} />;
 }
 
 // How many hangs the kernel log shows this boot: a full reset is the one that
@@ -1368,7 +1358,7 @@ function GpuResetNotice({ state }: { state: Status }) {
   const resets = state.gpu_resets;
   const count = resetCount(resets);
   if (!resets || !count) return null;
-  return <div title={`${text.gpuResetsHint}\n${resets.label}`} style={{ alignItems: "center", background: tokens.colors.amber_soft, borderRadius: 6, color: tokens.colors.amber, display: "flex", fontSize: 9, gap: 8, justifyContent: "space-between", marginBottom: 8, padding: "6px 10px" }}>
+  return <div title={`${text.gpuResetsHint}\n${resets.label}`} style={{ alignItems: "center", background: tokens.colors.amber_soft, borderRadius: 6, color: tokens.colors.amber, display: "flex", fontSize: 13, gap: 8, justifyContent: "space-between", marginBottom: 8, padding: "6px 10px" }}>
     <span>{text.gpuResets}</span>
     <b>{count}</b>
   </div>;
@@ -1391,63 +1381,144 @@ function GpuDetails({ state }: { state: Status }) {
     [text.gpuResets, resetsText(state.gpu_resets)],
   ];
   const mib = 1024 * 1024;
-  return <DetailCard title={text.gpuDetails} rows={rows}>
+  return <DetailSection title={text.gpuDetails} rows={rows}>
     <div style={{ borderTop: `1px solid ${tokens.colors.border}`, paddingTop: 6 }}>
       <UsageBar label="VRAM" used={state.gpu_vram_used_mib != null ? state.gpu_vram_used_mib * mib : null} total={state.gpu_vram_total_mib != null ? state.gpu_vram_total_mib * mib : null} color={accent.focus} />
       <UsageBar label="GTT" used={state.gpu_gtt_used_mib != null ? state.gpu_gtt_used_mib * mib : null} total={state.gpu_gtt_total_mib != null ? state.gpu_gtt_total_mib * mib : null} color={tokens.colors.cyan} />
     </div>
-  </DetailCard>;
+  </DetailSection>;
 }
 
 function GpuOverview({ state }: { state: Status }) {
   return <ChipOverview mhz={state.gpu_core_mhz} celsius={state.gpu_temperature_c} usage={state.gpu_busy_percent} millivolts={state.gpu_voltage_mv} />;
 }
 
-// Monitoring › All: the fans as one card, a slim duty bar per channel.
-function FanCard({ state }: { state: Status }) {
-  const options = state.fan_channel_options ?? [];
-  const lead = options.find((option) => option.channel === 2) ?? options[0];
-  const mode = typeof lead?.mode === "string" ? lead.mode : lead?.mode != null ? String(lead.mode) : "";
-  return <div style={{ background: tokens.colors.panel_alt, borderRadius: 6, marginBottom: 8, padding: "6px 10px 6px" }}>
-    <div style={{ display: "flex", fontSize: 10, justifyContent: "space-between", padding: "2px 0 5px" }}><b>{text.fans}</b>{mode ? <span style={{ color: tokens.colors.subtle, fontSize: 9 }}>{mode}</span> : null}</div>
-    {fanChannels.map((channel) => {
-      const option = options.find((item) => item.channel === channel);
-      const available = Boolean(option?.available);
-      const percent = available ? option?.percent ?? null : null;
-      return <div key={channel} style={{ borderTop: `1px solid ${tokens.colors.border}`, opacity: available ? 1 : .45, padding: "5px 0" }}>
-        <div style={{ display: "flex", fontSize: 10, justifyContent: "space-between", marginBottom: 3 }}>
-          <span style={{ color: tokens.colors.subtle }}>{fanTitle(channel, option)} · {fanModeText(option)}</span>
-          <span style={{ color: fanFault(option) ? tokens.colors.red : undefined }}>{!available ? text.unavailable : fanFault(option) || `${percent ?? "—"}%${option?.rpm_observed && option.rpm != null ? ` · ${option.rpm} RPM` : ""}`}</span>
-        </div>
-        <div style={{ background: tokens.colors.panel, borderRadius: 2, height: 3, overflow: "hidden" }}><div style={{ background: tokens.colors.cyan, height: "100%", transition: "width .4s ease", width: `${Math.max(0, Math.min(100, percent ?? 0))}%` }} /></div>
-      </div>;
-    })}
-  </div>;
+function FanReadings({ state, showCurves = false }: { state: Status; showCurves?: boolean }) {
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const options = fanReadings(state);
+  const presets = state.fan_profiles ?? [];
+  const rows = fanChannels.map((channel) => {
+    const option = options.find((item) => item.channel === channel);
+    const fault = fanFault(option);
+    const policyPreset = option?.policy_preset === "maximum" ? "boost" : option?.policy_preset;
+    const mode = option ? fanModeText(option) : text.unavailable;
+    const configured = policyPreset ? presetLabel(policyPreset, presets) : mode;
+    const curve = option?.policy_points != null && option.policy_points > 0
+      ? text.fanCurvePoints.replace("{count}", String(option.policy_points)) : undefined;
+    const reading = option?.available
+      ? [option.percent != null ? `${option.percent}%` : null, option.rpm != null ? `${option.rpm} RPM` : null].filter(Boolean).join(" · ")
+      : option?.rpm != null ? `${option.rpm} RPM` : "";
+    const title = state.fan_channel_labels?.[String(channel)] || fanTitle(channel, option);
+    const description = option?.available ? [
+      option.header, state.system_fan_policy ? configured : option.mode === "manual" ? text.fanModeFixed
+        : option.mode === "automatic" ? text.fanModeFirmware : undefined,
+      state.system_fan_policy && option.policy_percent != null ? `${option.policy_percent}%` : null,
+      state.system_fan_policy ? curve : null,
+    ].filter(Boolean).join(" · ") : undefined;
+    const curves = showCurves ? option?.policy_curves ?? [] : [];
+    return <div className="bc250-fan-channel" key={channel}>
+      {curves.length ? <ListButton label={title} detail={description} value={reading || "—"} expanded={expanded === channel}
+        onActivate={() => setExpanded(expanded === channel ? null : channel)} />
+      : <>
+        <Reading label={title} value={reading || "—"} />
+        {description ? <p className="bc250-note">{description}</p> : null}
+      </>}
+      {fault ? <p className="bc250-note" role="status" style={{ color: tokens.colors.red }}>{fault}</p> : null}
+      {curves.length && expanded === channel ? <Drawer>
+        {curves.map(({ source, points }, index) => <ScrollStop key={index}>
+          <p className="bc250-note">{source === "hottest" ? text.fanHottest : source === "board" ? text.board : source.toUpperCase()}</p>
+          {points.map(([temp, speed]) => <Reading key={temp} label={`${temp} °C`} value={`${speed}%`} />)}
+        </ScrollStop>)}
+      </Drawer> : null}
+    </div>;
+  });
+  return <section>
+    <SectionTitle title={text.fanPwmChannel} />
+    {showCurves ? rows : <SensorReadings>{rows}</SensorReadings>}
+  </section>;
 }
 
-// Board temperatures as rows, each coloured by heat like the CPU/GPU headlines.
-function BoardCard({ state }: { state: Status }) {
-  const accent = useAccent();
+function BoardReadings({ state }: { state: Status }) {
   const rows: [string, number | null | undefined][] = [
     [text.board, state.board_temperature_c],
     ["M.2", state.nvme_temperature_c],
     ["M.2 hotspot", state.nvme_hotspot_temperature_c],
     ["VRM MOS", state.vrm_mos_temperature_c],
   ];
-  return <div style={{ background: tokens.colors.panel_alt, borderRadius: 6, marginBottom: 8, padding: "6px 10px 4px" }}>
-    <div style={{ fontSize: 10, padding: "2px 0 5px" }}><b>{text.board}</b></div>
-    {rows.map(([name, celsius]) => <div key={name} style={{ borderTop: `1px solid ${tokens.colors.border}`, display: "flex", fontSize: 10, justifyContent: "space-between", padding: "4px 0" }}><span style={{ color: tokens.colors.subtle }}>{name}</span><span style={{ color: celsius != null ? heatTone(celsius, accent.focus) : tokens.colors.subtle }}>{celsius != null ? `${celsius.toFixed(1)} °C` : "—"}</span></div>)}
+  return <div>
+    <SectionTitle title={text.board} />
+    <SensorReadings>{rows.map(([label, temperature]) => <Reading key={label} label={label}
+      value={temperature == null ? "—" : `${temperature.toFixed(1)} °C`}
+      tone={heatTone(temperature, tokens.colors.text)} />)}</SensorReadings>
   </div>;
 }
 
-function MonitorTab({ state, cpuRun }: { state: Status; cpuRun?: { target: number; elapsed: number } | null }) {
-  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
-  const [section, setSection] = useState<MonitorSection>("cpu");
-  const gpuVramKnown = typeof state.gpu_vram_used_mib === "number" && typeof state.gpu_vram_total_mib === "number";
-  const gpuGttKnown = typeof state.gpu_gtt_used_mib === "number" && typeof state.gpu_gtt_total_mib === "number";
-  const fanOptions = state.fan_channel_options ?? [];
-  const defaultFan = fanOptions.find((option) => option.channel === 2) ?? fanOptions[0];
+function SensorInventoryPanel({ interval }: { interval: number }) {
+  const [open, setOpen] = useState(false);
+  const [devices, setDevices] = useState<KernelSensor[]>([]);
+  const [error, setError] = useState("");
+  const [device, setDevice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    let pending = false;
+    const sample = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const result = await withTimeout(getSensorInventory(), STATUS_TIMEOUT_MS);
+        if (!current) return;
+        if (result.ok === false) setError(failureLine(result));
+        else {
+          setDevices(result.sensors ?? []);
+          setError("");
+        }
+      } catch (failure) {
+        if (current) setError(failureLine(failed(failure)));
+      } finally {
+        pending = false;
+      }
+    };
+    void sample();
+    const timer = globalThis.setInterval(() => void sample(), Math.max(5000, interval));
+    return () => { current = false; globalThis.clearInterval(timer); };
+  }, [open, interval]);
+  const groups = new Map<string, KernelSensor[]>();
+  for (const sensor of devices) {
+    const key = `${sensor.group}/${sensor.device}`;
+    const group = groups.get(key);
+    if (group) group.push(sensor);
+    else groups.set(key, [sensor]);
+  }
+  return <section>
+    <DisclosureRow label={text.sensorInventory} value={devices.length ? String(devices.length) : undefined}
+      open={open} onActivate={() => setOpen(!open)} />
+    {open ? <Drawer>
+      {error ? <p className="bc250-note" role="status">{error}</p> : null}
+      {!devices.length && !error ? <p className="bc250-note" role="status">{text.sensorReading}</p> : null}
+      <Focusable flow-children="down">
+        {[...groups.entries()].map(([key, rows]) => <div key={key}>
+          <DisclosureRow label={rows[0].device} value={String(rows.length)} open={device === key}
+            onActivate={() => setDevice(device === key ? null : key)} />
+          {device === key ? <Drawer>
+            {Array.from({ length: Math.ceil(rows.length / 6) }, (_, index) => <ScrollStop key={index}>
+              <SensorReadings>{rows.slice(index * 6, (index + 1) * 6).map((row) => <Reading key={row.key}
+                label={row.fields.reduce((label, [field, value]) => label.replace(`{${field}}`, String(value)), row.label)}
+                value={row.value == null ? "—" : row.unit === "B" ? formatBytes(row.value) :
+                  `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(row.value)} ${row.unit}`} />)}</SensorReadings>
+            </ScrollStop>)}
+          </Drawer> : null}
+        </div>)}
+      </Focusable>
+    </Drawer> : null}
+  </section>;
+}
 
+function MonitorTab({ state, cpuRun, onLayoutChange }: {
+  state: Status; cpuRun?: { target: number; elapsed: number } | null; onLayoutChange: (layout: SensorLayout) => void;
+}) {
+  const { settings } = useContext(SettingsContext);
+  const [section, setSection] = useState(settings.monitorSection);
   // Built once and reused by both each module's own tab and the "All" tab,
   // so the two views can never drift into showing different numbers for the
   // same sensor.
@@ -1463,58 +1534,45 @@ function MonitorTab({ state, cpuRun }: { state: Status; cpuRun?: { target: numbe
     { label: "VRM GPU · A", value: state.vrm_gpu_current_a != null ? `${state.vrm_gpu_current_a.toFixed(2)} A` : "—" },
     { label: "VRM GPU · W", value: state.vrm_gpu_power_w != null ? `${state.vrm_gpu_power_w.toFixed(1)} W` : "—" },
   ];
-  // Board/M.2/VRM MOS: general system sensors, not fan controls. They live
-  // only in the "All" tab now, alongside every other module's sensors, so a
-  // single screenshot there covers the whole board instead of one per tab.
   const powerTiles = [
     { label: text.inputVoltage.toUpperCase(), value: state.vrm_input_voltage_v != null ? `${state.vrm_input_voltage_v.toFixed(2)} V` : "—" },
     { label: text.totalPower.toUpperCase(), value: state.vrm_total_power_w != null ? `${state.vrm_total_power_w.toFixed(1)} W` : "—" },
   ];
 
   return <>
-    <SubNav<MonitorSection> value={section} onChange={setSection} items={[
-      { key: "cpu", label: "CPU", icon: <LuCpu strokeWidth={NAV_STROKE} />, color: accent.focus, colorSoft: accent.focus_soft },
-      { key: "gpu", label: "GPU", icon: <LuMicrochip strokeWidth={NAV_STROKE} />, color: accent.focus, colorSoft: accent.focus_soft },
-      { key: "all", label: text.allSensors, icon: <LuLayoutGrid strokeWidth={NAV_STROKE} />, color: accent.focus, colorSoft: accent.focus_soft },
-    ]} />
+    <SectionTitle title={text.monitoring} />
+    <SectionTabs label={text.panelSensorGroup} items={MONITOR_SECTIONS} value={section} onChange={setSection} />
+    <SensorLayoutSelector value={settings.sensorLayout} onChange={onLayoutChange} />
 
     {section === "cpu" ? <Focusable flow-children="down">
       {cpuRunNotice(state, cpuRun)}
       <ScrollStop><CpuOverview state={state} /><CpuOcCard state={state} /></ScrollStop>
       <ScrollStop><CoreGrid cores={state.cpu_cores ?? []} slots={state.cpu_physical_slots} /></ScrollStop>
       <ScrollStop><RailVrm state={state} label="VRM CPU" tiles={cpuVrmTiles} /></ScrollStop>
-      <ScrollStop end />
     </Focusable> : null}
 
     {section === "gpu" ? <Focusable flow-children="down">
-      <ScrollStop><GpuOverview state={state} /><AceMeter state={state} /><GpuResetNotice state={state} /></ScrollStop>
+      <ScrollStop><GpuOverview state={state} /><AceReading state={state} /><GpuResetNotice state={state} /></ScrollStop>
       <ScrollStop><GpuDetails state={state} /></ScrollStop>
       <ScrollStop><RailVrm state={state} label="VRM GPU" tiles={gpuVrmTiles} /></ScrollStop>
       <Gddr6Panel state={state} />
-      <ScrollStop end />
     </Focusable> : null}
 
-    {section === "all" ? <section>
-      {/* Every sensor from every module, stacked in one screen, purely so a
-          player can take a single screenshot instead of one per tab. Each
-          block is a ScrollStop so the D-pad can walk down to the last one. */}
-      <Focusable flow-children="down">
-        <ScrollStop><SectionTitle kind="cpu" title="CPU" /><CpuOverview state={state} /><CpuOcCard state={state} /></ScrollStop>
+    {section === "all" || section === "cooling" ? <Focusable flow-children="down">
+      {section === "all" ? <>
+        <ScrollStop><SectionTitle title="CPU" /><CpuOverview state={state} /><CpuOcCard state={state} /></ScrollStop>
         <ScrollStop><CoreGrid cores={state.cpu_cores ?? []} slots={state.cpu_physical_slots} /></ScrollStop>
         <ScrollStop><RailVrm state={state} label="VRM CPU" tiles={cpuVrmTiles} /></ScrollStop>
-
-        <ScrollStop><SectionTitle kind="gpu" title="GPU" /><GpuOverview state={state} /><AceMeter state={state} /><GpuResetNotice state={state} /></ScrollStop>
+        <ScrollStop><SectionTitle title="GPU" /><GpuOverview state={state} /><AceReading state={state} /><GpuResetNotice state={state} /></ScrollStop>
         <ScrollStop><GpuDetails state={state} /></ScrollStop>
         <ScrollStop><RailVrm state={state} label="VRM GPU" tiles={gpuVrmTiles} /></ScrollStop>
         <Gddr6Panel state={state} />
-
-        <ScrollStop><SectionTitle kind="fan" title={text.fan} /><FanCard state={state} /></ScrollStop>
-        <ScrollStop><BoardCard state={state} /></ScrollStop>
-
-        <ScrollStop><SectionTitle kind="power" title={text.power} /><RailVrm state={state} label="VRM" tiles={powerTiles} /></ScrollStop>
-        <ScrollStop end />
-      </Focusable>
-    </section> : null}
+      </> : null}
+      <FanReadings state={state} />
+      <ScrollStop><BoardReadings state={state} /></ScrollStop>
+      <ScrollStop><SectionTitle title={text.power} /><RailVrm state={state} label="VRM" tiles={powerTiles} /></ScrollStop>
+    </Focusable> : null}
+    <SensorInventoryPanel interval={settings.refreshIntervalMs} />
   </>;
 }
 
@@ -1537,13 +1595,12 @@ function GpuMemoryLimit({ ttm, error, busy, execute, onState }: {
   const choice = selected != null && choices.includes(selected)
     ? selected
     : managedChoice && choices.includes(managedChoice) ? managedChoice : choices[0] ?? null;
-  const choiceIndex = choice == null ? 0 : choices.indexOf(choice);
   const choiceLabel = (value: string | null) => value == null ? "—" : value === "default" ? text.ttmKernelDefault : `${value} GiB`;
   // amdgpu.gttsize would make a new limit do nothing: only taking ours off is allowed.
   const blockedByGttsize = ttm?.gtt_override != null && choice !== "default";
   const unchanged = choice == null || blockedByGttsize
     || (choice === "default" ? !restorable : choice === managedChoice && ttm?.legacy_pages == null);
-  const note = (body: string, key: string) => <div key={key} style={{ color: tokens.colors.amber, fontSize: 9, lineHeight: 1.4, margin: "0 2px 6px" }}>{body}</div>;
+  const note = (body: string, key: string) => <div key={key} style={{ color: tokens.colors.amber, fontSize: 13, lineHeight: 1.4, margin: "0 2px 6px" }}>{body}</div>;
   const confirm = () => {
     if (choice == null) return;
     showModal(<ConfirmModal
@@ -1559,7 +1616,7 @@ function GpuMemoryLimit({ ttm, error, busy, execute, onState }: {
       }}
     />);
   };
-  if (!ttm) return error ? note(error, "error") : <div style={{ color: tokens.colors.subtle, fontSize: 9, margin: "0 2px 6px" }}>{text.ttmReading}</div>;
+  if (!ttm) return error ? note(error, "error") : <div style={{ color: tokens.colors.subtle, fontSize: 13, margin: "0 2px 6px" }}>{text.ttmReading}</div>;
   const nextBoot = ttm.configured_pages != null
     ? `${formatBytes(ttm.configured_pages * pageSize)}${ttm.managed ? "" : ` · ${text.ttmSetElsewhereShort}`}`
     : text.ttmKernelDefault;
@@ -1568,7 +1625,7 @@ function GpuMemoryLimit({ ttm, error, busy, execute, onState }: {
     notes.push(note(ttm.reason || text.ttmUnavailable, "reason"));
     const manual = Object.entries(ttm.manual_arguments ?? {});
     if (manual.length && ttm.backend === "unsupported" && !/steamos/i.test(ttm.reason)) {
-      notes.push(<div key="manual" style={{ color: tokens.colors.subtle, fontFamily: "monospace", fontSize: 9, lineHeight: 1.5, margin: "0 2px 6px" }}>
+      notes.push(<div key="manual" style={{ color: tokens.colors.subtle, fontFamily: "monospace", fontSize: 13, lineHeight: 1.5, margin: "0 2px 6px" }}>
         {manual.map(([gib, argument]) => <div key={gib}>{gib} GiB · {argument}</div>)}
       </div>);
     }
@@ -1580,14 +1637,14 @@ function GpuMemoryLimit({ ttm, error, busy, execute, onState }: {
   // Somebody else's limit is reported, never replaced; amdgpu.gttsize would make a new one do nothing.
   const canChoose = ttm.supported && choices.length > 0 && !(ttm.external && !ttm.managed);
   return <>
-    <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.4, margin: "0 2px 6px" }}>{text.ttmHelp}</div>
+    <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.4, margin: "0 2px 6px" }}>{text.ttmHelp}</div>
     <StatusRow label={text.ttmNow} active={null} value={formatBytes(ttm.gtt_total_bytes)} />
     <StatusRow label={text.ttmNextBoot} active={null} value={nextBoot} />
-    {ttm.reboot_required ? <div style={{ alignItems: "center", background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.border_soft}`, borderRadius: 6, display: "flex", fontSize: 9, gap: 6, justifyContent: "space-between", marginBottom: 6, padding: "6px 8px" }}><span style={{ color: tokens.colors.subtle }}>{text.vramPending}</span><b style={{ color: tokens.colors.amber }}>{text.vramRebootRequired}</b></div> : null}
+    {ttm.reboot_required ? <div style={{ alignItems: "center", background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.border_soft}`, borderRadius: 6, display: "flex", fontSize: 13, gap: 6, justifyContent: "space-between", marginBottom: 6, padding: "6px 8px" }}><span style={{ color: tokens.colors.subtle }}>{text.vramPending}</span><b style={{ color: tokens.colors.amber }}>{text.vramRebootRequired}</b></div> : null}
     {notes}
     {canChoose ? <>
-      <CompactSlider label={text.ttmTitle} value={choiceIndex} suffix="" min={0} max={choices.length - 1} step={1} disabled={busy || choices.length < 2}
-        onChange={(at) => setSelected(choices[at] ?? null)} formatValue={() => choiceLabel(choice)} />
+      <Choice label={text.ttmTitle} value={choice} disabled={busy}
+        options={choices.map((key) => ({ key, label: choiceLabel(key) }))} onChange={setSelected} />
       <div style={{ marginTop: 6, marginBottom: 10 }}>
         <ActionRow><Action label={text.ttmApply} primary disabled={busy || unchanged} onActivate={confirm} /></ActionRow>
       </div>
@@ -1595,8 +1652,46 @@ function GpuMemoryLimit({ ttm, error, busy, execute, onState }: {
   </>;
 }
 
+function CouchMemory({ busy }: { busy: boolean }) {
+  const [data, setData] = useState<CouchResult | null>(null);
+  const [selected, select] = useState("");
+  const [working, setWorking] = useState(false);
+  useEffect(() => {
+    let current = true;
+    void couchMemory("status", "").then((snapshot) => { if (current) setData(snapshot); }).catch(() => {});
+    return () => { current = false; };
+  }, []);
+  if (!data?.available) return null;
+  const entries = data.profiles ?? [];
+  const choice = entries.find((entry) => entry.id === selected);
+  const active = data.status?.reboot_required ? data.status.pending_profile : data.status?.profile;
+  const change = (action: "apply" | "restore") => {
+    showModal(<ConfirmModal strTitle={text.couchMemoryTitle}
+      strDescription={action === "apply" ? choice?.summary || choice?.description || choice?.id || "" : text.couchRestore}
+      onOK={() => {
+        setWorking(true);
+        void couchMemory(action, choice?.id ?? "").then((result) => {
+          if (result.ok === false) throw new Error(result.error || text.couchMemoryTitle);
+          setData(result);
+        }).catch((error) => toaster.toast({ title: text.couchMemoryTitle, body: failureLine(failed(error)) }))
+          .finally(() => setWorking(false));
+      }} />);
+  };
+  return <section style={{ marginBottom: 12 }}>
+    <SectionTitle title={text.couchMemoryTitle} />
+    <StatusRow label={text.couchMemoryTitle} active={null} value={active || "—"} />
+    <Choice label={text.couchMemoryTitle} options={entries.map((entry) => ({ key: entry.id, label: entry.label || entry.id }))}
+      value={selected} onChange={select} disabled={busy || working} />
+    <ActionRow>
+      <Action label={text.couchApply} primary disabled={!choice || busy || working} onActivate={() => change("apply")} />
+      <Action label={text.couchRestore} disabled={busy || working} onActivate={() => change("restore")} />
+    </ActionRow>
+  </section>;
+}
+
 function MemoryTab({ state, busy, execute }: { state: Status; busy: boolean; execute: (title: string, operation: () => Promise<Result>, kind?: DraftKind) => Promise<void> }) {
   const vram = state.vram;
+  const [memoryView, setMemoryView] = useState<"usage" | "graphics" | "allocation">("usage");
   // Read when the tab opens and after every change: it can ask rpm-ostree,
   // so it is not part of the regular status poll.
   const [ttm, setTtm] = useState<TtmState | null>(null);
@@ -1611,7 +1706,7 @@ function MemoryTab({ state, busy, execute }: { state: Status; busy: boolean; exe
   // Once on mount, and again when the VRAM size changes: a new size changes how
   // much memory the next boot has left for the limit. One read, not two.
   const vramSizeKey = vram?.uma_size_mb ?? null;
-  useEffect(() => { void loadTtm(); }, [loadTtm, vramSizeKey]);
+  useEffect(() => { if (memoryView === "allocation") void loadTtm(); }, [loadTtm, memoryView, vramSizeKey]);
   const vramPresets = state.contract?.vram?.presets?.length ? state.contract.vram.presets : VRAM_PRESETS_FALLBACK;
   const vramSupported = Boolean(vram?.supported);
   // An index into vramPresets, not the megabyte value itself: this drives a
@@ -1662,8 +1757,15 @@ function MemoryTab({ state, busy, execute }: { state: Status; busy: boolean; exe
     strDescription={`${vramSizeLabel(vramTarget)}. ${text.vramApplyDescription} ${text.vramRebootRequired}${vramTtmConflict ? ` ${text.vramTtmConflict.replace("{limit}", formatBytes(ttmBytes)).replace("{size}", formatBytes(ramAfterVram))}` : ""}`}
     strOKButtonText={text.vramApply}
     onOK={() => {
-      if (vram?.boot_id) { const record = { mb: vramTarget, bootId: vram.boot_id }; saveVramPending(record); setVramPending(record); }
-      void execute("BC250 VRAM", () => applyVramSize(vramTarget));
+      void execute("BC250 VRAM", async () => {
+        const result = await applyVramSize(vramTarget);
+        if (result.ok !== false && vram?.boot_id) {
+          const record = { mb: vramTarget, bootId: vram.boot_id };
+          saveVramPending(record);
+          setVramPending(record);
+        }
+        return result;
+      });
     }}
   />);
   const ramTotal = state.memory_ram_total_bytes ?? null;
@@ -1672,65 +1774,127 @@ function MemoryTab({ state, busy, execute }: { state: Status; busy: boolean; exe
   const swapTotal = state.memory_swap_total_bytes ?? null;
   const swapFree = state.memory_swap_free_bytes ?? null;
   const swapUsed = swapTotal != null && swapFree != null ? Math.max(0, swapTotal - swapFree) : null;
-  const swapActive = swapTotal != null && swapTotal > 0;
-  const storageUsed = state.storage_used_bytes ?? null;
-  const storageTotal = state.storage_total_bytes ?? null;
-  const gpuVramKnown = typeof state.gpu_vram_used_mib === "number" && typeof state.gpu_vram_total_mib === "number";
-  const gpuGttKnown = typeof state.gpu_gtt_used_mib === "number" && typeof state.gpu_gtt_total_mib === "number";
-  return <>
-    <section style={{ marginBottom: 12 }}><SectionTitle kind="memory" title={text.memory} />
-      <UsageBar label="RAM" used={ramUsed} total={ramTotal} color={tokens.colors.green} />
-      {/* A swap TOTAL of 0 is a real, common state (no swap configured at
-          all) -- distinct from swapActive/swapUsed being unavailable because
-          the sensor read failed, which is what "—" already communicates via
-          UsageBar when used/total are null. */}
-      <UsageBar label="SWAP" used={swapActive ? swapUsed : 0} total={swapActive ? swapTotal : 0} color={tokens.colors.amber} />
-      <UsageBar label={text.storage.toUpperCase()} used={storageUsed} total={storageTotal} color={tokens.colors.blue} />
-    </section>
-    <section style={{ marginBottom: 12 }}><SectionTitle kind="memory" title={text.vramPartition} />
-      {!vramSupported
-        ? <div style={{ color: tokens.colors.amber, fontSize: 10, lineHeight: 1.4, margin: "0 2px 6px" }}>{vram?.reason || text.vramUnavailable}</div>
-        : <>
-          <StatusRow label={text.vramCurrentSize} active={null} value={vram?.active_mb != null ? vramSizeLabel(vram.active_mb) : vram?.uma_size_mb != null ? vramSizeLabel(vram.uma_size_mb) : "—"} />
-          {vramRebootPending ? <div style={{ alignItems: "center", background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.border_soft}`, borderRadius: 6, display: "flex", fontSize: 9, gap: 6, justifyContent: "space-between", marginBottom: 6, padding: "6px 8px" }}><span style={{ color: tokens.colors.subtle }}>{text.vramPending}</span><b style={{ color: tokens.colors.amber }}>{vramSizeLabel(pendingSize)} · {text.vramRebootRequired}</b></div> : null}
-          <CompactSlider label={text.vramPartition} value={vramIndex} suffix="" min={0} max={vramPresets.length - 1} step={1} disabled={busy}
-            onChange={setVramIndex} formatValue={() => vramSizeLabel(vramTarget)} />
-          <div style={{ marginTop: 6, marginBottom: 10 }}>
-            <ActionRow><Action label={text.vramApply} primary disabled={busy || vramUnchanged} onActivate={confirmVram} /></ActionRow>
-          </div>
-          <MetricGrid tiles={[
-            { label: "VRAM", value: gpuVramKnown ? `${formatBytes((state.gpu_vram_used_mib ?? 0) * 1024 * 1024)} / ${formatBytes((state.gpu_vram_total_mib ?? 0) * 1024 * 1024)}` : "—" },
-            { label: "GTT", value: gpuGttKnown ? `${formatBytes((state.gpu_gtt_used_mib ?? 0) * 1024 * 1024)} / ${formatBytes((state.gpu_gtt_total_mib ?? 0) * 1024 * 1024)}` : "—" },
-            { label: "MCLK", value: state.gpu_memory_clock_mhz != null ? `${state.gpu_memory_clock_mhz} MHz` : "—" },
-            { label: text.ttmLimit.toUpperCase(), value: state.memory_ttm_limit_bytes != null ? formatBytes(state.memory_ttm_limit_bytes) : "—" },
-          ]} />
+  const mib = (value: number | null | undefined) => value == null ? null : value * 1048576;
+  const mhz = (value: number | null | undefined) => value == null ? "—" : `${value} MHz`;
+  const compression = state.memory_zswap_enabled == null ? "—" : state.memory_zswap_enabled ? text.enabled : text.disabled;
+  return <section>
+    <SectionTitle title={text.memoryAndVideo} />
+    <SectionTabs label={text.memoryAndVideo} value={memoryView} onChange={setMemoryView} items={[
+      { key: "usage", label: text.usage, icon: <LuMemoryStick /> },
+      { key: "graphics", label: text.memoryVideo, icon: <LuMonitor /> },
+      { key: "allocation", label: text.memoryAllocation, icon: <LuSlidersHorizontal /> },
+    ]} />
+    {memoryView === "usage" ? <Focusable flow-children="down">
+      <ScrollStop>
+        <SectionTitle title="RAM" />
+        <UsageBar label={text.usage} used={ramUsed} total={ramTotal} color={tokens.colors.green} />
+        <Reading label={text.memoryFree} value={formatBytes(ramAvailable)} />
+      </ScrollStop>
+      <ScrollStop>
+        <SectionTitle title="Swap" />
+        <UsageBar label={text.usage} used={swapUsed} total={swapTotal} color={tokens.colors.amber} />
+        <Reading label="zram" value={formatBytes(state.memory_zram_total_bytes)} />
+        <Reading label="zswap" value={compression} />
+        <Reading label={text.memoryBackingSwap} value={formatBytes(state.memory_backing_swap_total_bytes)} />
+      </ScrollStop>
+      <ScrollStop>
+        <SectionTitle title={text.storage} />
+        <UsageBar label={text.usage} used={state.storage_used_bytes ?? null} total={state.storage_total_bytes ?? null} color={tokens.colors.blue} />
+      </ScrollStop>
+    </Focusable> : null}
+    {memoryView === "graphics" ? <Focusable flow-children="down">
+      <ScrollStop>
+        <SectionTitle title={text.memoryVideo} />
+        <UsageBar label="VRAM" used={mib(state.gpu_vram_used_mib)} total={mib(state.gpu_vram_total_mib)} color={tokens.colors.cyan} />
+        <UsageBar label="GTT" used={mib(state.gpu_gtt_used_mib)} total={mib(state.gpu_gtt_total_mib)} color={tokens.colors.blue} />
+        <Reading label={text.ttmLimit} value={formatBytes(state.memory_ttm_limit_bytes)} />
+      </ScrollStop>
+      <ScrollStop>
+        <SectionTitle title={text.gpuDetails} />
+        <Reading label={text.gpuMemoryClock} value={mhz(state.gpu_memory_clock_mhz)} />
+        <Reading label={text.gpuSocClock} value={mhz(state.gpu_soc_clock_mhz)} />
+        <Reading label={text.gpuFabricClock} value={mhz(state.gpu_fabric_clock_mhz)} />
+        <Reading label="PCIe" value={state.gpu_pcie_link || "—"} />
+        <Reading label="VBIOS" value={state.gpu_vbios_version || "—"} />
+      </ScrollStop>
+      <Gddr6Panel state={state} />
+    </Focusable> : null}
+    {memoryView === "allocation" ? <>
+      <section className="bc250-compact-section">
+        <SectionTitle title={text.vramPartition} />
+        <Reading label={text.vramCurrentSize}
+          value={vram?.active_mb != null ? vramSizeLabel(vram.active_mb) : vram?.uma_size_mb != null ? vramSizeLabel(vram.uma_size_mb) : "—"} />
+        {vramRebootPending ? <Reading label={text.vramPending}
+          value={`${vramSizeLabel(pendingSize)} · ${text.vramRebootRequired}`} tone={tokens.colors.amber} /> : null}
+        {!vramSupported ? <p className="bc250-note">{vram?.reason || text.vramUnavailable}</p> : <>
+          <Choice label={text.vramPartition} value={String(vramTarget)} disabled={busy}
+            options={vramPresets.map((mb) => ({ key: String(mb), label: vramSizeLabel(mb) }))}
+            onChange={(value) => setVramIndex(vramPresets.indexOf(Number(value)))} />
+          <div className="bc250-profile-actions"><ActionRow>
+            <Action label={text.vramApply} primary disabled={busy || vramUnchanged} onActivate={confirmVram} />
+          </ActionRow></div>
         </>}
-    </section>
-    <section style={{ marginBottom: 12 }}><SectionTitle kind="memory" title={text.ttmTitle} />
-      <GpuMemoryLimit ttm={ttm} error={ttmError} busy={busy} execute={execute} onState={(next) => { setTtm(next); setTtmError(null); }} />
-    </section>
-  </>;
+      </section>
+      <section>
+        <SectionTitle title={text.ttmTitle} />
+        <GpuMemoryLimit ttm={ttm} error={ttmError} busy={busy} execute={execute}
+          onState={(next) => { setTtm(next); setTtmError(null); }} />
+      </section>
+      <CouchMemory busy={busy} />
+    </> : null}
+  </section>;
 }
 
-type PanelTab = "board" | "monitor" | "sleep" | "memory" | "settings";
-type BoardSection = "gpu" | "cu" | "cpu" | "fan";
+type PanelPage = "home" | "monitor" | "gpu" | "cpu" | "cu" | "fan" | "game" | "sleep" | "memory" | "boot" | "settings";
 
-// Decky unmounts this panel every time Quick Access closes -- a confirmation
-// modal is enough -- so which tab and board section the player was on lives
-// here, outside React, and survives the remount.
-let rememberedTab: PanelTab = "board";
-let rememberedSection: BoardSection = "gpu";
+const panelPages: { key: Exclude<PanelPage, "home">; label: string; icon: ReactNode; separated?: boolean }[] = [
+  { key: "monitor", label: text.monitoring, icon: <LuActivity /> },
+  { key: "game", label: text.perGameProfiles, icon: <LuGamepad2 /> },
+  { key: "sleep", label: text.sleepTab, icon: <LuMoon /> },
+  { key: "gpu", label: "GPU", separated: true, icon: <LuMicrochip /> },
+  { key: "cpu", label: "CPU", icon: <LuCpu /> },
+  { key: "fan", label: text.fans, icon: <LuFan /> },
+  { key: "cu", label: text.compute, icon: <LuGrid3X3 /> },
+  { key: "memory", label: text.memoryAndVideo, icon: <LuMemoryStick /> },
+  { key: "boot", label: text.bootParameters, icon: <LuListStart /> },
+  { key: "settings", label: text.settingsTab, separated: true, icon: <LuSettings /> },
+];
+
+// Remember the last page for users who choose to resume where they left off.
+let rememberedPage: PanelPage = "home";
+
+function PanelMenu({ previous, restoreFocus, open }: {
+  previous: PanelPage; restoreFocus: boolean; open: (page: PanelPage) => void;
+}) {
+  const game = useRunningGame();
+  return <nav aria-label={text.panelQuick}>
+    <Focusable flow-children="down" className="bc250-menu"
+      navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD}>
+      {panelPages.map(({ key, label, icon, separated }) => <ListButton key={key} label={label} icon={icon}
+        className={separated ? "bc250-menu-button bc250-menu-start" : "bc250-menu-button"}
+        detail={key === "game" ? game?.name : undefined}
+        preferredFocus={key === previous} focusOnMount={restoreFocus && key === previous}
+        onActivate={() => open(key)} />)}
+    </Focusable>
+  </nav>;
+}
 
 function Content() {
   const [state, setState] = useState<Status>({});
   const [settings, setSettingsState] = useState<QuickAccessSettings>(() => loadSettings());
   const setSettings = useCallback((next: QuickAccessSettings) => { setSettingsState(next); saveSettings(next); }, []);
   const accent = ACCENT_SWATCHES[settings.accent];
-  const [activeTab, setActiveTabState] = useState<PanelTab>(() => rememberedTab);
-  const setActiveTab = useCallback((tab: PanelTab) => { rememberedTab = tab; setActiveTabState(tab); }, []);
-  const topRef = useRef<HTMLDivElement>(null);
-  const [boardSection, setBoardSectionState] = useState<BoardSection>(() => rememberedSection);
-  const setBoardSection = useCallback((section: BoardSection) => { rememberedSection = section; setBoardSectionState(section); }, []);
+  const [page, setPage] = useState<PanelPage>(() => settings.entryView === "last" ? rememberedPage : settings.entryView);
+  const previousPage = useRef<PanelPage>("monitor");
+  const navigated = useRef(false);
+  const openPage = (next: PanelPage) => {
+    if (next === page) return;
+    if (page !== "home") previousPage.current = page;
+    navigated.current = true;
+    rememberedPage = next;
+    setPage(next);
+  };
+
   const [loaded, setLoaded] = useState(false);
   const [busyLocal, setBusy] = useState(false);
   // An operation this mounted panel did not start (it began before a
@@ -1740,13 +1904,13 @@ function Content() {
   const [feedback, setFeedback] = useState<Failed | null>(null);
   // Why the last refresh failed, so "stale" can say which code it is.
   const [staleFailure, setStaleFailure] = useState<Failed | null>(null);
-  const [highOpen, setHighOpen] = useState(true);
+  const [highOpen, setHighOpen] = useState(false);
   const [highSelection, setHighSelection] = useState(0);
   const [cuDraft, setCuDraft] = useState<number[]>(masksFromTarget(24));
   const [cuConflict, setCuConflict] = useState(false);
-  const [fanOpen, setFanOpen] = useState(false);
   const [fanChannel, setFanChannel] = useState(2);
   const [fanDuty, setFanDuty] = useState(50);
+  const [fanView, setFanView] = useState<"overview" | "manual">("overview");
   const [cpuFrequency, setCpuFrequency] = useState(3100);
   const [cpuVid, setCpuVid] = useState(1150);
   const [cpuTemperature, setCpuTemperature] = useState(90);
@@ -1870,9 +2034,11 @@ function Content() {
     if (monitorSensorsRefreshing.current) return;
     monitorSensorsRefreshing.current = true;
     let fields: Partial<Status> = {};
+    let legacyProfiles: FanPreset[] | undefined;
     try {
-      const { ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...snapshot } = await getMonitorSnapshot();
-      if (ok !== false) fields = snapshot;
+      const { ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis,
+        fan_profiles: helperProfiles, ...snapshot } = await getMonitorSnapshot();
+      if (ok !== false) { fields = snapshot; legacyProfiles = helperProfiles; }
     } catch {
       // Same trade-off as sampleCpuTelemetry: a missed passive sample just
       // retries in 5 s, so it fails silently rather than surfacing a toast.
@@ -1881,7 +2047,11 @@ function Content() {
     const readings = displaySensorSample(VRM_VALUES, lastVrmSample.current);
     setState((current) => {
       const present = Boolean(current.vrm_display_present || fields.vrm_available || fields.vrm_driver_present);
-      return { ...current, ...fields, ...readings, vrm_display_present: present, vrm_waiting: present && !fields.vrm_available };
+      return {
+        ...current, ...fields, ...readings,
+        fan_profiles: !current.system_fan_shared_profiles && legacyProfiles ? legacyProfiles : current.fan_profiles,
+        fan_samples: fields.fan_samples, vrm_display_present: present, vrm_waiting: present && !fields.vrm_available,
+      };
     });
   }, []);
 
@@ -1911,13 +2081,13 @@ function Content() {
   // A CPU run holds the SMU: the session waits instead of queuing behind it.
   const gddr6Paused = Boolean(cpuOperation) || Boolean(state.operation_in_progress && String(state.operation_in_progress.action).startsWith("cpu-"));
   const setGddr6Live = useCallback((on: boolean) => {
-    gddr6LiveUntil = on ? Date.now() + GDDR6_SESSION_MS : 0;
+    gddr6LiveUntil = on ? Date.now() + settings.gddr6Minutes * 60_000 : 0;
     lastGddr6Sample.current = null;
     setState((current) => ({
       ...current, ...displaySensorSample(MEMORY_VALUES, null), gddr6_display_present: false, gddr6_waiting: false,
     }));
     setGddr6Now(Date.now());
-  }, []);
+  }, [settings.gddr6Minutes]);
   useEffect(() => {
     if (!gddr6Live) return;
     const timer = globalThis.setInterval(() => setGddr6Now(Date.now()), 15000);
@@ -1984,7 +2154,7 @@ function Content() {
 
   const topology = validMasks(state.cu_masks); const liveMasks = useMemo(() => topology ? state.cu_masks!.slice() : [0,0,0,0], [topology, state.cu_masks]); const driverMasks = useMemo(() => validMasks(state.cu_driver_masks) ? state.cu_driver_masks!.slice() : [0,0,0,0], [state.cu_driver_masks]);
   const draftCUs = countWgps(cuDraft) * 2;
-  const detectedFans = state.fan_channel_options?.filter((option) => option.available).map((option) => option.channel) ?? state.system_fan_channels ?? []; const fanDetected = detectedFans.includes(fanChannel); const liveFan = state.fan_channel_options?.find((option) => option.channel === fanChannel);
+  const detectedFans = state.fan_channel_options?.filter((option) => option.available).map((option) => option.channel) ?? state.system_fan_channels ?? []; const fanDetected = detectedFans.includes(fanChannel); const liveFan = fanReadings(state).find((option) => option.channel === fanChannel);
   const points = state.gpu_safe_point_ceilings ?? [];
   const liveHighPoint = points.find((point) => point.frequency === highSelection);
   const gpuReady = Boolean(state.gpu_governor_active ?? state.cyan_active);
@@ -2028,6 +2198,7 @@ function Content() {
   const scaleMin = cpuBounds?.scale_range?.[0] ?? -50;
   const scaleMax = cpuBounds?.scale_range?.[1] ?? 0;
   const fanPump = liveFan?.role === "pump";
+  const fanWritesBlocked = Boolean(state.system_fan_external) || state.system_fan_override_source === "desktop";
   const fanMin = Math.max(limits?.fan?.percent_range?.[0] ?? 20, fanPump ? PUMP_FLOOR_PERCENT : 0);
   const fanMax = limits?.fan?.percent_range?.[1] ?? 100;
   const fanStep = limits?.fan?.percent_step ?? 5;
@@ -2049,51 +2220,37 @@ function Content() {
     }}
   />);
 
-  return <Focusable flow-children="down" style={{ background: tokens.colors.panel, border: `1px solid ${tokens.colors.border}`, borderRadius: 12, boxSizing: "border-box", color: tokens.colors.text, minHeight: "100vh", padding: "12px 14px 72px", width: "100%" }}>
-  <SettingsContext.Provider value={{ settings, setSettings, gddr6: gddr6Session }}>
-    <div ref={topRef} />
-    {stale ? <div style={{ alignItems: "center", background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, display: "flex", fontSize: 10, gap: 6, marginBottom: 10, padding: "6px 9px" }}><FaClock />{text.stale}{staleFailure ? <span style={{ fontFamily: "monospace" }}>· {describeFailure(staleFailure).code}</span> : null}</div> : null}
+  return <Focusable flow-children="down" className={page === "cu" ? "bc250-panel bc250-cu" : "bc250-panel"} style={page === "cu" ? undefined : accentStyle(accent)} onCancel={page === "home" ? undefined : (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openPage("home");
+  }}>
+    <PanelStyles />
+    <KeepNativeFocus.Provider value={page === "cu"}>
+    <SettingsContext.Provider value={{ settings, gddr6: gddr6Session }}>
+    {stale ? <p role="status" className="bc250-note" style={{ color: tokens.colors.amber }}>{text.stale}{staleFailure ? ` · ${describeFailure(staleFailure).code}` : ""}</p> : null}
     {feedback ? <Notice failure={feedback} dismiss={() => setFeedback(null)} /> : null}
 
-    <Focusable flow-children="row" style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, display: "grid", gap: 4, gridTemplateColumns: "repeat(5,minmax(0,1fr))", marginBottom: 12, padding: 4 }}>
-      {([
-        ["board", text.boardSetup, <LuSlidersHorizontal strokeWidth={NAV_STROKE} />],
-        ["monitor", text.monitoring, <LuActivity strokeWidth={NAV_STROKE} />],
-        ["sleep", text.sleepTab, <LuMoon strokeWidth={NAV_STROKE} />],
-        ["memory", text.memoryAndVideo, <LuMemoryStick strokeWidth={NAV_STROKE} />],
-        ["settings", text.settingsTab, <LuSettings strokeWidth={NAV_STROKE} />],
-      ] as [PanelTab, string, ReactNode][]).map(([tab, label, tabIcon]) => {
-        const active = activeTab === tab;
-        return <PadButton key={tab} label={label} onActivate={() => setActiveTab(tab)} style={{ alignItems: "center", background: active ? accent.focus_soft : "transparent", border: active ? `1px solid ${accent.focus}` : "1px solid transparent", color: active ? accent.focus : tokens.colors.subtle, display: "flex", fontSize: 18, height: 38, justifyContent: "center", padding: 0, width: "100%" }}>
-          {tabIcon}
-        </PadButton>;
-      })}
-    </Focusable>
+    {page === "home" ? <PanelMenu open={openPage} previous={previousPage.current} restoreFocus={navigated.current} /> : <>
+    <ListButton className="bc250-back" icon={page === "cu" ? undefined : <LuArrowLeft />} label={text.panelBack} preferredFocus focusOnMount={navigated.current} onActivate={() => openPage("home")} />
+    {busy && (page === "gpu" || page === "cu" || page === "fan") ? <p className="bc250-note" role="status">{text.operationInProgress}</p> : null}
+    </>}
+    {page === "monitor" ? <MonitorTab state={state} onLayoutChange={(sensorLayout) => setSettings({ ...settings, sensorLayout })} cpuRun={cpuOperation ? { target: cpuOperation.target, elapsed: cpuElapsed } : null} /> : null}
+    {page === "memory" ? <MemoryTab state={state} busy={busy} execute={execute} /> : null}
+    {page === "boot" ? <BootParameters busy={busy} /> : null}
+    {page === "sleep" ? <SleepTab /> : null}
+    {page === "game" ? <GameProfiles state={state} busy={busy} /> : null}
+    {page === "settings" ? <SettingsTab settings={settings} setSettings={setSettings} /> : null}
 
-    {activeTab === "monitor" ? <MonitorTab state={state} cpuRun={cpuOperation ? { target: cpuOperation.target, elapsed: cpuElapsed } : null} /> : null}
-    {activeTab === "memory" ? <MemoryTab state={state} busy={busy} execute={execute} /> : null}
-    {activeTab === "sleep" ? <SleepTab /> : null}
-    {activeTab === "settings" ? <SettingsTab settings={settings} setSettings={setSettings} state={state} busy={busy} execute={execute} /> : null}
-    {activeTab === "board" ? <>
-    <GameProfileCard state={state} busy={busy} />
-    <SubNav<BoardSection> value={boardSection} onChange={setBoardSection} items={[
-      { key: "gpu", label: "GPU", icon: <LuMicrochip strokeWidth={NAV_STROKE} />, color: accent.focus, colorSoft: accent.focus_soft },
-      { key: "cpu", label: "CPU", icon: <LuCpu strokeWidth={NAV_STROKE} />, color: accent.focus, colorSoft: accent.focus_soft },
-      { key: "cu", label: text.compute, icon: <LuGrid3X3 strokeWidth={NAV_STROKE} />, color: accent.focus, colorSoft: accent.focus_soft },
-      { key: "fan", label: text.fan, icon: <LuFan strokeWidth={NAV_STROKE} />, color: accent.focus, colorSoft: accent.focus_soft },
-    ]} />
-
-    {busy && boardSection !== "cpu" ? <div style={{ alignItems: "center", background: accent.focus_soft, border: `1px solid ${accent.focus}`, borderRadius: 7, color: accent.focus, display: "flex", fontSize: 10, gap: 6, marginBottom: 10, padding: "7px 9px" }}><FaClock />{text.operationInProgress}</div> : null}
-
-    {boardSection === "gpu" ? <section style={{ marginBottom: 12 }}><SectionTitle kind="gpu" title="GPU" trailing={governorName ? <span style={{ color: tokens.colors.subtle, fontSize: 9 }}>{governorName}</span> : undefined} />
-    {!loaded ? <div style={{ color: tokens.colors.subtle, fontSize: 10, marginBottom: 6 }}>{text.loadingGpu}</div> : <>
-    {gpuReady && state.gpu_dbus_responsive === false ? <div style={{ color: tokens.colors.amber, fontSize: 9, marginBottom: 6 }}>{text.governorUnresponsive} <span style={{ fontFamily: "monospace" }}>{state.gpu_dbus_diagnosis?.code ?? "QUICK_ACCESS_GPU_DBUS"}</span></div> : null}
-    {!gpuReady ? <div style={{ color: state.gpu_governor === "conflict" ? tokens.colors.red : tokens.colors.amber, fontSize: 9, marginBottom: 6 }}>{state.gpu_governor === "conflict" ? text.governorConflict : state.gpu_service_installed ? text.governorStopped : text.governorMissing}</div> : null}
-    <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 6, gridTemplateColumns: `repeat(${activeGpuProfiles.length || 1},minmax(0,1fr))`, marginBottom: 6 }}>
+    {page === "gpu" ? <section style={{ marginBottom: 12 }}><SectionTitle title="GPU" trailing={governorName ? <span style={{ color: tokens.colors.subtle, fontSize: 13 }}>{governorName}</span> : undefined} />
+    {!loaded ? <div style={{ color: tokens.colors.subtle, fontSize: 13, marginBottom: 6 }}>{text.loadingGpu}</div> : <>
+    {gpuReady && state.gpu_dbus_responsive === false ? <div style={{ color: tokens.colors.amber, fontSize: 13, marginBottom: 6 }}>{text.governorUnresponsive} <span style={{ fontFamily: "monospace" }}>{state.gpu_dbus_diagnosis?.code ?? "QUICK_ACCESS_GPU_DBUS"}</span></div> : null}
+    {!gpuReady ? <div style={{ color: state.gpu_governor === "conflict" ? tokens.colors.red : tokens.colors.amber, fontSize: 13, marginBottom: 6 }}>{state.gpu_governor === "conflict" ? text.governorConflict : state.gpu_service_installed ? text.governorStopped : text.governorMissing}</div> : null}
+    <Focusable flow-children="down" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ marginBottom: 6 }}>
       {activeGpuProfiles.map((profile) => {
         const current = state.gpu_range?.[0] === profile.min && state.gpu_range?.[1] === profile.max && (state.gpu_governor !== "cyan" || state.gpu_performance_enabled === false);
         const unavailable = profile.unavailable_reason ?? (!state.gpu_allowed_range || state.gpu_allowed_range[0] > profile.min || profile.max > state.gpu_allowed_range[1] ? "QUICK_ACCESS_GPU_ALLOWED" : undefined);
-        return <ProfileCard key={profile.key} title={gpuProfileName(profile)} detail={`${ghz(profile.min)}–${ghz(profile.max)} GHz${unavailable ? ` · ${text.unavailable} (${unavailable})` : ""}`}
+        return <ProfileRow key={profile.key} title={gpuProfileName(profile)} detail={`${ghz(profile.min)}–${ghz(profile.max)} GHz${unavailable ? ` · ${text.unavailable} (${unavailable})` : ""}`}
           current={current} disabled={busy || !gpuReady || Boolean(unavailable)}
           preferredFocus={profile.key === (state.gpu_governor === "oberon" ? "oberon-1850" : "balanced")}
           onActivate={() => { void execute(`GPU · ${profile.name}`, () => applyGpuProfile(profile.key), "gpu"); }} />;
@@ -2105,17 +2262,13 @@ function Content() {
         <HighPointsSwitch state={state} busy={busy} execute={execute} />
         {points.length ? <>
           <Divider />
-          <DrawerLabel>{text.advanced}</DrawerLabel>
-          <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 5, gridTemplateColumns: "repeat(3,minmax(0,1fr))", marginBottom: 4 }}>
+          <Focusable flow-children="down" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD}>
             {points.map((point, index) => {
               const current = point.frequency === liveHighPoint?.frequency;
               const allowed = Boolean(state.gpu_allowed_range && point.frequency <= state.gpu_allowed_range[1]);
-              return <PadButton key={point.frequency} label={`${ghz(point.frequency)} GHz`} disabled={busy || !gpuReady || !allowed} preferredFocus={current || (!liveHighPoint && index === 0)}
-                onActivate={() => { if (!current) void execute(`GPU · ${governorName || text.advanced}`, () => applyGpuSafePoint(point.frequency), "gpu"); }}
-                style={{ alignItems: "center", background: current ? accent.focus_soft : tokens.colors.panel, border: `1px solid ${current ? accent.focus : tokens.colors.border_soft}`, display: "flex", flexDirection: "column", gap: 1, height: 42, justifyContent: "center", padding: "3px 2px", width: "100%" }}>
-                <span style={{ color: current ? accent.focus : tokens.colors.text, fontSize: 11, fontWeight: 700 }}>{ghz(point.frequency)} GHz</span>
-                <span style={{ color: tokens.colors.subtle, fontSize: 8.5 }}>{point.voltage} mV</span>
-              </PadButton>;
+              return <ProfileRow key={point.frequency} title={`${ghz(point.frequency)} GHz`} detail={`${point.voltage} mV`}
+                current={current} disabled={busy || !gpuReady || !allowed} preferredFocus={current || (!liveHighPoint && index === 0)}
+                onActivate={() => { if (!current) void execute(`GPU · ${governorName || text.advanced}`, () => applyGpuSafePoint(point.frequency), "gpu"); }} />;
             })}
           </Focusable>
         </> : null}
@@ -2127,220 +2280,535 @@ function Content() {
     </>}
     </section> : null}
 
-    {boardSection === "cu" ? <section style={{ marginBottom: 12 }}><SectionTitle kind="cu" title={text.compute} trailing={<b style={{ color: accent.focus, fontSize: 11 }}>{draftCUs}/40 {text.target}</b>} />
+    {page === "cu" ? <section style={{ marginBottom: 12 }}><SectionTitle title={text.compute} trailing={<b style={{ color: accent.focus, fontSize: 13 }}>{draftCUs}/40 {text.target}</b>} />
       {/* linux-cachyos-bc250 owns CU routing (bc250_cc_write_mode=3): read-only. */}
-      {state.cu_kernel_managed ? <div style={{ color: tokens.colors.amber, fontSize: 10, marginBottom: 6 }}>{text.cuKernelManaged}</div> : null}
-      {state.cu_snapshot_warning ? <div style={{ color: tokens.colors.amber, fontSize: 10, marginBottom: 6 }}>{text.snapshotWarning}</div> : null}
-      {cuConflict ? <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 10, marginBottom: 6, padding: 6 }}>{text.external}<div style={{ marginTop: 5 }}><ActionRow><Action label={text.restore} disabled={busy} onActivate={() => { dirty.current.cu = false; setCuConflict(false); setCuDraft(liveMasks); }} /><Action label={text.keep} disabled={busy} onActivate={() => setCuConflict(false)} /></ActionRow></div></div> : null}
-      {topology ? <CuMatrix live={liveMasks} driver={driverMasks} draft={cuDraft} disabled={busy || (!state.cu_backend_ready || Boolean(state.cu_kernel_managed))} change={(masks) => { dirty.current.cu = true; setCuConflict(false); setCuDraft(masks); }} minimum={() => toaster.toast({ title: text.compute, body: text.safeCuMinimum })} /> : <div style={{ color: loaded ? tokens.colors.amber : tokens.colors.subtle, fontSize: 10, marginBottom: 6 }}>{loaded ? text.topologyUnavailable : text.loadingTopology}</div>}
+      {state.cu_kernel_managed ? <div style={{ color: tokens.colors.amber, fontSize: 13, marginBottom: 6 }}>{text.cuKernelManaged}</div> : null}
+      {state.cu_snapshot_warning ? <div style={{ color: tokens.colors.amber, fontSize: 13, marginBottom: 6 }}>{text.snapshotWarning}</div> : null}
+      {cuConflict ? <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 13, marginBottom: 6, padding: 6 }}>{text.external}<div style={{ marginTop: 5 }}><ActionRow><Action label={text.restore} disabled={busy} onActivate={() => { dirty.current.cu = false; setCuConflict(false); setCuDraft(liveMasks); }} /><Action label={text.keep} disabled={busy} onActivate={() => setCuConflict(false)} /></ActionRow></div></div> : null}
+      {topology ? <CuMatrix live={liveMasks} driver={driverMasks} draft={cuDraft} disabled={busy || (!state.cu_backend_ready || Boolean(state.cu_kernel_managed))} change={(masks) => { dirty.current.cu = true; setCuConflict(false); setCuDraft(masks); }} minimum={() => toaster.toast({ title: text.compute, body: text.safeCuMinimum })} /> : <div style={{ color: loaded ? tokens.colors.amber : tokens.colors.subtle, fontSize: 13, marginBottom: 6 }}>{loaded ? text.topologyUnavailable : text.loadingTopology}</div>}
       <div style={{ minHeight: 78, width: "100%" }}>
         <ActionRow marginBottom={6}><Action label={text.applyChanges} primary disabled={busy || !topology || (!state.cu_backend_ready || Boolean(state.cu_kernel_managed)) || sameMasks(cuDraft, liveMasks)} onActivate={() => void execute("BC250 CU", () => applyCuTable(cuDraft), "cu")} /><Action label={text.save} disabled={busy || !topology || (!state.cu_backend_ready || Boolean(state.cu_kernel_managed))} onActivate={() => void execute("BC250 CU", () => saveCuTable(cuDraft), "cu")} /></ActionRow>
         <ActionRow><Action label={text.install} disabled={busy || Boolean(state.cu_kernel_managed) || Boolean(state.cu_service_installed) || !validMasks(state.cu_saved_masks ?? undefined)} onActivate={() => void execute("BC250 CU", installCuService, "cu")} /><Action label={text.remove} danger disabled={busy || !state.cu_service_installed} onActivate={() => showModal(<ConfirmModal strTitle={text.remove} strDescription={text.liveRoutingUnchanged} strOKButtonText={text.remove} bDestructiveWarning onOK={() => void execute("BC250 CU", removeCuService, "cu")} />)} /></ActionRow>
       </div>
     </section> : null}
 
-    {boardSection === "cpu" ? <section style={{ marginBottom: 12 }}><SectionTitle kind="cpu" title="CPU" />
+    {page === "cpu" ? <section style={{ marginBottom: 12 }}><SectionTitle title="CPU" />
       {cpuError ? <InlineError failure={cpuError} /> : null}
       {cpuOperation ? <div role="status" aria-live="polite" style={{ background: accent.focus_soft, border: `1px solid ${accent.focus}`, borderRadius: 7, marginBottom: 7, padding: "8px 9px" }}>
-        <div style={{ alignItems: "center", display: "flex", gap: 7 }}><span style={{ background: accent.focus, borderRadius: "50%", boxShadow: `0 0 0 3px ${accent.focus_soft}`, height: 7, width: 7 }} /><b style={{ color: accent.focus, flex: 1, fontSize: 11 }}>{text.cpuApplying}</b><span style={{ color: tokens.colors.subtle, fontSize: 9 }}>{text.elapsed}: {cpuElapsed}s</span></div>
-        <div style={{ color: tokens.colors.subtle, fontSize: 9, margin: "4px 0 7px 14px" }}>{text.cpuPleaseWait}</div>
-        <div style={{ display: "grid", gap: 5, gridTemplateColumns: "1fr 1fr" }}><div style={{ background: tokens.colors.panel_alt, borderRadius: 5, padding: "5px 7px" }}><span style={{ color: tokens.colors.muted, display: "block", fontSize: 8 }}>{text.cpuLiveClock}</span><b style={{ fontSize: 12 }}>{state.cpu_frequency_mhz ?? "—"} MHz</b></div><div style={{ background: tokens.colors.panel_alt, borderRadius: 5, padding: "5px 7px" }}><span style={{ color: tokens.colors.muted, display: "block", fontSize: 8 }}>{text.cpuTarget}</span><b style={{ fontSize: 12 }}>{cpuOperation.target} MHz</b></div></div>
+        <div style={{ alignItems: "center", display: "flex", gap: 7 }}><span style={{ background: accent.focus, borderRadius: "50%", boxShadow: `0 0 0 3px ${accent.focus_soft}`, height: 7, width: 7 }} /><b style={{ color: accent.focus, flex: 1, fontSize: 13 }}>{text.cpuApplying}</b><span style={{ color: tokens.colors.subtle, fontSize: 13 }}>{text.elapsed}: {cpuElapsed}s</span></div>
+        <div style={{ color: tokens.colors.subtle, fontSize: 13, margin: "4px 0 7px 14px" }}>{text.cpuPleaseWait}</div>
+        <div style={{ display: "grid", gap: 5, gridTemplateColumns: "1fr 1fr" }}><div style={{ padding: "5px 7px" }}><span style={{ color: tokens.colors.muted, display: "block", fontSize: 13 }}>{text.cpuLiveClock}</span><b style={{ fontSize: 12 }}>{state.cpu_frequency_mhz ?? "—"} MHz</b></div><div style={{ padding: "5px 7px" }}><span style={{ color: tokens.colors.muted, display: "block", fontSize: 13 }}>{text.cpuTarget}</span><b style={{ fontSize: 12 }}>{cpuOperation.target} MHz</b></div></div>
       </div> : null}
-      {!loaded ? <div style={{ color: tokens.colors.subtle, fontSize: 9, margin: "0 2px 7px" }}>{text.loadingCpu}</div>
-        : !cpuReady ? <div style={{ color: state.cpu_tuning_source === "detector-required" ? tokens.colors.subtle : tokens.colors.red, fontSize: 9, margin: "0 2px 7px" }}>{state.cpu_tuning_source === "stress-unavailable" ? text.stressMissing : (state.cpu_tuning_source === "detector-required" ? text.cpuNeedsDetection : (state.cpu_tuning_source === "helper-unavailable" ? text.cpuHelperUnavailable : text.cpuStatusUnavailable))}</div>
+      {!loaded ? <div style={{ color: tokens.colors.subtle, fontSize: 13, margin: "0 2px 7px" }}>{text.loadingCpu}</div>
+        : !cpuReady ? <div style={{ color: state.cpu_tuning_source === "detector-required" ? tokens.colors.subtle : tokens.colors.red, fontSize: 13, margin: "0 2px 7px" }}>{state.cpu_tuning_source === "stress-unavailable" ? text.stressMissing : (state.cpu_tuning_source === "detector-required" ? text.cpuNeedsDetection : (state.cpu_tuning_source === "helper-unavailable" ? text.cpuHelperUnavailable : text.cpuStatusUnavailable))}</div>
         : null}
-      {loaded && !cpuReady && state.cpu_tuning_error && state.cpu_tuning_source !== "detector-required" ? <div style={{ color: tokens.colors.muted, fontSize: 8, margin: "-3px 2px 7px", overflowWrap: "anywhere" }}>{failureLine({ error: state.cpu_tuning_error, diagnosis: state.cpu_tuning_diagnosis })}</div> : null}
-      {state.cpu_profiles?.length ? <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 6, gridTemplateColumns: `repeat(${state.cpu_profiles.length},minmax(0,1fr))`, marginBottom: 7 }}>
+      {loaded && !cpuReady && state.cpu_tuning_error && state.cpu_tuning_source !== "detector-required" ? <div style={{ color: tokens.colors.muted, fontSize: 13, margin: "-3px 2px 7px", overflowWrap: "anywhere" }}>{failureLine({ error: state.cpu_tuning_error, diagnosis: state.cpu_tuning_diagnosis })}</div> : null}
+      {state.cpu_profiles?.length ? <Focusable flow-children="down" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ marginBottom: 7 }}>
         {state.cpu_profiles.map((preset) => {
           const presetTemperature = preset.temperature ?? 90;
           const current = !cpuManual && cpuFrequency === preset.frequency && cpuVid === preset.vid && cpuTemperature === presetTemperature;
-          return <ProfileCard key={preset.key} title={cpuPresetName(preset)} detail={`${ghz(preset.frequency)} GHz · ${presetTemperature}°C`} current={current} disabled={busy || !cpuReady}
+          return <ProfileRow key={preset.key} title={cpuPresetName(preset)} detail={`${ghz(preset.frequency)} GHz · ${presetTemperature}°C`} current={current} disabled={busy || !cpuReady}
             onActivate={() => { setCpuFrequency(preset.frequency); setCpuVid(preset.vid); setCpuTemperature(presetTemperature); setCpuManual(false); dirty.current.cpu = true; }} />;
         })}
       </Focusable> : null}
-      {detectedCpu?.ready ? <div style={{ alignItems: "center", background: tokens.colors.green_soft, border: `1px solid ${tokens.colors.border_soft}`, borderRadius: 6, display: "flex", fontSize: 9, gap: 6, justifyContent: "space-between", marginBottom: 6, padding: "6px 8px" }}><span style={{ color: tokens.colors.subtle }}>{text.cpuDetected}</span><b style={{ color: tokens.colors.green }}>{detectedCpuSummary}</b></div> : null}
+      {detectedCpu?.ready ? <div style={{ alignItems: "center", background: tokens.colors.green_soft, border: `1px solid ${tokens.colors.border_soft}`, borderRadius: 6, display: "flex", fontSize: 13, gap: 6, justifyContent: "space-between", marginBottom: 6, padding: "6px 8px" }}><span style={{ color: tokens.colors.subtle }}>{text.cpuDetected}</span><b style={{ color: tokens.colors.green }}>{detectedCpuSummary}</b></div> : null}
       <div style={{ borderTop: `1px solid ${tokens.colors.border_soft}`, paddingTop: 7 }}>
         <CompactSlider label={text.cpuFrequency} value={cpuFrequency} suffix=" MHz" min={cpuMin} max={cpuMax} step={cpuStep} disabled={busy || !cpuReady} onChange={(value) => { setCpuFrequency(Math.max(cpuMin, Math.min(cpuMax, Math.round(value / cpuStep) * cpuStep))); dirty.current.cpu = true; }} />
         <CompactSlider label={text.cpuVoltage} value={cpuVid} suffix=" mV" min={vidMin} max={vidMax} step={vidStep} disabled={busy || !cpuReady || cpuManual} onChange={(value) => { setCpuVid(Math.max(vidMin, Math.min(vidMax, Math.round(value / vidStep) * vidStep))); dirty.current.cpu = true; }} />
-        {!cpuManual && cpuVid >= vidMax - 25 ? <div style={{ color: tokens.colors.amber, fontSize: 8, lineHeight: 1.3, margin: "-2px 2px 7px" }}>{text.cpuVidCeiling}</div> : null}
-        <div title={manualScaleDescription} style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border_soft}`, borderRadius: 6, fontSize: 11, marginBottom: 4, overflow: "hidden" }}><SwitchRow label={text.cpuManual} checked={cpuManual} disabled={busy || !manualReady} onChange={(checked) => { setCpuManual(checked); if (checked && detectedCpu) { setCpuScale(activeCpu?.frequency === detectedCpu.frequency ? (activeCpu.scale ?? detectedCpu.scale) : detectedCpu.scale); } dirty.current.cpu = true; }} /></div>
-        {cpuManual && detectedCpu && !manualFrequencyReady ? <div style={{ color: tokens.colors.amber, fontSize: 9, lineHeight: 1.3, margin: "-2px 2px 7px" }}>{text.cpuManualHelp} · {detectedCpu.frequency} MHz</div> : null}
+        {!cpuManual && cpuVid >= vidMax - 25 ? <div style={{ color: tokens.colors.amber, fontSize: 13, lineHeight: 1.3, margin: "-2px 2px 7px" }}>{text.cpuVidCeiling}</div> : null}
+        <div title={manualScaleDescription} style={{ fontSize: 13, marginBottom: 4, overflow: "hidden" }}><SwitchRow label={text.cpuManual} checked={cpuManual} disabled={busy || !manualReady} onChange={(checked) => { setCpuManual(checked); if (checked && detectedCpu) { setCpuScale(activeCpu?.frequency === detectedCpu.frequency ? (activeCpu.scale ?? detectedCpu.scale) : detectedCpu.scale); } dirty.current.cpu = true; }} /></div>
+        {cpuManual && detectedCpu && !manualFrequencyReady ? <div style={{ color: tokens.colors.amber, fontSize: 13, lineHeight: 1.3, margin: "-2px 2px 7px" }}>{text.cpuManualHelp} · {detectedCpu.frequency} MHz</div> : null}
         <CompactSlider label={text.cpuScale} value={cpuScale} suffix="" min={scaleMin} max={scaleMax} step={1} disabled={busy || !cpuManual || !manualFrequencyReady} onChange={(value) => { setCpuScale(Math.max(scaleMin, Math.min(scaleMax, Math.round(value)))); dirty.current.cpu = true; }} />
-        {cpuManual ? <div style={{ color: tokens.colors.disabled_text, display: "flex", fontSize: 9, justifyContent: "space-between", margin: "0 2px 7px" }}><span>{`${text.cpuScale}: ${scaleMin}…${scaleMax}`}</span><span>{`~${selectedEstimatedVid ?? "—"} mV`}</span></div> : null}
+        {cpuManual ? <div style={{ color: tokens.colors.disabled_text, display: "flex", fontSize: 13, justifyContent: "space-between", margin: "0 2px 7px" }}><span>{`${text.cpuScale}: ${scaleMin}…${scaleMax}`}</span><span>{`~${selectedEstimatedVid ?? "—"} mV`}</span></div> : null}
         <ActionRow><Action label={cpuManual ? text.cpuApplyManual : text.cpuApplyAuto} primary disabled={busy || !cpuReady || (cpuManual && (!manualFrequencyReady || (selectedEstimatedVid ?? 0) > vidMax))} onActivate={() => confirmCpu("detect")} /></ActionRow>
       </div>
       <div style={{ marginTop: 6, minHeight: 36 }}><ActionRow><Action label={text.install} disabled={busy || !activeMatchesTarget || Boolean(state.cpu_service_enabled)} onActivate={() => confirmCpu("install")} /><Action label={text.remove} danger disabled={busy || (!state.cpu_service_installed && !state.cpu_service_enabled)} onActivate={() => showModal(<ConfirmModal strTitle={text.remove} strDescription={text.serviceRemovedBootProfile} strOKButtonText={text.remove} bDestructiveWarning onOK={() => void execute("BC250 CPU", removeCpuService, "cpu")} />)} /></ActionRow></div>
     </section> : null}
 
-    {boardSection === "fan" ? <section style={{ marginBottom: 12 }}><SectionTitle kind="fan" title={text.fan} />
-      <FanPresetRow state={state} busy={busy} execute={execute} />
-      <PadButton disabled={busy} onActivate={() => setFanOpen(!fanOpen)} style={{ alignItems: "center", display: "flex", fontSize: 11, height: 34, justifyContent: "space-between", marginBottom: 6, padding: "5px 9px", width: "100%" }}><span>{fanTitle(fanChannel, liveFan)} · {fanDetected ? fanModeText(liveFan) : text.unavailable}</span><span style={{ color: accent.focus }}>{fanOpen ? "▴" : "▾"}</span></PadButton>
-      {fanOpen ? <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 5, gridTemplateColumns: "1fr 1fr", marginBottom: 7 }}>{fanChannels.map((channel) => { const option = state.fan_channel_options?.find((item) => item.channel === channel); const available = detectedFans.includes(channel); return <PadButton key={channel} disabled={busy || !available} preferredFocus={channel === fanChannel} onActivate={() => { selectionRef.current.fan = channel; setFanChannel(channel); setFanOpen(false); dirty.current.fan = false; const percent = option?.percent; if (percent != null) setFanDuty(percent); }} style={{ background: channel === fanChannel ? accent.focus_soft : tokens.colors.panel_raised, border: `1px solid ${channel === fanChannel ? accent.focus : tokens.colors.border}`, color: channel === fanChannel ? accent.focus : tokens.colors.text, fontSize: 10, height: 34, padding: 4, width: "100%" }}>PWM {channel} · {available ? `${option?.percent ?? "—"}%${option?.role === "pump" ? ` · ${text.fanPump}` : ""}` : text.unavailable}</PadButton>; })}</Focusable> : null}
-      {liveFan ? <div style={{ color: liveFan.rpm_observed ? tokens.colors.subtle : tokens.colors.amber, fontSize: 9, lineHeight: 1.3, margin: "0 2px 6px" }}>{liveFan.rpm_observed ? `${text.fanRpmObserved}: ${liveFan.rpm} RPM` : `${text.fanUnverified}. ${fanChannel === 2 && !fanPump ? text.fanWiring : ""}`}</div> : null}
-      {fanPump ? <div style={{ color: tokens.colors.amber, fontSize: 9, lineHeight: 1.3, margin: "0 2px 6px" }}>{text.fanPumpFloor}</div> : null}
-      {fanFault(liveFan) ? <div style={{ color: tokens.colors.red, fontSize: 9, lineHeight: 1.3, margin: "0 2px 6px" }}>{fanFault(liveFan)}</div> : null}
-      {state.system_fan_policy && liveFan?.policy_mode && liveFan.policy_mode !== "firmware" ? <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.3, margin: "0 2px 6px" }}>{text.fanServiceDrives}</div> : null}
-      <SliderField label={text.speed} value={fanDuty} min={fanMin} max={fanMax} step={fanStep} minimumDpadGranularity={fanStep} showValue valueSuffix="%" disabled={busy || !fanDetected} onChange={(value: number) => { dirty.current.fan = true; setFanDuty(Math.max(fanMin, Math.min(fanMax, Math.round(value / fanStep) * fanStep))); }} />
-      <Focusable flow-children="grid" style={{ display: "grid", gap: 6, gridTemplateColumns: "1fr 1fr", marginTop: 6 }}><Action label={text.apply} primary disabled={busy || !fanDetected} onActivate={() => void execute(`PWM ${fanChannel}`, () => applyFanChannel(fanChannel, Math.max(fanMin, fanDuty)), "fan")} /><Action label={text.automatic} disabled={busy || !fanDetected} onActivate={() => void execute(`PWM ${fanChannel}`, () => applyFanChannel(fanChannel, "automatic"), "fan")} /></Focusable>
-      {state.system_fan_policy && state.system_fan_override ? <Focusable style={{ marginTop: 6 }}><Action label={text.fanResume} disabled={busy} onActivate={() => void execute(text.fanResume, () => resumeFanService(), "fan")} /></Focusable> : null}
+    {page === "fan" ? <section className="bc250-fan-page">
+      <SectionTitle title={text.fans} />
+      <SectionTabs label={text.fans} value={fanView} onChange={setFanView} items={[
+        { key: "overview", label: text.fanOverview, icon: <LuFan /> },
+        { key: "manual", label: text.fanManualShort, icon: <LuSlidersHorizontal /> },
+      ]} />
+      <Reading label={text.mode} value={state.system_fan_external ? text.fanExternalFailed
+        : state.system_fan_override ? (state.system_fan_override_source === "desktop" ? text.fanDesktopOverride : text.fanDeckyOverride)
+        : state.system_fan_policy ? text.fanDesktopControl : text.fanModeFirmware} />
+      {state.fan_desktop_mode ? <Reading label={text.fanDesktopPresets} value={state.fan_desktop_mode} /> : null}
+      {state.system_fan_policy && state.system_fan_override && state.system_fan_override_source !== "desktop" ? <ActionRow>
+        <Action label={text.fanResume} disabled={busy || Boolean(state.system_fan_external)} onActivate={() => void execute(text.fanResume, resumeFanService, "fan")} />
+      </ActionRow> : null}
+      {fanView === "overview" ? <>
+        <FanPresetRow state={state} busy={busy} execute={execute} />
+        <FanReadings state={state} showCurves />
+      </> : <section className="bc250-compact-section">
+        <SectionTitle title={text.fanManualControl} />
+        <Choice label={text.fanPwmChannel} value={String(fanChannel)} disabled={busy || !detectedFans.length}
+          options={detectedFans.map((channel) => {
+            const option = state.fan_channel_options?.find((item) => item.channel === channel);
+            return { key: String(channel), label: `${state.fan_channel_labels?.[String(channel)] || fanTitle(channel, option)}${option?.role === "pump" ? ` · ${text.fanPump}` : ""}` };
+          })}
+          onChange={(key) => {
+            const channel = Number(key);
+            const option = state.fan_channel_options?.find((item) => item.channel === channel);
+            selectionRef.current.fan = channel;
+            setFanChannel(channel);
+            dirty.current.fan = false;
+            setFanDuty(option?.percent ?? 50);
+          }} />
+        {liveFan ? <>
+          <Reading label={text.speed} value={liveFan.percent != null ? `${liveFan.percent}%` : "—"} />
+          <Reading label="RPM" value={liveFan.rpm != null ? String(liveFan.rpm) : "—"} />
+        </> : null}
+        {fanChannel === 2 && liveFan && !fanPump && !liveFan.rpm_observed ? <p className="bc250-note">{text.fanWiring}</p> : null}
+        {fanPump ? <p className="bc250-note" style={{ color: tokens.colors.amber }}>{text.fanPumpFloor}</p> : null}
+        <CompactSlider label={text.speed} value={Math.max(fanMin, Math.min(fanMax, fanDuty))} suffix="%" min={fanMin} max={fanMax} step={fanStep}
+          disabled={busy || !fanDetected || fanWritesBlocked}
+          onChange={(value) => { dirty.current.fan = true; setFanDuty(value); }} />
+        <ActionRow>
+          <Action label={text.apply} primary disabled={busy || !fanDetected || fanWritesBlocked}
+            onActivate={() => void execute(`PWM ${fanChannel}`, () => applyFanChannel(fanChannel, Math.max(fanMin, fanDuty)), "fan")} />
+          <Action label={text.fanModeFirmware} disabled={busy || !fanDetected || fanWritesBlocked}
+            onActivate={() => void execute(`PWM ${fanChannel}`, () => applyFanChannel(fanChannel, "automatic"), "fan")} />
+        </ActionRow>
+        {state.system_fan_policy ? <p className="bc250-note">{text.fanServiceDrives}</p> : null}
+      </section>}
     </section> : null}
-    </> : null}
-
   </SettingsContext.Provider>
+  </KeepNativeFocus.Provider>
   </Focusable>;
-}
-
-// Read-only: whether the running game really uses the compute (ACE) queues,
-// from the same amdgpu counter the desktop's Performance page reads. The
-// counter is the driver's, so it works with MastaG's Mesa (async compute on by
-// default) as well as with the app's own GFX1013 build.
-function AceRow({ state }: { state: Status }) {
-  const game = useRunningGame();
-  const percent = state.ace_busy_percent;
-  const available = Boolean(state.ace_available);
-  const active = typeof percent === "number" && percent > 0;
-  const who = active ? (game?.name || state.ace_process || "") : "";
-  const value = !available ? "—"
-    : percent == null ? text.aceMeasuring
-    : active ? `${text.yes}, ${percent} %${who ? ` · ${who}` : ""}`
-    : text.no;
-  return <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${active ? tokens.colors.green : tokens.colors.border}`, borderRadius: 6, marginBottom: 8, overflow: "hidden" }}>
-    <StatusRow label={text.aceInUse} value={value} active={available ? active : null} />
-    <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, padding: "0 9px 7px" }}>{text.aceHint}</div>
-  </div>;
 }
 
 // Decky's system-fan presets, named and tuned from the desktop's Fans page
 // when the player exported them there. They never touch the pump channel.
 function FanPresetRow({ state, busy, execute }: { state: Status; busy: boolean; execute: (title: string, operation: () => Promise<Result>, kind?: DraftKind) => Promise<void> }) {
-  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
   const presets = state.fan_profiles?.length ? state.fan_profiles : [
     { key: "quiet", name: "", percent: 40 }, { key: "balanced", name: "", percent: 60 }, { key: "boost", name: "", percent: 80 },
   ];
   const available = (state.system_fan_channels ?? []).length > 0;
   const options = [...presets.map((preset) => ({ key: preset.key, label: presetLabel(preset.key, presets), detail: `${preset.percent}%` })), { key: "automatic", label: text.automatic, detail: "BIOS" }];
-  return <>
-    <div style={{ color: tokens.colors.subtle, fontSize: 9, margin: "0 2px 4px" }}>{text.fanPresets}</div>
-    <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "0 2px 4px" }}>{text.fanPresetsHint}</div>
-    <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 5, gridTemplateColumns: "repeat(4,minmax(0,1fr))", marginBottom: 8 }}>
-      {options.map((option) => {
-        const current = state.system_fan_preset === option.key;
-        return <PadButton key={option.key} disabled={busy || !available} preferredFocus={current} onActivate={() => { if (!current) void execute(`${text.fans} · ${option.label}`, () => applySystemFanPreset(option.key), "fan"); }}
-          style={{ alignItems: "center", background: current ? accent.focus_soft : tokens.colors.panel_raised, border: `1px solid ${current ? accent.focus : tokens.colors.border}`, display: "flex", flexDirection: "column", gap: 1, height: 44, justifyContent: "center", minWidth: 0, padding: "4px 3px", width: "100%" }}>
-          <span style={{ color: current ? accent.focus : tokens.colors.text, fontSize: 10, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", width: "100%" }}>{option.label}</span>
-          <span style={{ color: current ? accent.focus : tokens.colors.subtle, fontSize: 9 }}>{option.detail}</span>
-        </PadButton>;
-      })}
-    </Focusable>
-  </>;
+  const active = state.system_fan_policy && !state.system_fan_override
+    ? null : state.system_fan_preset ?? null;
+  const [requested, setRequested] = useState<string | null>(null);
+  const option = options.find(({ key }) => key === requested);
+  const blocked = busy || !available || Boolean(state.system_fan_external) || state.system_fan_override_source === "desktop";
+  return <section className="bc250-compact-section">
+    <SectionTitle title={text.fanLivePresets} />
+    <Choice label={presets.some((profile) => profile.shared) ? text.fanDesktopPresets : text.fanPresets}
+      disabled={blocked} value={requested ?? active}
+      options={options.map((entry) => ({ key: entry.key, label: `${entry.label} · ${entry.detail}` }))}
+      onChange={setRequested} />
+    {option ? <>
+      <p className="bc250-note">{text.fanPresetsHint}</p>
+      <ActionRow>
+        <Action label={text.cancel} disabled={busy} onActivate={() => setRequested(null)} />
+        <Action label={text.apply} primary disabled={blocked} onActivate={() => {
+          setRequested(null);
+          void execute(`${text.fans} · ${option.label}`, () => applySystemFanPreset(option.key), "fan");
+        }} />
+      </ActionRow>
+    </> : null}
+    {presets.some((profile) => profile.desktop_percent != null && profile.desktop_percent < profile.percent)
+      ? <p className="bc250-note">{text.fanSharedFloor}</p> : null}
+  </section>;
 }
 
 // The running game's own GPU profile and fan preset. Saved choices are names
 // the panel already offers; Decky applies them when the game starts and puts
 // the previous ones back when it ends, whether or not this panel is open.
-function GameProfileCard({ state, busy }: { state: Status; busy: boolean }) {
-  const accent = ACCENT_SWATCHES[useContext(SettingsContext).settings.accent];
+function GameProfiles({ state, busy }: { state: Status; busy: boolean }) {
   const game = useRunningGame();
   const [store, setStore] = useState<GameStore>({});
-  const [editing, setEditing] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
+  const [view, setView] = useState<"current" | "saved" | "community">(() => game ? "current" : "saved");
+  const [editTarget, setEditTarget] = useState<{ appId: string; name: string } | null>(null);
+  const [returnToGame, setReturnToGame] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<{ appId: string; name: string } | null>(null);
+  const [browseLibrary, setBrowseLibrary] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [showMastagDetails, setShowMastagDetails] = useState(false);
+  const [presets, setPresets] = useState<CommunityPresetResult | null>(null);
+  const [presetsLoading, setPresetsLoading] = useState(false);
+  const presetRequest = useRef(0);
+  const [browsedGame, setBrowsedGame] = useState<{ appId: string; name: string } | null>(null);
+  const [variantIndex, setVariantIndex] = useState<number>(0);
+  const [mastagMode, setMastagMode] = useState<string>("automatic");
   const [working, setWorking] = useState(false);
   const workingRef = useRef(false);
   const [draftGpu, setDraftGpu] = useState<string | null>(null);
   const [draftFan, setDraftFan] = useState<string | null>(null);
+  const targetGame = browseLibrary ? browsedGame : game;
+  const currentCatalogApp = useRef<string | null>(null);
+  currentCatalogApp.current = view === "community" ? targetGame?.appId ?? "" : null;
   const load = useCallback(async () => {
     try { const result = await getGameProfiles(); if (result.ok !== false) setStore(result); } catch { /* retried on the next change */ }
   }, []);
+  const loadPresets = useCallback(async (refresh = false) => {
+    if ((targetGame?.appId ?? "") !== currentCatalogApp.current) return;
+    const request = ++presetRequest.current;
+    const subject = targetGame;
+    setPresetsLoading(true);
+    try {
+      const result = await getCommunityPresets(subject?.appId ?? "", subject?.name ?? "", refresh);
+      if (request !== presetRequest.current) return;
+      if (result.ok !== false) {
+        const saved = subject?.appId ? await presetStatus(communityTransaction, subject.appId).catch(() => null) : null;
+        if (request !== presetRequest.current) return;
+        const current = { ...saved?.current, pending: Boolean(saved?.pending) };
+        setPresets({ ...result, current });
+        setMastagMode(current.mastag_mode || "automatic");
+        const savedVar = current.variant_index;
+        const maxVar = (result.community?.length ?? 1) - 1;
+        setVariantIndex(typeof savedVar === "number" && savedVar >= 0 && savedVar <= maxVar ? savedVar : 0);
+        if (refresh) {
+          if (result.refresh_failed?.length) {
+            toaster.toast({
+              title: text.communityPresets,
+              body: text.communityPresetsPartial.replace("{sources}", result.refresh_failed.join(", ")),
+            });
+          } else {
+            toaster.toast({ title: text.communityPresets, body: text.communityPresetsUpdated });
+          }
+        }
+      } else if (refresh) {
+        toaster.toast({ title: text.communityPresets, body: failureLine(result) });
+      }
+    } catch (error) {
+      if (refresh && request === presetRequest.current) toaster.toast({ title: text.communityPresets, body: failureLine(failed(error)) });
+    } finally {
+      if (request === presetRequest.current) setPresetsLoading(false);
+    }
+  }, [targetGame]);
   useEffect(() => { void load(); gameStoreListeners.add(load); return () => { gameStoreListeners.delete(load); }; }, [load]);
-  useEffect(() => { void load(); setEditing(false); }, [game?.appId, load]);
+  useEffect(() => {
+    if (view !== "community") return;
+    setPresets(null);
+    setShowDetails(false);
+    setShowMastagDetails(false);
+    void loadPresets(false);
+    return () => { ++presetRequest.current; };
+  }, [view, loadPresets]);
   const games = store.games ?? [];
   const saved = game ? games.find((entry) => entry.app_id === game.appId) : undefined;
   const active = Boolean(game && store.session?.app_id === game.appId);
   const enabled = store.enabled !== false;
   const gpuProfiles = state.gpu_profiles ?? [];
   const fanPresets = state.fan_profiles ?? [];
-  const summary = (entry: { gpu: string | null; fan: string | null }) => `GPU ${gpuLabel(entry.gpu, gpuProfiles)} · ${text.fans} ${presetLabel(entry.fan, fanPresets)}`;
   const run = async (operation: () => Promise<GameStore | GameEvent>) => {
     if (workingRef.current) return; workingRef.current = true; setWorking(true);
     try { const result = await operation(); if (result.ok === false) toaster.toast({ title: text.perGameProfiles, body: failureLine(result) }); }
     catch (error) { toaster.toast({ title: text.perGameProfiles, body: failureLine(failed(error)) }); }
     finally { workingRef.current = false; setWorking(false); await load(); }
   };
-  const beginEdit = () => { setDraftGpu(saved?.gpu ?? null); setDraftFan(saved?.fan ?? null); setEditing(true); };
+  const beginEdit = (target: NonNullable<RunningGame>, profile?: GameProfile) => {
+    setDraftGpu(profile?.gpu ?? null);
+    setDraftFan(profile?.fan ?? null);
+    setRemoveTarget(null);
+    setReturnToGame(null);
+    setEditTarget(target);
+  };
+  const closeEditor = () => {
+    setReturnToGame(editTarget?.appId ?? null);
+    setEditTarget(null);
+    setRemoveTarget(null);
+  };
   const save = () => {
-    if (!game) return;
+    if (!editTarget) return;
+    const { appId, name } = editTarget;
     void run(async () => {
-      const result = await saveGameProfile(game.appId, game.name, draftGpu, draftFan);
+      const result = await saveGameProfile(appId, name, draftGpu, draftFan);
       if (result.ok === false) return result;
-      setEditing(false);
-      // Playing it right now: the new choice takes effect at once.
-      if (result.enabled !== false) await onGameStart(game.appId, game.name, true);
+      closeEditor();
+      if (result.enabled !== false && runningGame?.appId === appId) await onGameStart(appId, name, true);
       return result;
     });
   };
   const remove = (appId: string) => void run(async () => {
     const result = await removeGameProfile(appId);
-    if (store.session?.app_id === appId) await onGameStop(appId);
-    if (runningGame?.appId === appId) setRunningGame(runningGame);
+    if (result.ok === false) return result;
+    if (result.session?.app_id === appId) await restoreGameProfile(appId);
+    setEditTarget(null);
+    setRemoveTarget(null);
     return result;
   });
   const toggle = (next: boolean) => void run(async () => {
     const result = await setGameProfilesEnabled(next);
-    if (!next && store.session) await gameStopped(store.session.app_id).then(notifyGameStore);
-    if (next && game) await onGameStart(game.appId, game.name);
+    if (result.ok === false) return result;
+    if (!next && result.session) await restoreGameProfile(result.session.app_id);
+    if (next && game && game.appId === runningGame?.appId) await onGameStart(game.appId, game.name);
     return result;
   });
-  const pill = (icon: ReactElement, label: string) => <span style={{ alignItems: "center", background: tokens.colors.panel_raised, borderRadius: 10, color: tokens.colors.muted, display: "inline-flex", fontSize: 9, gap: 4, maxWidth: "100%", padding: "2px 8px 2px 6px" }}>
-    {icon}<span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span></span>;
-  const profilePills = (entry: { gpu: string | null; fan: string | null }) => <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-    {pill(<LuMicrochip strokeWidth={1.75} />, gpuLabel(entry.gpu, gpuProfiles))}
-    {pill(<LuFan strokeWidth={1.75} />, presetLabel(entry.fan, fanPresets))}
-  </span>;
+  const profileSummary = (entry: { gpu: string | null; fan: string | null }) =>
+    `GPU: ${gpuLabel(entry.gpu, gpuProfiles)} · ${text.fans}: ${presetLabel(entry.fan, fanPresets)}`;
+
+  const modifyCommunityPreset = async (
+    build: (before: SteamValues) => SteamValues, wanted: SteamValues,
+    choice: PresetChoice, success: string, restore = false,
+  ) => {
+    if (!targetGame || workingRef.current) return;
+    workingRef.current = true;
+    setPresetsLoading(true);
+    try {
+      await changeSteamPreset(communityTransaction, targetGame.appId, build, wanted, choice, restore);
+      toaster.toast({ title: text.communityPresets, body: success });
+    } catch (error) {
+      toaster.toast({ title: text.communityPresets, body: failureLine(failed(error)) });
+    } finally {
+      workingRef.current = false;
+      await loadPresets(false);
+    }
+  };
+  const applyMastagMode = (mode: string) => modifyCommunityPreset(
+    (before) => ({ launch_options: composeDeckyLaunchOptions(before.launch_options!, { mastagMode: mode }) }),
+    { launch_options: "" }, { mastag_mode: mode }, text.communityAppliedLaunch,
+  );
+  const applyGraphics = (field: "scaler" | "frame_generation", value: string) => modifyCommunityPreset(
+    (before) => ({ launch_options: mastagGraphicsOption(before.launch_options!, field, value) }),
+    { launch_options: "" }, { [field]: value }, text.communityAppliedLaunch,
+  );
+  const applyFullVariant = (entry: CommunityEntry, idx: number) => modifyCommunityPreset(
+    (before) => ({
+      ...(entry.launch_options ? { launch_options: (() => {
+        let options = composeDeckyLaunchOptions(before.launch_options!, { communityLaunch: entry.launch_options });
+        const scaler = presets?.current?.scaler;
+        const generation = presets?.current?.frame_generation;
+        if (scaler && scaler !== "automatic") options = mastagGraphicsOption(options, "scaler", scaler);
+        if (generation && generation !== "automatic" && !(generation === "true" && scaler === "0")) {
+          options = mastagGraphicsOption(options, "frame_generation", generation);
+        }
+        return options;
+      })() } : {}),
+      ...(entry.compat_tool ? { compat_tool: entry.compat_tool } : {}),
+    }),
+    {
+      ...(entry.launch_options ? { launch_options: "" } : {}),
+      ...(entry.compat_tool ? { compat_tool: "" } : {}),
+    },
+    { variant_index: idx, applied_variant: entry.label || "Recommended", radv: entry.radv ?? null },
+    text.communityAppliedAll.replace("{game}", targetGame?.name || ""),
+  );
+  const resetCommunityOverrides = () => modifyCommunityPreset(
+    () => ({}), {}, {}, text.communityRestored, true,
+  );
+  const communityEntries = presets?.community ?? [];
+  const installedMatches = presets?.installed_matches ?? [];
+  const activeVariant = communityEntries[variantIndex] ?? communityEntries[0] ?? null;
   const gpuOptions = [{ key: "none", label: text.unchanged }, ...gpuProfiles.map((profile) => ({ key: profile.key, label: gpuProfileName(profile) }))];
   const fanOptions = [{ key: "none", label: text.unchanged }, ...["quiet", "balanced", "boost", "automatic"].map((key) => ({ key, label: presetLabel(key, fanPresets) }))];
-  return <section style={{ background: tokens.colors.panel_alt, border: `1px solid ${active ? accent.focus : tokens.colors.border}`, borderRadius: 10, marginBottom: 10, padding: "8px 8px 4px" }}>
-    <SectionTitle kind="game" title={text.perGameProfiles} trailing={active ? <span style={{ background: accent.focus_soft, borderRadius: 8, color: accent.focus, fontSize: 8, fontWeight: 800, letterSpacing: .4, padding: "1px 6px" }}>{text.gameProfileActive}</span> : undefined} />
-    <SwitchRow label={text.applyAutomatically} checked={enabled} disabled={working} onChange={toggle} />
-    {!game ? <div style={{ color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4, margin: "0 8px 8px" }}>{text.gameNotRunning}</div> : <>
-      <div style={{ background: tokens.colors.panel, borderRadius: 8, display: "flex", flexDirection: "column", gap: 5, margin: "2px 0 8px", padding: "8px 9px" }}>
-        <div style={{ alignItems: "center", display: "flex", gap: 6 }}>
-          <LuGamepad2 strokeWidth={1.5} color={active ? accent.focus : tokens.colors.subtle} />
-          <span style={{ color: tokens.colors.text, flex: 1, fontSize: 12, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{game.name}</span>
+  const editProfile = editTarget ? games.find((entry) => entry.app_id === editTarget.appId) : undefined;
+  const editor = editTarget ? <section className="bc250-profile-editor">
+    <SectionTitle title={editTarget.name} />
+    <Choice label="GPU" focusOnMount disabled={working} value={draftGpu ?? "none"} onChange={(key) => setDraftGpu(key === "none" ? null : key)} options={gpuOptions} />
+    <Choice label={text.fans} disabled={working} value={draftFan ?? "none"} onChange={(key) => setDraftFan(key === "none" ? null : key)} options={fanOptions} />
+    <ActionRow marginBottom={6}>
+      <Action label={text.cancel} disabled={working} onActivate={closeEditor} />
+      <Action label={text.gameProfileSave} primary disabled={working || (!draftGpu && !draftFan)
+        || Boolean(editProfile && editProfile.gpu === draftGpu && editProfile.fan === draftFan)} onActivate={save} />
+    </ActionRow>
+    {editProfile && !removeTarget ? <ListButton label={text.removeGame} disabled={working}
+      onActivate={() => setRemoveTarget(editTarget)} /> : null}
+  </section> : null;
+  const changeView = (next: typeof view) => {
+    setEditTarget(null);
+    setRemoveTarget(null);
+    setReturnToGame(null);
+    setView(next);
+  };
+  const openCatalog = (library: boolean, selected: RunningGame = null) => {
+    setPresets(null);
+    setBrowseLibrary(library);
+    setBrowsedGame(selected);
+  };
+  return <section>
+    <SectionTitle title={text.perGameProfiles} />
+    <SectionTabs label={text.perGameProfiles} value={view} onChange={changeView} items={[
+      { key: "current", label: text.gameCurrent, icon: <LuGamepad2 /> },
+      { key: "saved", label: text.gameSavedShort, icon: <LuLibrary /> },
+      { key: "community", label: text.gameCommunity, icon: <LuSlidersHorizontal /> },
+    ]} />
+    {view === "current" ? <>
+      <SwitchRow label={text.applyAutomatically} checked={enabled} disabled={working} onChange={toggle} />
+      {editor || (game ? <section>
+        <SectionTitle title={game.name} trailing={active ? <small>{text.gameProfileActive}</small> : undefined} />
+        {saved ? <>
+          <Reading label="GPU" value={gpuLabel(saved.gpu, gpuProfiles)} />
+          <Reading label={text.fans} value={presetLabel(saved.fan, fanPresets)} />
+        </> : <p className="bc250-note">{text.gameNoProfile}</p>}
+        <div className="bc250-profile-actions">
+          <ActionRow><Action label={saved ? text.editProfile : text.assignProfile} primary
+            disabled={working || busy} focusOnMount={returnToGame === game.appId} onActivate={() => beginEdit(game, saved)} /></ActionRow>
         </div>
-        {saved ? profilePills(saved) : <span style={{ color: tokens.colors.subtle, fontSize: 9 }}>{text.gameNoProfile}</span>}
-      </div>
-      {!editing ? <ActionRow marginBottom={8}>
-        <Action label={saved ? text.editProfile : text.assignProfile} primary={!saved} disabled={working || busy} onActivate={beginEdit} />
-        {saved ? <Action label={text.removeGame} danger disabled={working} onActivate={() => remove(saved.app_id)} /> : null}
-      </ActionRow> : <Drawer>
-        <DrawerLabel>GPU</DrawerLabel>
-        <Segmented disabled={working} value={draftGpu ?? "none"} columns={Math.min(4, gpuOptions.length)} onChange={(key) => setDraftGpu(key === "none" ? null : key)} options={gpuOptions} />
-        <DrawerLabel>{text.fans}</DrawerLabel>
-        <Segmented disabled={working} value={draftFan ?? "none"} columns={3} onChange={(key) => setDraftFan(key === "none" ? null : key)} options={fanOptions} />
-        <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "0 2px 8px" }}>{text.gameCpuNote}</div>
-        <ActionRow marginBottom={2}>
-          <Action label={text.gameProfileSave} primary disabled={working || (!draftGpu && !draftFan)} onActivate={save} />
-          <Action label={text.cancel} disabled={working} onActivate={() => setEditing(false)} />
-        </ActionRow>
-      </Drawer>}
-    </>}
-    <DisclosureRow label={text.savedGames} value={String(games.length)} open={listOpen} onActivate={() => setListOpen(!listOpen)} />
-    {listOpen ? <div style={{ background: tokens.colors.panel, borderRadius: 8, marginBottom: 6, padding: "2px 8px" }}>
-      <Focusable flow-children="down">
-        {!games.length ? <div style={{ color: tokens.colors.subtle, fontSize: 9, padding: "7px 0" }}>{text.gamesEmpty}</div> : games.map((entry, index) => <Focusable key={entry.app_id} flow-children="row" style={{ alignItems: "center", borderTop: index ? `1px solid ${tokens.colors.border_soft}` : "none", display: "grid", gap: 8, gridTemplateColumns: "1fr 30px", padding: "6px 0" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-            <span style={{ fontSize: 10.5, fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name || appName(Number(entry.app_id))}</span>
-            {profilePills(entry)}
+      </section> : <p className="bc250-note">{text.gameNotRunning}</p>)}
+    </> : null}
+    {view === "saved" ? (editor || <Focusable flow-children="down">
+      {games.length ? [...games].sort((a, b) => a.name.localeCompare(b.name)).map((entry) => {
+        const name = entry.name || appName(Number(entry.app_id));
+        return <ListButton key={entry.app_id} label={name} detail={profileSummary(entry)} icon={<LuGamepad2 />}
+          value={store.session?.app_id === entry.app_id ? text.gameProfileActive : undefined}
+          disabled={working} focusOnMount={returnToGame === entry.app_id} onActivate={() => beginEdit({ appId: entry.app_id, name }, entry)} />;
+      }) : <p className="bc250-note">{text.gamesEmpty}</p>}
+    </Focusable>) : null}
+    {removeTarget ? <InlineConfirm message={removeTarget.name} confirmLabel={text.removeGame} danger
+      disabled={working} confirm={() => remove(removeTarget.appId)} cancel={() => setRemoveTarget(null)} /> : null}
+    {view === "community" ? <section>
+      {targetGame ? <>
+        <SectionTitle title={targetGame.name} />
+        <ListButton label={text.communityBackToList} icon={<LuLibrary />} disabled={presetsLoading}
+          onActivate={() => openCatalog(true)} />
+        <ListButton label={games.some((entry) => entry.app_id === targetGame.appId) ? text.editProfile : text.assignProfile}
+          icon={<LuSlidersHorizontal />} disabled={busy || working || presetsLoading}
+          onActivate={() => {
+            setView("saved");
+            beginEdit(targetGame, games.find((entry) => entry.app_id === targetGame.appId));
+          }} />
+      </> : game ? <ListButton label={game.name} icon={<LuGamepad2 />} disabled={presetsLoading}
+        onActivate={() => openCatalog(false)} /> : null}
+      {!presets?.loaded ? (
+        <p className="bc250-note" role="status">{presetsLoading ? text.communityPresetsRefreshing : text.communityPresetsNotLoaded}</p>
+      ) : !targetGame ? (
+        <div style={{ marginBottom: 6 }}>
+          <div style={{ color: tokens.colors.muted, fontSize: 13, fontWeight: 700, marginBottom: 5 }}>
+            {text.communitySelectInstalled} ({installedMatches.length})
           </div>
-          <PadButton label={text.removeGame} disabled={working} onActivate={() => remove(entry.app_id)} style={{ alignItems: "center", background: tokens.colors.red_soft, border: `1px solid ${tokens.colors.red_soft}`, color: tokens.colors.red, display: "flex", fontSize: 14, height: 30, justifyContent: "center", padding: 0, width: "100%" }}><LuTrash2 strokeWidth={1.75} /></PadButton>
-        </Focusable>)}
-      </Focusable>
-    </div> : null}
+          {!installedMatches.length ? (
+            <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.35 }}>{text.communityNoCompatibleInstalled}</div>
+          ) : (
+            <Focusable flow-children="down">
+              {installedMatches.map((item) => {
+                const tags = [
+                  item.mastag ? "MastaG" : "",
+                  item.community_count ? (item.applied_variant ? `✓ ${item.applied_variant}` : "BC-250 Fix") : "",
+                ].filter(Boolean).join(" · ");
+                return <ListButton key={item.app_id} label={item.name} detail={tags} disabled={presetsLoading}
+                  icon={<LuGamepad2 />}
+                  onActivate={() => openCatalog(true, { appId: item.app_id, name: item.name })} />;
+              })}
+            </Focusable>
+          )}
+        </div>
+      ) : <>
+        {targetGame && hasLaunchCoachOptions(presets) ? (
+          <ActionRow marginBottom={6}>
+            <Action label={text.launchCoach} disabled={working || presetsLoading} onActivate={() => {
+              void activeAccount().then((account) => openLaunchCoach(targetGame, presets, account)).catch((failure) =>
+                toaster.toast({ title: text.launchCoach, body: failureLine(failed(failure)) }));
+            }} />
+          </ActionRow>
+        ) : null}
+        {!presets.found ? (
+          <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.4, marginBottom: 6 }}>{text.communityPresetsEmpty}</div>
+        ) : <>
+          {presets.graphics_supported || presets.mastag ? <div style={{ borderBottom: communityEntries.length ? `1px solid ${tokens.colors.border_soft}` : "none", marginBottom: 6, paddingBottom: 6 }}>
+            <SectionTitle title={text.communityMastagTitle}
+              trailing={presets.mastag_details?.compat ? <small>{presets.mastag_details.compat}</small> : undefined} />
+            <p className="bc250-note">{text.communityMastagHint}</p>
+            {presets.mastag ? <Choice label={text.mode}
+              disabled={working || presetsLoading}
+              value={mastagMode}
+              onChange={(m) => void applyMastagMode(m)}
+              options={[
+                { key: "automatic", label: text.communityModeAuto },
+                { key: "matching", label: text.communityModeMatching },
+                { key: "everything", label: text.communityModeAll },
+                { key: "off", label: text.communityModeOff },
+              ]}
+            /> : null}
+            <Choice label={text.communityUpscaler} options={[
+              { key: "automatic", label: text.communityModeAuto },
+              { key: "0", label: text.communityModeOff },
+              { key: "freefg-all", label: text.communityOverlayChoice },
+              { key: "freefg-hlxfsr4", label: "HLX FSR 4" },
+              { key: "freefg-hlxfsr4full", label: "HLX FSR 4 Full" },
+              { key: "freefg", label: "FSR 4 RC12" },
+              { key: "freefg-hlxdlss", label: "HLX DLSS Model E" },
+              { key: "freefg-hlxdlssk", label: "HLX DLSS Preset K" },
+            ]} value={presets.current?.scaler || "automatic"}
+              disabled={working || presetsLoading} onChange={(value) => void applyGraphics("scaler", value)} />
+            <Choice label={text.communityFrameGen} options={[
+              { key: "automatic", label: text.communityModeAuto },
+              { key: "true", label: text.communityFrameGenOn },
+              { key: "false", label: text.communityModeOff },
+            ]} value={presets.current?.frame_generation || "automatic"}
+              disabled={working || presetsLoading} onChange={(value) => void applyGraphics("frame_generation", value)} />
+
+            {presets.mastag_details && (presets.mastag_details.fg_advice?.length
+              || presets.mastag_details.proxy?.length || presets.mastag_details.settings_detail?.length) ? <>
+              <DisclosureRow label={text.details} open={showMastagDetails} onActivate={() => setShowMastagDetails(!showMastagDetails)} />
+              {showMastagDetails ? <Drawer>
+            {presets.mastag_details?.fg_advice?.map((fg, i) => (
+              <div key={i} style={{ color: tokens.colors.text, fontSize: 13, marginBottom: 3 }}>
+                {text.communityFrameGen}: <strong>{fg.input || "FG"}</strong> ({fg.advice}{fg.upscaler_input ? ` · ${fg.upscaler_input}` : ""})
+              </div>
+            ))}
+            {presets.mastag_details?.proxy?.length ? (
+              <div style={{ color: tokens.colors.subtle, fontSize: 13, marginBottom: 3 }}>DLL: {presets.mastag_details.proxy.join(", ")}</div>
+            ) : null}
+            {presets.mastag_details?.settings_detail?.length ? (
+              <div style={{ color: tokens.colors.muted, fontFamily: "monospace", fontSize: 13, marginBottom: 5, padding: "3px 5px" }}>
+                {presets.mastag_details.settings_detail.slice(0, 5).map((s) => `${s.key}=${s.value}`).join(" · ")}
+              </div>
+            ) : null}
+              </Drawer> : null}
+            </> : null}
+
+          </div> : null}
+          {communityEntries.length > 1 ? (
+            <div style={{ marginBottom: 5 }}>
+              <Choice
+                disabled={working || presetsLoading}
+                label={text.communityPresets} value={String(variantIndex)}
+                onChange={(k) => setVariantIndex(Number(k))}
+                options={communityEntries.map((e, idx) => ({ key: String(idx), label: e.label || `#${idx + 1}` }))}
+              />
+            </div>
+          ) : null}
+          {activeVariant ? (() => {
+            const tool = activeVariant.proton || activeVariant.compat_tool || "";
+            const reqParts: string[] = [];
+            if (activeVariant.requires?.uma_min_mb) reqParts.push(`UMA ≥ ${activeVariant.requires.uma_min_mb} MB`);
+            if (activeVariant.requires?.gttsize) reqParts.push(`GTT ${activeVariant.requires.gttsize}`);
+            const radvOpts = activeVariant.radv?.options
+              ? Object.entries(activeVariant.radv.options).map(([k, v]) => `${k}=${String(v)}`).join(", ")
+              : "";
+            return <div className="bc250-compact-section">
+              <SectionTitle title={activeVariant.label || "BC-250 Fix"}
+                trailing={activeVariant.stability ? <small>{activeVariant.stability}</small> : undefined} />
+              {tool ? <div style={{ color: tokens.colors.text, fontSize: 13, marginBottom: 2 }}>Proton: <strong>{tool}</strong>{activeVariant.proton_branch ? ` [${activeVariant.proton_branch}]` : ""}</div> : null}
+              {activeVariant.proton_note ? <div style={{ color: tokens.colors.orange, fontSize: 13, lineHeight: 1.3, marginBottom: 3 }}>{activeVariant.proton_note}</div> : null}
+              {reqParts.length ? <div style={{ color: tokens.colors.orange, fontSize: 13, fontWeight: 650, marginBottom: 2 }}>{reqParts.join(" · ")}</div> : null}
+              {activeVariant.requires?.note ? <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.3, marginBottom: 3 }}>{activeVariant.requires.note}</div> : null}
+
+              {presets.current?.radv ? <div style={{ color: tokens.colors.green, fontSize: 13, fontWeight: 700, marginBottom: 3 }}>✓ {text.communityAppliedRadv}</div> : null}
+              {activeVariant.notes ? <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.35, marginBottom: 4 }}>{activeVariant.notes}</div> : null}
+              {activeVariant.launch_options || radvOpts ? <>
+                <DisclosureRow label={text.details} open={showDetails} onActivate={() => setShowDetails(!showDetails)} />
+                {showDetails ? <pre className="bc250-game-details">{[activeVariant.launch_options,
+                  radvOpts ? `RADV (${activeVariant.radv?.match}): ${radvOpts}` : ""].filter(Boolean).join("\n")}</pre> : null}
+              </> : null}
+              <ActionRow marginBottom={2}>
+                <Action label={text.communityApplyAll} primary disabled={working || presetsLoading} onActivate={() => void applyFullVariant(activeVariant, variantIndex)} />
+                {activeVariant.compat_tool ? <Action label={text.communityApplyProton} disabled={working || presetsLoading} onActivate={() => {
+                  const tool = activeVariant.compat_tool!;
+                  void modifyCommunityPreset(() => ({ compat_tool: tool }), { compat_tool: "" }, {},
+                    text.communityAppliedProton.replace("{tool}", tool));
+                }} /> : null}
+              </ActionRow>
+            </div>;
+          })() : null}
+        </>}
+        {(presets.current?.backup || presets.current?.radv || presets.current?.pending) ? (
+          <ActionRow marginBottom={4}>
+            <Action label={text.communityRestore} danger disabled={working || presetsLoading} onActivate={() => void resetCommunityOverrides()} />
+          </ActionRow>
+        ) : null}
+      </>}
+      <ActionRow marginBottom={0}>
+        <Action label={presetsLoading ? text.communityPresetsRefreshing : text.communityPresetsRefresh} disabled={presetsLoading} onActivate={() => void loadPresets(true)} />
+      </ActionRow>
+    </section> : null}
   </section>;
 }
 
 function SleepTab() {
-  const accent = useAccent();
   const [sleep, setSleep] = useState<NativeSleepState | null>(null);
   const [working, setWorking] = useState(false);
   const [openDrawer, setOpenDrawer] = useState<"power" | "status" | null>(null);
@@ -2371,17 +2839,17 @@ function SleepTab() {
 
   if (!sleep) {
     return <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="sleep" title={text.sleepTitle} />
-      <div style={{ color: tokens.colors.subtle, fontSize: 10, padding: "6px 2px" }}>{text.sleepLoading}</div>
+      <SectionTitle title={text.sleepTitle} />
+      <div style={{ color: tokens.colors.subtle, fontSize: 13, padding: "6px 2px" }}>{text.sleepLoading}</div>
     </section>;
   }
 
   if (!sleep.available || !sleep.installed) {
     return <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="sleep" title={text.sleepTitle} />
-      <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 8, padding: "10px 10px" }}>
-        <div style={{ color: tokens.colors.text, fontSize: 11, fontWeight: 650, marginBottom: 4 }}>{text.sleepNotInstalled}</div>
-        <div style={{ color: tokens.colors.subtle, fontSize: 9.5, lineHeight: 1.4 }}>{text.sleepInstallHint}</div>
+      <SectionTitle title={text.sleepTitle} />
+      <div style={{ padding: "10px 10px" }}>
+        <div style={{ color: tokens.colors.text, fontSize: 13, fontWeight: 650, marginBottom: 4 }}>{text.sleepNotInstalled}</div>
+        <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.4 }}>{text.sleepInstallHint}</div>
       </div>
     </section>;
   }
@@ -2393,77 +2861,35 @@ function SleepTab() {
   const problems = sleep.problems ?? [];
   const powerSummary = `${shutdownMode === "wake" ? text.sleepShutdownWake : text.sleepShutdownDefault} · ${diskMode === "shutdown" ? text.sleepDiskShutdown : text.sleepDiskPlatform}`;
   const statusSummary = problems.length ? `${problems.length}` : sleep.s3_ready ? text.sleepReady : text.sleepOff;
-  const headerPillBg = sleep.pause_active ? tokens.colors.amber_soft : sleep.s3_ready ? tokens.colors.green_soft : tokens.colors.red_soft;
-  const headerPillFg = sleep.pause_active ? tokens.colors.amber : sleep.s3_ready ? tokens.colors.green : tokens.colors.red;
-  const headerPillText = sleep.pause_active ? text.sleepModePause : sleep.bios ? `BIOS ${sleep.bios}` : statusSummary;
+  const statusTone = sleep.pause_active ? tokens.colors.amber : sleep.s3_ready ? tokens.colors.green : tokens.colors.red;
+  const headerStatus = sleep.pause_active ? text.sleepModePause : sleep.bios ? `BIOS ${sleep.bios}` : statusSummary;
 
   return <section style={{ marginBottom: 8 }}>
     <SectionTitle
-      kind="sleep"
       title={text.sleepTitle}
       trailing={
-        <span style={{ background: headerPillBg, borderRadius: 10, color: headerPillFg, fontSize: 9, fontWeight: 650, padding: "2px 8px", whiteSpace: "nowrap" }}>
-          {headerPillText}
-        </span>
+        <small style={{ color: statusTone }}>
+          {headerStatus}
+        </small>
       }
     />
 
-    {/* Mode card: 3 symmetric ProfileCards + concise caption */}
-    <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 10, marginBottom: 8, padding: "8px 8px 7px" }}>
-      <DrawerLabel>{text.sleepMode}</DrawerLabel>
-      <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(3,minmax(0,1fr))", marginBottom: 6 }}>
-        <ProfileCard
-          title={text.sleepModeS3}
-          detail="~10 W · ACPI"
-          current={mode === "s3"}
-          disabled={working}
-          preferredFocus={mode === "s3"}
-          onActivate={() => { if (mode !== "s3") void act(text.sleepTab, () => setSleepMode("s3")); }}
-        />
-        <ProfileCard
-          title={text.sleepModeS4}
-          detail={text.sleepDiskStorage}
-          current={mode === "hibernate"}
-          disabled={working}
-          preferredFocus={mode === "hibernate"}
-          onActivate={() => { if (mode !== "hibernate") void act(text.sleepTab, () => setSleepMode("hibernate")); }}
-        />
-        <ProfileCard
-          title={text.sleepModePause}
-          detail={sleep.unlocked_8_cores ? text.sleepEightCores : text.sleepInstant}
-          current={mode === "pause"}
-          disabled={working}
-          preferredFocus={mode === "pause"}
-          onActivate={() => { if (mode !== "pause") void act(text.sleepTab, () => setSleepMode("pause")); }}
-        />
-      </Focusable>
-      <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, padding: "0 2px" }}>{modeDesc}</div>
-      {mode === "s3" && sleep.unlocked_8_cores ? (
-        <div style={{ borderLeft: `2px solid ${tokens.colors.amber}`, color: tokens.colors.amber, fontSize: 8.8, lineHeight: 1.35, marginTop: 6, paddingLeft: 7 }}>
-          {text.sleepUnlockedWarn}
-        </div>
-      ) : null}
-    </div>
+    <Choice label={text.sleepMode} description={modeDesc} value={mode} disabled={working}
+      options={[
+        { key: "s3", label: `${text.sleepModeS3} · ACPI` },
+        { key: "hibernate", label: `${text.sleepModeS4} · ${text.sleepDiskStorage}` },
+        { key: "pause", label: `${text.sleepModePause} · ${sleep.unlocked_8_cores ? text.sleepEightCores : text.sleepInstant}` },
+      ]}
+      onChange={(next) => void act(text.sleepTab, () => setSleepMode(next))} />
+    {mode === "s3" && sleep.unlocked_8_cores ? <p className="bc250-note" style={{ color: tokens.colors.amber }}>{text.sleepUnlockedWarn}</p> : null}
 
-    {/* Balanced Quick Actions card: 1 full-width primary hero + 2 symmetric 50/50 secondary actions */}
-    <div style={{ background: tokens.colors.panel_alt, border: `1px solid ${tokens.colors.border}`, borderRadius: 10, marginBottom: 8, padding: "8px 8px 6px" }}>
-      <DrawerLabel>{text.sleepActions}</DrawerLabel>
-      <ActionRow marginBottom={6}>
-        {sleep.pause_active ? (
-          <Action label={text.sleepResumeNow} primary disabled={working} onActivate={() => void act(text.sleepResumeNow, triggerWake)} />
-        ) : (
-          <Action label={text.sleepNow} primary disabled={working} onActivate={() => void act(text.sleepNow, triggerSleep)} />
-        )}
-      </ActionRow>
-      <ActionRow marginBottom={2}>
-        <Action
-          label={sleep.pause_active ? text.sleepNow : text.sleepPauseNow}
-          disabled={working}
-          onActivate={() => void act(sleep.pause_active ? text.sleepNow : text.sleepPauseNow, sleep.pause_active ? triggerSleep : triggerPause)}
-        />
-        <Action label={text.sleepHibernateNow} disabled={working || !sleep.hibernate_ready} onActivate={() => void act(text.sleepHibernateNow, triggerHibernate)} />
-      </ActionRow>
-    </div>
+    <SectionTitle title={text.sleepActions} />
+    <ListButton label={sleep.pause_active ? text.sleepResumeNow : text.sleepNow} disabled={working}
+      onActivate={() => void act(sleep.pause_active ? text.sleepResumeNow : text.sleepNow, sleep.pause_active ? triggerWake : triggerSleep)} />
+    <ListButton label={sleep.pause_active ? text.sleepNow : text.sleepPauseNow} disabled={working}
+      onActivate={() => void act(sleep.pause_active ? text.sleepNow : text.sleepPauseNow, sleep.pause_active ? triggerSleep : triggerPause)} />
+    <ListButton label={text.sleepHibernateNow} disabled={working || !sleep.hibernate_ready}
+      onActivate={() => void act(text.sleepHibernateNow, triggerHibernate)} />
 
     <DisclosureRow
       label={text.sleepPowerOff}
@@ -2473,33 +2899,29 @@ function SleepTab() {
     />
     {openDrawer === "power" ? (
       <Drawer>
-        <DrawerLabel>{text.sleepPowerOff}</DrawerLabel>
-        <Segmented
+        <Choice label={text.sleepPowerOff}
           disabled={working}
           value={shutdownMode}
-          columns={2}
           onChange={(next) => { if (next !== shutdownMode) void act(text.sleepPowerOff, () => setSleepShutdownMode(next)); }}
           options={[
             { key: "default", label: text.sleepShutdownDefault },
             { key: "wake", label: text.sleepShutdownWake },
           ]}
         />
-        <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "-2px 2px 4px" }}>
+        <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.35, margin: "-2px 2px 4px" }}>
           {shutdownMode === "wake" ? text.sleepShutdownWakeDesc : text.sleepShutdownDefaultDesc}
         </div>
         <Divider />
-        <DrawerLabel>{text.sleepHibernateDisk}</DrawerLabel>
-        <Segmented
+        <Choice label={text.sleepHibernateDisk}
           disabled={working}
           value={diskMode}
-          columns={2}
           onChange={(next) => { if (next !== diskMode) void act(text.sleepHibernateDisk, () => setSleepHibernateMode(next)); }}
           options={[
             { key: "platform", label: text.sleepDiskPlatform },
             { key: "shutdown", label: text.sleepDiskShutdown },
           ]}
         />
-        <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.35, margin: "-2px 2px 2px" }}>{text.sleepDiskDesc}</div>
+        <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.35, margin: "-2px 2px 2px" }}>{text.sleepDiskDesc}</div>
       </Drawer>
     ) : null}
 
@@ -2517,7 +2939,7 @@ function SleepTab() {
         <StatusRow label={text.sleepModule} value={sleep.bc250_pm_loaded ? text.sleepReady : text.sleepOff} active={Boolean(sleep.bc250_pm_loaded)} />
         <StatusRow label={text.sleepThreads} value={`${sleep.cpu_threads_online || "—"} / ${sleep.cpu_threads_present ?? "—"}`} active={null} />
         {problems.length ? (
-          <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 9, lineHeight: 1.4, marginTop: 6, padding: "6px 8px" }}>
+          <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 13, lineHeight: 1.4, marginTop: 6, padding: "6px 8px" }}>
             {problems.map((p, idx) => <div key={idx}>• {p}</div>)}
           </div>
         ) : null}
@@ -2526,53 +2948,167 @@ function SleepTab() {
   </section>;
 }
 
-function SettingsTab({ settings, setSettings, state, busy, execute }: {
+function SettingsTab({ settings, setSettings }: {
   settings: QuickAccessSettings; setSettings: (next: QuickAccessSettings) => void;
-  state: Status; busy: boolean;
-  execute: (title: string, operation: () => Promise<Result>, kind?: DraftKind) => Promise<void>;
 }) {
-  const accent = ACCENT_SWATCHES[settings.accent];
-  return <>
-    <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="settings" title={text.accentColor} />
-      <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
-        {ACCENT_KEYS.map((key) => {
-          const swatch = ACCENT_SWATCHES[key];
-          const active = settings.accent === key;
-          return <PadButton key={key} preferredFocus={active} onActivate={() => setSettings({ ...settings, accent: key })} style={{ alignItems: "center", background: active ? swatch.focus_soft : tokens.colors.panel_raised, border: `1px solid ${active ? swatch.focus : tokens.colors.border}`, display: "flex", flexDirection: "column", gap: 4, height: 48, justifyContent: "center", width: "100%" }}>
-            <span style={{ background: swatch.focus, border: `1px solid ${tokens.colors.border_strong}`, borderRadius: "50%", height: 14, width: 14 }} />
-            <span style={{ color: active ? swatch.focus : tokens.colors.subtle, fontSize: 9, fontWeight: 650 }}>{swatch.label}</span>
-          </PadButton>;
-        })}
-      </Focusable>
+  const restoreAppearance = () => setSettings({
+    ...settings, accent: DEFAULT_SETTINGS.accent, sensorLayout: DEFAULT_SETTINGS.sensorLayout,
+  });
+  return <section className="bc250-settings">
+    <SectionTitle title={text.settingsTab} />
+    <section className="bc250-settings-section">
+      <h3>{text.panelAppearance}</h3>
+      <Choice label={text.accentColor} value={settings.accent}
+        options={ACCENT_KEYS.map((key) => ({ key, label: ACCENT_SWATCHES[key].label, swatch: ACCENT_SWATCHES[key].focus }))}
+        onChange={(accent) => setSettings({ ...settings, accent: accent as AccentKey })} />
+      <ListButton label={text.panelResetAppearance} onActivate={restoreAppearance}
+        disabled={settings.accent === DEFAULT_SETTINGS.accent && settings.sensorLayout === DEFAULT_SETTINGS.sensorLayout} />
     </section>
-
-    <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="settings" title={text.refreshInterval} />
-      <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
-        {REFRESH_INTERVAL_OPTIONS.map((ms) => {
-          const active = settings.refreshIntervalMs === ms;
-          return <PadButton key={ms} preferredFocus={active} onActivate={() => setSettings({ ...settings, refreshIntervalMs: ms })} style={{ alignItems: "center", background: active ? accent.focus_soft : tokens.colors.panel_raised, border: `1px solid ${active ? accent.focus : tokens.colors.border}`, color: active ? accent.focus : tokens.colors.text, display: "flex", fontSize: 11, fontWeight: 650, height: 36, justifyContent: "center", width: "100%" }}>
-            {ms / 1000}s
-          </PadButton>;
-        })}
-      </Focusable>
-      <div style={{ color: tokens.colors.subtle, fontSize: 9, lineHeight: 1.4, margin: "6px 2px 0" }}>{text.refreshIntervalHint}</div>
+    <section className="bc250-settings-section">
+      <h3>{text.panelQuick}</h3>
+      <Choice label={text.panelEntryView} value={settings.entryView} options={ENTRY_VIEW_OPTIONS}
+        onChange={(entryView) => setSettings({ ...settings, entryView: entryView as EntryView })} />
+      <SwitchRow label={text.launchCoach} description={text.launchCoachHint} checked={settings.launchCoach}
+        onChange={(launchCoach) => setSettings({ ...settings, launchCoach })} />
     </section>
-
-    <section style={{ marginBottom: 12 }}>
-      <SectionTitle kind="settings" title={text.sensorLayout} />
-      <Focusable flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD} style={{ display: "grid", gap: 6, gridTemplateColumns: "1fr 1fr" }}>
-        {([["grid", text.layoutGrid], ["list", text.layoutList]] as [SensorLayout, string][]).map(([layout, label]) => {
-          const active = settings.sensorLayout === layout;
-          return <PadButton key={layout} preferredFocus={active} onActivate={() => setSettings({ ...settings, sensorLayout: layout })} style={{ alignItems: "center", background: active ? accent.focus_soft : tokens.colors.panel_raised, border: `1px solid ${active ? accent.focus : tokens.colors.border}`, color: active ? accent.focus : tokens.colors.text, display: "flex", fontSize: 11, fontWeight: 650, height: 36, justifyContent: "center", width: "100%" }}>
-            {label}
-          </PadButton>;
-        })}
-      </Focusable>
+    <section className="bc250-settings-section">
+      <h3>{text.monitoring}</h3>
+      <SensorLayoutSelector value={settings.sensorLayout} onChange={(sensorLayout) => setSettings({ ...settings, sensorLayout })} />
+      <Choice label={text.panelDefaultMonitor} value={settings.monitorSection} options={MONITOR_SECTIONS}
+        onChange={(monitorSection) => setSettings({ ...settings, monitorSection: monitorSection as MonitorSection })} />
+      <Choice label={text.refreshInterval} description={text.refreshIntervalHint}
+        value={String(settings.refreshIntervalMs)}
+        options={REFRESH_INTERVAL_OPTIONS.map((ms) => ({ key: String(ms), label: `${ms / 1000} s` }))}
+        onChange={(ms) => setSettings({ ...settings, refreshIntervalMs: Number(ms) })} />
+      <Choice label={text.panelMemoryTimeout} value={String(settings.gddr6Minutes)}
+        options={GDDR6_TIMEOUT_OPTIONS.map((minutes) => ({ key: String(minutes), label: `${minutes} min` }))}
+        onChange={(minutes) => setSettings({ ...settings, gddr6Minutes: Number(minutes) })} />
     </section>
+  </section>;
+}
 
-  </>;
+const offeredLaunchCoaches = new Set<string>();
+let launchCoachEvent = 0;
+
+function LaunchCoach({ game, presets, account, close }: {
+  game: NonNullable<RunningGame>; presets: CommunityPresetResult; account: string; close: () => void;
+}) {
+  const [scaler, setScaler] = useState("");
+  const [generation, setGeneration] = useState("");
+  const [proton, setProton] = useState("");
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [error, setError] = useState("");
+  const graphics = Boolean(presets.coach_graphics) && (!proton || (presets.coach_mastag ?? []).includes(proton));
+  const protonTools = presets.coach_proton ?? [];
+  const protonName = (name: string) => ({
+    proton_experimental: "Proton Experimental", proton_hotfix: "Proton Hotfix",
+    proton_9: "Proton 9", proton_10: "Proton 10", proton_11: "Proton 11",
+  } as Record<string, string>)[name] ?? name;
+  const keep = { key: "", label: text.unchanged };
+  const save = async () => {
+    if (savingRef.current || (!scaler && !generation && !proton)) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const override = scaler || generation;
+      if (override && !(presets.coach_mastag ?? []).includes(proton || await selectedSteamProton(game.appId, account))) {
+        setError(text.launchCoachNeedsProton);
+        return;
+      }
+      await changeSteamPreset(communityTransaction, game.appId, (before) => {
+        const after: SteamValues = {};
+        if (override) {
+          let launch = before.launch_options ?? "";
+          if (scaler) launch = mastagGraphicsOption(launch, "scaler", scaler);
+          if (generation) launch = mastagGraphicsOption(launch, "frame_generation", generation);
+          after.launch_options = launch;
+        }
+        if (proton) after.compat_tool = proton;
+        return after;
+      }, {
+        ...(override ? { launch_options: "" } : {}),
+        ...(proton ? { compat_tool: "" } : {}),
+      }, {
+        ...(scaler ? { scaler } : {}),
+        ...(generation ? { frame_generation: generation } : {}),
+      }, false, account);
+      toaster.toast({ title: text.launchCoach, body: text.launchCoachNext });
+      close();
+      notifyGameStore();
+    } catch (failure) {
+      setError(failureLine(failed(failure)));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+  return <ModalRoot bDisableBackgroundDismiss={saving} onCancel={() => { if (!savingRef.current) close(); }} bCancelDisabled={saving}>
+    <Focusable className="bc250-dialog" flow-children="down" style={accentStyle(ACCENT_SWATCHES[loadSettings().accent])}>
+      <PanelStyles />
+      <header className="bc250-dialog-header">
+        <span>{text.launchCoach}</span>
+        {DialogHeader ? <DialogHeader>{game.name}</DialogHeader> : <h2>{game.name}</h2>}
+      </header>
+      <Focusable className="bc250-dialog-body" flow-children="down">
+        <p className="bc250-note">{text.launchCoachNext}</p>
+        {protonTools.length ? <>
+          <Choice label="Proton" value={proton} disabled={saving} onChange={(value) => {
+            setProton(value);
+            if (value && !(presets.coach_mastag ?? []).includes(value)) {
+              setScaler("");
+              setGeneration("");
+            }
+          }}
+            options={[keep, ...protonTools.map((name) => ({ key: name, label: protonName(name) }))]} />
+        </> : null}
+        {graphics && !proton ? <p className="bc250-note">{text.communityMastagHint}</p> : null}
+        {graphics ? <>
+          <Choice label={text.communityUpscaler} value={scaler} disabled={saving} onChange={(value) => {
+            setScaler(value);
+            if (value === "0" && generation === "true") setGeneration("");
+          }} options={[keep, { key: "automatic", label: text.communityModeAuto },
+            { key: "0", label: text.communityModeOff }, { key: "freefg", label: "FSR 4 RC12" },
+            { key: "freefg-hlxfsr4", label: "HLX FSR 4" }, { key: "freefg-hlxdlss", label: "HLX DLSS Model E" }]} />
+          <Choice label={text.communityFrameGen} value={generation} disabled={saving} onChange={setGeneration}
+            options={[keep, { key: "automatic", label: text.communityModeAuto },
+              ...(scaler === "0" ? [] : [{ key: "true", label: text.communityFrameGenOn }]),
+              { key: "false", label: text.communityModeOff }]} />
+        </> : null}
+        {error ? <p className="bc250-note" role="alert">{error}</p> : null}
+      </Focusable>
+      <ActionRow>
+        <Action label={text.cancel} disabled={saving} onActivate={close} />
+        <Action label={text.save} primary disabled={saving || !(scaler || generation || proton)} onActivate={() => void save()} />
+      </ActionRow>
+    </Focusable>
+  </ModalRoot>;
+}
+
+function hasLaunchCoachOptions(presets: CommunityPresetResult) {
+  return presets.ok !== false && Boolean(presets.coach_graphics || presets.coach_proton?.length);
+}
+
+function openLaunchCoach(game: NonNullable<RunningGame>, presets: CommunityPresetResult, account: string) {
+  const modal = showModal(<LaunchCoach game={game} presets={presets} account={account} close={() => modal.Close()} />);
+}
+
+async function offerLaunchCoach(appId: string, name: string) {
+  const event = ++launchCoachEvent;
+  if (!loadSettings().launchCoach) return;
+  try {
+    const account = await activeAccount();
+    const key = `bc250-quick-access:launch-coach:${account}:${appId}`;
+    if (offeredLaunchCoaches.has(key) || globalThis.localStorage?.getItem(key)) return;
+    const presets = await getCommunityPresets(appId, name, false);
+    if (!presets.installed_game || !(presets.mastag || presets.community?.length) ||
+        !hasLaunchCoachOptions(presets) || await activeAccount() !== account ||
+        launchCoachEvent !== event || runningGame?.appId !== appId || !loadSettings().launchCoach) return;
+    openLaunchCoach({ appId, name }, presets, account);
+    offeredLaunchCoaches.add(key);
+    try { globalThis.localStorage?.setItem(key, "1"); } catch { /* once for this Steam session */ }
+  } catch { /* Steam is launching the game. The settings remain available from Quick Access. */ }
 }
 
 type SteamGlobals = typeof globalThis & {

@@ -573,11 +573,22 @@ def combined_module_active(root: Path = Path('/'), kernel: str | None = None) ->
         return False
 
 
+_STOCK_AMDGPU_PATH = 'kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst'
+_STOCK_AMDGPU_MISSING = 'The stock AMDGPU module for this kernel is missing.'
+_STOCK_AMDGPU_FIX = 'Boot or restore a SteamOS image with the stock module for the running kernel, then retry.'
+
+
+def _stock_amdgpu_present(root: Path, kernel: str) -> bool:
+    return (root / 'usr/lib/modules' / kernel / _STOCK_AMDGPU_PATH).is_file()
+
+
 def _require_prerequisites(action: str) -> None:
     """What upstream would refuse minutes later, said before anything is downloaded."""
     if action == 'ac3-install' and not combined_module_active():
         raise RuntimeError('AC-3 audio needs the combined display, audio and graphics fixes first. '
                            'Install them from Kernel and Mesa, restart, and try again.')
+    if action == 'combined-install' and not _stock_amdgpu_present(Path('/'), platform.release()):
+        raise RuntimeError('STEAMOS_AMDGPU_ABI_UNVERIFIABLE: ' + _STOCK_AMDGPU_MISSING + ' ' + _STOCK_AMDGPU_FIX)
 
 
 _KERNEL_BUILDS = frozenset({
@@ -723,6 +734,9 @@ def preflight(action: str, *, root: Path = Path('/'), home: Path | None = None,
     if 'combined-install' in actions and provider.known_combined_failure(kernel):
         lines.append(PreflightLine('Build tools', provider.COMBINED_GLIBC_REASON,
                                   provider.COMBINED_NATIVE_ROUTE, True, True))
+    if ('combined-install' in actions and provider.kernel_series(kernel) == (7, 2)
+            and not _stock_amdgpu_present(root, kernel)):
+        lines.append(PreflightLine('Graphics module', _STOCK_AMDGPU_MISSING, _STOCK_AMDGPU_FIX, True))
     if 'ac3-install' in actions and 'combined-install' not in actions and not combined_module_active(root, kernel):
         lines.append(PreflightLine('Graphics module', 'The Combined Fix module is missing.',
                                   'Install the Combined Fix and restart first.', True))

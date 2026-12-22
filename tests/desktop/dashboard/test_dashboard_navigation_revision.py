@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QStackedWidget, QWidget
 
 from apps.desktop.app import ControlCenterWindow
 from apps.desktop.components.sidebar import Sidebar
@@ -12,6 +12,7 @@ from apps.desktop.i18n import (
     set_language,
     tr,
 )
+from apps.desktop.pages import dashboard as dashboard_module
 from apps.desktop.pages.cpu_smu import CpuSmuPage
 from apps.desktop.pages.dashboard import DashboardPage
 from apps.desktop.pages.fans import FansPage
@@ -131,6 +132,61 @@ def test_eight_core_telemetry_button_click_requests_repair_without_a_dialog(qtbo
     page.telemetry_repair_button.click()
 
     assert calls == [True]
+
+
+def test_returning_to_dashboard_waits_for_live_smu_readings(qtbot, monkeypatch):
+    clock = SimpleNamespace(now=100.0)
+    monkeypatch.setattr(dashboard_module, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    toasts = []
+    monkeypatch.setattr(dashboard_module, "show_toast", lambda *args, **kwargs: toasts.append(args))
+    stack = QStackedWidget()
+    qtbot.addWidget(stack)
+    page = DashboardPage(SimpleNamespace(metricas_tiempo_real=lambda: {}))
+    stack.addWidget(page)
+    other = QWidget()
+    stack.addWidget(other)
+    stack.show()
+    mismatch = DashboardState(
+        gpu_metrics_layout_mismatch=True,
+        gpu_telemetry_invalid=True,
+        gpu_metrics_recommendation="disable_smu_reporting_patch",
+    )
+    readings = {"gpu": {"frequency_mhz": 1100, "temperature_c": 57, "voltage_mv": 810}}
+    page.apply_state(mismatch)
+    page._apply_live_sample((clock.now, readings))
+    assert page.telemetry_repair_button.isHidden()
+
+    stack.setCurrentWidget(other)
+    clock.now += 20
+    page.apply_state(mismatch)
+    stack.setCurrentWidget(page)
+    page._apply_live_sample((clock.now, {}))
+    assert page.telemetry_repair_button.isHidden()
+    assert not toasts
+    clock.now += 1
+    page._apply_live_sample((clock.now, readings))
+    assert page.telemetry_repair_button.isHidden()
+
+    # A modal settings window can pause the sampler without hiding the page.
+    monkeypatch.setattr(page, "_check_for_update", lambda: None)
+    monkeypatch.setattr(page._refresher, "activate", lambda **_kwargs: None)
+    monkeypatch.setattr(page._live_refresher, "activate", lambda **_kwargs: None)
+    page.set_updates_active(False)
+    clock.now += 20
+    page.set_updates_active(True)
+    page.apply_state(mismatch)
+    assert page.telemetry_repair_button.isHidden()
+    page._apply_live_sample((clock.now, readings))
+
+    # A short loss of telemetry does not raise an alarm, but a persistent
+    # loss does, even when a hung sampler never sends another result.
+    clock.now += 1
+    page._apply_live_sample((clock.now, {}))
+    assert page.telemetry_repair_button.isHidden()
+    clock.now += page.SENSOR_DISPLAY_GRACE_SECONDS
+    page._smu_check_timer.timeout.emit()
+    assert not page.telemetry_repair_button.isHidden()
+    assert len(toasts) == 1
 
 
 def test_the_graphics_panel_lists_its_clock_domains(qtbot):

@@ -79,6 +79,11 @@ def shell_header(title: str) -> list[str]:
     ]
 
 
+def tool_context(marker: str) -> str:
+    """Name the current installer phase in the terminal transcript."""
+    return f"printf '%s\\n' {shlex.quote('BC250_TOOL_CONTEXT: ' + marker)} >&2"
+
+
 def download_and_verify(url: str, asset: str, sha256: str) -> list[str]:
     """Download one release asset into a private folder and prove it.
 

@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .errors import HARDWARE_GATE_MESSAGE as HARDWARE_GATE_MESSAGE
+
 
 @dataclass(frozen=True, slots=True)
 class ErrorCode:
@@ -721,6 +723,76 @@ _CODES: tuple[ErrorCode, ...] = (
     # Fallback: wording reused from the desktop diagnostic rules so it is
     # already translated in all 30 locales.
     ErrorCode(
+        "BC250-AI-001",
+        "The BC-250 GPU failed the Vulkan check.",
+        "The selected engine could not initialize Mesa RADV or find the BC-250 GPU.",
+        "Check the Vulkan driver and run Check status again. Report this problem if the BC-250 is still missing.",
+        markers=("BC250_TOOL_AI_VULKAN",),
+    ),
+    ErrorCode(
+        "BC250-AI-002",
+        "The GPU did not respond to the SMU check.",
+        "The kernel reported a recent AMDGPU SMU timeout, so the workflow stopped before using Vulkan.",
+        "Resolve the SMU communication problem and retry Check status. If it persists, report this problem with the terminal log.",
+        markers=("BC250_TOOL_AI_SMU",),
+    ),
+    ErrorCode(
+        "BC250-AI-003",
+        "The AI download could not be prepared.",
+        "The download, archive or checksum check failed, or the destination lacked free space.",
+        "Check the download and disk space messages in the log. Retry once and report this problem if it repeats.",
+        markers=("BC250_TOOL_AI_DOWNLOAD",),
+    ),
+    ErrorCode(
+        "BC250-AI-004",
+        "The AI runtime could not be built.",
+        "A compiler, shader compiler or build dependency stopped the build.",
+        "Read the first compiler error and confirm the build requirements. Report this problem with the compiler log if it repeats.",
+        markers=("BC250_TOOL_AI_BUILD",),
+    ),
+    ErrorCode(
+        "BC250-AI-005",
+        "The AI tool could not use the selected model or input file.",
+        "The file is missing, unreadable, incomplete or incompatible with this engine.",
+        "Open How to use from the tool menu and choose a compatible file. Report this problem if a known compatible file still fails.",
+        markers=("BC250_TOOL_AI_INPUT",),
+    ),
+    ErrorCode(
+        "BC250-AI-006",
+        "The AI runtime operation could not be completed.",
+        "A prerequisite, runtime file, shared library or local runtime operation failed.",
+        "Run Check status and review the terminal output. Report this problem if the same step still fails.",
+        markers=("BC250_TOOL_AI_RUNTIME",),
+    ),
+    ErrorCode(
+        "BC250-AI-007",
+        "The AI engine stopped before completing the task.",
+        "The engine could not finish inference, create its output or start the local server.",
+        "Review the engine output and try a small compatible model. Report this problem if the engine still stops.",
+        markers=("BC250_TOOL_AI_RUN",),
+    ),
+    ErrorCode(
+        "BC250-MESH-001",
+        "The DirectMesh workflow could not finish.",
+        "The build, Vulkan driver check or removal of the managed DirectMesh installation failed.",
+        "Read the failed step in the terminal log. Report this problem if the DirectMesh workflow keeps failing.",
+        markers=("BC250_TOOL_DIRECTMESH",),
+    ),
+    ErrorCode(
+        "BC250-UMA-001",
+        "The Dynamic UMA workflow could not finish.",
+        "A kernel requirement, module build, package operation or boot configuration step failed.",
+        "Check the running kernel and the failed step in the terminal. Report this problem with the log if it repeats.",
+        markers=("BC250_TOOL_DYNAMIC_UMA",),
+    ),
+    ErrorCode(
+        "BC250-BATOCERA-001",
+        "The Batocera tool workflow could not finish.",
+        "The installer, service or persistent userdata operation failed.",
+        "Review the service and userdata messages in the terminal log. Report this problem if the failure repeats.",
+        markers=("BC250_TOOL_BATOCERA",),
+    ),
+    ErrorCode(
         "BC250-GENERAL-001",
         "The operation could not be completed.",
         "The component returned a failure that does not yet match a more specific diagnostic rule.",
@@ -729,12 +801,6 @@ _CODES: tuple[ErrorCode, ...] = (
 )
 
 GENERAL_FAILURE = _CODES[-1]
-
-#: The calm dialog a hardware action shows on a PC that is not a BC-250; the
-#: HW-001 entry above explains it. Defined here so the locales carry it.
-HARDWARE_GATE_MESSAGE = (
-    "This action changes BC-250 hardware, and no BC-250 (PCI 1002:13fe) was found in this computer. Nothing was changed."
-)
 
 BY_CODE: dict[str, ErrorCode] = {entry.code: entry for entry in _CODES}
 

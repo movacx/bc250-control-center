@@ -22,6 +22,7 @@ import tempfile
 import termios
 import threading
 import time
+from pathlib import Path
 
 from bc250cc.application.system.workflow_console import (
     TERMINAL_AGENT_READY,
@@ -32,6 +33,7 @@ from bc250cc.application.system.workflow_console import (
 from apps.desktop.console.terminal_screen import TerminalScreen
 
 SCROLLBACK = 5000
+REPORT_LOG_BYTES = 1024 * 1024
 #: ANSI colour (0-15) -> interface tone; anything else keeps the default colour.
 TONES = {1: "bad", 9: "bad", 2: "ok", 10: "ok", 3: "warn", 11: "warn", 4: "accent", 12: "accent", 6: "accent",
          14: "accent"}
@@ -95,6 +97,23 @@ class Console:
             while end and not any(cell.text.strip() for cell in grid[end - 1]):
                 end -= 1
             return end
+
+    def report_log(self) -> str:
+        """Prefer the transcript, where the diagnostic and timing lines are unwrapped."""
+        if self.log_file:
+            try:
+                with Path(self.log_file).open("rb") as log:
+                    size = log.seek(0, os.SEEK_END)
+                    log.seek(max(0, size - REPORT_LOG_BYTES))
+                    if size > REPORT_LOG_BYTES:
+                        log.readline()
+                    text = log.read(REPORT_LOG_BYTES).decode("utf-8", errors="replace")
+                if text.strip():
+                    return text
+            except OSError:
+                pass
+        lines, _ = self.view(SCROLLBACK + self.term.rows)
+        return "\n".join("".join(run[0] for run in line).rstrip() for line in lines)
 
     @staticmethod
     def _runs(row) -> list[tuple[str, str, bool]]:

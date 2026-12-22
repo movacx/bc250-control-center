@@ -136,7 +136,7 @@ def test_the_install_builds_the_reviewed_source_and_checks_it_before_switching_o
     assert alias_lines == [
         f"sudo ln -sf bc250_drv_video.so {vaapi.RUNTIME}.new/radeonsi_drv_video.so"
     ]
-    assert command.index(alias_lines[0]) < command.index(f"sudo mv {vaapi.RUNTIME}.new {vaapi.RUNTIME}")
+    assert command.index(alias_lines[0]) < command.index(f"sudo mv -T -- {vaapi.RUNTIME}.new {vaapi.RUNTIME}")
 
 
 def test_steamos_keeps_the_switch_across_updates_and_asks_for_a_password_first():
@@ -155,7 +155,7 @@ def test_a_mutable_system_without_podman_gets_it_from_its_own_packages():
 def test_removal_only_touches_its_own_files():
     command = vaapi.build_vaapi_command("uninstall", family="steamos")
     assert vaapi.MARKER in command
-    assert f"sudo rm -rf {vaapi.RUNTIME}" in command
+    assert f"sudo rm -rf -- {vaapi.RUNTIME} {vaapi.RUNTIME}.new {vaapi.RUNTIME}.old" in command
     assert str(vaapi.KEEP_FILE) in command
 
 
@@ -293,9 +293,11 @@ def test_a_driver_that_is_already_there_only_gets_its_libraries_back():
     assert command.index("its libraries are back") < command.index('"${bc250_podman[@]}" run')
 
 
-def test_the_64_bit_update_says_it_drops_the_32_bit_driver_and_writes_the_path_without_it():
+def test_the_64_bit_update_preserves_the_32_bit_driver_and_its_search_path():
     command = vaapi.build_vaapi_command("install", family="steamos")
-    assert "32-bit companion goes with this update" in command
+    assert "The existing 32-bit driver is preserved" in command
+    assert "cp -L --remove-destination" in command
+    assert f"LIBVA_DRIVERS_PATH={vaapi.RUNTIME}:{vaapi.driver32_dir()}:" in command
     assert f"LIBVA_DRIVERS_PATH={vaapi.RUNTIME}:/usr/lib64/dri" in command
 
 
@@ -315,6 +317,8 @@ def test_the_32_bit_state_tells_a_missing_driver_from_one_whose_libraries_an_upd
     assert state() == "not-installed"
     vaapi.driver32_dir().mkdir(parents=True)
     vaapi.driver32().write_bytes(b"\x7fELF")
+    assert state() == "outdated"
+    (vaapi.driver32_dir() / "VERSION").write_text(vaapi.VERSION + "\n")
     assert state() == "needs-libs"
     libs[0].write_text("x")
     assert state() == "installed"

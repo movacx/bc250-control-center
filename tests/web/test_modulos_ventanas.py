@@ -166,6 +166,72 @@ def test_solo_se_prepara_una_unidad_identificada(ctx, unidad):
 
 # -- ajustes adicionales --------------------------------------------------------------------------------
 
+def test_boot_tab_groups_boot_and_live_smt(ctx, monkeypatch):
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: {
+        "os_family": "fedora",
+        "system_setup": {"helper_available": True, "kernel_options": {
+            "available": True, "allowed": ["nosmt"], "smt": {"supported": True, "control": "on"},
+        }},
+    })
+    tabs = ajustes_adicionales.leer(ctx, None)["tabs"]
+    assert list(tabs)[:3] == ["compatibility", "boot", "upscaling"]
+    boot_rows = [row for panel in tabs["boot"]["panels"] for row in panel["rows"]]
+    compatibility_rows = [row for panel in tabs["compatibility"]["panels"] for row in panel["rows"]]
+    assert any(row["title"] == "SMT right now" for row in boot_rows)
+    assert not any(row["title"] == "SMT right now" for row in compatibility_rows)
+    boot_row = next(row for row in boot_rows if "nosmt" in row["detail"])
+    parameters = {"row": boot_row["id"], "operation": boot_row["actions"][0]["id"]}
+    assert ajustes_adicionales.resolver(ctx, {"tab": "boot", **parameters})["kind"] == "confirm"
+    with pytest.raises(Invalid):
+        ajustes_adicionales.resolver(ctx, {"tab": "compatibility", **parameters})
+
+
+def test_ai_guides_and_upstream_link_are_visible_before_install(ctx, monkeypatch):
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: {
+        "os_family": "fedora", "ai_runtimes": {"llama": {"supported": True}},
+    })
+    panels = ajustes_adicionales.leer(ctx, None)["tabs"]["compatibility"]["panels"]
+    panel = panels[-1]
+    row = next(row for row in panel["rows"] if row["title"] == "llama.cpp · Vulkan")
+    install, guide = row["actions"]
+    assert install["label"] == "Install"
+    assert guide["label"] == "How to use"
+    assert row["links"][0]["url"] == "https://github.com/ggml-org/llama.cpp"
+    result = ajustes_adicionales.resolver(ctx, {
+        "tab": "compatibility", "row": row["id"], "operation": guide["id"],
+    })
+    assert result["kind"] == "text"
+    assert "Download starter model (491 MB)" in result["detail"]
+
+
+def test_uma_and_directmesh_follow_the_same_capabilities_in_web(ctx, monkeypatch):
+    option = "amdgpu.bc250_dynamic_uma=1"
+    tools = {
+        "os_family": "fedora",
+        "directmesh": {"supported": True, "installed": True, "host_scope": "Fedora / Nobara",
+                       "launch_option": "directmesh-run %command%"},
+    }
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: tools)
+
+    def graphics(tabs):
+        return next(panel["rows"] for panel in tabs["compatibility"]["panels"] if panel["title"] == "Kernel and graphics")
+
+    rows = graphics(ajustes_adicionales.leer(ctx, None)["tabs"])
+    uma = next(row for row in rows if row["title"] == "Dynamic UMA (512 MiB)")
+    mesh = next(row for row in rows if row["title"].startswith("DirectMesh"))
+    assert uma["scope"] == "DKMS"
+    assert "Install UMA module" in [action["label"] for action in uma["actions"]]
+    assert mesh["scope"] == "Fedora / Nobara"
+    assert mesh["launch_option"] == "directmesh-run %command%"
+    tools["system_setup"] = {"helper_available": True, "kernel_options": {
+        "available": True, "allowed": [option], "parameters": {option: {"supported": True}},
+        "arguments": {option: {"managed": False, "active": False, "configured": False}},
+    }}
+    tabs = ajustes_adicionales.leer(ctx, None)["tabs"]
+    assert not any(row["title"] == "Dynamic UMA (512 MiB)" for row in graphics(tabs))
+    assert any("Dynamic UMA" in row["title"] for panel in tabs["boot"]["panels"] for row in panel["rows"])
+
+
 def test_preguntar_nunca_ejecuta():
     ejecutadas = []
 
@@ -252,6 +318,9 @@ def test_las_automatizaciones_son_dos(ctx):
 def test_la_bienvenida_trae_todo_lo_que_enseña(ctx):
     datos = configuracion.bienvenida(SimpleNamespace(ctx=ctx), {})
     assert datos["temas"]["tipo"] == "temas" and datos["terminal"]["tipo"] == "terminales"
+    assert [datos[clave]["control"]["clave"] for clave in ("estilo", "acento", "densidad", "escala")] == [
+        "style", "accent", "density", "scale",
+    ]
     assert datos["idiomas"][0]["valor"] == "auto"
     assert len(datos["idiomas"]) == 31
     assert len(datos["paradas"]) >= 8

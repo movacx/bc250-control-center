@@ -320,8 +320,6 @@ class FeedbackDialog(QDialog):
                 self,
                 tr("Report a problem or suggest an idea"),
                 tr("Goes straight to the developer. Only the developer sees it."),
-                "report_amber",
-                COLORS["orange_soft"],
             ))
         body = QWidget()
         layout = QVBoxLayout(body)
@@ -565,7 +563,10 @@ class FeedbackDialog(QDialog):
             self.summary.setText(summary)
         # The section the error came from is exact; the window's words a guess.
         # A terminal report has no section: its workflow's name says the part.
-        area = form.AREA_BY_SECTION.get(area_hint) or form.suggested_area(context) or form.suggested_area(summary)
+        area = (
+            form.suggested_area(code) or form.AREA_BY_SECTION.get(area_hint)
+            or form.suggested_area(context) or form.suggested_area(summary)
+        )
         if area:
             self.area.set_value(area)
         earlier = form.earlier_report(code, summary, application_version()) if self._from_error else None

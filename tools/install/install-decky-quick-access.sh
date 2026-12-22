@@ -203,19 +203,37 @@ if [[ ! -f "$sensor_reader" || -L "$sensor_reader" ]]; then
   exit 7
 fi
 sudo install -Dm644 -- "$sensor_reader" "$plugin_stage/vrm_telemetry_reader.py"
+for relative in infrastructure/telemetry/sensor_inventory.py infrastructure/ipc/native_daemon.py; do
+  source_path="$ROOT_DIR/sdk/bc250cc/$relative"
+  if [[ ! -f "$source_path" || -L "$source_path" ]]; then
+    echo "Error: the shared sensor inventory is incomplete: $relative" >&2
+    sudo rm -rf -- "$plugin_stage"
+    exit 7
+  fi
+  sudo install -Dm644 -- "$source_path" "$plugin_stage/bc250cc/$relative"
+done
+sudo install -Dm644 -- "$sensor_reader" "$plugin_stage/bc250cc/infrastructure/telemetry/vrm_telemetry_reader.py"
+preset_files="$ROOT_DIR/sdk/bc250cc/infrastructure/steam/preset_files.py"
+if [[ ! -f "$preset_files" || -L "$preset_files" ]]; then
+  echo "Error: the Steam preset transaction helper is missing or is a symbolic link." >&2
+  sudo rm -rf -- "$plugin_stage"
+  exit 7
+fi
+sudo install -Dm644 -- "$preset_files" "$plugin_stage/preset_files.py"
 if sudo find "$plugin_stage" -type l -print -quit | grep -q . || \
    ! sudo test -f "$plugin_stage/plugin.json" || \
    ! sudo test -f "$plugin_stage/package.json" || \
    ! sudo test -f "$plugin_stage/main.py" || \
    ! sudo test -f "$plugin_stage/dist/index.js" || \
    ! sudo test -f "$plugin_stage/vrm_telemetry_reader.py" || \
+   ! sudo test -f "$plugin_stage/preset_files.py" || \
    ! sudo test -f "$plugin_stage/bc250cc/domain/gpu/profiles.py"; then
   echo "Error: staged Decky runtime payload is incomplete or contains symbolic links." >&2
   sudo rm -rf -- "$plugin_stage"
   exit 7
 fi
 if ! sudo env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$plugin_stage" python3 -c \
-  'from bc250cc.domain.gpu.profiles import profiles_payload; assert profiles_payload(1000, 2000, governor="oberon")'; then
+  'from bc250cc.domain.gpu.profiles import profiles_payload; from bc250cc.infrastructure.telemetry.sensor_inventory import SensorInventory; assert profiles_payload(1000, 2000, governor="oberon"); assert callable(SensorInventory.read)'; then
   echo "Error: bundled Quick Access BC250 policy runtime cannot be imported." >&2
   sudo rm -rf -- "$plugin_stage"
   exit 7

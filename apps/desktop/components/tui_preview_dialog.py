@@ -6,10 +6,12 @@ from pathlib import Path
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
-from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QDialog, QLabel, QVBoxLayout, QWidget
 
 from ..i18n import tr
 from .buttons import WrappingButton as QPushButton
+from .dialogs import enable_adaptive_dialog
+from .widgets import dialog_footer, dialog_header, rectangular_dialog_layout
 
 SCREENSHOTS = Path(__file__).resolve().parents[3] / "assets" / "screenshots"
 #: (file, caption): the captions are the names of the sidebar's own pages.
@@ -26,17 +28,24 @@ class TuiPreviewDialog(QDialog):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr("Terminal interface preview"))
-        self.resize(1100, 760)
+        enable_adaptive_dialog(self, preferred_width=1100, preferred_height=760, minimum_width=520, minimum_height=350)
         self._index = 0
-        layout = QVBoxLayout(self)
+        frame = rectangular_dialog_layout(self)
+        frame.addWidget(dialog_header(self, self.windowTitle(), ""))
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(20, 16, 20, 16)
+        frame.addWidget(body, 1)
         self.caption = QLabel()
         self.caption.setProperty("cardTitle", True)
         self.image = QLabel()
         self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.image.setMinimumSize(1, 1)
-        row = QHBoxLayout()
+        row = dialog_footer(frame)
         self.previous = QPushButton(tr("Previous"))
         self.next = QPushButton(tr("Next"))
+        self.previous.setObjectName("DialogSecondary")
+        self.next.setObjectName("DialogPrimary")
         self.previous.clicked.connect(lambda _checked=False: self._go(-1))
         self.next.clicked.connect(lambda _checked=False: self._go(1))
         row.addWidget(self.previous)
@@ -44,8 +53,8 @@ class TuiPreviewDialog(QDialog):
         row.addWidget(self.next)
         layout.addWidget(self.caption)
         layout.addWidget(self.image, 1)
-        layout.addLayout(row)
         self._show()
+        self.fit_to_content()
 
     def _go(self, step: int) -> None:
         self._index = (self._index + step) % len(SHOTS)
@@ -60,7 +69,7 @@ class TuiPreviewDialog(QDialog):
         self._fit()
 
     def _fit(self) -> None:
-        if not self._pixmap.isNull():
+        if hasattr(self, "_pixmap") and not self._pixmap.isNull():
             self.image.setPixmap(self._pixmap.scaled(
                 self.image.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
             ))

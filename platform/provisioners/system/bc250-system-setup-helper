@@ -12,7 +12,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=("status", "memory-plan", "memory-apply", "memory-boot",
                                            "acpi-install", "acpi-update", "acpi-uninstall", "acpi-check",
-                                           "telemetry-fix", "telemetry-restore", "kernel-options-set",
+                                           "telemetry-fix", "telemetry-restore", "kernel-options-set", "kernel-mastag-value",
+                                           "kernel-options-status", "kernel-option-toggle",
                                            "vram-read", "vram-apply", "ttm-status", "ttm-apply",
                                            "smt-live", "mdns-repair", "web-firewall-status", "web-firewall-repair", "uninstall-check",
                                            "quick-auth-enable", "quick-auth-disable", "quick-auth-default"))
@@ -23,13 +24,17 @@ def main():
                         help="smt-live: switch simultaneous multithreading now; not saved across a reboot")
     parser.add_argument("--kernel-options", default="",
                         help="Comma-separated subset of mitigations=off,nosmt,loglevel=0,amdgpu.bc250_cc_write_mode=3,amdgpu.sched_policy=2,amdgpu.bc250_hdmi21=0,amdgpu.cs_relink_ms=0,amdgpu.bc250_ch7218_quirk=1,amdgpu.bc250_ch7218_vrr=1,amdgpu.bc250_pcon_force_dsc=1,amdgpu.cs_relink_at_boot=1; empty restores all")
+    parser.add_argument("--kernel-option", default="")
+    parser.add_argument("--kernel-option-state", choices=("on", "off"))
     parser.add_argument("--takeover-zram", action="store_true",
                          help="Confirm disabling an existing, foreign ZRAM to switch to ZSWAP")
     parser.add_argument("--target-mount", default=None,
                          help="Mount point for the swapfile; one of memory-plan's reported swap_targets")
+    parser.add_argument("--mastag-option", choices=("amdgpu.bc250_cc_wgp_mask", "amdgpu.bc250_hdr10plus_vsif"))
+    parser.add_argument("--mastag-value", default="", help="Empty restores the default")
     parser.add_argument("--web-port", type=int, default=8250)
     args = parser.parse_args()
-    readonly = args.action in {"status", "memory-plan", "web-firewall-status", "uninstall-check"}
+    readonly = args.action in {"status", "memory-plan", "web-firewall-status", "uninstall-check", "kernel-options-status"}
     if not readonly and os.geteuid() != 0:
         parser.error("Administrator authorization is required")
     here = Path(__file__).resolve().parent
@@ -70,6 +75,9 @@ def main():
             return None
         return ttm.next_boot_ram(host, planned)
     try:
+        if args.action == "kernel-options-status":
+            print(json.dumps(kernel_args.status(host)))
+            return 0
         if args.action == "web-firewall-status":
             print(json.dumps(firewall.status(host, args.web_port)))
             return 0
@@ -149,6 +157,14 @@ def main():
             elif args.action == "kernel-options-set":
                 wanted = [item for item in args.kernel_options.split(",") if item]
                 result = kernel_args.apply(host, wanted)
+            elif args.action == "kernel-option-toggle":
+                if args.kernel_option_state is None:
+                    raise SetupError("Choose whether to enable or restore the boot option")
+                result = kernel_args.toggle(host, args.kernel_option, args.kernel_option_state == "on")
+            elif args.action == "kernel-mastag-value":
+                if args.mastag_option not in kernel_args.MASTA_VALUE_ARGUMENTS:
+                    raise SetupError("Select a MastaG kernel option")
+                result = kernel_args.set_value(host, args.mastag_option, args.mastag_value or None)
             elif args.action == "vram-read":
                 result = vram.read(host)
             elif args.action == "vram-apply":
@@ -247,10 +263,15 @@ def uninstall_blockers(host, memory, state_dir):
         blockers.append("Kernel boot options: " + ", ".join(str(item) for item in kernel["arguments"]))
         steps.append("Dashboard > Prepare BC250 system > Kernel options > restore")
         commands.append(f"sudo {HELPER} kernel-options-set --kernel-options ''")
-    if kernel.get("values") or host.path(memory.ttm.OSTREE_STATE).exists():
+    values = kernel.get("values") or {}
+    if "ttm.pages_limit" in values or host.path(memory.ttm.OSTREE_STATE).exists():
         blockers.append("GPU memory limit (TTM) kernel argument")
         steps.append("Dashboard > Prepare BC250 system > Memory & Swap > TTM > Restore, or BC250 Quick Access > Memory")
         commands.append(f"sudo {HELPER} ttm-apply --ttm -1")
+    for option in ("amdgpu.bc250_cc_wgp_mask", "amdgpu.bc250_hdr10plus_vsif"):
+        if option in values:
+            blockers.append(f"Managed boot setting {option}")
+            commands.append(f"sudo {HELPER} kernel-mastag-value --mastag-option {option}")
     if host.path(state_dir + "/acpi.json").exists():
         blockers.append("CPU power management (ACPI) tables in the boot files")
         steps.append("Dashboard > Prepare BC250 system > Compatibility > CPU power management > Uninstall")

@@ -347,6 +347,7 @@ class SensorInventory:
         realtime: Mapping[str, object] | None = None,
         *,
         gddr6_chips: Sequence[tuple[int, float]] = (),
+        include_gddr6: bool = True,
     ) -> list[SensorReading]:
         """One sample of everything, grouped and ordered for display.
 
@@ -361,13 +362,14 @@ class SensorInventory:
         readings: list[SensorReading] = []
         readings += self._cpu_readings(_mapping(sample.get("cpu")), shm)
         readings += self._gpu_readings(_mapping(sample.get("gpu")), shm)
-        kernel_gddr6 = list(self._hwmon(GROUP_GDDR6))
-        # Prefer the kernel's passive hwmon sample when the driver exposes it;
-        # the SMU session is the fallback for systems without that driver.
-        if any(reading.value is not None for reading in kernel_gddr6):
-            readings += kernel_gddr6
-        else:
-            readings += self._gddr6_readings(gddr6_chips)
+        if include_gddr6:
+            kernel_gddr6 = list(self._hwmon(GROUP_GDDR6))
+            # Prefer the kernel's passive hwmon sample when the driver exposes it;
+            # the SMU session is the fallback for systems without that driver.
+            if any(reading.value is not None for reading in kernel_gddr6):
+                readings += kernel_gddr6
+            else:
+                readings += self._gddr6_readings(gddr6_chips)
         readings += self._vrm_readings(_mapping(sample.get("sensors")))
         readings += self._memory_readings(_mapping(sample.get("memory")))
         readings += self._storage_readings(_mapping(sample.get("disk")))

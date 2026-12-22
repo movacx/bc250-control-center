@@ -18,8 +18,33 @@ def test_generated_runtime_matches_current_sources_and_has_no_application_facade
     assert artifact.read_bytes() == generator['build_payload']()
     with zipfile.ZipFile(artifact) as archive:
         assert 'bc250cc/application/__init__.py' not in archive.namelist()
+        assert 'bc250cc/shared/error_catalog.py' not in archive.namelist()
         for module in generator['MODULES']:
             assert archive.read('bc250cc/' + module) == (ROOT / 'sdk/bc250cc' / module).read_bytes()
+
+
+def test_isolated_runtime_keeps_the_hardware_gate_without_the_catalog():
+    from bc250cc.shared.error_catalog import HARDWARE_GATE_MESSAGE
+
+    artifact = ROOT / 'platform/provisioners/steamos/bc250_steamos_toolkit_runtime.zip'
+    program = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from bc250cc.infrastructure.distros.common import hardware_identity
+from bc250cc.shared.errors import ActionNeeded
+hardware_identity._platform_text_identity = lambda: 'absent'
+hardware_identity._bc250_drm_present = lambda: False
+hardware_identity.bc250_identity = lambda: 'absent'
+try:
+    hardware_identity.require_bc250_hardware()
+except ActionNeeded as error:
+    print(error)
+else:
+    raise SystemExit('The hardware gate did not refuse this computer')
+"""
+    result = subprocess.run([sys.executable, '-I', '-S', '-c', program, str(artifact)],
+                            capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == HARDWARE_GATE_MESSAGE
 
 
 def test_both_installed_entrypoints_import_only_the_standalone_runtime(tmp_path):

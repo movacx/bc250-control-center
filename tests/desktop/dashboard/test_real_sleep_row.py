@@ -25,10 +25,11 @@ def test_a_reason_turns_the_install_off_and_is_shown(qtbot):
     assert sidebar._accessory_notes["real_sleep"].text() == REASON_CONFLICT
 
 
-def test_installed_it_offers_the_other_mode_and_remove(qtbot):
+def test_installed_it_offers_the_other_mode_reinstall_and_remove(qtbot):
     _sidebar, buttons = _row(qtbot, state="installed", mode="s3")
     assert buttons["configure"].request_payload["op"] == "mode-hibernate"
-    assert not buttons["remove"].isHidden() and buttons["install"].isHidden()
+    assert not buttons["remove"].isHidden() and not buttons["install"].isHidden()
+    assert buttons["install"].text() == "Reinstall"
     # Without BIOS P3.00 there is no S3 to go back to.
     _sidebar, buttons = _row(qtbot, state="installed", mode="hibernate", s3_supported=False)
     assert buttons["configure"].isHidden()

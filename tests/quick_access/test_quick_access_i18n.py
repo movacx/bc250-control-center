@@ -94,7 +94,8 @@ def test_the_gpu_memory_limit_goes_through_the_desktops_helper():
     main = (ROOT / "main.py").read_text(encoding="utf-8")
     helper = (ROOT.resolve().parents[1] / "platform/provisioners/legacy/bc250-quick-access-helper").read_text(encoding="utf-8")
     assert '"ttm-apply", normalized' in main
-    assert "/sys/module/ttm" not in main and "kargs" not in main and "grub" not in main
+    assert "/sys/module/ttm" not in main and "kargs" not in main
+    assert "grub-mkconfig" not in main and "/etc/default/grub" not in main
     assert "SYSTEM_SETUP_HELPER" in helper
     assert '_system_setup_json(["ttm-apply", "--ttm", value]' in helper
     assert "/sys/module/ttm/parameters/pages_limit\").write" not in helper

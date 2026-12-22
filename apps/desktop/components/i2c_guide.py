@@ -40,7 +40,7 @@ from ..i18n import localize_widget_tree, tr, tr_format
 from ..theme import COLORS, application_stylesheet
 from .buttons import WrappingButton as QPushButton
 from .dialogs import center_dialog, enable_adaptive_dialog
-from .widgets import command_box, dialog_card, icon
+from .widgets import command_box, dialog_card, dialog_footer, dialog_header, icon, rectangular_dialog_layout
 
 IMAGES = Path(__file__).resolve().parents[3] / "assets" / "telemetry-i2c"
 GUIDE_URL = "https://github.com/onlinermm/BC250-Telemetry/blob/main/hardware.md"
@@ -129,12 +129,15 @@ class _PhotoViewer(QDialog):
     def __init__(self, path: Path, caption: str, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr(caption))
-        self.setStyleSheet(application_stylesheet())
-        layout = QVBoxLayout(self)
+        frame = rectangular_dialog_layout(self)
+        frame.addWidget(dialog_header(self, self.windowTitle(), ""))
+        body = QWidget()
+        layout = QVBoxLayout(body)
         layout.setContentsMargins(12, 12, 12, 12)
+        frame.addWidget(body, 1)
         screen = self.screen().availableGeometry() if self.screen() is not None else None
         width = min(1280, (screen.width() - 120) if screen else 1100)
-        height = min(960, (screen.height() - 160) if screen else 800)
+        height = min(960, (screen.height() - 200) if screen else 800)
         photo = QLabel()
         photo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         photo.setPixmap(QPixmap(str(path)).scaled(
@@ -144,7 +147,9 @@ class _PhotoViewer(QDialog):
         close = QPushButton(tr("Close"))
         close.setObjectName("DialogPrimary")
         close.clicked.connect(self.accept)
-        layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
+        footer = dialog_footer(frame)
+        footer.addStretch(1)
+        footer.addWidget(close)
 
 
 def _text(text: str, name: str = "DialogBody") -> QLabel:

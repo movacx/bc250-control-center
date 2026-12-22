@@ -88,28 +88,47 @@ class PreparationPagesMixin:
             card.setProperty("gamepadHorizontalIndex", index)
             card.checkbox.toggled.connect(self._sync_components)
             self.component_cards[key] = card
-        # Mitigations, read-only mode and kernel options are not dependency
-        # preparation. They live on Additional settings > Compatibility; the
-        # Dashboard keeps the panels built (their state is still written) but
-        # inside a holder that is never shown.
+        self._steamos_readonly_panel()
+        from .boot_parameters_ui import MastagBootParametersCard
+
+        self.mastag_boot_card = MastagBootParametersCard()
+        self.mastag_value_buttons = self.mastag_boot_card.buttons
+        self.mastag_boot_card.action_requested.connect(self._forward_dependency_action)
+        self.mastag_boot_card.hide()
         self._boot_panels = (
             self._bazzite_mitigations_panel(),
             self._bazzite_smt_panel(),
             self._bazzite_boot_messages_panel(),
-            self._steamos_readonly_panel(),
             self._kernel_options_panel(),
+            self.mastag_boot_card,
         )
         self._boot_holder = QWidget()
+        self._boot_holder.setProperty("bootPanelsHost", True)
         holder_layout = QVBoxLayout(self._boot_holder)
         holder_layout.setContentsMargins(0, 0, 0, 0)
-        holder_layout.setSpacing(8)
+        holder_layout.setSpacing(12)
         for boot_panel in self._boot_panels:
             holder_layout.addWidget(boot_panel)
         self._boot_holder.hide()
         if not self._standalone:
+            holder_layout.addWidget(self.readonly_panel)
             layout.addWidget(self._boot_holder)
         layout.addWidget(self.components_host)
         layout.addStretch(1)
+        return page
+
+    def _boot_page(self) -> QWidget:
+        page = QWidget()
+        page.setProperty("bootTabPage", True)
+        page.setProperty("redesignedModule", True)
+        if self._standalone:
+            layout = QVBoxLayout(page)
+            layout.setContentsMargins(16, 14, 16, 14)
+            layout.setSpacing(12)
+            layout.addWidget(self._boot_holder)
+            self._boot_empty = _label("Checking…", "dashboardMemoryDetail")
+            layout.addWidget(self._boot_empty)
+            layout.addStretch(1)
         return page
 
     def _memory_page(self) -> QWidget:
@@ -305,6 +324,20 @@ class PreparationPagesMixin:
         self._update_ttm_readout()
         self._update_vram_readout()
         self._arrange_memory_workspace(memory_layout)
+        self.couch_memory_card = PreparationInfoCard(
+            "Couch 250 memory profiles",
+            "Save, apply or restore UMA, GTT, ZRAM and boot settings together.",
+            scope_text="CachyOS · GRUB",
+        )
+        self.couch_memory_button = self.couch_memory_card.add_action(
+            "Memory profiles", {"action": "couch_memory", "governor": ""}
+        )
+        self.couch_launcher_button = self.couch_memory_card.add_action(
+            "Open Couch 250 launcher", {"action": "couch_launcher"}
+        )
+        self.couch_memory_card.action_requested.connect(self._forward_dependency_action)
+        self.couch_memory_card.hide()
+        memory_layout.addWidget(self.couch_memory_card)
         return self.memory_panel
 
     def _arrange_memory_workspace(self, memory_layout: QVBoxLayout) -> None:
@@ -447,91 +480,132 @@ class PreparationPagesMixin:
         """
         panel = QFrame()
         self.kernel_options_panel = panel
-        panel.setProperty("dashboardMemoryPanel", True)
-        panel.setProperty("dashboardBootPanel", True)
+        panel.setProperty("bootFlatSection", True)
+        panel.setProperty("upscalingGames", True)
         panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        root = QVBoxLayout(panel)
-        root.setContentsMargins(12, 10, 12, 10)
-        root.setSpacing(8)
-        root.addWidget(_label("Kernel boot options", "dashboardComponentTitle", wrap=False))
-        detail = _label(
-            "Each applies at the next boot and can be restored here. Disabling mitigations exposes the system to CPU vulnerabilities; disabling SMT leaves one thread per core. The scheduler policy, HDMI 2.1 and picture-recovery switches belong to the BC-250 kernel and are shown where it has them.",
-            "dashboardMemoryDetail",
-        )
-        detail.setWordWrap(True)
-        root.addWidget(detail)
-        self.kernel_option_controls: dict[str, tuple[QLabel, PillLabel, QPushButton]] = {}
-        # Each option is one row: its name, then its state and its action side
-        # by side in two columns of fixed width, so the eye does not cross the
-        # whole panel to connect a state with the button that changes it.
-        grid = QGridLayout()
-        grid.setContentsMargins(0, 2, 0, 0)
-        grid.setHorizontalSpacing(8)
+
+        body = QVBoxLayout(panel)
+        body.setContentsMargins(0, 2, 0, 4)
+        body.setSpacing(10)
+
+        table = QFrame()
+        table.setProperty("gameTable", True)
+        grid = QGridLayout(table)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(0)
-        grid.setColumnStretch(0, 1)
-        root.addLayout(grid)
+        grid.setColumnStretch(0, 5)
+        grid.setColumnStretch(1, 4)
+        grid.setColumnStretch(2, 0)
+        grid.setColumnStretch(3, 0)
+        body.addWidget(table)
+
+        table_head = QFrame()
+        table_head.setProperty("gameTableHead", True)
+        grid.addWidget(table_head, 0, 0, 1, 4)
+        for col, col_text in enumerate(("Option", "Kernel argument")):
+            h_lbl = QLabel(tr(col_text))
+            h_lbl.source_text = col_text  # type: ignore[attr-defined]
+            h_lbl.setProperty("gameColumn", True)
+            h_lbl.setContentsMargins(14 if col == 0 else 0, 0, 0, 0)
+            grid.addWidget(h_lbl, 0, col)
+
+        self.kernel_option_controls: dict[str, tuple[QLabel, PillLabel, QPushButton]] = {}
+        self.kernel_option_params: dict[str, QLabel] = {}
         self.kernel_option_grid = grid
         self.kernel_option_rows: dict[str, int] = {}
         self.kernel_option_rules: dict[str, QFrame] = {}
+
         for index, (option, title, _disable, _restore) in enumerate(self.KERNEL_OPTION_ROWS):
-            row = index * 2
+            row = 1 + index * 2
             if index:
                 rule = QFrame()
-                rule.setObjectName("ListDivider")
+                rule.setProperty("instrumentHairline", True)
                 rule.setFixedHeight(1)
-                grid.addWidget(rule, row - 1, 0, 1, 3)
+                grid.addWidget(rule, row - 1, 0, 1, 4)
                 self.kernel_option_rules[option] = rule
-            name = _label(title, "dashboardComponentTitle", wrap=False)
+            name = _label(title, "gameName", wrap=False)
+            name.setContentsMargins(14, 8, 0, 8)
+            param_lbl = QLabel(option)
+            param_lbl.setProperty("i18nLiteral", True)
+            param_lbl.setProperty("engineVersion", True)
             pill = PillLabel("Checking", "gray")
             pill.setMinimumWidth(self._KERNEL_STATE_WIDTH)
             button = QPushButton(tr(_disable))
             button.setProperty("dashboardCardAction", True)
+            button.setProperty("compactAction", True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setMinimumWidth(self._KERNEL_ACTION_WIDTH)
             button.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+            tip_source = self.KERNEL_OPTION_TOOLTIPS.get(option, "")
+            if tip_source:
+                button.setToolTip(tr(tip_source))
+                button.setProperty("i18nSourceToolTip", tip_source)
             button.clicked.connect(lambda _checked=False, value=option: self._request_kernel_option(value))
+            button_margins = QWidget()
+            if tip_source:
+                button_margins.setToolTip(tr(tip_source))
+                button_margins.setProperty("i18nSourceToolTip", tip_source)
+            btn_box = QHBoxLayout(button_margins)
+            btn_box.setContentsMargins(0, 6, 14, 6)
+            btn_box.addWidget(button)
+            button._row_host = button_margins  # type: ignore[attr-defined]
+
             grid.addWidget(name, row, 0, Qt.AlignmentFlag.AlignVCenter)
-            grid.addWidget(pill, row, 1, Qt.AlignmentFlag.AlignVCenter)
-            grid.addWidget(button, row, 2, Qt.AlignmentFlag.AlignVCenter)
+            grid.addWidget(param_lbl, row, 1, Qt.AlignmentFlag.AlignVCenter)
+            grid.addWidget(pill, row, 2, Qt.AlignmentFlag.AlignVCenter)
+            grid.addWidget(button_margins, row, 3, Qt.AlignmentFlag.AlignVCenter)
             grid.setRowMinimumHeight(row, self._KERNEL_ROW_HEIGHT)
             self.kernel_option_rows[option] = row
             self.kernel_option_controls[option] = (name, pill, button)
+            self.kernel_option_params[option] = param_lbl
+
         # Said once, under the rows, and only while the unlock row is shown.
         self.kernel_cu_note = _label(
             "The kernel unlocks the compute units itself, so umr and the CU live manager are not needed: turn the live manager's boot service off so only one of them sets the CUs. If your board has a damaged CU pair, not all 40 will work; mask the pair with amdgpu.disable_cu (see the linux-cachyos-bc250 README). Applies at the next boot.",
-            "dashboardMemoryDetail",
+            "sectionSubtitle",
         )
         self.kernel_cu_note.setWordWrap(True)
         self.kernel_cu_note.hide()
-        root.addWidget(self.kernel_cu_note)
+        body.addWidget(self.kernel_cu_note)
         # Power and heat are the real cost of the extra units, so they are said
         # next to the unlock and not only when it is confirmed.
-        self.kernel_cu_heat = _label(CU_UNLOCK_THERMAL_NOTE, "dashboardMemoryDetail")
+        self.kernel_cu_heat = _label(CU_UNLOCK_THERMAL_NOTE, "sectionSubtitle")
         self.kernel_cu_heat.setWordWrap(True)
         self.kernel_cu_heat.hide()
-        root.addWidget(self.kernel_cu_heat)
-        # SMT can also be switched while the system runs: now, and not kept.
+        body.addWidget(self.kernel_cu_heat)
+        self.smt_live_grid_row = 1 + len(self.KERNEL_OPTION_ROWS) * 2
+        row = self.smt_live_grid_row
         self.smt_live_rule = QFrame()
-        self.smt_live_rule.setObjectName("ListDivider")
+        self.smt_live_rule.setProperty("instrumentHairline", True)
         self.smt_live_rule.setFixedHeight(1)
-        root.addWidget(self.smt_live_rule)
-        self.smt_live_row = QWidget()
-        live = QHBoxLayout(self.smt_live_row)
-        live.setContentsMargins(0, 0, 0, 0)
-        live.setSpacing(8)
-        live.addWidget(_label("SMT right now", "dashboardComponentTitle", wrap=False), 1)
+        grid.addWidget(self.smt_live_rule, row - 1, 0, 1, 4)
+        self.smt_live_label = _label("SMT right now", "gameName", wrap=False)
+        self.smt_live_label.setContentsMargins(14, 8, 0, 8)
+        grid.addWidget(self.smt_live_label, row, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.smt_live_scope = _label("Current session", "engineVersion", wrap=False)
+        grid.addWidget(self.smt_live_scope, row, 1, Qt.AlignmentFlag.AlignVCenter)
         self.smt_live_pill = PillLabel("Checking", "gray")
         self.smt_live_pill.setMinimumWidth(self._KERNEL_STATE_WIDTH)
-        live.addWidget(self.smt_live_pill)
+        grid.addWidget(self.smt_live_pill, row, 2, Qt.AlignmentFlag.AlignVCenter)
+        self.smt_live_pill.hide()
+        self.smt_live_row = QWidget()
+        live = QHBoxLayout(self.smt_live_row)
+        live.setContentsMargins(0, 6, 14, 6)
         self.smt_live_button = QPushButton(tr("Turn SMT off now"))
         self.smt_live_button.setProperty("dashboardCardAction", True)
+        self.smt_live_button.setProperty("compactAction", True)
+        self.smt_live_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.smt_live_button.setMinimumWidth(self._KERNEL_ACTION_WIDTH)
         self.smt_live_button.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+        tip = "Switches simultaneous multithreading (SMT) on or off right now without rebooting. Not saved for future boots."
+        self.smt_live_button.setToolTip(tr(tip))
+        self.smt_live_button.setProperty("i18nSourceToolTip", tip)
         self.smt_live_button.clicked.connect(self._request_smt_live)
         live.addWidget(self.smt_live_button)
-        root.addWidget(self.smt_live_row)
+        grid.addWidget(self.smt_live_row, row, 3, Qt.AlignmentFlag.AlignVCenter)
         self._smt_live_target = "off"
-        self.smt_live_rule.hide()
-        self.smt_live_row.hide()
+        self._show_smt_live(False)
         self._kernel_options_state: dict[str, object] = {}
         panel.hide()
         return panel
@@ -848,6 +922,10 @@ class PreparationPagesMixin:
         self.cachyos_kernel_button = self.cachyos_stack_card.add_action(
             "Install kernel", {"action": "cachyos_bc250_kernel", "governor": ""}
         )
+        self.cachyos_mesa_git_button = self.cachyos_stack_card.add_action(
+            "Install Mesa Git (experimental)", {"action": "cachyos_bc250_mesa-git", "governor": ""}
+        )
+        self.cachyos_mesa_git_button.hide()
         self.cachyos_mesa_button = self.cachyos_stack_card.add_action(
             "Install Mesa", {"action": "cachyos_bc250_mesa", "governor": ""}
         )
@@ -966,6 +1044,9 @@ class PreparationPagesMixin:
             scope_text="DKMS / rpm-ostree",
             status_text="Optional",
         )
+        self.dynamic_uma_native_button = self.dynamic_uma_card.add_action("Enable Dynamic UMA", {})
+        self.dynamic_uma_native_button.hide()
+        self.dynamic_uma_module_buttons = []
         for action, label in (
             ("status", "Check status"),
             ("build", "Build UMA module"),
@@ -977,6 +1058,8 @@ class PreparationPagesMixin:
             )
             if action == "status":
                 button.setProperty("pointsToMore", True)
+            else:
+                self.dynamic_uma_module_buttons.append(button)
         self.dynamic_uma_local_button = self.dynamic_uma_card.add_action(
             "Install local kmod", {"action": "dynamic_uma_install_local", "governor": ""}
         )
@@ -988,12 +1071,38 @@ class PreparationPagesMixin:
         self._build_vram_sensor_card()
         self._build_real_sleep_card()
         layout.addWidget(self.real_sleep_card)
+        from bc250cc.application.preparation.advanced_tools import AI_GUIDES, AI_HELP_ACTIONS, LABELS, TITLES, VULKAN_TOOLS
+
+        self.advanced_tool_cards = {}
+        for key, (title, detail) in TITLES.items():
+            card = PreparationInfoCard(title, detail, status_text="Optional")
+            actions = ("install", "check", "remove")
+            if key in VULKAN_TOOLS:
+                actions = (*VULKAN_TOOLS[key], *actions, "update")
+            elif key == "q36":
+                actions = ("launch", *actions)
+            elif key == "images":
+                actions = ("status", "stage", "reboot")
+            elif key == "rocm_check":
+                actions = ("check", "prepare")
+            elif key == "hdr_dynamic":
+                actions = ("check",)
+            if key in AI_GUIDES:
+                actions = (*actions, *AI_HELP_ACTIONS)
+            buttons = {
+                action: card.add_action(LABELS[action], {"action": f"advanced_tool:{key}:{action}"},
+                                        danger=action in {"stage", "reboot", "remove"})
+                for action in actions
+            }
+            card.action_requested.connect(self._forward_dependency_action)
+            card.hide()
+            self.advanced_tool_cards[key] = (card, buttons)
+            layout.addWidget(card)
         layout.addWidget(self.apu_telemetry_card)
         layout.addWidget(self.vrm_sensor_card)
         layout.addWidget(self.vram_sensor_card)
         layout.addStretch(1)
         if self._standalone:
-            # DirectMesh is listed right after the GFX1013 fix it builds on.
             self._organise_compatibility(layout)
         return page
 
@@ -1306,10 +1415,8 @@ class PreparationPagesMixin:
         self.fsr4_launch_field.setProperty("launchOption", True)
         self.fsr4_launch_field.setMinimumWidth(320)
         launch_row.addWidget(self.fsr4_launch_field)
-        self.fsr4_copy_button = QPushButton("")
-        self.fsr4_copy_button.setIcon(icon("copy_gray"))
+        self.fsr4_copy_button = QPushButton(tr("Copy"))
         self.fsr4_copy_button.setProperty("compactAction", True)
-        self.fsr4_copy_button.setProperty("iconAction", True)
         self.fsr4_copy_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.fsr4_copy_button.setToolTip(tr("Copy Steam launch option"))
         self.fsr4_copy_button.setAccessibleName(tr("Copy Steam launch option"))
@@ -1401,8 +1508,6 @@ class PreparationPagesMixin:
             "Add game", self._open_add_game_menu,
         )
         self.upscaling_add_button.setProperty("menuAction", True)
-        self.upscaling_add_button.setIcon(icon("chevron_down_gray"))
-        self.upscaling_add_button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self._add_game_holder = QWidget(self.upscaling_games)
         self._add_game_holder.hide()
         for button in (self.helixsr_folder_button, self.helixsr_opti_folder_button):
@@ -1418,13 +1523,19 @@ class PreparationPagesMixin:
             self._adopt(button, "compactAction")
 
         self.upscaling_row = QBoxLayout(QBoxLayout.Direction.LeftToRight)
-        self.upscaling_row.setSpacing(14)
+        self.upscaling_row.setSpacing(12)
         self.upscaling_row.addWidget(self.fsr4_section, 1)
         self.upscaling_row.addWidget(self.helixsr_section, 1)
         layout.addLayout(self.upscaling_row)
-        layout.addSpacing(14)
+        layout.addSpacing(12)
         layout.addWidget(self.upscaling_games)
-        layout.addSpacing(14)
+        layout.addSpacing(12)
+        from .community_presets_ui import CommunityPresetsSection
+
+        self.community_presets_section = CommunityPresetsSection()
+        self.community_presets_section.action_requested.connect(self._forward_dependency_action)
+        layout.addWidget(self.community_presets_section)
+        layout.addSpacing(12)
         # helixsr.ini, once for every game.
         self.helixsr_settings = _HelixSRSettings()
         self.helixsr_settings.save_requested.connect(
@@ -1448,20 +1559,16 @@ class PreparationPagesMixin:
 
     @staticmethod
     def _as_guide_link(button: QPushButton) -> None:
-        """The guide opens a web page: a quiet link with the external mark."""
+        """The guide opens a web page: a clean text action without external icon."""
         button.setProperty("compactAction", False)
         button.setProperty("guideLink", True)
-        button.setIcon(icon("external_gray"))
-        button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         button.style().unpolish(button)
         button.style().polish(button)
 
     def _releases_button(self, tooltip: str, action: str) -> QPushButton:
-        """A small square button beside a version picker: read GitHub's list now."""
-        button = QPushButton("")
-        button.setIcon(icon("refresh_gray"))
+        """A clean rectangular button beside a version picker: read GitHub's list now."""
+        button = QPushButton(tr("Check"))
         button.setProperty("compactAction", True)
-        button.setProperty("iconAction", True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setToolTip(tr(tooltip))
         button.setAccessibleName(tr("Check for new releases"))

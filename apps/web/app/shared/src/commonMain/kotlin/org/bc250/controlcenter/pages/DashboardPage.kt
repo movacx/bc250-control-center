@@ -43,7 +43,7 @@ fun PaginaPanel(aplicacion: Aplicacion) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = M.margenHorizontal, top = M.margenSuperior, end = 26.dp, bottom = 24.dp),
             Arrangement.spacedBy(Medidas.espacio)) {
-            CabeceraPanel(datos)
+            if (aplicacion.preferencias.logico("dashboard_board_header")) CabeceraPanel(datos)
             if (datos.texto("error").isNotEmpty()) Leyenda(datos.texto("error"))
             if (datos.objetos("cards").isEmpty() || datos.logico("waiting")) Leyenda(t("Checking…"))
             InstrumentosPanel(aplicacion, datos) { dialogo = "telemetry" }

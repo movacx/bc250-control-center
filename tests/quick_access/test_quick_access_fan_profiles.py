@@ -61,9 +61,9 @@ def test_exported_speeds_become_the_preset_duties(helper, monkeypatch):
     assert presets["balanced"] == helper.FAN_SYSTEM_PRESETS["balanced"]
     assert presets["boost"] == 255 and presets["automatic"] is None
     assert helper.fan_profiles_payload() == [
-        {"key": "quiet", "name": "Night", "percent": 30},
-        {"key": "balanced", "name": "", "percent": 60},
-        {"key": "boost", "name": "Raid", "percent": 100},
+        {"key": "quiet", "name": "Night", "percent": 30, "exported": True},
+        {"key": "balanced", "name": "", "percent": 60, "exported": False},
+        {"key": "boost", "name": "Raid", "percent": 100, "exported": True},
     ]
 
 

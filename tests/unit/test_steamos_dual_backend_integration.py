@@ -25,15 +25,17 @@ from bc250cc.shared import error_catalog
 from apps.tui.pages import compat as tui_compat
 from apps.web.modules import additional_settings_compat as web_compat
 
+V0413_COMMIT = "2ab4f3ba2b9b215522517be42bb9b78a8cfa1b5e"
 V0410_COMMIT = "b3d98d342349d6f47e5e85069fcf52a4413d4a80"
 V0401_COMMIT = "0d567d3264faae02006b7324caf4b76fbc2b15c6"
 
 
 class TestSteamOSDualBackendIntegration(unittest.TestCase):
-    def test_manifest_and_v0410_pin_with_kernel_73_and_legacy_rollback(self):
+    def test_manifest_and_v0413_pin_with_kernel_73_and_legacy_rollback(self):
         self.assertEqual(validate_external_tool_manifest(), {})
-        self.assertEqual(EXTERNAL_TOOLS["steamos_amdgpu"].reviewed_revision, V0410_COMMIT)
+        self.assertEqual(EXTERNAL_TOOLS["steamos_amdgpu"].reviewed_revision, V0413_COMMIT)
         self.assertEqual(EXTERNAL_TOOLS["steamos_proton"].reviewed_revision, V0410_COMMIT)
+        self.assertIn(V0410_COMMIT, steamos_amdgpu_backend.LEGACY_STAGES)
         self.assertIn(V0401_COMMIT, steamos_amdgpu_backend.LEGACY_STAGES)
         self.assertIn("7.3", steamos_amdgpu.SUPPORTED_KERNEL_BASES)
 

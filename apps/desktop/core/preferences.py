@@ -256,6 +256,7 @@ class UiPreferences:
 
 #: The dashboard's report button glows softly unless this is switched off.
 REPORT_GLOW_KEY = "settings/report_glow"
+DASHBOARD_BOARD_HEADER_KEY = "settings/dashboard_board_header"
 
 
 def report_glow_enabled() -> bool:

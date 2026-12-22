@@ -26,8 +26,10 @@ def textos() -> list[str]:
         for inicio in re.finditer(rf"{CADENA}(?:\s*\+\s*{CADENA})*", codigo):
             partes = re.findall(CADENA, inicio.group(0))
             encontrados.add("".join(partes).replace('\\"', '"').replace("\\n", "\n"))
-    catalogo = json.loads((RAIZ / "apps/desktop/i18n/locales/es.json").read_text(encoding="utf-8"))
-    return sorted(texto for texto in encontrados if texto in catalogo)
+    locales = RAIZ / "apps/desktop/i18n/locales"
+    ingles = json.loads((locales / "en.json").read_text(encoding="utf-8"))
+    espanol = json.loads((locales / "es.json").read_text(encoding="utf-8"))
+    return sorted(encontrados.intersection(ingles, espanol))
 
 
 def principal() -> None:

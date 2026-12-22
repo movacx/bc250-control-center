@@ -42,6 +42,9 @@ from bc250cc.infrastructure.distros.bazzite.bazzite_smt import (
     build_bazzite_smt_command,
     probe_bazzite_smt,
 )
+from bc250cc.infrastructure.distros.cachyos import couch_memory
+from bc250cc.infrastructure.distros.common import batocera_tools
+from bc250cc.infrastructure.distros.steamos import image_recovery
 from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
     build_cachyos_bc250_kernel_command,
     masta_bc250_stack_state,
@@ -143,6 +146,8 @@ from bc250cc.infrastructure.gpu.stack.bc250_opticlient import (
     opticlient_state,
     select_opticlient_release,
 )
+from bc250cc.infrastructure.accessories._shared import tool_context
+from bc250cc.infrastructure.gpu.stack import ai_runtime, experimental, quarkstar
 from bc250cc.infrastructure.gpu.stack.directmesh import (
     build_directmesh_check_command,
     build_directmesh_install_command,
@@ -217,7 +222,7 @@ from bc250cc.infrastructure.gpu.stack.vaapi_video import (
     vaapi_supported,
     vaapi_supported32,
 )
-from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION
+from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION
 from bc250cc.infrastructure.ipc.system_setup import command as system_setup_command
 from bc250cc.infrastructure.ipc.system_setup import inventory as system_setup_inventory
 from bc250cc.infrastructure.memory.memory_runtime import read_memory_runtime_state
@@ -295,6 +300,116 @@ class DependenciasRepository(SteamosDependenciesMixin):
 
     def _os_repository(self):
         return create_os_repository(self)
+
+    def gestionar_batocera_bc250(self, tool, action):
+        command = batocera_tools.command(self._os_repository().info.distro_id, tool, action)
+        return self._abrir_terminal(command, "BC250 · Batocera")
+
+    def gestionar_imagen_steamos(self, action):
+        return self._abrir_terminal(
+            image_recovery.command(self._os_repository().family, action),
+            "SteamOS image recovery",
+        )
+
+    def verificar_hdr10_dynamic(self):
+        return self._abrir_terminal(experimental.hdr_command(), "Dynamic HDR10+ · Gamescope")
+
+    def gestionar_computo_bc250(self, tool, action):
+        checks = {"q36": ("q36-git", "command -v vulkaninfo >/dev/null || { echo 'Install vulkan-tools to check RADV.'; exit 69; }\nvulkaninfo --summary\n/usr/bin/q36 --help"),
+                  "pytorch": ("bc250-pytorch", "/usr/bin/bc250-pytorch-check")}
+        info = self._os_repository().info
+        package_stack = masta_bc250_stack_supported(distro_id=info.distro_id, family=info.family)
+        immutable = bool(getattr(info, 'immutable', False))
+        self.estado_herramientas_cache = None
+        if tool == "pytorch" and not package_stack and action in {"check", "prepare"}:
+            command = experimental.rocm_command(action)
+            return self._abrir_terminal(f'{tool_context("BC250_TOOL_AI_RUNTIME")}\n{command}', "PyTorch · ROCm")
+        if tool in ai_runtime.RELEASES:
+            command = ai_runtime.command(tool, action, family=info.family, immutable=immutable)
+            return self._abrir_terminal(command, ai_runtime.RELEASES[tool].name)
+        if tool == "q36" and action == "launch":
+            native = quarkstar.inventory(family=info.family, immutable=immutable)["installed"]
+            if not native and not (package_stack and shutil.which("q36") == "/usr/bin/q36"):
+                raise ValueError("Install QuarkStar before opening a model.")
+            return self._abrir_terminal(ai_runtime.quarkstar_launch(package=package_stack), "QuarkStar · Vulkan")
+        if tool not in checks or action not in {"install", "remove", "check"}:
+            raise ValueError("Unsupported compute operation.")
+        if tool == "q36" and (not package_stack or (
+            action != "install" and quarkstar.inventory(family=info.family, immutable=immutable)["managed"]
+        )):
+            return self._abrir_terminal(
+                quarkstar.command(family=info.family, immutable=immutable, action=action),
+                "QuarkStar · Vulkan",
+            )
+        if not package_stack:
+            raise ValueError("BC-250 PyTorch packages require Arch Linux or CachyOS.")
+        if action == "check":
+            package, check = checks[tool]
+            return self._abrir_terminal(
+                f'set -e\n{tool_context("BC250_TOOL_AI_RUNTIME")}\npacman -Q {package}\n{check}', "BC-250 compute"
+            )
+        prefix = "remove-extra-" if action == "remove" else "extra-"
+        return self.preparar_cachyos_bc250(prefix + tool)
+
+    def couch_memory_profiles(self):
+        return couch_memory.inventory(self._os_repository().info.distro_id)
+
+    def gestionar_couch_memory(self, action, *, profile_id="", document=""):
+        command = couch_memory.command(self._os_repository().info.distro_id, action,
+                                       profile_id=profile_id, document=document)
+        return self._abrir_terminal(command, "Couch 250 · Memory profiles")
+
+    def community_game_presets(self, *, refresh=False):
+        from bc250cc.infrastructure.steam import community_presets
+
+        return community_presets.update_catalogs() if refresh else community_presets.cached_game_catalog()
+
+    def detalle_community_game_preset(self, appid, name=""):
+        from bc250cc.infrastructure.steam import community_presets
+
+        return community_presets.lookup_game_presets(appid, name)
+
+    def aplicar_plan_community_game_preset(
+        self,
+        appid,
+        *,
+        mastag_mode=None,
+        scaler=None,
+        frame_generation=None,
+        variant_index=None,
+        apply_launch=True,
+        apply_proton=True,
+        apply_radv=True,
+    ):
+        from bc250cc.infrastructure.steam import community_presets
+
+        return community_presets.apply_game_preset_plan(
+            appid,
+            mastag_mode=mastag_mode,
+            scaler=scaler,
+            frame_generation=frame_generation,
+            variant_index=variant_index,
+            apply_launch=apply_launch,
+            apply_proton=apply_proton,
+            apply_radv=apply_radv,
+        )
+
+    def restaurar_community_game_preset(self, appid):
+        from bc250cc.infrastructure.steam import community_presets
+
+        return community_presets.restore_game_preset(appid)
+
+    def aplicar_mastag_game_preset(self, appid, mode):
+        from bc250cc.infrastructure.steam.community_presets import apply_preset
+
+        return apply_preset(appid, mode)
+
+    def aplicar_community_launch_options(self, appid, launch_options):
+        from bc250cc.infrastructure.steam.community_presets import (
+            apply_community_launch_options,
+        )
+
+        return apply_community_launch_options(appid, launch_options)
 
     def preparar_memoria_bazzite(self, policy: str, ttm_gib: int):
         """Open the explicit, reboot-bound Bazzite memory transaction."""
@@ -374,6 +489,10 @@ class DependenciasRepository(SteamosDependenciesMixin):
             'Free /var space' if str(action or '').strip().lower() == 'free-var' else 'SteamOS read-only mode',
         )
 
+    def gestionar_valor_kernel_mastag(self, option, value):
+        command = system_setup_command("kernel-mastag-value", mastag_option=option, mastag_value=value)
+        return self._abrir_terminal(command, "BC250 MastaG kernel boot options")
+
     def gestionar_opciones_kernel(self, options):
         """Set which kernel boot options Control Center manages (see KERNEL_OPTIONS)."""
         family = self._os_repository().family
@@ -383,7 +502,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
             # SteamOS's boot menu takes everything here except the CU unlock.
             raise RuntimeError('Only mitigations=off, nosmt and loglevel=0 can be managed on SteamOS.')
         wanted = set(options)
-        memory = memory_autoload.steps(MEMORY_SENSOR_OPTION in wanted)
+        memory = "" if MEMORY_SMU_GUARD_OPTION in wanted else memory_autoload.steps(MEMORY_SENSOR_OPTION in wanted)
         if memory_autoload.loads_by_alias():
             # Its alias loads it, or its denylist does not: never the command line.
             wanted.discard(MEMORY_SENSOR_OPTION)
@@ -614,6 +733,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
         labels = {
             'kernel': 'Install BC-250 kernel for Arch/CachyOS',
             'mesa': 'Install BC-250 Mesa for Arch/CachyOS',
+            'mesa-git': 'Install experimental BC-250 Mesa Git for Arch/CachyOS',
             'full': 'Install BC-250 kernel and Mesa for Arch/CachyOS',
             'pahole': 'Prepare BC-250 kernel dependency',
             'kernel-rc': 'Install BC-250 RC kernel for Arch/CachyOS',
@@ -623,15 +743,17 @@ class DependenciasRepository(SteamosDependenciesMixin):
         for key in ('native', 'ge', 'slr'):
             labels[f'proton-{key}'] = 'Install BC-250 Proton for Arch/CachyOS'
             labels[f'remove-proton-{key}'] = 'Remove BC-250 Proton for Arch/CachyOS'
-        for key in ('fixes', 'paccache', 'ch7218', 'dual-audio'):
+        for key in ('fixes', 'paccache', 'ch7218', 'dual-audio', 'q36', 'pytorch'):
             labels[f'extra-{key}'] = 'Install BC-250 extra for Arch/CachyOS'
             labels[f'remove-extra-{key}'] = 'Remove BC-250 extra for Arch/CachyOS'
         if action not in labels:
             raise ValueError('Unsupported CachyOS BC-250 action.')
-        return self._abrir_terminal(
-            build_cachyos_bc250_kernel_command(action),
-            labels[action],
-        )
+        command = build_cachyos_bc250_kernel_command(action)
+        if action in {"extra-q36", "remove-extra-q36", "extra-pytorch", "remove-extra-pytorch"}:
+            command = tool_context("BC250_TOOL_AI_RUNTIME") + "\n" + command
+            tool = "QuarkStar" if action.endswith("q36") else "PyTorch · ROCm"
+            return self._abrir_terminal(command, tool)
+        return self._abrir_terminal(command, labels[action])
 
     def gestionar_fsr4_bc250(self, action: str) -> object:
         """FSR4 INT8 through the pinned BC250 OptiScaler Client.
@@ -857,7 +979,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
         else:
             raise ValueError('Unsupported DirectMesh action.')
         self.estado_herramientas_cache = None
-        return self._abrir_terminal(command, 'DirectMesh · ' + action)
+        return self._abrir_terminal(tool_context("BC250_TOOL_DIRECTMESH") + "\n" + command, 'DirectMesh · ' + action)
 
     def gestionar_gfx1013_fedora(self, action: str) -> object:
         """Run the official upstream GFX1013 lifecycle on mutable Fedora."""
@@ -1088,7 +1210,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
         args = ['bash', str(script), action.replace('_', '-')]
         if package:
             args.append(str(Path(package).resolve(strict=True)))
-        return self._abrir_terminal(shlex.join(args), 'Dynamic UMA (512 MiB)')
+        return self._abrir_terminal(tool_context("BC250_TOOL_DYNAMIC_UMA") + "\n" + shlex.join(args), 'Dynamic UMA (512 MiB)')
 
     def gestionar_gfx1013_source(self, action: str) -> object:
         """Build, install, switch or remove the independent GFX1013 fix."""
@@ -1381,7 +1503,9 @@ class DependenciasRepository(SteamosDependenciesMixin):
                 'fan_pwm': Path('/sys/module/nct6687').is_dir(),
                 'board_sensors': _board_sensor_component_ready(
                     vrm_driver_loaded=Path('/sys/module/bc250_vrm').is_dir(),
-                    memory_driver_loaded=Path('/sys/module/bc250_memory').is_dir(),
+                    memory_driver_loaded=(
+                        Path('/sys/module/bc250_memory').is_dir() or vram_sensor.available_on_demand()
+                    ),
                     bios_version=board_sensor_bios,
                 ),
             },
@@ -1443,6 +1567,19 @@ class DependenciasRepository(SteamosDependenciesMixin):
             'os_label': os_info.label,
             'os_immutable': os_info.immutable,
             'os_rpm_ostree': Path('/run/ostree-booted').exists() and bool(shutil.which('rpm-ostree')),
+            'couch_memory': couch_memory.availability(os_info.distro_id),
+            'steamos_images': image_recovery.inventory(os_info.family),
+            'batocera_tools': batocera_tools.inventory(os_info.distro_id),
+            'community_presets': self._optional_inventory_probe(
+                self.community_game_presets, {'loaded': False, 'games': [], 'counts': {'mastag': 0, 'community': 0}},
+            ),
+            'ai_runtimes': ai_runtime.inventory(family=os_info.family, immutable=bool(getattr(os_info, 'immutable', False))),
+            'rocm_external_check': os_info.family in {
+                'fedora', 'bazzite', 'ubuntu', 'debian', 'steamos', 'arch', 'cachyos', 'manjaro',
+            },
+            'rocm_external_prepared': experimental.rocm_prepared(),
+            'hdr10_dynamic': {'kernel': experimental.hdr_present()},
+            'quarkstar': quarkstar.inventory(family=os_info.family, immutable=bool(getattr(os_info, 'immutable', False))),
             'masta_bc250_stack_supported': masta_bc250_stack_supported(
                 distro_id=os_info.distro_id,
                 family=os_info.family,
