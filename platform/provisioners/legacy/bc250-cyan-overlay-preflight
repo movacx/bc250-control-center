@@ -39,9 +39,10 @@ def target_accepts_bind_mount(target: Path) -> bool:
     unmounts it, and never writes a GPU sysfs attribute or hardware register.
     """
     temporary_name = ""
+    mounted = False
     try:
         descriptor, temporary_name = tempfile.mkstemp(
-            prefix="bc250-cyan-preflight-", dir="/dev/shm"
+            prefix=PROBE_PREFIX, dir="/dev/shm"
         )
         os.close(descriptor)
         mounted = subprocess.run(
@@ -51,20 +52,54 @@ def target_accepts_bind_mount(target: Path) -> bool:
             timeout=4,
             check=False,
         ).returncode == 0
-        if mounted:
+        return mounted
+    except (OSError, subprocess.SubprocessError):
+        return False
+    finally:
+        # The probe must never outlive this call. mount can complete and
+        # still time out or report failure (a busy boot), and a plain umount
+        # can fail; either way the empty root-only probe file stayed bound on
+        # freq1_input, every reader of the GPU clock then got nothing, and no
+        # later run removed it. Unmount whatever this probe left, by its own
+        # source name, whatever mount reported.
+        if temporary_name:
+            remove_probe_mounts(target, "/" + os.path.basename(temporary_name))
+            Path(temporary_name).unlink(missing_ok=True)
+
+
+#: The probe's own temporary source in /dev/shm (see target_accepts_bind_mount).
+PROBE_PREFIX = "bc250-cyan-preflight-"
+
+
+def _mount_roots_on(target: Path) -> list[str]:
+    try:
+        mountinfo = Path("/proc/self/mountinfo").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    wanted = os.path.realpath(target)
+    roots = []
+    for line in mountinfo.splitlines():
+        fields = line.split()
+        if len(fields) >= 5 and os.path.realpath(_unescape_mountinfo(fields[4])) == wanted:
+            roots.append(_unescape_mountinfo(fields[3]))
+    return roots
+
+
+def remove_probe_mounts(target: Path, root: str) -> None:
+    """Lazily unmount every mount of this probe's source on target (bounded)."""
+    for _ in range(8):
+        if not any(r in (root, root + "//deleted") for r in _mount_roots_on(target)):
+            return
+        try:
             subprocess.run(
-                ["/usr/bin/umount", "--", str(target)],
+                ["/usr/bin/umount", "-l", "--", str(target)],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=4,
                 check=False,
             )
-        return mounted
-    except (OSError, subprocess.SubprocessError):
-        return False
-    finally:
-        if temporary_name:
-            Path(temporary_name).unlink(missing_ok=True)
+        except (OSError, subprocess.SubprocessError):
+            return
 
 
 def _trusted_self() -> bool:
@@ -129,7 +164,10 @@ def stale_cyan_mounts(mountinfo: str, device: Path) -> list[str]:
         target = _unescape_mountinfo(fields[4])
         if root.endswith("//deleted"):
             root = root[: -len("//deleted")]
-        if root not in CYAN_MOUNT_ROOTS:
+        # A probe left behind by an earlier run of this preflight (before the
+        # probe cleaned up after itself) is stale too: it hides the clock.
+        own_probe = root.startswith("/" + PROBE_PREFIX) and "/" not in root[1:]
+        if root not in CYAN_MOUNT_ROOTS and not own_probe:
             continue
         relative = os.path.relpath(target, device_root)
         if relative.startswith(".."):
