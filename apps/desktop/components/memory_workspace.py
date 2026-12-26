@@ -292,10 +292,26 @@ class _Radio(QWidget):
         painter.end()
 
 
-class _ListRow(QFrame):
-    """One policy on one line: a radio mark, its name, a short note at the right."""
+_SWAP_POLICY_COLUMNS: dict[str, tuple[str, str, str, str]] = {
+    "preserve": ("Keep current", "Unchanged", "Unchanged", "Preserves active ZRAM, ZSWAP and swap"),
+    "current": ("Keep default", "Unchanged", "ZRAM", "Preserves distribution default"),
+    "swap-16": ("Swap · 16 GiB", "16 GiB", "Unchanged", "Verified backing swapfile"),
+    "swap-32": ("Swap · 32 GiB", "32 GiB", "Unchanged", "Verified backing swapfile"),
+    "zram": ("ZRAM only", "None", "ZRAM", "In-memory compressed swap; no swapfile"),
+    "zram-swap-16": ("ZRAM + 16 GiB", "16 GiB", "ZRAM", "ZRAM primary; emergency swapfile fallback"),
+    "zswap-16": ("Advanced · 16 GiB", "16 GiB", "ZSWAP", "Disables ZRAM; verified swapfile required"),
+    "zswap-32": ("Advanced · 32 GiB", "32 GiB", "ZSWAP", "Disables ZRAM; verified swapfile required"),
+    "restore": ("Restore defaults", "Reverted", "Reverted", "Reverts all BC250 memory changes"),
+}
 
-    TITLE_WIDTH = 470
+
+class _ListRow(QFrame):
+    """One policy on one line: radio mark, policy, disk swap, compression, detail."""
+
+    POLICY_WIDTH = 220
+    DISK_WIDTH = 120
+    COMPRESSION_WIDTH = 140
+    TITLE_WIDTH = POLICY_WIDTH
 
     clicked = pyqtSignal()
 
@@ -305,25 +321,42 @@ class _ListRow(QFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 10, 14, 10)
+        layout.setContentsMargins(12, 9, 14, 9)
         layout.setSpacing(14)
         self.mark = _Radio()
         layout.addWidget(self.mark, 0, Qt.AlignmentFlag.AlignVCenter)
-        # Two columns, as a table reads: the name, then what it does.
         self.title = QLabel("")
         self.title.setProperty("memoryOptionTitle", True)
-        self.title.setFixedWidth(self.TITLE_WIDTH)
+        self.title.setFixedWidth(self.POLICY_WIDTH)
         layout.addWidget(self.title)
+        self.disk = QLabel("")
+        self.disk.setProperty("memoryOptionCell", True)
+        self.disk.setFixedWidth(self.DISK_WIDTH)
+        layout.addWidget(self.disk)
+        self.compression = QLabel("")
+        self.compression.setProperty("memoryOptionCell", True)
+        self.compression.setFixedWidth(self.COMPRESSION_WIDTH)
+        layout.addWidget(self.compression)
         self.note = QLabel("")
         self.note.setProperty("memoryOptionDetail", True)
         self.note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.note.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         layout.addWidget(self.note, 1)
 
-    def set_content(self, title: str, note: str) -> None:
+    def set_content(
+        self,
+        title: str,
+        note: str,
+        *,
+        disk: str = "—",
+        compression: str = "—",
+        tooltip: str = "",
+    ) -> None:
         self.title.setText(title)
+        self.disk.setText(disk)
+        self.compression.setText(compression)
         self._note = note
-        self.setToolTip(note)
+        self.setToolTip(tooltip or note)
         self._elide()
 
     def _elide(self) -> None:
@@ -337,7 +370,7 @@ class _ListRow(QFrame):
     def set_selected(self, selected: bool) -> None:
         self.mark.selected = selected
         self.mark.update()
-        for widget in (self, self.title, self.note):
+        for widget in (self, self.title, self.disk, self.compression, self.note):
             _repolish(widget, "selected", selected)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API name
@@ -358,7 +391,7 @@ class _ListRow(QFrame):
 
 
 class SwapList(QWidget):
-    """Every swap policy as one line of a compact list, bound to the policy combo."""
+    """Every swap policy as one line of a compact 4-column table, bound to the policy combo."""
 
     def __init__(self, combo, details, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -374,19 +407,27 @@ class SwapList(QWidget):
         self.layout_ = QVBoxLayout(table)
         self.layout_.setContentsMargins(0, 0, 0, 0)
         self.layout_.setSpacing(0)
-        # Column headings, as the Fans and Processes tables have them.
+        # Four concise engineering columns.
         header = QFrame()
         header.setProperty("memoryTableHeader", True)
         head = QHBoxLayout(header)
         head.setContentsMargins(12 + 19 + 14, 7, 14, 7)
         head.setSpacing(14)
-        option = QLabel(tr("Option").upper())
-        option.setProperty("memoryTableHeading", True)
-        option.setFixedWidth(_ListRow.TITLE_WIDTH)
-        description = QLabel(tr("Description").upper())
-        description.setProperty("memoryTableHeading", True)
-        head.addWidget(option)
-        head.addWidget(description, 1)
+        policy_heading = QLabel(tr("Policy").upper())
+        policy_heading.setProperty("memoryTableHeading", True)
+        policy_heading.setFixedWidth(_ListRow.POLICY_WIDTH)
+        disk_heading = QLabel(tr("Disk swap").upper())
+        disk_heading.setProperty("memoryTableHeading", True)
+        disk_heading.setFixedWidth(_ListRow.DISK_WIDTH)
+        compression_heading = QLabel(tr("Compression").upper())
+        compression_heading.setProperty("memoryTableHeading", True)
+        compression_heading.setFixedWidth(_ListRow.COMPRESSION_WIDTH)
+        detail_heading = QLabel(tr("Detail").upper())
+        detail_heading.setProperty("memoryTableHeading", True)
+        head.addWidget(policy_heading)
+        head.addWidget(disk_heading)
+        head.addWidget(compression_heading)
+        head.addWidget(detail_heading, 1)
         self.layout_.addWidget(header)
         combo.currentIndexChanged.connect(lambda _index: self.refresh())
         self.refresh()
@@ -425,7 +466,19 @@ class SwapList(QWidget):
         model = combo.model()
         for index, row in enumerate(self.rows):
             value = str(combo.itemData(index) or "")
-            row.set_content(combo.itemText(index), tr(self.details.get(value, "")))
+            tooltip = tr(self.details.get(value, ""))
+            columns = _SWAP_POLICY_COLUMNS.get(value)
+            if columns is not None:
+                title, disk, compression, detail = columns
+                row.set_content(
+                    tr(title),
+                    tr(detail),
+                    disk=tr(disk),
+                    compression=tr(compression),
+                    tooltip=tooltip or tr(detail),
+                )
+            else:
+                row.set_content(combo.itemText(index), tooltip, tooltip=tooltip)
             row.set_selected(index == combo.currentIndex())
             item = model.item(index) if hasattr(model, "item") else None
             row.setEnabled(combo.isEnabled() and (item is None or item.isEnabled()))
@@ -531,9 +584,12 @@ class MemoryWorkspace(QWidget):
         holder = getattr(owner, "_memory_holder", None)
         if holder is not None:
             holder.layout().addWidget(owner.memory_zram_warning_frame)
-        # The detailed report sits beside Apply: it is about what Apply changes.
-        root.addWidget(_Section("Swap and compression", None, owner.memory_swap_apply_button, swap_options,
-                                extra=(adopt_button(owner.memory_status_button),)))
+        owner.vram_size_combo.hide()
+        self.vram_rail = ComboRail(owner.vram_size_combo, _mib_label, 1)
+        self.vram_rail.current_mb = read_vram_total_mb()
+        self.vram_choices = ComboChoices(owner.vram_size_combo)
+        root.addWidget(_Section("VRAM size (UMA_SIZE)", QLabel(tr("A reboot may be required.")),
+                                owner.vram_apply_button, self.vram_rail, extra=(self.vram_choices,)))
 
         owner.ttm_limit_combo.hide()
         self.ttm_rail = ComboRail(owner.ttm_limit_combo, _gib_label, 1024)
@@ -541,12 +597,9 @@ class MemoryWorkspace(QWidget):
         root.addWidget(_Section("Dynamic GPU Memory Limit (TTM)", owner.memory_ttm_state,
                                 owner.memory_ttm_apply_button, self.ttm_rail, extra=(self.ttm_choices,)))
 
-        owner.vram_size_combo.hide()
-        self.vram_rail = ComboRail(owner.vram_size_combo, _mib_label, 1)
-        self.vram_rail.current_mb = read_vram_total_mb()
-        self.vram_choices = ComboChoices(owner.vram_size_combo)
-        root.addWidget(_Section("VRAM size (UMA_SIZE)", QLabel(tr("A reboot may be required.")),
-                                owner.vram_apply_button, self.vram_rail, extra=(self.vram_choices,)))
+        # The detailed report sits beside Apply: it is about what Apply changes.
+        root.addWidget(_Section("Swap and compression", None, owner.memory_swap_apply_button, swap_options,
+                                extra=(adopt_button(owner.memory_status_button),)))
         root.addStretch(1)
 
     def _refresh_cards(self) -> None:
