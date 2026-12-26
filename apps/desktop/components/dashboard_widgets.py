@@ -25,7 +25,7 @@ from PyQt6.QtCore import (
     pyqtSignal,
     pyqtSlot,
 )
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtGui import QColor, QMovie, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QAbstractButton,
     QApplication,
@@ -336,12 +336,19 @@ DECKY_PREVIEW_IMAGE = (
     / "assets"
     / "screenshots"
     / "decky"
+    / "demo-decky.gif"
+)
+_DECKY_PREVIEW_FALLBACK = (
+    Path(__file__).resolve().parents[3]
+    / "assets"
+    / "screenshots"
+    / "decky"
     / "decky-quick-access.png"
 )
 
 
 class _DeckyScreenshotDialog(QDialog):
-    """Static Decky screenshot preview."""
+    """Animated Decky Quick Access GIF preview (with static PNG fallback)."""
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
@@ -349,7 +356,7 @@ class _DeckyScreenshotDialog(QDialog):
         self.setWindowTitle(tr("Decky Quick Access preview"))
         self.setModal(False)
         enable_adaptive_dialog(
-            self, preferred_width=1440, preferred_height=920, minimum_width=560, minimum_height=380,
+            self, preferred_width=1020, preferred_height=740, minimum_width=560, minimum_height=380,
         )
 
         frame = rectangular_dialog_layout(self)
@@ -359,16 +366,27 @@ class _DeckyScreenshotDialog(QDialog):
         layout.setContentsMargins(16, 14, 16, 14)
         frame.addWidget(body, 1)
 
+        self._movie: QMovie | None = None
         self.image = QLabel()
         self.image.setObjectName("DeckyScreenshotPreviewImage")
         self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.image.setAccessibleName(tr("Decky Quick Access preview image"))
-        pixmap = QPixmap(str(DECKY_PREVIEW_IMAGE))
-        if pixmap.isNull():
-            self.image.setText(tr("Preview image is unavailable."))
+
+        movie = QMovie(str(DECKY_PREVIEW_IMAGE), parent=self)
+        movie.setCacheMode(QMovie.CacheMode.CacheNone)
+        if DECKY_PREVIEW_IMAGE.is_file() and movie.isValid():
+            movie.setScaledSize(QSize(960, 610))
+            self._movie = movie
+            self.image.setMovie(movie)
+            self.image.setMinimumSize(960, 610)
+            movie.start()
         else:
-            self.image.setPixmap(pixmap)
-            self.image.setMinimumSize(pixmap.size())
+            pixmap = QPixmap(str(_DECKY_PREVIEW_FALLBACK))
+            if pixmap.isNull():
+                self.image.setText(tr("Preview image is unavailable."))
+            else:
+                self.image.setPixmap(pixmap)
+                self.image.setMinimumSize(pixmap.size())
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(False)
@@ -376,6 +394,11 @@ class _DeckyScreenshotDialog(QDialog):
         scroll.setWidget(self.image)
         layout.addWidget(scroll, 1)
         self.fit_to_content()
+
+    def done(self, result: int) -> None:
+        if self._movie is not None:
+            self._movie.stop()
+        super().done(result)
 
 
 class DashboardScrollArea(QScrollArea):
@@ -3466,8 +3489,10 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
                 if isinstance(current_bytes, (int, float))
                 else 0
             )
-            if current_gib in {8, 10, 12, 14} and self.ttm_limit_combo.currentData() == 0:
-                self.ttm_limit_combo.setCurrentIndex((8, 10, 12, 14).index(current_gib) + 2)
+            if current_gib and self.ttm_limit_combo.currentData() == 0:
+                matching_index = self.ttm_limit_combo.findData(current_gib)
+                if matching_index >= 0 and self.ttm_limit_combo.model().item(matching_index).isEnabled():
+                    self.ttm_limit_combo.setCurrentIndex(matching_index)
             policy = str(self.memory_policy_combo.currentData() or "current")
             swap_selected = policy != "current" or bool(
                 runtime.get("backing_swap_active") or runtime.get("zswap_enabled") is True
