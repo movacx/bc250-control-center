@@ -1,5 +1,8 @@
 package org.bc250.controlcenter.componentes
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -87,8 +90,12 @@ val SeccionAjustes = Seccion("settings", "Settings", Res.drawable.nav_settings)
 fun BarraLateral(aplicacion: Aplicacion, modifier: Modifier = Modifier) {
     val paleta = ColoresActuales.current
     val plegada = aplicacion.barraPlegada
-    val ancho = if (plegada) Medidas.anchoBarraPlegada else Medidas.anchoBarra
-    val lado = if (plegada) 12.dp else 11.dp
+    val ancho by animateDpAsState(
+        targetValue = if (plegada) Medidas.anchoBarraPlegada else Medidas.anchoBarra,
+        animationSpec = tween(180),
+    )
+    val compacto = ancho < 120.dp
+    val lado = if (compacto) 12.dp else 11.dp
     Column(
         modifier = modifier
             .width(ancho)
@@ -96,7 +103,7 @@ fun BarraLateral(aplicacion: Aplicacion, modifier: Modifier = Modifier) {
             .marco(paleta.panel, paleta.borde, Medidas.radioBarra)
             .padding(start = lado, end = lado, top = 15.dp, bottom = 13.dp),
     ) {
-        MarcaBarra(aplicacion)
+        MarcaBarra(aplicacion, compacto)
         Spacer(Modifier.height(14.dp))
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -104,36 +111,40 @@ fun BarraLateral(aplicacion: Aplicacion, modifier: Modifier = Modifier) {
         ) {
             for (grupo in GruposDeSecciones) {
                 if (grupo.titulo.isNotEmpty()) {
-                    TituloGrupo(grupo.titulo, plegada)
+                    TituloGrupo(grupo.titulo, compacto)
                 }
                 for (seccion in grupo.secciones) {
-                    BotonBarra(seccion, aplicacion)
+                    BotonBarra(seccion, aplicacion, compacto)
                 }
             }
         }
-        BotonBarra(SeccionFirmware, aplicacion)
+        if (aplicacion.trabajos.isNotEmpty()) {
+            BotonTerminalBarra(aplicacion, compacto)
+            Spacer(Modifier.height(4.dp))
+        }
+        BotonBarra(SeccionFirmware, aplicacion, compacto)
         Spacer(Modifier.height(6.dp))
         LineaDivisoria()
         Spacer(Modifier.height(8.dp))
-        BotonBarra(SeccionAjustes, aplicacion)
+        BotonBarra(SeccionAjustes, aplicacion, compacto)
     }
 }
 
 @Composable
-private fun MarcaBarra(aplicacion: Aplicacion) {
+private fun MarcaBarra(aplicacion: Aplicacion, compacto: Boolean) {
     val paleta = ColoresActuales.current
     val plegada = aplicacion.barraPlegada
     val dibujo = if (plegada) Res.drawable.expand_gray else Res.drawable.collapse_gray
     Row(
-        modifier = Modifier.fillMaxWidth().height(36.dp).padding(start = if (plegada) 0.dp else 2.dp),
-        horizontalArrangement = if (plegada) Arrangement.Center else Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().height(36.dp).padding(start = if (compacto) 0.dp else 2.dp),
+        horizontalArrangement = if (compacto) Arrangement.Center else Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!plegada) {
+        if (!compacto) {
             Logotipo(30.dp)
             Column(Modifier.weight(1f)) {
-                Texto("BC250", tamano = 15, peso = 860)
-                Texto(nombreCorto(), tamano = 11, peso = 620, color = paleta.apagado)
+                Texto("BC250", tamano = 15, peso = 860, lineas = 1)
+                Texto(nombreCorto(), tamano = 11, peso = 620, color = paleta.apagado, lineas = 1)
             }
         }
         BotonIcono(
@@ -174,20 +185,20 @@ private fun TituloGrupo(titulo: String, plegada: Boolean) {
 }
 
 @Composable
-private fun BotonBarra(seccion: Seccion, aplicacion: Aplicacion) {
+private fun BotonBarra(seccion: Seccion, aplicacion: Aplicacion, plegada: Boolean) {
     val paleta = ColoresActuales.current
-    val plegada = aplicacion.barraPlegada
     val enAjustes = aplicacion.seccionAjustes.isNotEmpty()
     val elegida = if (enAjustes) seccion.clave == "settings" else aplicacion.pagina == seccion.clave
     val interaccion = remember { MutableInteractionSource() }
     val encima by interaccion.collectIsHoveredAsState()
-    val fondo = when {
+    val fondoObjetivo = when {
         elegida -> paleta.acentoSuave
         encima -> paleta.panelAlterno
         else -> Color.Transparent
     }
-    val colorTexto = if (elegida || encima) paleta.texto else paleta.apagado
-    val colorIcono = if (elegida) paleta.acento else colorTexto
+    val fondo by animateColorAsState(fondoObjetivo, tween(110))
+    val colorTexto by animateColorAsState(if (elegida || encima) paleta.texto else paleta.apagado, tween(110))
+    val colorIcono by animateColorAsState(if (elegida) paleta.acento else if (encima) paleta.texto else paleta.apagado, tween(110))
     val alto = if (plegada) 42.dp else Medidas.altoBotonBarra
     Box(
         modifier = Modifier
@@ -215,6 +226,58 @@ private fun BotonBarra(seccion: Seccion, aplicacion: Aplicacion) {
                     lineas = 1,
                     modifier = Modifier.padding(start = 12.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotonTerminalBarra(aplicacion: Aplicacion, plegada: Boolean) {
+    val paleta = ColoresActuales.current
+    val abierta = aplicacion.consolaVisible
+    val interaccion = remember { MutableInteractionSource() }
+    val encima by interaccion.collectIsHoveredAsState()
+    val fondo by animateColorAsState(
+        when {
+            abierta -> paleta.acentoSuave
+            encima -> paleta.panelAlterno
+            else -> Color.Transparent
+        },
+        tween(110),
+    )
+    val colorTexto by animateColorAsState(if (abierta || encima) paleta.texto else paleta.apagado, tween(110))
+    val ultimo = aplicacion.trabajos.lastOrNull()
+    val colorPunto = when {
+        ultimo == null -> paleta.apagado
+        !ultimo.terminado -> paleta.acento
+        ultimo.correcto -> paleta.verde
+        ultimo.cancelado -> paleta.naranja
+        else -> paleta.rojo
+    }
+    val alto = if (plegada) 42.dp else Medidas.altoBotonBarra
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(alto)
+            .background(fondo, RoundedCornerShape(4.dp))
+            .pulsable(true, interaccion) { aplicacion.consolaVisible = !abierta },
+        contentAlignment = if (plegada) Alignment.Center else Alignment.CenterStart,
+    ) {
+        Row(
+            modifier = if (plegada) Modifier else Modifier.padding(start = 9.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextoMono(">_", tamano = 12, color = colorPunto)
+            if (!plegada) {
+                Texto(
+                    texto = t("Terminal"),
+                    tamano = 13,
+                    peso = if (abierta) 760 else 640,
+                    color = colorTexto,
+                    lineas = 1,
+                    modifier = Modifier.padding(start = 11.dp).weight(1f),
+                )
+                TextoMono("F4", tamano = 10, color = paleta.sutil)
             }
         }
     }

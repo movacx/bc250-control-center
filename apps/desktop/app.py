@@ -24,6 +24,11 @@ from PyQt6.QtWidgets import (
 from .components.async_tools import BackgroundExecutor, pending_background_tasks
 from .components.density import MANAGED_PROPERTY, apply_layout_density
 from .components.modal_scrim import ModalScrim
+from .components.release_welcome_dialog import (
+    ReleaseWelcomeDialog,
+    mark_release_welcome_done,
+    release_welcome_pending,
+)
 from .components.sidebar import Sidebar
 from .components.widgets import InfoDialog
 from .console import ConsoleBeacon, ConsoleHost, ConsolePanel
@@ -453,6 +458,7 @@ class ControlCenterWindow(QMainWindow):
         self.welcome: WelcomeOverlay | None = None
         self.tour: TourGuide | None = None
         self._first_run_pending = first_run_pending(self.settings)
+        self._release_welcome_pending = release_welcome_pending(self.settings)
         # Everything built after the first appearance pass (the sidebar, the
         # pages, the console) joins the chosen density here.
         apply_layout_density(self)
@@ -645,6 +651,9 @@ class ControlCenterWindow(QMainWindow):
             # been laid out yet has nothing to photograph.
             self._first_run_pending = False
             QTimer.singleShot(140, self.open_welcome)
+        elif getattr(self, "_release_welcome_pending", False):
+            self._release_welcome_pending = False
+            QTimer.singleShot(260, self.open_release_welcome)
 
     def _apply_gamemode_window_mode(self) -> None:
         if not self._gamemode_session:
@@ -968,6 +977,41 @@ class ControlCenterWindow(QMainWindow):
             self.start_tour()
         else:
             self.dashboard.announce_pending_attention()
+            if getattr(self, "_release_welcome_pending", False):
+                self._release_welcome_pending = False
+                QTimer.singleShot(200, self.open_release_welcome)
+
+    def open_release_welcome(self) -> None:
+        """Show the one-time 2.0.0 New Year and Quick Access announcement dialog."""
+        mark_release_welcome_done(self.settings)
+
+        def _update_decky() -> None:
+            for nav in ("_navigate_to_page", "show_page", "_show_page"):
+                fn = getattr(self, nav, None)
+                if callable(fn):
+                    try:
+                        fn("gpu")
+                    except Exception:
+                        pass
+                    break
+            gpu_page = getattr(self, "gpu", None)
+            handler = getattr(gpu_page, "_handle_quick_access_action", None) or getattr(
+                getattr(gpu_page, "state", None), "run_quick_access_action", None
+            )
+            if callable(handler):
+                handler("quick_access_plugin")
+
+        def _suggest_idea() -> None:
+            from .components.feedback_dialog import open_feedback
+
+            open_feedback(self, idea=True, opened_from="welcome_2_0")
+
+        dialog = ReleaseWelcomeDialog(
+            self,
+            on_update_decky=_update_decky,
+            on_suggest_idea=_suggest_idea,
+        )
+        dialog.exec()
 
     # ------------------------------------------------------------ the tour
 
@@ -2030,7 +2074,12 @@ class ControlCenterWindow(QMainWindow):
         action = str(payload.get("action") or "")
         parts = action.split(":", 2)
         if len(parts) == 3 and parts[0] == "advanced_tool" and parts[2] in {"guide", "upstream"}:
-            from bc250cc.application.preparation.advanced_tools import AI_GUIDES, AI_PROJECTS, LABELS, TITLES
+            from bc250cc.application.preparation.advanced_tools import (
+                AI_GUIDES,
+                AI_PROJECTS,
+                LABELS,
+                TITLES,
+            )
 
             _, key, operation = parts
             if key not in AI_PROJECTS:

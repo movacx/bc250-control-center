@@ -273,6 +273,23 @@ class GPURepository:
         """Use Oberon's documented two-endpoint baseline, never Cyan's curve."""
         return oberon_reference_endpoints(int(minimum), int(maximum))
 
+    @staticmethod
+    def _shm_live_gpu_metrics() -> tuple[int | None, int | None]:
+        """Read fresh live GPU load (%) and core clock (MHz) from bc250d SHM if running."""
+        try:
+            from bc250cc.infrastructure.ipc.native_daemon import get_shm_reader
+
+            shm = get_shm_reader().read_snapshot()
+            if not shm or abs(time.time() * 1000.0 - float(shm.get("updated_unix_ms") or 0)) > 2500.0:
+                return None, None
+            raw_busy = shm.get("gpu_busy_percent")
+            raw_clock = shm.get("gpu_core_mhz")
+            busy = int(raw_busy) if isinstance(raw_busy, (int, float)) and not isinstance(raw_busy, bool) and 0 <= int(raw_busy) <= 100 else None
+            clock = int(raw_clock) if isinstance(raw_clock, (int, float)) and not isinstance(raw_clock, bool) and 100 <= int(raw_clock) <= 3000 else None
+            return busy, clock
+        except Exception:
+            return None, None
+
     def _require_oberon_idle_transition(self, *, samples=3, interval=0.15):
         """Prove the GPU is idle before Oberon's service restart resets OPP 0.
 
@@ -300,9 +317,16 @@ class GPURepository:
                 busy = self._gpu_busy_fdinfo()
             live_clock, _voltage = self._gpu_hwmon_live_metrics(gpu)
             if live_clock is None:
+                read_text = getattr(self, "_leer_texto", None)
                 live_clock = self._parse_dpm_actual(
-                    self._leer_texto(gpu / "pp_dpm_sclk")
+                    read_text(gpu / "pp_dpm_sclk") if callable(read_text) else None
                 )
+            if (busy is None or live_clock is None) and gpu.exists():
+                shm_busy, shm_clock = self._shm_live_gpu_metrics()
+                if busy is None and shm_busy is not None:
+                    busy = shm_busy
+                if live_clock is None and shm_clock is not None:
+                    live_clock = shm_clock
             if busy is None or live_clock is None:
                 if busy is None and attempts < max_attempts:
                     time.sleep(max(0.0, float(interval)))

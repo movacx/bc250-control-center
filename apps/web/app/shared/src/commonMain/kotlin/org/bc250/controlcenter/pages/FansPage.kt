@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -34,7 +35,7 @@ fun PaginaVentiladores(aplicacion: Aplicacion) {
         while (true) {
             aplicacion.leerPagina("fans")
             primeraLectura = true
-            delay(2000)
+            aplicacion.pausar(2000)
         }
     }
     val datos = aplicacion.lectura("fans")
@@ -48,7 +49,7 @@ fun PaginaVentiladores(aplicacion: Aplicacion) {
         }
     }
     val servicio = datos.objeto("service")
-    val disponible = aplicacion.puedeControlar && aplicacion.trabajo.terminado && !datos.logico("external")
+    val disponible = aplicacion.puedeControlar && aplicacion.trabajo.libre && !datos.logico("external")
     fun elegir(nuevo: Int) {
         if (nuevo == numero) return
         if (cambiado) pendiente = nuevo else seleccionado = nuevo
@@ -94,7 +95,8 @@ fun PaginaVentiladores(aplicacion: Aplicacion) {
             AccionSupervision(t("More")) { mas = true }
         })
         LineaDivisoria()
-        Texto(textoVentilador(servicio, "summary", "summary_values"), 12, color = ColoresActuales.current.apagado)
+        val colorResumen = if (servicio.logico("enabled") && !servicio.logico("out_of_date")) ColoresActuales.current.verde else ColoresActuales.current.apagado
+        Texto(textoVentilador(servicio, "summary", "summary_values"), 12, peso = 650, color = colorResumen)
         if (servicio.logico("out_of_date") || servicio.texto("state") == "override") {
             AccionSupervision(t("Sync now"), disponible, primaria = true) {
                 aplicacion.preguntarYEjecutar("fan.service", t("Control from boot"), parametros = mapOf("operation" to JsonPrimitive("sync")))
@@ -104,15 +106,15 @@ fun PaginaVentiladores(aplicacion: Aplicacion) {
             FranjaSupervision(izquierda = {
                 Texto(t(datos.texto("driver")), 12, color = ColoresActuales.current.naranja)
             }, derecha = {
-                AccionSupervision(t("Prepare PWM driver"), aplicacion.puedeControlar && aplicacion.trabajo.terminado) {
+                AccionSupervision(t("Prepare PWM driver"), aplicacion.puedeControlar && aplicacion.trabajo.libre) {
                     herramientaVentilador(aplicacion, "prepare", "Prepare PWM driver")
                 }
             })
         }
         if (datos.isEmpty()) Texto(t(if (primeraLectura) "Not connected" else "Waiting for data…"), 12)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val altoInterior = (alto - 192.dp).coerceAtLeast(480.dp)
-            if (maxWidth < 1000.dp) {
+            val altoInterior = (alto - 184.dp).coerceAtLeast(520.dp)
+            if (maxWidth < 1060.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     TablaVentiladores(canales, numero, 280.dp, ::elegir)
                     EditorVentilador(aplicacion, canal, datos, disponible, altoInterior) { entrada, sucio, nombre ->
@@ -123,12 +125,12 @@ fun PaginaVentiladores(aplicacion: Aplicacion) {
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.weight(0.62f)) { TablaVentiladores(canales, numero, altoInterior, ::elegir) }
-                    Box(Modifier.weight(0.38f)) {
+                    Box(Modifier.weight(0.58f)) { TablaVentiladores(canales, numero, altoInterior, ::elegir) }
+                    Box(Modifier.weight(0.42f)) {
                         EditorVentilador(aplicacion, canal, datos, disponible, altoInterior) { entrada, sucio, nombre ->
                             borrador = entrada
                             cambiado = sucio
-                        nombreBorrador = nombre
+                            nombreBorrador = nombre
                         }
                     }
                 }
@@ -214,31 +216,37 @@ internal fun herramientaVentilador(aplicacion: Aplicacion, operacion: String, ti
 @Composable
 private fun TablaVentiladores(canales: List<JsonObject>, elegido: Int, alto: Dp, alElegir: (Int) -> Unit) {
     val paleta = ColoresActuales.current
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val ancho = maxWidth.coerceAtLeast(860.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(alto).marco(paleta.panel, paleta.bordeSuave, 8.dp)) {
+        val ancho = maxWidth.coerceAtLeast(720.dp)
         Column(Modifier.horizontalScroll(rememberScrollState()).width(ancho)) {
-            Row(Modifier.height(35.dp).background(paleta.panelAlterno), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(34.dp).background(paleta.panelAlterno).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Texto(t("Fan").uppercase(), 10, Modifier.weight(1f), peso = 800, color = paleta.apagado)
-                for (titulo in listOf("BIOS", "Mode", "Follows", "°C", "PWM %", "RPM", "State")) {
-                    Texto(t(titulo).uppercase(), 10, Modifier.width(if (titulo == "Follows") 135.dp else if (titulo in listOf("BIOS", "°C")) 50.dp else 80.dp), peso = 800, color = paleta.apagado)
-                }
+                Texto("BIOS", 10, Modifier.width(44.dp), peso = 800, color = paleta.apagado, alineado = TextAlign.End)
+                Texto(t("Mode").uppercase(), 10, Modifier.width(78.dp).padding(start = 10.dp), peso = 800, color = paleta.apagado)
+                Texto(t("Follows").uppercase(), 10, Modifier.width(124.dp), peso = 800, color = paleta.apagado)
+                Texto("°C", 10, Modifier.width(52.dp), peso = 800, color = paleta.apagado, alineado = TextAlign.End)
+                Texto("PWM %", 10, Modifier.width(86.dp), peso = 800, color = paleta.apagado, alineado = TextAlign.End)
+                Texto("RPM", 10, Modifier.width(64.dp), peso = 800, color = paleta.apagado, alineado = TextAlign.End)
+                Texto(t("State").uppercase(), 10, Modifier.width(68.dp).padding(start = 12.dp), peso = 800, color = paleta.apagado)
             }
+            LineaDivisoria(color = paleta.bordeSuave)
             LazyColumn(Modifier.height(alto - 35.dp)) {
                 items(canales, key = { it.entero("pwm") }) { canal ->
-                    Row(Modifier.fillMaxWidth().height(30.dp)
+                    Row(Modifier.fillMaxWidth().height(32.dp)
                         .background(if (canal.entero("pwm") == elegido) paleta.elegido else paleta.panel)
-                        .pulsable { alElegir(canal.entero("pwm")) }, verticalAlignment = Alignment.CenterVertically) {
-                        Texto(canal.texto("label").ifEmpty { canal.texto("short_header") }, 12, Modifier.weight(1f).padding(start = 8.dp))
-                        Texto(canal.texto("bios", "—"), 12, Modifier.width(50.dp))
-                        Texto(t(canal.texto("mode_label")), 12, Modifier.width(80.dp))
-                        Texto(textoVentilador(canal, "follows", "follows_values"), 12, Modifier.width(135.dp))
-                        Texto(canal.texto("temperature", "—"), 12, Modifier.width(50.dp))
-                        Column(Modifier.width(80.dp)) {
-                            Texto(canal.texto("duty", "—") + " %", 12)
-                            BarraUso(canal.numero("duty"), Modifier.width(65.dp), 2.dp)
+                        .pulsable { alElegir(canal.entero("pwm")) }.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Texto(canal.texto("label").ifEmpty { canal.texto("short_header") }, 12, Modifier.weight(1f))
+                        Texto(canal.texto("bios", "—"), 12, Modifier.width(44.dp), alineado = TextAlign.End)
+                        Texto(t(canal.texto("mode_label")), 12, Modifier.width(78.dp).padding(start = 10.dp))
+                        Texto(textoVentilador(canal, "follows", "follows_values"), 12, Modifier.width(124.dp))
+                        Texto(canal.texto("temperature", "—"), 12, Modifier.width(52.dp), alineado = TextAlign.End)
+                        Row(Modifier.width(86.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                            BarraUso(canal.numero("duty"), Modifier.width(34.dp), 4.dp)
+                            Texto(canal.texto("duty", "—"), 12, Modifier.width(26.dp), alineado = TextAlign.End)
                         }
-                        Texto(canal.texto("rpm", "—"), 12, Modifier.width(80.dp))
-                        Texto(t(canal.texto("state")), 12, Modifier.width(80.dp), color = paleta.color(canal.texto("tone").ifEmpty { "muted" }))
+                        Texto(canal.texto("rpm", "—"), 12, Modifier.width(64.dp), alineado = TextAlign.End)
+                        Texto(t(canal.texto("state")), 12, Modifier.width(68.dp).padding(start = 12.dp), color = paleta.color(canal.texto("tone").ifEmpty { "muted" }))
                     }
                     LineaDivisoria()
                 }

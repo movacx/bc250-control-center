@@ -280,7 +280,7 @@ def reparar_vrm(ctx, p, shell):
     return 1, ctx.service.reiniciar_sensor_vrm
 
 
-LECTURAS = {"dashboard": (3, leer)}
+LECTURAS = {"dashboard": (1.0, leer)}
 ACCIONES = {"panel.prepare": preparar, "panel.decky": decky, "panel.repair_vrm": reparar_vrm}
 
 

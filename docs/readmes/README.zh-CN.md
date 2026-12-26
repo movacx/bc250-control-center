@@ -250,7 +250,7 @@ Android 应用与手机网页采用相同的布局：仪表板、CPU、计算单
 
 ## Decky 插件
 
-![Decky Quick Access：GPU、电压、CPU 和计算单元](../../assets/screenshots/decky-quick-access.png)
+![Decky Quick Access：GPU、电压、CPU 和计算单元](../../assets/screenshots/demo-decky.gif)
 
 BC250 Quick Access 是 Steam 游戏模式快速访问菜单中的可选面板。它提供 GPU、计算单元、CPU、风扇和 VRAM 控制，按游戏设置的 GPU 和风扇配置文件，以及实时的 async compute 读数。高级配置仍保留在桌面应用中。
 

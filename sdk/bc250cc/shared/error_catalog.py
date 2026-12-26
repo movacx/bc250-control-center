@@ -268,7 +268,8 @@ _CODES: tuple[ErrorCode, ...] = (
         markers=('Transaction in progress', 'another BC250 system preparation is already running',
                  'Another BC250 system setup change is running', "index.lock': File exists", 'Another git process seems to be running', 'smu returned status 0x00', 'smu returned status 0xFC', 'smu timed out after',
                  # The CPU helper exits 44 (a RANGE status) for it.
-                 'SMU_IN_USE'),
+                 'SMU_IN_USE', 'SMU_BUSY',
+                 'Oberon profile changes require an idle GPU'),
     ),
     ErrorCode(
         "BC250-CONFIG-001",
@@ -412,6 +413,8 @@ _CODES: tuple[ErrorCode, ...] = (
             'kernel-devel mismatch',
             'matching kernel-devel is unavailable',
             'rebuilt nct6687 has vermagic',
+            'Kernel lockdown is active',
+            'DKMS tree already contains',
         ),
     ),
     # After FAN-001 and KERNEL-001, whose words the same output carries
@@ -462,7 +465,7 @@ _CODES: tuple[ErrorCode, ...] = (
         "The selected GPU telemetry source is unavailable.",
         "The active kernel or BIOS does not expose that sensor, or Cyan is using a telemetry method that this kernel does not support.",
         "For an unpatched kernel, select busy-flag or process. Use kernel only when gpu_busy_percent is readable, then apply Fix metrics or Fix frequencies only when needed.",
-        markers=('QUICK_ACCESS_GPU_BUSY', 'gpu_busy_percent'),
+        markers=('QUICK_ACCESS_GPU_BUSY', 'gpu_busy_percent', 'GPU load or live clock telemetry is unavailable'),
     ),
     # Wording is shared verbatim with the desktop rule of the same identifier,
     # so the thirty locales translate both from one set of strings.
@@ -613,6 +616,8 @@ _CODES: tuple[ErrorCode, ...] = (
             'Connection timed out', 'Operation timed out',
             # curl 35 and 56 (R-c436fef5); not a bare reset, Wine prints that too.
             'Recv failure: Connection reset', 'Send failure: Connection reset',
+            # dnf/librepo mirror/metalink failures (R-d4d27607, R-7384c46d).
+            'Usable URL not found', 'Cannot prepare internal mirrorlist',
         ),
     ),
     # A compiler, linker or make stopped (R-bb33f44b). After NET-001 so a

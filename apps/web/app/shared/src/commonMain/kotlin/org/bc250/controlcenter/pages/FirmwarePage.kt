@@ -108,9 +108,19 @@ fun PaginaFirmware(aplicacion: Aplicacion) {
     PaginaDesplazable(PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= 1000.dp) {
-                Row(Modifier.fillMaxWidth().height(832.dp), Arrangement.spacedBy(12.dp)) {
-                    TarjetaCatalogo(aplicacion, datos, eleccion, Modifier.weight(889f).height(832.dp), conDesplazador = true)
-                    TarjetaPreparacion(aplicacion, datos, eleccion, Modifier.weight(727f).height(832.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    TarjetaCatalogo(
+                        aplicacion,
+                        datos,
+                        eleccion,
+                        Modifier.weight(11f).heightIn(min = 680.dp, max = 960.dp),
+                        conDesplazador = true,
+                    )
+                    TarjetaPreparacion(aplicacion, datos, eleccion, Modifier.weight(9f))
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -249,11 +259,11 @@ private fun TarjetaPreparacion(aplicacion: Aplicacion, datos: JsonObject, elecci
     val familia = datos.objetos("families").firstOrNull { item -> item.texto("key") == eleccion.familia }
     TarjetaPagina(modifier, espacio = 8.dp) {
         SeccionLogo(aplicacion, familia, eleccion)
-        LineaDivisoria(Modifier.padding(top = 34.dp, bottom = 34.dp))
+        LineaDivisoria(Modifier.padding(vertical = 10.dp))
         SeccionInstalada(datos)
-        Spacer(Modifier.height(30.dp))
+        LineaDivisoria(Modifier.padding(vertical = 10.dp))
         SeccionUnidades(datos, eleccion)
-        Spacer(Modifier.height(30.dp))
+        LineaDivisoria(Modifier.padding(vertical = 10.dp))
         SeccionResumen(aplicacion, datos, familia, eleccion)
     }
 }
@@ -267,8 +277,9 @@ private fun SeccionLogo(aplicacion: Aplicacion, familia: JsonObject?, eleccion: 
         "It goes into the chosen firmware when the USB is prepared, and nothing else in that firmware changes."))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= 560.dp) {
+            val anchoVista = minOf(maxWidth * 0.54f, maxWidth - 300.dp).coerceIn(200.dp, 672.dp)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.spacedBy(20.dp)) {
-                VistaLogo(eleccion.logo, Modifier.width(365.dp))
+                VistaLogo(eleccion.logo, Modifier.width(anchoVista))
                 DatosLogo(aplicacion, admite, eleccion, Modifier.weight(1f))
             }
         } else {
@@ -327,12 +338,12 @@ private fun DatosLogo(aplicacion: Aplicacion, admite: Boolean, eleccion: Eleccio
         HechoFila(t("In the firmware"), if (logo == null) "--" else "672 × 378 px · JPEG · $kilobytes KB")
         Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Texto(t("Size"), tamano = 11, peso = 760)
-            val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado && !eleccion.guardandoLogo
+            val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre && !eleccion.guardandoLogo
             Deslizador(eleccion.tamano, logo != null && admite && libre, Modifier.weight(1f), ::cambiarTamano)
             Texto("${eleccion.tamano} %", 10, Modifier.width(44.dp), color = ColoresActuales.current.sutil, alineado = TextAlign.End)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado && !eleccion.guardandoLogo
+            val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre && !eleccion.guardandoLogo
             val puede = admite && puedeElegirImagen && libre
             Boton(t("Choose picture…"), ::elegir, activo = puede, icono = Res.drawable.fw_logo)
             Boton(t("Remove"), { guardar(null) }, activo = logo != null && libre)
@@ -444,7 +455,7 @@ private fun SeccionResumen(aplicacion: Aplicacion, datos: JsonObject, familia: J
     val clave = eleccion.imagen.ifEmpty { familia?.texto("default_image") ?: "" }
     val imagen = imagenes.firstOrNull { item -> item.texto("key") == clave }
     val unidad = datos.objetos("drives").firstOrNull { item -> item.texto("id") == eleccion.unidad }
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado && !eleccion.guardandoLogo
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre && !eleccion.guardandoLogo
     Rotulo(t("Preparation"))
     Column {
         HechoFila(t("Firmware"), familia?.texto("title") ?: "--")
@@ -507,7 +518,7 @@ internal fun guardarLogoFirmware(
     imagen: ImagenLogo?,
     tareas: kotlinx.coroutines.CoroutineScope,
 ) {
-    if (!aplicacion.puedeControlar || !aplicacion.trabajo.terminado || eleccion.guardandoLogo) return
+    if (!aplicacion.puedeControlar || !aplicacion.trabajo.libre || eleccion.guardandoLogo) return
     eleccion.guardandoLogo = true
     eleccion.logo = imagen
     val datos = imagen?.jpegBase64 ?: ""

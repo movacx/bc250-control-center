@@ -34,7 +34,7 @@ fun PaginaCajaNegraMovil(aplicacion: Aplicacion) {
     }
     val estado = movil()
     val datos = aplicacion.lectura("black_box")
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val grabando = datos.logico("running")
     var siguiendo by remember { mutableStateOf(true) }
     var inicio by remember { mutableStateOf<Float?>(null) }

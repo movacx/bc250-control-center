@@ -113,7 +113,7 @@ internal fun recordarDiagnosticoCajaNegra(aplicacion: Aplicacion, revision: Int)
         datos = aplicacion.consultar("black_box.diagnosis", mapOf("refresh" to if (revision == 0) "0" else "1"))
         if (datos.isEmpty()) datos = buildJsonObject { put("error", JsonPrimitive(t("Not connected"))) }
         while (datos.logico("loading")) {
-            delay(800)
+            aplicacion.pausar(800)
             datos = aplicacion.consultar("black_box.diagnosis")
             if (datos.isEmpty()) datos = buildJsonObject { put("error", JsonPrimitive(t("Not connected"))) }
         }

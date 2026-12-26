@@ -6,7 +6,27 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
 }
 
 (function () {
+    function maybeReloadStaleBundle(detail) {
+        const text = String(detail || "");
+        if (!/HTTP status code is not ok|404|WebAssembly/i.test(text)) return false;
+        try {
+            const key = "bc250_wasm_reload_ts";
+            const prev = Number(window.sessionStorage.getItem(key) || "0");
+            if (Date.now() - prev > 15000) {
+                window.sessionStorage.setItem(key, String(Date.now()));
+                const url = new URL(window.location.href);
+                url.searchParams.set("_r", String(Date.now()));
+                window.location.replace(url.toString());
+                return true;
+            }
+        } catch (_err) {
+            // sessionStorage disabled; fall through to manual reload button.
+        }
+        return false;
+    }
+
     function showBootError(title, detail) {
+        if (maybeReloadStaleBundle(detail)) return;
         const root = document.getElementById("inicio");
         if (!root || root.querySelector(".bc250-boot-error")) return;
         const bar = root.querySelector("i");
@@ -26,6 +46,17 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
             code.textContent = String(detail).slice(0, 240);
             box.appendChild(code);
         }
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Reload / Recargar";
+        retry.style.cssText =
+            "margin-top:10px;padding:7px 16px;border-radius:6px;border:1px solid #555;background:#242424;color:#f2f2f2;cursor:pointer;font-weight:600";
+        retry.onclick = () => {
+            const url = new URL(window.location.href);
+            url.searchParams.set("_r", String(Date.now()));
+            window.location.replace(url.toString());
+        };
+        box.appendChild(retry);
         root.appendChild(box);
     }
 

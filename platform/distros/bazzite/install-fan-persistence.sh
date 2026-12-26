@@ -225,6 +225,10 @@ fi
 if [[ -r "$MODULE_PATH" ]]; then
   ls -lZ "$MODULE_PATH" >&2 2>/dev/null || ls -l "$MODULE_PATH" >&2 || true
 fi
+if [[ -r /sys/kernel/security/lockdown ]] && grep -qE '\[(integrity|confidentiality)\]' /sys/kernel/security/lockdown && grep -qi 'Operation not permitted' "$ERRLOG" 2>/dev/null; then
+  echo "[ERROR] Kernel lockdown is active ($(cat /sys/kernel/security/lockdown)), so Linux rejected loading unsigned out-of-tree nct6687.ko (Operation not permitted). Remove lockdown=integrity from your kernel boot arguments and reboot before loading custom kernel modules." >&2
+  exit 1
+fi
 echo "[ERROR] nct6687 could not be loaded for $KVER" >&2
 exit 1
 LOADER

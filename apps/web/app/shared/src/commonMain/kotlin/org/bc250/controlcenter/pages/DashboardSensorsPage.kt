@@ -37,7 +37,7 @@ internal fun MemoriaPanel(aplicacion: Aplicacion, datos: JsonObject) {
     val externo = datos.logico("passive")
     val esperando = datos.logico("waiting")
     val listo = datos.logico("repository_ready") || activo || datos.logico("kernel_driver")
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val fahrenheit = aplicacion.preferencias.texto("temperature_unit") == "fahrenheit"
     fun temperatura(valor: Double?): String {
         if (valor == null) return "--"
@@ -64,8 +64,8 @@ internal fun MemoriaPanel(aplicacion: Aplicacion, datos: JsonObject) {
                             activo = libre, alto = 34.dp, tamano = 12)
                         activo -> Boton(t("Stop monitoring"), { aplicacion.interrumpirTrabajo() },
                             clase = org.bc250.controlcenter.componentes.ClaseBoton.EXITO, alto = 34.dp, tamano = 12,
-                            activo = aplicacion.puedeControlar && !aplicacion.trabajo.terminado &&
-                                aplicacion.trabajo.titulo == t("GDDR6 memory temperature"))
+                            activo = aplicacion.puedeControlar && (activo || (!aplicacion.trabajo.terminado &&
+                                (aplicacion.trabajo.accion == "gddr6.monitor" || aplicacion.trabajo.titulo == t("GDDR6 memory temperature")))))
                         else -> Boton(t("Monitor live"), { monitorizarMemoriaPanel(aplicacion, datos) },
                             activo = libre && datos.logico("can_monitor"), alto = 34.dp, tamano = 12)
                     }
@@ -130,7 +130,7 @@ internal fun AlimentacionPanel(aplicacion: Aplicacion, datos: JsonObject, alAyud
             if (datos.logico("vrm_waiting")) Texto(t("Waiting for sample"), tamano = 11, color = paleta.apagado)
             if (datos.logico("vrm_repair")) {
                 Boton(t("Repair sensor"), { repararAlimentacionPanel(aplicacion) },
-                    activo = aplicacion.puedeControlar && aplicacion.trabajo.terminado, alto = 34.dp, tamano = 12)
+                    activo = aplicacion.puedeControlar && aplicacion.trabajo.libre, alto = 34.dp, tamano = 12)
             }
             if (!presente) {
                 Boton(t("How to enable"), alAyuda, alto = 34.dp, tamano = 12)

@@ -1,5 +1,7 @@
 package org.bc250.controlcenter.componentes
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,8 +102,12 @@ fun Modifier.pulsable(activo: Boolean = true, fuente: MutableInteractionSource? 
         .border(2.dp, anillo, RoundedCornerShape(4.dp))
         .drawWithContent {
             drawContent()
-            if (pulsado && enTelefono) {
-                drawRoundRect(sombra, alpha = 0.09f, cornerRadius = CornerRadius(8.dp.toPx()))
+            if (pulsado) {
+                drawRoundRect(
+                    sombra,
+                    alpha = if (enTelefono) 0.09f else 0.06f,
+                    cornerRadius = CornerRadius(if (enTelefono) 8.dp.toPx() else 4.dp.toPx()),
+                )
             }
         }
         .hoverable(interaccion, enabled = activo)
@@ -132,11 +138,14 @@ fun Boton(
     val interaccion = remember { MutableInteractionSource() }
     val encima by interaccion.collectIsHoveredAsState()
     val colores = coloresDe(clase, activo, encima)
+    val fondoAnimado by animateColorAsState(colores.fondo, tween(100))
+    val bordeAnimado by animateColorAsState(colores.borde, tween(100))
+    val textoAnimado by animateColorAsState(colores.texto, tween(100))
     val esquina = radio ?: if (clase == ClaseBoton.PRINCIPAL) Medidas.radioPanel else Medidas.radioBoton
     Row(
         modifier = modifier
             .height(alto)
-            .marco(colores.fondo, colores.borde, esquina)
+            .marco(fondoAnimado, bordeAnimado, esquina)
             .pulsable(activo, interaccion, alPulsar)
             .padding(horizontal = if (clase == ClaseBoton.CONTORNO) 17.dp else 14.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -145,9 +154,9 @@ fun Boton(
         if (icono != null && !iconoDetras) {
             Icono(icono, tamano = 14.dp)
         }
-        Texto(texto, tamano = tamano, peso = peso, color = colores.texto, alineado = TextAlign.Center)
+        Texto(texto, tamano = tamano, peso = peso, color = textoAnimado, alineado = TextAlign.Center)
         if (icono != null && iconoDetras) {
-            Icono(icono, tamano = 11.dp, color = colores.texto)
+            Icono(icono, tamano = 11.dp, color = textoAnimado)
         }
     }
 }
@@ -168,8 +177,8 @@ fun BotonIcono(
     val encima by interaccion.collectIsHoveredAsState()
     var caja = modifier.size(lado)
     if (conMarco) {
-        val fondo = if (encima) paleta.controlEncima else paleta.control
-        val borde = if (encima) paleta.acentoBorde else paleta.bordeSuave
+        val fondo by animateColorAsState(if (encima) paleta.controlEncima else paleta.control, tween(100))
+        val borde by animateColorAsState(if (encima) paleta.acentoBorde else paleta.bordeSuave, tween(100))
         caja = caja.marco(fondo, borde, Medidas.radioChico)
     }
     Box(caja.pulsable(true, interaccion, alPulsar), contentAlignment = Alignment.Center) {

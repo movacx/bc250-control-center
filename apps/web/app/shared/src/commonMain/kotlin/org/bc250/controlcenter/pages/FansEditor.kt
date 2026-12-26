@@ -84,17 +84,22 @@ internal fun EditorVentilador(aplicacion: Aplicacion, canal: JsonObject, datos: 
         }
     }
     val paleta = ColoresActuales.current
-    Column(Modifier.fillMaxWidth().height(alto).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Column(Modifier.fillMaxWidth().weight(1f).marco(paleta.panelAlterno, paleta.bordeSuave, 8.dp).padding(16.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Texto(canal.texto("label").ifEmpty { canal.texto("header") }, 14, peso = 800)
-        Texto("PWM $numero · ${canal.texto("header")} · ${canal.texto("rpm", "—")} RPM · ${canal.texto("duty", "—")} %", 11, color = paleta.apagado)
+    val nombresFuente = mapOf("hottest" to t("Hottest chip"), "gpu" to "GPU", "cpu" to "CPU", "vrm" to "VRM", "board" to t("Board"))
+    Column(Modifier.fillMaxWidth().height(alto).marco(paleta.panel, paleta.bordeSuave, 8.dp).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Texto(canal.texto("label").ifEmpty { canal.texto("header") }, 14, Modifier.weight(1f), peso = 800, lineas = 1)
+            Texto("${canal.texto("rpm", "—")} RPM · ${canal.texto("duty", "—")} %", 13, peso = 800)
+        }
+        val biosNum = canal.texto("bios")
+        val sufijoBios = if (biosNum.isNotEmpty() && biosNum != "—") " · BIOS Fan $biosNum" else ""
+        Texto("PWM $numero · ${canal.texto("header")}$sufijoBios", 11, color = paleta.apagado)
         LineaDivisoria()
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Texto(t("Name"), 12, Modifier.width(92.dp).padding(top = 5.dp), color = paleta.apagado)
-                CampoTexto(nombre, { nombre = it.take(40) }, Modifier.weight(1f).height(27.dp), ayuda = t("Name this fan"), activo = disponible)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Texto(t("Name"), 12, Modifier.width(92.dp), color = paleta.apagado)
+                CampoTexto(nombre, { nombre = it.take(40) }, Modifier.weight(1f).height(30.dp), ayuda = t("Name this fan"), activo = disponible)
             }
             SelectorVentilador(t("Mode"), listOf(Eleccion("firmware", t("Firmware")), Eleccion("fixed", t("Fixed")),
                 Eleccion("curve", t("Curve")), Eleccion("mix", t("Mix"))), entrada.texto("mode"),
@@ -103,7 +108,7 @@ internal fun EditorVentilador(aplicacion: Aplicacion, canal: JsonObject, datos: 
             if (modo == "firmware") {
                 Texto(t("The BIOS fan curve drives this header. BC250 Control Center does not write to it."), 12, color = paleta.apagado)
             } else {
-                SelectorVentilador(t("Role"), listOf(Eleccion("fan", t("Fan")), Eleccion("pump", t("Pump"))), entrada.texto("role", "fan"), {
+                SelectorVentilador(t("Function"), listOf(Eleccion("fan", t("Fan")), Eleccion("pump", t("Pump"))), entrada.texto("role", "fan"), {
                     entrada = entrada.conCampo("role", JsonPrimitive(it))
                     if (it == "pump") entrada = entrada.conCampo("min_percent", JsonPrimitive(50))
                 }, disponible = disponible)
@@ -120,13 +125,15 @@ internal fun EditorVentilador(aplicacion: Aplicacion, canal: JsonObject, datos: 
                     }
                 }
                 if (modo == "curve") {
-                    FuenteVentilador(entrada.texto("source", "hottest"), disponible) {
+                    val claveFuente = entrada.texto("source", "hottest")
+                    FuenteVentilador(claveFuente, disponible) {
                         entrada = entrada.conCampo("source", JsonPrimitive(it))
                     }
                     PuntosVentilador(entrada["points"] as? JsonArray ?: curvaInicial(), disponible,
-                        datos.objeto("temperatures").numero(entrada.texto("source", "hottest")), canal.numero("duty")) {
-                        entrada = entrada.conCampo("points", it)
-                    }
+                        datos.objeto("temperatures").numero(claveFuente), canal.numero("duty"),
+                        alCambiar = { entrada = entrada.conCampo("points", it) },
+                        pwmNumero = numero,
+                        sensorNombre = nombresFuente[claveFuente].orEmpty())
                 }
                 if (modo == "mix") {
                     val miembros = entrada.objetos("mix")
@@ -145,20 +152,24 @@ internal fun EditorVentilador(aplicacion: Aplicacion, canal: JsonObject, datos: 
                             miembro = 0
                         }
                     }
-                    FuenteVentilador(actual.texto("source", "gpu"), disponible) {
+                    val claveMix = actual.texto("source", "gpu")
+                    FuenteVentilador(claveMix, disponible) {
                         val nuevos = miembros.toMutableList()
                         nuevos[indice] = actual.conCampo("source", JsonPrimitive(it))
                         entrada = entrada.conCampo("mix", JsonArray(nuevos))
                     }
                     PuntosVentilador(actual["points"] as? JsonArray ?: curvaInicial(), disponible,
-                        datos.objeto("temperatures").numero(actual.texto("source")), canal.numero("duty")) {
-                        val nuevos = miembros.toMutableList()
-                        nuevos[indice] = actual.conCampo("points", it)
-                        entrada = entrada.conCampo("mix", JsonArray(nuevos))
-                    }
+                        datos.objeto("temperatures").numero(claveMix), canal.numero("duty"),
+                        alCambiar = {
+                            val nuevos = miembros.toMutableList()
+                            nuevos[indice] = actual.conCampo("points", it)
+                            entrada = entrada.conCampo("mix", JsonArray(nuevos))
+                        },
+                        pwmNumero = numero,
+                        sensorNombre = nombresFuente[claveMix].orEmpty())
                 }
                 HerramientasSupervision {
-                    CasillaSupervision(t("Advanced"), avanzadas) { avanzadas = it }
+                    AccionSupervision(t("Advanced"), primaria = avanzadas) { avanzadas = !avanzadas }
                     val calibrando = !aplicacion.trabajo.terminado && aplicacion.trabajo.titulo == t("Calibrate this fan")
                     AccionSupervision(t(if (calibrando) "Cancel" else "Calibrate"), calibrando ||
                         (disponible && canal.logico("writable") && entrada.texto("role") != "pump")) {
@@ -199,8 +210,8 @@ internal fun EditorVentilador(aplicacion: Aplicacion, canal: JsonObject, datos: 
             if (validacion.texto("error").isNotEmpty()) Texto(validacion.texto("error"), 12, color = paleta.rojo)
             if (canal.texto("fault").isNotEmpty()) Texto(canal.texto("fault"), 12, color = paleta.naranja)
         }
-      }
-        Row(Modifier.fillMaxWidth().padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, androidx.compose.ui.Alignment.End)) {
+        LineaDivisoria()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End)) {
             AccionSupervision(t("Revert"), sucio) {
                 entrada = cambiarModo(guardada, guardada.texto("mode", "firmware"))
                 nombre = canal.texto("label")
@@ -250,8 +261,8 @@ private fun DecimalVentilador(titulo: String, valor: Double, maximo: Double, dis
 @Composable
 private fun SelectorVentilador(titulo: String, opciones: List<Eleccion>, elegido: String,
     alElegir: (String) -> Unit, disponible: Boolean) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Texto(titulo, 12, Modifier.width(92.dp).padding(top = 5.dp), color = ColoresActuales.current.apagado)
-        SelectorSupervision(opciones, elegido, disponible, Modifier.weight(1f), alElegir)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Texto(titulo, 12, Modifier.width(92.dp), color = ColoresActuales.current.apagado)
+        SelectorSupervision(opciones, elegido, disponible, Modifier.weight(1f).height(30.dp), alElegir)
     }
 }

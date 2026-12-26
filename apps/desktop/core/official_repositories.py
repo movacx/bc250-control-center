@@ -54,4 +54,10 @@ OFFICIAL_REPOSITORIES = (
     ("PAPPL printing reference", "michaelrsweet/pappl", "https://github.com/michaelrsweet/pappl"),
     ("pappl-retrofit printing reference", "OpenPrinting/pappl-retrofit", "https://github.com/OpenPrinting/pappl-retrofit"),
     ("BlueZ Bluetooth reference", "bluez/bluez", "https://github.com/bluez/bluez"),
+    ("BC250 ROCm reference", "akandr/bc250-rocm", "https://github.com/akandr/bc250-rocm"),
+    ("llama.cpp (Vulkan AI runtime)", "ggml-org/llama.cpp", "https://github.com/ggml-org/llama.cpp"),
+    ("whisper.cpp (Vulkan AI runtime)", "ggml-org/whisper.cpp", "https://github.com/ggml-org/whisper.cpp"),
+    ("stable-diffusion.cpp (Vulkan AI runtime)", "leejet/stable-diffusion.cpp", "https://github.com/leejet/stable-diffusion.cpp"),
+    ("q36 (Quarkstar upscaling reference)", "ninnix/q36", "https://github.com/ninnix/q36"),
+    ("Couch 250 memory profiles", "zoonosis/couch250", "https://github.com/zoonosis/couch250"),
 )

@@ -1,5 +1,7 @@
 package org.bc250.controlcenter.paginas
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -103,7 +105,7 @@ internal class EstadoExtras(val aplicacion: Aplicacion, private val tareas: Coro
 
     /** El diálogo ya preguntó: la operación sale directo a la consola. */
     fun ejecutarConfirmado() {
-        if (!aplicacion.puedeControlar || !aplicacion.trabajo.terminado) return
+        if (!aplicacion.puedeControlar || !aplicacion.trabajo.libre) return
         val pregunta = dialogo ?: return
         val titulo = t(pregunta.texto("title", t("Additional settings")))
         aplicacion.ejecutar("extras.run", titulo, solicitud, confirmada = true)
@@ -146,11 +148,15 @@ fun PaginaAjustesAdicionales(aplicacion: Aplicacion) {
                         Texto(t("Waiting for data…"), tamano = 13, color = paleta.apagado)
                         Boton(t("Retry"), { tareas.launch { aplicacion.leerPagina("extras") } })
                     } else {
-                        val paneles = datos.objeto("tabs").objeto(pestana).objetos("panels")
-                        when (pestana) {
-                            "memory" -> MemoriaExtras(estado, datos, paneles)
-                            "upscaling" -> EscaladoExtras(estado, datos, paneles)
-                            else -> paneles.forEach { panel -> PanelExtras(estado, pestana, panel) }
+                        Crossfade(targetState = pestana, animationSpec = tween(130)) { actual ->
+                            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+                                val paneles = datos.objeto("tabs").objeto(actual).objetos("panels")
+                                when (actual) {
+                                    "memory" -> MemoriaExtras(estado, datos, paneles)
+                                    "upscaling" -> EscaladoExtras(estado, datos, paneles)
+                                    else -> paneles.forEach { panel -> PanelExtras(estado, actual, panel) }
+                                }
+                            }
                         }
                     }
                 }

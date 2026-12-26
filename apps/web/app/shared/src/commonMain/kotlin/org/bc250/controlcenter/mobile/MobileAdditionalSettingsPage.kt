@@ -89,7 +89,7 @@ private fun DetalleAdicionalMovil(estado: EstadoExtras, pestana: String, id: Str
     val fila = datos.objeto("tabs").objeto(pestana).objetos("panels")
         .flatMap { it.objetos("rows") }.firstOrNull { it.texto("id") == id } ?: ObjetoVacio
     val telefono = movil()
-    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado
+    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre
     TituloHoja(fila.texto("title"))
     TextoHoja(fila.texto("detail"))
     GrupoMovil {
@@ -158,7 +158,7 @@ private fun PasoAdicionalMovil(estado: EstadoExtras) {
         if (paso.texto("kind") == "confirm") {
             BotonMovil(t("Continue"), Modifier.weight(1f),
                 if (paso.logico("danger")) ClaseBoton.PELIGRO else ClaseBoton.PRINCIPAL,
-                estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado) {
+                estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre) {
                 estado.ejecutarConfirmado()
                 telefono.cerrarHoja()
             }
@@ -173,7 +173,7 @@ private fun MemoriaMovil(estado: EstadoExtras, datos: JsonObject, paneles: List<
     val ttm = filas.getOrNull(1) ?: ObjetoVacio
     val vram = filas.getOrNull(2) ?: ObjetoVacio
     val telefono = movil()
-    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado
+    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre
     var limite by remember { mutableStateOf<JsonElement?>(null) }
     val opciones = ttm.objeto("form").objetos("options").filter { it.texto("value") != "-1" }
     val actual = datos.texto("keep_policy", "preserve")
@@ -235,7 +235,7 @@ private fun LimiteMemoriaMovil(estado: EstadoExtras, vram: Boolean) {
         ?.objetos("rows")?.getOrNull(if (vram) 2 else 1) ?: ObjetoVacio
     var elegido by remember { mutableStateOf<JsonElement?>(null) }
     val telefono = movil()
-    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado
+    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre
     TituloHoja(t(if (vram) "VRAM size (UMA_SIZE)" else "Dynamic GPU Memory Limit (TTM)"))
     TextoHoja(fila.texto("value"))
     if (vram) NotaMovil(t("A reboot may be required."))
@@ -258,7 +258,7 @@ private fun HelixMovil(estado: EstadoExtras) {
     val cambios = remember { mutableStateMapOf<String, JsonElement>() }
     val ajustes = estado.aplicacion.lectura("extras").objetos("helixsr_settings")
     val telefono = movil()
-    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado
+    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre
     TituloHoja(t("HelixSR settings"))
     GrupoMovil {
         for (ajuste in ajustes) {
@@ -326,7 +326,7 @@ private fun MandoTvMovil(aplicacion: Aplicacion) {
                     if (fila.texto("note").isNotEmpty()) NotaMovil(fila.texto("note"), paleta.naranja)
                     Column(Modifier.padding(14.dp)) {
                         BotonMovil(t(if (fila.logico("installed")) "Remove" else "Install"), Modifier.fillMaxWidth(),
-                            activo = aplicacion.puedeControlar && aplicacion.trabajo.terminado && !fila.logico("foreign")) {
+                            activo = aplicacion.puedeControlar && aplicacion.trabajo.libre && !fila.logico("foreign")) {
                             telefono.cerrarHoja()
                             cambiarAutomatizacionTv(aplicacion, fila)
                         }

@@ -6,14 +6,17 @@ import os
 from pathlib import Path
 
 from bc250cc.application.preparation.distribution_rows import (
-    acpi_offered, directmesh_offered, distribution_group, dynamic_uma_route, native_row_offered,
+    acpi_offered,
+    directmesh_offered,
+    distribution_group,
+    dynamic_uma_route,
+    native_row_offered,
 )
 
 from ..content import Panel
 from ..i18n import tr, tr_format
 from . import advanced_tools
 from .base import guarded
-
 
 _UMA_TITLE = "Dynamic UMA (512 MiB)"
 _UMA_DETAIL = "Prepare the BC-250 scanout patch for your kernel. The workflow selects DKMS or rpm-ostree for this system."
@@ -145,10 +148,12 @@ def compatibility_panels(service, tools, data, family, compat, graphics, *, acpi
     video = tools.get("vaapi_video") or {}
     if video and native_row_offered(group, str(video.get("state") or "")):
         out.append(Panel(tr("Video"), [compat.vaapi(service, video)]))
-    sensors = [row for row in (compat.accessory(service, key, title, detail, accessories.get(key) or {})
-                               for key, title, detail in compat.SENSORS) if row is not None]
-    if sensors:
-        out.append(Panel(tr("Board sensors"), sensors))
+    sensors = [
+        compat.accessory(service, key, title, detail, accessories.get(key) or {})
+        or compat.component(tr(title), tr("Checking"), "dim", tr(detail), [])
+        for key, title, detail in compat.SENSORS
+    ]
+    out.append(Panel(tr("Board sensors"), sensors))
     if group == "steamos" and (tools.get("steamos_real_toolkit") or tools.get("gfx1013_compute")):
         session = (tools.get("steamos_readonly") or {}).get("toolkit_session") or {}
         out += compat.real_toolkit(service, tools, session)

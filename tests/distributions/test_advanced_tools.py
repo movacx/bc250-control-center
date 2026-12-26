@@ -3,7 +3,6 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.application.preparation.advanced_tools import AI_HELP_ACTIONS, tool_rows
 from bc250cc.infrastructure.distros.common import batocera_tools
 from bc250cc.infrastructure.distros.steamos import image_recovery
@@ -93,6 +92,14 @@ def test_hdr_check_only_prints_a_steam_option_for_the_patched_build(tmp_path, mo
     gaming = subprocess.run(argv, env={**os.environ, "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"},
                             capture_output=True, text=True, check=True)
     assert "%command%" not in gaming.stdout and "outer Gamescope session" in gaming.stdout
+
+    # R-dfd2ed0a: read-only Check status in TUI/Desktop/Web exits 0 with [INFO] instead of crashing.
+    status_argv = [sys.executable, "-I", "-c", experimental.HDR_PROBE, "--status-only",
+                   str(tmp_path / "missing-gamescope"), str(tmp_path / "missing-param"), experimental.HDR_FLAG]
+    status_res = subprocess.run(status_argv, capture_output=True, text=True)
+    assert status_res.returncode == 0
+    assert "[INFO]" in status_res.stdout and "[ERROR]" not in status_res.stderr
+    assert "--status-only" in experimental.hdr_command()
 
 
 def test_rocm_check_rejects_cpu_build_and_compares_the_correct_gpu(monkeypatch, capsys):
@@ -218,6 +225,7 @@ def test_vulkan_check_does_not_report_success_after_an_smu_failure():
 
 def test_file_prompt_launches_a_downloaded_model_and_cancels_when_missing(tmp_path):
     import shlex
+
     from bc250cc.infrastructure.gpu.stack import ai_runtime
 
     model = tmp_path / "a model.gguf"

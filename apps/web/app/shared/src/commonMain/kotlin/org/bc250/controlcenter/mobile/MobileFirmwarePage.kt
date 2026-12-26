@@ -54,7 +54,7 @@ fun PaginaFirmwareMovil(aplicacion: Aplicacion) {
     val clave = eleccion.imagen.ifEmpty { familia?.texto("default_image") ?: "" }
     val imagen = familia?.objetos("images")?.firstOrNull { it.texto("key") == clave }
     val unidad = datos.objetos("drives").firstOrNull { it.texto("id") == eleccion.unidad }
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado && !eleccion.guardandoLogo
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre && !eleccion.guardandoLogo
     val lista = familia != null && imagen != null && unidad != null && unidad.logico("eligible") && imagen.logico("available")
     PaginaMovil("firmware", pie = {
         BotonMovil(t("Prepare USB"), Modifier.weight(1f), ClaseBoton.PRINCIPAL, libre && lista && datos.logico("udisks")) {
@@ -136,7 +136,7 @@ private fun LogoFirmware(aplicacion: Aplicacion, datos: JsonObject, familia: Jso
     val tareas = rememberCoroutineScope()
     val movil = movil()
     val logo = eleccion.logo
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado && !eleccion.guardandoLogo
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre && !eleccion.guardandoLogo
     val admite = familia?.logico("logo_replaceable") == true && datos.texto("logo_codec").isEmpty()
     fun guardar(imagen: org.bc250.controlcenter.datos.ImagenLogo?) {
         guardarLogoFirmware(aplicacion, eleccion, imagen, tareas)
@@ -172,7 +172,7 @@ private fun LogoFirmware(aplicacion: Aplicacion, datos: JsonObject, familia: Jso
 private fun HojaLogoFirmware(aplicacion: Aplicacion, eleccion: EleccionFirmware, admite: Boolean) {
     val datos = aplicacion.lectura("firmware")
     val logo = eleccion.logo
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado && !eleccion.guardandoLogo
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre && !eleccion.guardandoLogo
     val tareas = rememberCoroutineScope()
     fun guardar(imagen: org.bc250.controlcenter.datos.ImagenLogo?) {
         guardarLogoFirmware(aplicacion, eleccion, imagen, tareas)

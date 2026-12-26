@@ -203,15 +203,16 @@ def accessory(service, key: str, title: str, detail: str, info: dict) -> Choice 
     installed = state in ("update-available", "relogin-required", "installed", "active")
     actions = []
     if install:
+        label = "Install service" if key == "apu_telemetry" and install == "Install" else install
         work = (lambda: service.gestionar_apu_telemetry("install")) if key == "apu_telemetry" else \
             (lambda: service.manage_accessory(key, "install"))
-        actions.append(Action(tr(install), work, ""))
+        actions.append(Action(tr(label), work, ""))
     if key == "hdmi_cec" and (installed or state == "managed-elsewhere"):
         actions.append(Action(tr("Open TV control"), show=lambda ui: tv_control(ui, service)))
     if installed:
         work = (lambda: service.gestionar_apu_telemetry("uninstall")) if key == "apu_telemetry" else \
             (lambda: service.manage_accessory(key, "remove"))
-        actions.append(Action(tr("Remove"), work, tr(accessory_rows.removal_text(key)), True))
+        actions.append(Action(tr("Remove service" if key == "apu_telemetry" else "Remove"), work, tr(accessory_rows.removal_text(key)), True))
     return component(tr(title), tr(status), TONES.get(tone, "dim"),
                      " ".join(filter(None, (tr(detail), "" if blocked else tr(note)))), actions, blocked=blocked)
 

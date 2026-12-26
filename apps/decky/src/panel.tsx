@@ -1,5 +1,4 @@
 import { Button, Focusable, NavEntryPositionPreferences } from "@decky/ui";
-import { text } from "./i18n";
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useRef, useState } from "react";
 
 const styles = `
@@ -60,7 +59,7 @@ const styles = `
   margin: 8px 0;
   padding: 4px 0;
 }
-.bc250-panel:not(.bc250-cu) .bc250-back { color: var(--bc250-secondary); margin-bottom: 4px; }
+.bc250-panel .bc250-back { color: var(--bc250-secondary); margin-bottom: 4px; }
 
 .bc250-panel h2, .bc250-panel h3, .bc250-dialog h2 {
   font-size: 16px;
@@ -117,7 +116,7 @@ const styles = `
 .bc250-panel .bc250-row-end, .bc250-dialog .bc250-row-end { display: flex; align-items: center; gap: 8px; text-align: end; }
 .bc250-panel .bc250-row-end > small, .bc250-dialog .bc250-row-end > small { max-width: min(132px, 35vw); }
 .bc250-panel .bc250-button[aria-current="true"], .bc250-dialog .bc250-button[aria-current="true"],
-.bc250-panel:not(.bc250-cu) .bc250-primary, .bc250-dialog .bc250-primary {
+.bc250-panel .bc250-primary, .bc250-dialog .bc250-primary {
   background: var(--bc250-wash);
   border-bottom-color: var(--bc250-accent);
 }
@@ -180,18 +179,19 @@ const styles = `
   margin: 6px 2px;
   overflow-wrap: anywhere;
 }
-.bc250-panel .bc250-drawer, .bc250-dialog .bc250-drawer { margin: 4px 0 12px; padding: 2px 6px 2px 12px; }
+.bc250-panel .bc250-drawer, .bc250-dialog .bc250-drawer {
+  margin: 6px 0 10px;
+  padding: 2px 2px 2px 10px;
+  border-left: 2px solid rgba(235, 244, 255, .12);
+}
 .bc250-dialog { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
-.bc250-panel.bc250-cu { container-type: normal; padding: 0 0 16px; }
-.bc250-cu .bc250-heading { border-inline-start: 0; margin: 16px 0 4px; padding: 0 2px 7px; }
+.bc250-panel.bc250-cu { container-type: normal; padding: 4px 12px 16px; }
+.bc250-cu .bc250-heading { border-inline-start: 0; margin: 10px 0 4px; padding: 0 2px 7px; }
 .bc250-cu .bc250-actions { gap: 6px; }
-.bc250-panel.bc250-cu .bc250-back { border-bottom: 1px solid var(--bc250-divider); margin-bottom: 0; }
-.bc250-cu .bc250-button[data-bc250-focused="true"] { background: rgba(235, 244, 255, .14); outline-color: currentColor; }
-/* Retain the original CU focus and layout. Everywhere else, a dull blue
-   edge communicates focus without Steam's bright white fill or halo. */
-/* Dialog wrappers carry layout margins suited to modal windows. The base
-   Steam button supplies input handling; the plugin owns its sidebar geometry. */
-:is(.bc250-panel:not(.bc250-cu), .bc250-dialog) .bc250-button {
+.bc250-panel.bc250-cu .bc250-back { margin-bottom: 4px; }
+/* Match all action buttons and the Back button with the rest of the plugin.
+   The CU topology grid itself keeps its own dedicated styling untouched. */
+:is(.bc250-panel, .bc250-dialog) .bc250-button {
   position: relative;
   inset: auto;
   display: grid;
@@ -215,43 +215,117 @@ const styles = `
   text-align: center;
   transform: none;
 }
-:is(.bc250-panel:not(.bc250-cu), .bc250-dialog) .bc250-button.bc250-list-button {
+:is(.bc250-panel, .bc250-dialog) .bc250-button.bc250-list-button {
   grid-template-columns: minmax(0, 1fr) fit-content(43%);
   text-align: start;
 }
-:is(.bc250-panel:not(.bc250-cu), .bc250-dialog) .bc250-list-button:not(.bc250-menu-button) {
+:is(.bc250-panel, .bc250-dialog) .bc250-list-button:not(.bc250-menu-button) {
   background: transparent;
 }
-:is(.bc250-panel:not(.bc250-cu), .bc250-dialog) .bc250-button:hover { background: #343f4b; }
-:is(.bc250-panel:not(.bc250-cu), .bc250-dialog) .bc250-button > * { min-width: 0; max-width: 100%; }
-:is(.bc250-panel:not(.bc250-cu), .bc250-dialog) .bc250-row-end > small { max-width: 100%; min-width: 0; }
-:is(.bc250-panel:not(.bc250-cu), .bc250-dialog) .bc250-actions {
+:is(.bc250-panel, .bc250-dialog) .bc250-button:hover { background: #343f4b; }
+:is(.bc250-panel, .bc250-dialog) .bc250-button > * { min-width: 0; max-width: 100%; }
+:is(.bc250-panel, .bc250-dialog) .bc250-row-end > small { max-width: 100%; min-width: 0; }
+:is(.bc250-panel, .bc250-dialog) .bc250-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
   gap: 6px;
+  margin-top: 8px;
   min-width: 0;
+  align-items: stretch;
 }
-:is(.bc250-panel:not(.bc250-cu), .bc250-dialog) .bc250-actions > * { min-width: 0; }
-.bc250-panel:not(.bc250-cu) .bc250-button.bc250-menu-start { margin-top: 4px; }
-:is(.bc250-panel:not(.bc250-cu), .bc250-dialog) .bc250-button[aria-checked="true"] .bc250-row-end {
+:is(.bc250-panel, .bc250-dialog) .bc250-actions > * { min-width: 0; height: 100%; }
+:is(.bc250-panel, .bc250-dialog) .bc250-actions > .bc250-action-full { grid-column: 1 / -1; }
+:is(.bc250-panel, .bc250-dialog) .bc250-list-button:is(.bc250-disclosure-button, [aria-expanded]) {
+  background: #2b333d;
+  border: 1px solid rgba(235, 244, 255, .1);
+  border-radius: 3px;
+  padding: 7px 10px;
+  margin-top: 6px;
+  margin-bottom: 2px;
+}
+:is(.bc250-panel, .bc250-dialog) .bc250-list-button:is(.bc250-disclosure-button, [aria-expanded]):hover {
+  background: #343f4b;
+}
+.bc250-panel .bc250-freq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.bc250-panel .bc250-freq-grid > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.bc250-panel .bc250-button.bc250-freq-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 6px 8px;
+  text-align: center;
+  background: #232a33;
+  border: 1px solid rgba(235, 244, 255, .08);
+}
+.bc250-panel .bc250-button.bc250-freq-tile:hover { background: #2e3844; }
+.bc250-panel .bc250-button.bc250-freq-tile[aria-current="true"] {
+  background: var(--bc250-wash);
+  border-color: var(--bc250-accent);
   color: var(--bc250-accent);
 }
-.bc250-panel:not(.bc250-cu) .bc250-button.bc250-nudge { padding-inline: 0; text-align: center; }
+.bc250-panel .bc250-button.bc250-freq-tile small { font-size: 11px; opacity: .78; }
+.bc250-panel .bc250-button.bc250-menu-start { margin-top: 4px; }
+:is(.bc250-panel, .bc250-dialog) .bc250-button[aria-checked="true"] .bc250-row-end {
+  color: var(--bc250-accent);
+}
+:is(.bc250-panel, .bc250-dialog) .bc250-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: #3a4450;
+  border: 1px solid rgba(235, 244, 255, .14);
+  flex: 0 0 auto;
+  transition: background .14s ease, border-color .14s ease;
+}
+:is(.bc250-panel, .bc250-dialog) .bc250-switch[data-checked="true"] {
+  background: var(--bc250-accent);
+  border-color: var(--bc250-accent);
+}
+:is(.bc250-panel, .bc250-dialog) .bc250-switch[data-checked="true"][data-danger="true"] {
+  background: #e6bd70;
+  border-color: #e6bd70;
+}
+:is(.bc250-panel, .bc250-dialog) .bc250-switch-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #f3f7fb;
+  transform: translateX(2px);
+  transition: transform .14s ease;
+}
+:is(.bc250-panel, .bc250-dialog) .bc250-switch[data-checked="true"] .bc250-switch-thumb {
+  transform: translateX(18px);
+  background: #141920;
+}
+.bc250-panel .bc250-button.bc250-nudge { padding-inline: 0; text-align: center; }
 .bc250-panel .bc250-slider { min-width: 0; max-width: 100%; margin: 4px 0; }
-.bc250-panel:not(.bc250-cu), .bc250-dialog { color: var(--bc250-foreground); }
-.bc250-panel:not(.bc250-cu) .bc250-button[aria-current="true"], .bc250-dialog .bc250-button[aria-current="true"],
-.bc250-panel:not(.bc250-cu) .bc250-button.bc250-primary, .bc250-dialog .bc250-button.bc250-primary {
+.bc250-panel, .bc250-dialog { color: var(--bc250-foreground); }
+.bc250-panel .bc250-button[aria-current="true"], .bc250-dialog .bc250-button[aria-current="true"],
+.bc250-panel .bc250-button.bc250-primary, .bc250-dialog .bc250-button.bc250-primary {
   background: var(--bc250-wash);
   color: var(--bc250-accent);
 }
-.bc250-panel:not(.bc250-cu) .bc250-button:is(:focus-visible, [data-bc250-focused="true"]),
+.bc250-panel .bc250-button:is(:focus-visible, [data-bc250-focused="true"]),
 .bc250-dialog .bc250-button:is(:focus-visible, [data-bc250-focused="true"]) {
   background: var(--bc250-focus-fill);
   color: var(--bc250-foreground);
   outline: 1px solid var(--bc250-focus);
   outline-offset: -1px;
 }
-.bc250-panel:not(.bc250-cu) .bc250-button:disabled, .bc250-dialog .bc250-button:disabled { opacity: .58; }
+.bc250-panel .bc250-button:disabled, .bc250-dialog .bc250-button:disabled { opacity: .58; }
 .bc250-panel .bc250-fan-channel { border-bottom: 1px solid var(--bc250-divider); padding: 3px 4px; }
 .bc250-panel .bc250-fan-channel .bc250-reading { border-bottom: 0; padding-bottom: 2px; }
 .bc250-panel .bc250-fan-channel .bc250-note { margin: 2px 2px 6px; }
@@ -305,8 +379,8 @@ export function PadButton({ children, disabled = false, onActivate, style, prefe
   >{children}</Button>;
 }
 
-export function ListButton({ label, detail, value, current, warning, expanded, swatch, icon, ...button }: {
-  label: string; detail?: string; value?: string; current?: boolean; warning?: boolean; expanded?: boolean; swatch?: string; className?: string; icon?: ReactNode; checked?: boolean;
+export function ListButton({ label, detail, value, current, warning, expanded, swatch, icon, control, ...button }: {
+  label: string; detail?: string; value?: string; current?: boolean; warning?: boolean; expanded?: boolean; swatch?: string; className?: string; icon?: ReactNode; control?: ReactNode; checked?: boolean;
   disabled?: boolean; preferredFocus?: boolean; focusOnMount?: boolean; onActivate: () => void;
 }) {
   return <PadButton row expanded={expanded} current={current} {...button}>
@@ -315,8 +389,9 @@ export function ListButton({ label, detail, value, current, warning, expanded, s
       <span>{label}{detail ? <small className="bc250-description">{detail}</small> : null}</span>
     </span> : <span>{swatch ? <i className="bc250-swatch" style={{ backgroundColor: swatch }} aria-hidden="true" /> : null}
       {label}{detail ? <small className="bc250-description">{detail}</small> : null}</span>}
-    {value || expanded !== undefined ? <span className="bc250-row-end">
+    {value || control || expanded !== undefined ? <span className="bc250-row-end">
       {value ? <small style={warning ? { color: "#e6bd70" } : undefined}>{value}</small> : null}
+      {control}
       {expanded !== undefined ? <span className="bc250-expand" aria-hidden="true">{expanded ? "▴" : "▾"}</span> : null}
     </span> : null}
   </PadButton>;
@@ -383,14 +458,17 @@ export function Choice({ label, description, options, value, disabled, onChange,
 export function SwitchRow({ label, description, checked, disabled, danger, onChange }: {
   label: string; description?: string; checked: boolean; disabled?: boolean; danger?: boolean; onChange: (next: boolean) => void;
 }) {
-  return <ListButton label={label} detail={description} value={checked ? text.enabled : text.disabled}
-    checked={checked} warning={danger} disabled={disabled} onActivate={() => onChange(!checked)} />;
+  return <ListButton label={label} detail={description} checked={checked} warning={danger} disabled={disabled}
+    control={<span className="bc250-switch" data-checked={checked || undefined} data-danger={danger || undefined} aria-hidden="true">
+      <span className="bc250-switch-thumb" />
+    </span>}
+    onActivate={() => onChange(!checked)} />;
 }
 
-export function Action({ label, disabled, primary, danger, onActivate, focusOnMount }: {
-  label: string; disabled: boolean; primary?: boolean; danger?: boolean; onActivate: () => void; focusOnMount?: boolean;
+export function Action({ label, disabled, primary, danger, fullWidth, onActivate, focusOnMount }: {
+  label: string; disabled: boolean; primary?: boolean; danger?: boolean; fullWidth?: boolean; onActivate: () => void; focusOnMount?: boolean;
 }) {
-  return <PadButton disabled={disabled} onActivate={onActivate} focusOnMount={focusOnMount} primary={primary && !danger} style={{
+  return <PadButton disabled={disabled} onActivate={onActivate} focusOnMount={focusOnMount} primary={primary && !danger} className={fullWidth ? "bc250-action-full" : undefined} style={{
     fontWeight: primary ? 600 : undefined,
     color: danger ? "#ffaaa6" : undefined,
   }}>{label}</PadButton>;

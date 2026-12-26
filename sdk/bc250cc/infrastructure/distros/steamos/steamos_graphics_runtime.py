@@ -472,7 +472,7 @@ def _require_active_amdgpu_for_graphics(script: Path) -> str:
         'case "$bc250_amdgpu_state" in '
         'ready) ;; '
         'reboot-required) '
-        'echo "CHECKPOINT: Reboot to activate the patched AMDGPU kernel module, then run Mesa / RADV setup again."; '
+        'echo "ERROR: Reboot to activate the patched AMDGPU kernel module, then run Mesa / RADV setup again."; '
         'exit 1 ;; '
         '*) '
         'echo "ERROR: Install and activate BC250 SteamOS compatibility first (Prepare BC250 SteamOS compatibility), reboot, and then install Mesa / RADV."; '

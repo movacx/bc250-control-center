@@ -31,7 +31,7 @@ fun PaginaAccesoRemotoMovil(aplicacion: Aplicacion) {
     val datos = aplicacion.lectura("remote")
     val web = datos.objeto("web")
     val estado = movil()
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val portapapeles = LocalClipboardManager.current
     val activo = web.logico("running")
     PaginaMovil("remote") {
@@ -101,10 +101,10 @@ private fun EmparejarMovil(aplicacion: Aplicacion) {
     LaunchedEffect(direccion, web.logico("running"), web.logico("lan")) {
         while (true) {
             matriz = leerMatriz(aplicacion.consultar("remote.qr", mapOf("address" to direccion)))
-            delay(30000)
+            aplicacion.pausar(30000)
         }
     }
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val portapapeles = LocalClipboardManager.current
     val estado = movil()
     SeccionMovil(t("Pair a device")) {
@@ -164,7 +164,7 @@ private fun QrMovil(matriz: List<List<Boolean>>) {
 private fun ConexionMovil(aplicacion: Aplicacion, direccion: String, direcciones: List<String>, alElegir: (String) -> Unit) {
     val datos = aplicacion.lectura("remote")
     val web = datos.objeto("web")
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val actual = web.entero("port", 8250)
     var puerto by remember(actual) { mutableStateOf(actual.toString()) }
     var seleccion by remember { mutableStateOf(direccion) }
@@ -219,7 +219,7 @@ private fun DispositivoMovil(aplicacion: Aplicacion, id: String) {
         CerrarHoja()
         return
     }
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val estado = movil()
     val control = dispositivo.logico("control")
     val tituloPermiso = t(if (control) "Monitoring only" else "Hardware control")
@@ -256,7 +256,7 @@ private fun DispositivoMovil(aplicacion: Aplicacion, id: String) {
 private fun PermisosMovil(aplicacion: Aplicacion) {
     val permiso = aplicacion.lectura("remote").objeto("quick_auth")
     if (permiso.isEmpty()) return
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     SeccionMovil(t("Permissions")) {
         GrupoMovil {
             FilaInterruptor(
@@ -273,7 +273,7 @@ private fun PermisosMovil(aplicacion: Aplicacion) {
 private fun SshMovil(aplicacion: Aplicacion) {
     val ssh = aplicacion.lectura("remote").objeto("ssh")
     if (ssh.isEmpty()) return
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado && ssh.logico("supported")
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre && ssh.logico("supported")
     SeccionMovil("SSH") {
         GrupoMovil {
             FilaInterruptor(t("Active"), ssh.logico("active"), activa = libre) { cambiarSsh(aplicacion, "active", it) }

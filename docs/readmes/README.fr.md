@@ -250,7 +250,7 @@ Téléchargez l'APK joint à la version et autorisez son installation lorsque An
 
 ## Plugin Decky
 
-![Decky Quick Access : GPU, tension, CPU et unités de calcul](../../assets/screenshots/decky-quick-access.png)
+![Decky Quick Access : GPU, tension, CPU et unités de calcul](../../assets/screenshots/demo-decky.gif)
 
 BC250 Quick Access est un panneau optionnel pour le menu d’accès rapide du Mode Jeu de Steam. Il offre des commandes pour le GPU, les Compute Units, le CPU, les ventilateurs et la VRAM, des profils GPU et ventilateurs par jeu, ainsi que des relevés en direct de l’async compute. La configuration avancée reste dans l’application de bureau.
 

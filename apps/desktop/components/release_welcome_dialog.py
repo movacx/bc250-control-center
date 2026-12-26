@@ -1,0 +1,236 @@
+"""First-launch 2.0.0 developer note and New Year dialog."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..i18n import localize_widget_tree, tr
+from .buttons import WrappingButton as QPushButton
+from .dialogs import center_dialog, enable_adaptive_dialog
+from .widgets import ICON_DIR, dialog_card
+
+KOFI_URL = "https://ko-fi.com/movacx"
+RELEASE_WELCOME_KEY = "announcements/welcome_2_0_seen"
+
+
+def release_welcome_pending(settings) -> bool:
+    if settings is None:
+        return False
+    value = settings.value(RELEASE_WELCOME_KEY, False)
+    if isinstance(value, bool):
+        return not value
+    return str(value).strip().lower() not in {"1", "true", "yes"}
+
+
+def mark_release_welcome_done(settings) -> None:
+    if settings is None:
+        return
+    settings.setValue(RELEASE_WELCOME_KEY, True)
+
+
+def _body_label(text: str, name: str = "DialogBody") -> QLabel:
+    label = QLabel(tr(text))
+    label.setObjectName(name)
+    label.setWordWrap(True)
+    label.setProperty("naturalHeight", True)
+    return label
+
+
+class ReleaseWelcomeDialog(QDialog):
+    """One-time 2.0.0 note in the 1.23 developer note style, fully themed."""
+
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        on_update_decky: Callable[[], None] | None = None,
+        on_suggest_idea: Callable[[], None] | None = None,
+        kofi_url: str = KOFI_URL,
+    ) -> None:
+        super().__init__(parent)
+        self._on_update_decky = on_update_decky
+        self._on_suggest_idea = on_suggest_idea
+        self._kofi_url = kofi_url
+
+        self.setObjectName("InfoDialog")
+        self.setModal(True)
+        self.setWindowTitle(tr("A note from the developer"))
+        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        enable_adaptive_dialog(
+            self,
+            preferred_width=620,
+            preferred_height=540,
+            minimum_width=420,
+            minimum_height=340,
+        )
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(24, 24, 24, 24)
+        card = dialog_card(self)
+        outer.addWidget(card)
+        frame = QVBoxLayout(card)
+        frame.setContentsMargins(26, 22, 26, 18)
+        frame.setSpacing(12)
+
+        titles = QVBoxLayout()
+        titles.setSpacing(3)
+        eyebrow = QLabel(tr("A note from the developer"))
+        eyebrow.setObjectName("DialogEyebrow")
+        titles.addWidget(eyebrow)
+
+        title = QLabel(tr("Happy New Year and welcome to 2.0.0"))
+        title.setObjectName("DialogTitle")
+        title.setWordWrap(True)
+        titles.addWidget(title)
+
+        subtitle = QLabel("BC250 Control Center · 2.0.0")
+        subtitle.setObjectName("DialogSubtitle")
+        subtitle.setProperty("i18nLiteral", True)
+        titles.addWidget(subtitle)
+        frame.addLayout(titles)
+
+        body = QWidget()
+        body.setObjectName("GuidePanelContent")
+        content = QVBoxLayout(body)
+        content.setContentsMargins(0, 2, 4, 0)
+        content.setSpacing(12)
+
+        scroll = QScrollArea()
+        scroll.setObjectName("DialogContentScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(body)
+        frame.addWidget(scroll, 1)
+
+        content.addWidget(
+            _body_label(
+                "Happy New Year! Thank you very much for all the support, reports, and testing you sent "
+                "over these months. Every improvement in 2.0.0 exists thanks to the community."
+            )
+        )
+
+        # Decky Quick Access card
+        decky_box = QFrame()
+        decky_box.setObjectName("DialogDetail")
+        decky_col = QVBoxLayout(decky_box)
+        decky_col.setContentsMargins(14, 11, 14, 11)
+        decky_col.setSpacing(8)
+
+        decky_title = QLabel(tr("Redesigned Decky Quick Access"))
+        decky_title.setObjectName("DialogDetailText")
+        decky_col.addWidget(decky_title)
+
+        decky_desc = _body_label(
+            "Decky Quick Access was redesigned from scratch with game presets, boot parameters, "
+            "native sleep controls, and cleaner GPU and fan profiles."
+        )
+        decky_col.addWidget(decky_desc)
+
+        decky_actions = QHBoxLayout()
+        decky_actions.addStretch(1)
+        self.decky_button = QPushButton(tr("Install / Update"))
+        self.decky_button.setObjectName("DialogSecondary")
+        self.decky_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.decky_button.clicked.connect(self._handle_update_decky)
+        decky_actions.addWidget(self.decky_button)
+        decky_col.addLayout(decky_actions)
+        content.addWidget(decky_box)
+
+        # Suggest a tool card
+        idea_box = QFrame()
+        idea_box.setObjectName("DialogDetail")
+        idea_col = QVBoxLayout(idea_box)
+        idea_col.setContentsMargins(14, 11, 14, 11)
+        idea_col.setSpacing(8)
+
+        idea_title = QLabel(tr("Want a tool integrated? Is one missing?"))
+        idea_title.setObjectName("DialogDetailText")
+        idea_col.addWidget(idea_title)
+
+        idea_desc = _body_label(
+            "If there is a tool, script, or BC-250 tweak you think is missing, send it here so we can review and add it."
+        )
+        idea_col.addWidget(idea_desc)
+
+        idea_actions = QHBoxLayout()
+        idea_actions.addStretch(1)
+        self.idea_button = QPushButton(tr("Suggest an idea"))
+        self.idea_button.setObjectName("DialogSecondary")
+        self.idea_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.idea_button.clicked.connect(self._handle_suggest_idea)
+        idea_actions.addWidget(self.idea_button)
+        idea_col.addLayout(idea_actions)
+        content.addWidget(idea_box)
+        content.addStretch(1)
+
+        footer = QHBoxLayout()
+        footer.setSpacing(8)
+        self.kofi_button = QPushButton()
+        self.kofi_button.setObjectName("DialogSecondary")
+        self.kofi_button.setProperty("iconOnly", True)
+        self.kofi_button.setIcon(QIcon(str(ICON_DIR / "kofi_cup.png")))
+        self.kofi_button.setIconSize(QSize(20, 20))
+        self.kofi_button.setFixedSize(38, 38)
+        self.kofi_button.setAccessibleName(tr("Support on Ko-fi"))
+        self.kofi_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.kofi_button.setToolTip(tr("Support on Ko-fi"))
+        self.kofi_button.clicked.connect(self._open_kofi)
+        footer.addWidget(self.kofi_button)
+
+        self.kofi_link = QPushButton("Ko-fi  ↗")
+        self.kofi_link.setObjectName("DialogLink")
+        self.kofi_link.setProperty("i18nLiteral", True)
+        self.kofi_link.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.kofi_link.setToolTip(tr("Support on Ko-fi"))
+        self.kofi_link.clicked.connect(self._open_kofi)
+        footer.addWidget(self.kofi_link)
+
+        footer.addStretch(1)
+        self.close_button = QPushButton(tr("Close"))
+        self.close_button.setObjectName("DialogPrimary")
+        self.close_button.setDefault(True)
+        self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_button.clicked.connect(self.accept)
+        footer.addWidget(self.close_button)
+        frame.addLayout(footer)
+
+        localize_widget_tree(self)
+
+    def _handle_update_decky(self) -> None:
+        self.accept()
+        if self._on_update_decky is not None:
+            self._on_update_decky()
+
+    def _handle_suggest_idea(self) -> None:
+        self.accept()
+        if self._on_suggest_idea is not None:
+            self._on_suggest_idea()
+
+    def _open_kofi(self) -> None:
+        from ..core.external_links import open_external_url
+
+        opened, _message = open_external_url(self._kofi_url)
+        if not opened:
+            clipboard = QApplication.clipboard()
+            if clipboard is not None:
+                clipboard.setText(self._kofi_url)
+            self.kofi_button.setToolTip(tr("Copied"))
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt API name
+        super().showEvent(event)
+        center_dialog(self)

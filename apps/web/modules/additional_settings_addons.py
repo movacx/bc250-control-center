@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import math
 
-from bc250cc.application.preparation.advanced_tools import AI_CATEGORY, AI_PROJECTS, TITLES
+from bc250cc.application.preparation.advanced_tools import (
+    AI_CATEGORY,
+    AI_PROJECTS,
+    TITLES,
+)
 
 from apps.tui.content import Buttons, Field, Note, Panel
 from apps.tui.i18n import tr
@@ -75,7 +79,8 @@ def completar(ctx, datos, pestaña, paneles):
         for panel in paneles:
             for fila in panel.blocks:
                 if isinstance(fila, Fila) and fila.label in (tr("Package manager lock · pacman"), tr("Kernel headers · DKMS")):
-                    fila.acciones.append(Action(tr("Check again"), show=lambda ui, f=fila: ui.show_text(f.label, f.badge + "\n\n" + f.info.summary)))
+                    if not any(a.label == tr("Check again") for a in fila.acciones):
+                        fila.acciones.append(Action(tr("Check again"), show=lambda ui, f=fila: ui.show_text(f.label, f.badge + "\n\n" + f.info.summary)))
                     fila.enabled = True
         ai_panel = paneles.pop() if paneles and paneles[-1].title == tr(AI_CATEGORY) else None
         _accesorios(ctx, tools, paneles)
@@ -188,16 +193,19 @@ def opciones_helixsr(datos):
     if str(estado.get("layout")) != "3":
         for seccion, clave, tipo, defecto, elecciones in HELIXSR_SETTINGS:
             identificador = f"{seccion}.{clave}"
-            opciones.append({"id": identificador, "label": f"{seccion} · {clave}", "kind": tipo,
+            opciones.append({"id": identificador, "section": seccion, "key": clave, "label": f"{seccion} · {clave}", "kind": tipo,
                              "value": valores.get(identificador, defecto),
                              "choices": list(elecciones) if tipo == "choice" else [],
                              "min": elecciones[0] if tipo == "float" else 0,
                              "max": elecciones[-1] if tipo == "float" else 1})
     for grupo in ("extra_settings", "scaler_settings", "bridge_settings"):
+        default_sec = {"extra_settings": "HLX FSR 4", "scaler_settings": "HelixSR Scaler", "bridge_settings": "Frame generation"}[grupo]
         for fila in estado.get(grupo) or ():
             elecciones = list(fila.get("choices") or ())
             tipo = fila.get("kind") or fila.get("type") or "choice"
-            opciones.append({"id": fila["id"], "label": f"{fila.get('section', '')} · {fila.get('key', fila['id'])}",
+            sec = str(fila.get("section") or default_sec)
+            key_name = str(fila.get("key") or fila["id"])
+            opciones.append({"id": fila["id"], "section": sec, "key": key_name, "label": f"{sec} · {key_name}",
                              "kind": tipo, "value": valores.get(fila["id"], fila.get("value", fila.get("default", ""))),
                              "choices": elecciones, "min": fila.get("min", 0), "max": fila.get("max", 64)})
     return opciones

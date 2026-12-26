@@ -9,6 +9,7 @@ session's CSRF token, and only names from ``actions.ACTIONS`` ever run.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import hmac
 import http.cookies
 import io
@@ -86,6 +87,8 @@ QUIET_ACTIONS = frozenset({
     "gpu.save_boot", "gpu.status", "cu.sync", "cu.apply", "cu.save", "cu.action", "cu.raw",
     "fan.channel", "fan.label", "fan.profile", "fan.service", "fans.apply",
 })
+#: Unprivileged toggles that print nothing unless they fail: never pop open an empty console.
+SILENT_ACTIONS = frozenset({"black_box.control"})
 CSP = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-+bHRyQ0Z1/Lb6dgSILtTESBRCIFl8jkBb/dPQA4Pdnw='; img-src 'self' data: blob:; connect-src 'self'; "
        "manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
@@ -639,7 +642,7 @@ class Handler:
             job = result["job"]
         self.web.live.forget()
         self.json({"ok": True, "job": job,
-                   "show_console": not (body["action"] in QUIET_ACTIONS and quick_auth.enabled())})
+                   "show_console": body["action"] not in SILENT_ACTIONS and not (body["action"] in QUIET_ACTIONS and quick_auth.enabled())})
 
     def setting(self, body: dict) -> None:
         """Save a preference: it touches no hardware, so it needs no console."""
@@ -718,20 +721,26 @@ class Handler:
             target = DIST / "index.html"
         kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         stamp = target.stat()
-        tag = f'"{stamp.st_mtime_ns:x}-{stamp.st_size:x}"'
+        digest = asset_digest(target, stamp.st_ino, stamp.st_mtime_ns, stamp.st_size)
+        tag = f'"{digest}"'
         headers = {**self.file_headers(target), "ETag": tag}
         if self.headers.get("If-None-Match") == tag:
             return self.reply(b"", kind, 304, headers)
-        self.reply(self.packed(target), kind + ("; charset=utf-8" if kind.startswith("text") or "javascript" in kind
-                                                else ""), extra=headers)
+        self.reply(self.packed(target, digest), kind + ("; charset=utf-8" if kind.startswith("text") or "javascript" in kind
+                                                        else ""), extra=headers)
 
     _COMPRESSIBLE_SUFFIXES = {".wasm", ".js", ".mjs", ".json", ".css", ".ttf", ".otf", ".xml", ".svg"}
 
     def packs(self, target: Path) -> bool:
         return target.suffix in self._COMPRESSIBLE_SUFFIXES and "gzip" in self.headers.get("Accept-Encoding", "")
 
-    def packed(self, target: Path) -> bytes:
-        return gzipped(target, target.stat().st_mtime_ns) if self.packs(target) else target.read_bytes()
+    def packed(self, target: Path, digest: str | None = None) -> bytes:
+        if not self.packs(target):
+            return target.read_bytes()
+        if digest is None:
+            stamp = target.stat()
+            digest = asset_digest(target, stamp.st_ino, stamp.st_mtime_ns, stamp.st_size)
+        return gzipped(target, digest)
 
     def file_headers(self, target: Path) -> dict:
         headers = {"Cache-Control": "no-store" if target.name in {"index.html", "sw.js"} else "no-cache"}
@@ -744,16 +753,24 @@ class Handler:
         return headers
 
 
+@lru_cache(maxsize=128)
+def asset_digest(target: Path, _ino: int, _mtime_ns: int, _size: int) -> str:
+    return hashlib.sha256(target.read_bytes()).hexdigest()[:20]
+
+
 @lru_cache(maxsize=96)
-def gzipped(target: Path, _stamp: int) -> bytes:
+def gzipped(target: Path, _digest: str) -> bytes:
     return gzip.compress(target.read_bytes(), 6)
 
 
 def pack_assets() -> None:
     """Compress the program before the first phone asks for it: 15 MB take the board about a second."""
     for target in sorted(DIST.rglob("*")):
-        if target.suffix in {".wasm", ".js", ".ttf"}:
-            gzipped(target.resolve(), target.stat().st_mtime_ns)
+        if target.is_file() and target.suffix in {".wasm", ".js", ".ttf"}:
+            resolved = target.resolve()
+            stamp = resolved.stat()
+            digest = asset_digest(resolved, stamp.st_ino, stamp.st_mtime_ns, stamp.st_size)
+            gzipped(resolved, digest)
 
 
 @lru_cache(maxsize=1)

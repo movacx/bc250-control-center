@@ -40,7 +40,8 @@ from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
 from ._shared import command_output, shell_header
 
 REFERENCE = "https://github.com/keyboardspecialist/bc250-steamos/tree/main/hdmi-ac3"
-MARKER = "# Managed by BC250 Control Center: HDMI AC-3 audio"
+MARKER_PREFIX = "# Managed by BC250 Control Center"
+MARKER = f"{MARKER_PREFIX}: HDMI AC-3 audio"
 UDEV_RULE = Path("/etc/udev/rules.d/91-bc250-control-center-hdmi-ac3.rules")
 WIREPLUMBER_NAME = "90-bc250-control-center-hdmi-ac3.conf"
 KEEP_FILE = Path("/etc/atomic-update.conf.d/bc250-control-center-ac3.conf")
@@ -285,7 +286,7 @@ def inventory(family: str) -> dict:
     base = {"supported": ok, "reason": reason, "device": receiver_takes_ac3(), "encoder": a52_plugin_present()}
     if not ok:
         return {**base, "state": "unsupported"}
-    ours = UDEV_RULE.is_file() and MARKER in _read(UDEV_RULE) and wireplumber_path().is_file()
+    ours = UDEV_RULE.is_file() and MARKER_PREFIX in _read(UDEV_RULE) and wireplumber_path().is_file()
     foreign = any(path.exists() for path in FOREIGN_SYSTEM) or _foreign_user_path().is_file()
     if not ours:
         state = "managed-elsewhere" if foreign else "not-installed"
@@ -375,8 +376,12 @@ def _root_script(steamos: bool) -> str:
     lines = [
         "set -eu",
         "umask 022",
+        f"if [ -e {rule} ] && ! grep -qF {shlex.quote(MARKER_PREFIX)} {rule}; then",
+        f"  echo 'ERROR: {UDEV_RULE} belongs to another tool; it was left untouched.'; exit 65",
+        "fi",
         f"mkdir -p {shlex.quote(str(UDEV_RULE.parent))}",
         f"printf '%s' \"$1\" > {rule}",
+        f"chmod 0644 {rule}",
         # The encoder's ALSA definition, only where nothing defines pcm.a52
         # and the path is free: a file a package owns is never replaced.
         f"if ! grep -qs '^pcm.a52' /etc/alsa/conf.d/*.conf && [ -f {shlex.quote(str(A52_SOURCE))} ] "
@@ -413,7 +418,7 @@ def _foreign_guard() -> list[str]:
         "    exit 65",
         "  fi",
         "done",
-        f"if [ -e {rule} ] && ! grep -qxF {shlex.quote(MARKER)} {rule}; then",
+        f"if [ -r {rule} ] && ! grep -qF {shlex.quote(MARKER_PREFIX)} {rule}; then",
         f"  echo 'ERROR: {UDEV_RULE} belongs to another tool; it was left untouched.'; exit 65",
         "fi",
     ]
@@ -497,11 +502,11 @@ def _root_remove_script() -> str:
     keep = shlex.quote(str(KEEP_FILE))
     return "\n".join((
         "set -eu",
-        f"if [ -e {rule} ] && grep -qxF {shlex.quote(MARKER)} {rule}; then rm -f {rule}; fi",
+        f"if [ -e {rule} ] && grep -qF {shlex.quote(MARKER_PREFIX)} {rule}; then rm -f {rule}; fi",
         # The encoder link only when this application made it.
         f"if [ -f {record} ] && [ -L {link} ]; then rm -f {link}; fi",
         f"rm -f {record}",
-        f"if [ -e {keep} ] && grep -qxF {shlex.quote(MARKER)} {keep}; then rm -f {keep}; fi",
+        f"if [ -e {keep} ] && grep -qF {shlex.quote(MARKER_PREFIX)} {keep}; then rm -f {keep}; fi",
         "udevadm control --reload-rules",
         "udevadm trigger --subsystem-match=sound || true",
     ))
@@ -514,7 +519,7 @@ def remove_command(family: str) -> str:
     commands += [
         *((STEAMOS_PASSWORD_GUARD, "bc250_require_password") if family == "steamos" else ()),
         'bc250_wp="${XDG_CONFIG_HOME:-$HOME/.config}/wireplumber/wireplumber.conf.d/' + WIREPLUMBER_NAME + '"',
-        f'if [ -e "$bc250_wp" ] && ! grep -qxF {shlex.quote(MARKER)} "$bc250_wp"; then',
+        f'if [ -e "$bc250_wp" ] && ! grep -qF {shlex.quote(MARKER_PREFIX)} "$bc250_wp"; then',
         "  echo 'ERROR: the WirePlumber rule was changed by hand; it was left untouched.'; exit 65",
         "fi",
         f"sudo sh -c {shlex.quote(root)}",

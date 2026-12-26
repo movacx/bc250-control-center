@@ -90,7 +90,7 @@ private fun LecturasRendimiento(aplicacion: Aplicacion, estado: EstadoRendimient
                 estado.ventana, estado.tipos, estado.buscar, estado.ocultar, estado.marcados)
             estado.fallo = respuesta.isEmpty()
             if (!estado.fallo) estado.datos = respuesta
-            delay(1000)
+            aplicacion.pausar(1000)
         }
     }
 }

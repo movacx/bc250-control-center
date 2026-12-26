@@ -342,7 +342,7 @@ private fun PasoDependencias(aplicacion: Aplicacion) {
     val datos = aplicacion.lectura("dashboard")
     val componentes = datos.objetos("components")
     var elegidos by remember { mutableStateOf(setOf("runtime")) }
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val disponibles = componentes.filter { pieza -> pieza.logico("available") }.map { pieza -> pieza.texto("key") }
 
     fun marcar(clave: String) {
@@ -381,7 +381,7 @@ private fun PasoDependencias(aplicacion: Aplicacion) {
         }
     }
     val trabajo = aplicacion.trabajo
-    if (trabajo.id > 0) {
+    if (trabajo.id > 0 && trabajo.accion == "panel.prepare") {
         TextoConsola(trabajo.texto, Modifier.fillMaxWidth().height(200.dp))
     }
 }

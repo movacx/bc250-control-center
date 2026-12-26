@@ -560,8 +560,15 @@ echo "[INFO] Review the package list and answer pacman's installation question i
 while :; do
   bc250_out="$(mktemp)"
   set +e
-  sudo pacman -Su "${{bc250_scope_guard[@]}}" "${{bc250_packages[@]}}" 2>&1 | tee "$bc250_out"
-  bc250_status=${{PIPESTATUS[0]}}
+  if command -v script >/dev/null 2>&1 && tty -s; then
+    bc250_pacman_cmd="$(printf '%q ' sudo pacman -Su "${{bc250_scope_guard[@]}}" "${{bc250_packages[@]}}")"
+    script -qefc "$bc250_pacman_cmd" "$bc250_out"
+    bc250_status=$?
+    tr -d '\r' < "$bc250_out" > "$bc250_out.clean" && mv "$bc250_out.clean" "$bc250_out"
+  else
+    sudo pacman -Su "${{bc250_scope_guard[@]}}" "${{bc250_packages[@]}}" 2>&1 | tee "$bc250_out"
+    bc250_status=${{PIPESTATUS[0]}}
+  fi
   set -e
   if [ "$bc250_status" -eq 0 ]; then rm -f -- "$bc250_out"; break; fi
   case "$bc250_status" in 130|143) rm -f -- "$bc250_out"; exit "$bc250_status" ;; esac

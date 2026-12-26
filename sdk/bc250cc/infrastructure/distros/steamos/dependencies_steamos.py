@@ -523,7 +523,7 @@ class SteamosDependenciesMixin:
         }
         if action not in titles:
             raise ValueError(f'Unsupported SteamOS graphics action: {action}')
-        if action in {'install', 'uninstall', 'install-fsr4'}:
+        if action in {'install', 'install-fsr4'}:
             command = self._join_shell_commands(('set -Eeuo pipefail', alternative_guard_command(), command))
         return self._abrir_terminal(command, titles[action])
 

@@ -1,5 +1,14 @@
 package org.bc250.controlcenter
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -124,12 +133,24 @@ fun App() {
             if (confirmacion != null) {
                 DialogoConfirmacion(confirmacion, aplicacion)
             }
-            if (!aplicacion.enTelefono && !aplicacion.consolaVisible && !aplicacion.trabajo.terminado) {
-                BalizaConsola(aplicacion, Modifier.align(Alignment.BottomEnd))
+            AnimatedVisibility(
+                visible = !aplicacion.enTelefono && !aplicacion.consolaVisible && !aplicacion.trabajo.terminado && !aplicacion.trabajo.enSegundoPlano,
+                enter = fadeIn(tween(140)) + slideInVertically(tween(160)) { it / 2 },
+                exit = fadeOut(tween(110)) + slideOutVertically(tween(120)) { it / 2 },
+                modifier = Modifier.align(Alignment.BottomEnd),
+            ) {
+                BalizaConsola(aplicacion, Modifier)
             }
             val aviso = aplicacion.aviso
-            if (aviso != null) {
-                CuadroAviso(aviso, Modifier.align(Alignment.BottomEnd))
+            AnimatedVisibility(
+                visible = aviso != null,
+                enter = fadeIn(tween(150)) + slideInVertically(tween(170)) { it / 2 },
+                exit = fadeOut(tween(120)) + slideOutVertically(tween(130)) { it / 2 },
+                modifier = Modifier.align(Alignment.BottomEnd),
+            ) {
+                if (aviso != null) {
+                    CuadroAviso(aviso, Modifier)
+                }
             }
         }
     }
@@ -184,9 +205,15 @@ private fun VentanaAncha(aplicacion: Aplicacion) {
         BarraLateral(aplicacion, Modifier.padding(top = 8.dp))
         Column(Modifier.weight(1f), Arrangement.spacedBy(Medidas.espacio)) {
             Box(Modifier.weight(1f)) {
-                PaginaElegida(aplicacion)
+                Crossfade(targetState = aplicacion.pagina, animationSpec = tween(140)) { destino ->
+                    PaginaElegida(aplicacion, destino)
+                }
             }
-            if (aplicacion.consolaVisible) {
+            AnimatedVisibility(
+                visible = aplicacion.consolaVisible,
+                enter = expandVertically(tween(180)) + fadeIn(tween(140)),
+                exit = shrinkVertically(tween(150)) + fadeOut(tween(110)),
+            ) {
                 PanelConsola(aplicacion)
             }
         }
@@ -216,8 +243,8 @@ private fun PaginaElegidaMovil(aplicacion: Aplicacion) {
 }
 
 @Composable
-private fun PaginaElegida(aplicacion: Aplicacion) {
-    when (aplicacion.pagina) {
+private fun PaginaElegida(aplicacion: Aplicacion, destino: String = aplicacion.pagina) {
+    when (destino) {
         "cpu" -> PaginaCpu(aplicacion)
         "dashboard" -> PaginaPanel(aplicacion)
         "cu" -> PaginaUnidades(aplicacion)

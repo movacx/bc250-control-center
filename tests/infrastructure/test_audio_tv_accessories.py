@@ -97,6 +97,19 @@ def test_another_toolkits_ac3_setup_is_left_alone(ac3):
     assert str(foreign) in hdmi_ac3.install_command("steamos")
 
 
+def test_earlier_or_root_only_control_center_ac3_rule_is_recognised_as_ours(ac3):
+    """R-57e80572: our own 91-bc250-control-center-hdmi-ac3.rules with prefix or 0600 mode."""
+    rule = hdmi_ac3.UDEV_RULE
+    rule.parent.mkdir(parents=True, exist_ok=True)
+    rule.write_text("# Managed by BC250 Control Center\nSUBSYSTEM==\"sound\"\n", encoding="utf-8")
+    hdmi_ac3.wireplumber_path().parent.mkdir(parents=True, exist_ok=True)
+    hdmi_ac3.wireplumber_path().write_text(hdmi_ac3.WIREPLUMBER_TEXT, encoding="utf-8")
+    assert hdmi_ac3.inventory("bazzite")["state"] == "installed"
+    root_script = hdmi_ac3._root_script(False)
+    assert f"chmod 0644 {rule}" in root_script
+    assert f"grep -qF '{hdmi_ac3.MARKER_PREFIX}'" in root_script
+
+
 @pytest.mark.parametrize(("family", "expected", "absent"), [
     ("cachyos", "pacman -S --needed --noconfirm alsa-plugins ffmpeg", "rpm-ostree"),
     ("fedora", "dnf install -y alsa-plugins-a52", "pacman"),

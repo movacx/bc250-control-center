@@ -467,13 +467,13 @@ def test_the_page_reflows_without_clipping(qtbot, page, width):
         assert page.firmware_list.height() <= firmware_module.STACKED_LIST_HEIGHT
         assert margins.bottom() == firmware_module.PAGE_BOTTOM
     else:
-        # The list runs the full height of the page, beside the side table,
-        # and both end clear of the sidebar's Firmware button.
+        # The list runs the full height of the page, while the right card wraps
+        # dynamically to its content without stretching empty voids.
         assert page.side_panel.x() > page.firmware_panel.x()
         assert page.firmware_panel.y() == page.side_panel.y()
-        assert page.firmware_panel.geometry().bottom() == page.side_panel.geometry().bottom()
+        assert page.side_panel.geometry().bottom() <= page.firmware_panel.geometry().bottom()
         assert margins.bottom() == firmware_module.FOOT_CLEARANCE
-        assert content.height() - page.side_panel.geometry().bottom() > firmware_module.FOOT_CLEARANCE
+        assert content.height() - page.firmware_panel.geometry().bottom() >= firmware_module.FOOT_CLEARANCE
     for panel in (page.firmware_panel, page.side_panel):
         assert panel.geometry().right() <= content.width()
     holder = page.firmware_list.widget()
@@ -575,28 +575,42 @@ def test_the_side_table_reads_logo_board_drive_then_button(qtbot, page):
     # The installed BIOS reads across, like a firmware card's facts.
     version, date = page.board_facts.facts["version"], page.board_facts.facts["date"]
     assert version.y() == date.y() and version.x() < date.x()
-    # The button ends the column, level with the bottom of the list.
+    # The button ends the side card cleanly without trailing empty space, and
+    # the dynamic side card stays within the list's height.
     button = page.prepare_button.mapTo(page, page.prepare_button.rect().bottomLeft()).y()
+    side_bottom = page.side_panel.mapTo(page, page.side_panel.rect().bottomLeft()).y()
     list_bottom = page.firmware_panel.mapTo(page, page.firmware_panel.rect().bottomLeft()).y()
-    assert 0 <= list_bottom - button <= 40
+    assert 0 <= side_bottom - button <= 40
+    assert side_bottom <= list_bottom
 
 
-def test_a_tall_side_table_shares_its_spare_height_instead_of_leaving_a_gap(qtbot, page):
-    page.resize(1806, 1300)
+def test_a_tall_window_scales_the_logo_dynamically_without_stretching_empty_gaps(qtbot, page):
+    page.resize(1280, 860)
     page.show()
     qtbot.waitExposed(page)
+    compact_preview_width = page.logo_preview.width()
+
+    page.resize(1920, 1300)
+    qtbot.waitUntil(lambda: page.logo_preview.width() > compact_preview_width)
 
     def span(widget):
         top = widget.mapTo(page.side_panel, widget.rect().topLeft()).y()
         return top, top + widget.height()
 
-    board, usb, prepare = span(page.board_facts), span(page.usb_panel), span(page.prepare_panel)
-    board_to_usb, usb_to_prepare = usb[0] - board[1], prepare[0] - usb[1]
-    assert abs(board_to_usb - usb_to_prepare) <= 2
-    assert board_to_usb > firmware_module.SECTION_GAP, "the spare height went into the gaps"
-    # Around the line under the logo there is twice the share.
-    logo_to_board = board[0] - span(page.logo_panel)[1]
-    assert abs(logo_to_board - 2 * board_to_usb) <= 4
+    logo, board, usb, prepare = (
+        span(page.logo_panel),
+        span(page.board_facts),
+        span(page.usb_panel),
+        span(page.prepare_panel),
+    )
+    logo_to_board = board[0] - logo[1]
+    board_to_usb = usb[0] - board[1]
+    usb_to_prepare = prepare[0] - usb[1]
+    expected_gap = 2 * firmware_module.SECTION_GAP + 1
+    assert abs(logo_to_board - expected_gap) <= 6
+    assert abs(board_to_usb - expected_gap) <= 6
+    assert abs(usb_to_prepare - expected_gap) <= 6
+    assert page.side_panel.height() < page.firmware_panel.height()
 
 
 def test_before_you_start_is_hidden_but_still_owned_by_the_page(page):

@@ -15,10 +15,13 @@ from __future__ import annotations
 
 import glob
 import os
+import re
 import signal
 import time
 from datetime import datetime
 from pathlib import Path
+
+from bc250cc.domain.telemetry import gpu_clock_mhz, voltage_mv
 
 INTERVAL_S = 0.25
 ROTATE_BYTES = 512 * 1024
@@ -96,14 +99,29 @@ class Sensors:
             raw = _read(path) if path else ""
             return str(int(raw) // scale) if raw.lstrip("-").isdigit() else "-"
 
+        def power_watts() -> str:
+            value = milli(self.power, 1_000_000)
+            if value == "0" and self.power.endswith("/power1_average"):
+                fallback = f"{self.power[:-len('/power1_average')]}/power1_input"
+                if os.path.exists(fallback):
+                    alt = milli(fallback, 1_000_000)
+                    if alt != "-":
+                        return alt
+            return value
+
         busy = _read(f"{self.device}/gpu_busy_percent") or "-"
-        volts = (_read(self.v_gfx) if self.v_gfx else "") or "-"
+        raw_volts = _read(self.v_gfx) if self.v_gfx else ""
+        volts = str(voltage_mv(raw_volts)) if voltage_mv(raw_volts) is not None else "-"
+        if clock != "-":
+            match = re.match(r"^\s*(\d+)\s*MHz\s*$", clock, re.IGNORECASE)
+            if match and gpu_clock_mhz(match.group(1)) is None:
+                clock = "-"
         rpm = ",".join(
             f"{Path(path).name[:-6]}:{_read(path) or '-'}" for path in self.fans
         ) or "-"
         stamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
         return (f"{stamp} {clock} busy={busy}% t_gpu={milli(self.t_gpu)} t_cpu={milli(self.t_cpu)} "
-                f"v={volts} w={milli(self.power, 1_000_000)} rpm={rpm} cpu={self._cpu_mhz()} mem={_available_mib()}")
+                f"v={volts} w={power_watts()} rpm={rpm} cpu={self._cpu_mhz()} mem={_available_mib()}")
 
     def _cpu_mhz(self) -> str:
         """The fastest core right now: a stuck or runaway clock shows here."""
@@ -331,10 +349,16 @@ def parse_sample(row: str) -> dict | None:
         return None
     values = dict(part.split("=", 1) for part in parts[1:] if "=" in part)
     clock = next((part for part in parts[1:2] if "=" not in part), "-")
+    if clock != "-":
+        match = re.match(r"^\s*(\d+)\s*MHz\s*$", clock, re.IGNORECASE)
+        if match and gpu_clock_mhz(match.group(1)) is None:
+            clock = "-"
+    raw_volts = values.get("v", "-")
+    volts = str(voltage_mv(raw_volts)) if raw_volts != "-" and voltage_mv(raw_volts) is not None else "-"
     return {
         "time": parts[0], "clock": clock,
         "busy": "-" if values.get("busy", "-") == "-%" else values.get("busy", "-"), "t_gpu": values.get("t_gpu", "-"), "t_cpu": values.get("t_cpu", "-"),
-        "volts": values.get("v", "-"), "watts": values.get("w", "-"), "rpm": values.get("rpm", "-"),
+        "volts": volts, "watts": values.get("w", "-"), "rpm": values.get("rpm", "-"),
         "cpu": values.get("cpu", "-"), "mem": values.get("mem", "-"),
     }
 

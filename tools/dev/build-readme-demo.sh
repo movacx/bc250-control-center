@@ -23,7 +23,8 @@ PICTURES=(
   mobile-interface.png mobile-settings.png
   tui-dashboard.png tui-cpu-tuning.png tui-compute-units.png tui-gpu-governor.png
   tui-compatibility.png tui-performance.png tui-fan-control.png
-  decky-quick-access.png decky-quick-access-monitoring.png
+  decky-menu.png decky-quick-access.png decky-gpu-more-frequencies.png decky-cpu.png decky-compute-units.png
+  decky-memory.png decky-boot-parameters.png decky-quick-access-monitoring.png decky-game-preset.png decky-sleep.png
 )
 size=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "assets/screenshots/${PICTURES[0]}")
 HEIGHT=$(awk -v width="$WIDTH" -v source_width="${size%x*}" -v source_height="${size#*x}" 'BEGIN { printf "%d", int(width * source_height / source_width / 2 + 0.5) * 2 }')

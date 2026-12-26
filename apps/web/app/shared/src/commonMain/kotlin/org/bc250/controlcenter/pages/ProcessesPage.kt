@@ -45,12 +45,12 @@ fun PaginaProcesos(aplicacion: Aplicacion) {
             if (!errorConsulta) datos = respuesta
             val presentes = datos.objetos("rows").map { it.texto("key") }.toSet()
             seleccion = seleccion.intersect(presentes)
-            delay(3000)
+            aplicacion.pausar(3000)
         }
     }
     val filas = datos.objetos("rows")
     val elegidos = filas.filter { it.texto("key") in seleccion }
-    val disponible = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val disponible = aplicacion.puedeControlar && aplicacion.trabajo.libre
     MarcoSupervision(Modifier.onPreviewKeyEvent { evento ->
         if (evento.type != KeyEventType.KeyDown) false
         else when {

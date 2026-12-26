@@ -90,7 +90,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-binary, parameter, flag, *roots = sys.argv[1:]
+args = sys.argv[1:]
+status_only = bool(args and args[0] == "--status-only")
+if status_only:
+    args = args[1:]
+binary, parameter, flag, *roots = args
 issues = []
 if not Path(parameter).is_file():
     issues.append("The running AMDGPU driver has no BC-250 HDR10+ connector support.")
@@ -124,6 +128,10 @@ if decoder:
         support = "advertises HDR10+" if b"HDR10+" in answer.stdout else "does not advertise HDR10+"
         print(f"{connector.name}: {name} ({support} in EDID).")
 if issues:
+    if status_only:
+        for issue in issues:
+            print("[INFO]", issue)
+        sys.exit(0)
     for issue in issues:
         print("[ERROR]", issue, file=sys.stderr)
     sys.exit(1)
@@ -154,7 +162,7 @@ def rocm_prepared() -> bool:
 
 def hdr_command() -> str:
     gamescope = which("gamescope-hdr10plus") or which("gamescope") or ""
-    return join(["/usr/bin/python3", "-I", "-c", HDR_PROBE, gamescope, str(HDR_PARAMETER), HDR_FLAG])
+    return join(["/usr/bin/python3", "-I", "-c", HDR_PROBE, "--status-only", gamescope, str(HDR_PARAMETER), HDR_FLAG])
 
 
 def hdr_present() -> bool:

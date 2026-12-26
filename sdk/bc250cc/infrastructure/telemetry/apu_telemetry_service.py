@@ -193,12 +193,32 @@ def _header() -> str:
     ))
 
 
-def _host_build(quoted_checkout: str) -> tuple[str, ...]:
+def _mutable_compiler_install(family: str) -> tuple[str, ...]:
+    normalized = str(family or "").strip().lower()
+    if normalized in {"arch", "cachyos", "manjaro", "endeavouros", "garuda"}:
+        install = "sudo pacman -S --needed --noconfirm git base-devel"
+    elif normalized == "fedora":
+        install = "sudo dnf install -y git gcc-c++"
+    elif normalized in {"debian", "ubuntu"}:
+        install = "sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git g++"
+    else:
+        return ()
     return (
+        "if ! command -v git >/dev/null 2>&1 || ! command -v g++ >/dev/null 2>&1; then",
+        "  echo '== Installing missing build tools (git, g++) =='",
+        f"  {install}",
+        "fi",
+    )
+
+
+def _host_build(quoted_checkout: str, *, auto_install: bool = False) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    check = (
         "command -v g++ >/dev/null 2>&1 || { echo 'ERROR: g++ is required to build the daemon. "
         "Install the compiler (Arch: base-devel · Debian/Ubuntu: build-essential · Fedora: gcc-c++ · "
-        "Bazzite/Fedora Atomic: rpm-ostree install gcc-c++, then reboot) and retry.'; exit 29; }",
-    ), (
+        "Bazzite/Fedora Atomic: rpm-ostree install gcc-c++, then reboot) and retry.'; exit 29; }"
+    )
+    return (() if auto_install else (check,)), (
+        *(() if not auto_install else (check,)),
         # Static when the distribution ships libc.a; Fedora and its images do
         # not, so the static attempt stays quiet and the dynamic build reports.
         f'g++ -std=c++17 -O2 -static -o "$bc250_stage/apu_telemetry" {quoted_checkout}/bc250_telemetry.cpp 2>/dev/null || '
@@ -207,10 +227,11 @@ def _host_build(quoted_checkout: str) -> tuple[str, ...]:
     )
 
 
-def _container_build(quoted_checkout: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def _container_build(quoted_checkout: str, *, family: str = "steamos") -> tuple[tuple[str, ...], tuple[str, ...]]:
     image = shlex.quote(STEAMOS_BUILD_IMAGE)
+    host_label = "Bazzite" if str(family or "").strip().lower() == "bazzite" else "SteamOS"
     return (
-        "command -v podman >/dev/null 2>&1 || { echo 'ERROR: Podman is required to build the daemon on SteamOS.'; exit 29; }",
+        f"command -v podman >/dev/null 2>&1 || {{ echo 'ERROR: Podman is required to build the daemon on {host_label}.'; exit 29; }}",
         "podman info >/dev/null 2>&1 || { echo 'ERROR: rootless Podman is not ready for the current user.'; exit 29; }",
         *container_network.setup_lines("podman"),
     ), (
@@ -244,17 +265,29 @@ def _exec_start(binary: Path) -> str:
 
 
 def _install(checkout: Path, family: str = "", *, activate: bool = True) -> str:
-    steamos = _is_steamos(family)
-    binary_path = binary_path_for(family)
+    normalized_family = str(family or "").strip().lower()
+    steamos = _is_steamos(normalized_family)
+    use_container = normalized_family in _IMAGE_FAMILIES
+    compiler_install = () if use_container else _mutable_compiler_install(normalized_family)
+    binary_path = binary_path_for(normalized_family)
     quoted_checkout = shlex.quote(str(checkout))
     unit = shlex.quote(str(UNIT_PATH))
     binary = shlex.quote(str(binary_path))
     marker = shlex.quote(MARKER)
     snapshot = shlex.quote(str(SNAPSHOT_PATH))
     stage = '"${XDG_CACHE_HOME:-$HOME/.cache}/bc250-control-center/apu-telemetry/stage"'
-    build_checks, build_steps = _container_build(quoted_checkout) if steamos else _host_build(quoted_checkout)
+    build_checks, build_steps = (
+        _container_build(quoted_checkout, family=normalized_family)
+        if use_container
+        else _host_build(quoted_checkout, auto_install=bool(compiler_install))
+    )
     # The deck account has no password until its owner sets one.
     password_guard = (STEAMOS_PASSWORD_GUARD, "bc250_require_password") if steamos else ()
+    git_check = (
+        ()
+        if compiler_install
+        else ("command -v git >/dev/null 2>&1 || { echo 'ERROR: git is required to fetch the reviewed source.'; exit 29; }",)
+    )
     verify = (
         f'test "$(git -C {quoted_checkout} rev-parse HEAD)" = {APU_TELEMETRY_REVIEWED_COMMIT} || '
         "{ echo 'ERROR: the reviewed upstream revision was not checked out.'; exit 29; }"
@@ -279,7 +312,7 @@ def _install(checkout: Path, family: str = "", *, activate: bool = True) -> str:
         "fi",
         "command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ] || "
         "{ echo 'ERROR: BC250-Telemetry needs systemd, which is not running here.'; exit 29; }",
-        "command -v git >/dev/null 2>&1 || { echo 'ERROR: git is required to fetch the reviewed source.'; exit 29; }",
+        *git_check,
         *build_checks,
         *password_guard,
         'echo "[INFO] Your password is asked once now; the install at the end reuses it."',
@@ -287,11 +320,17 @@ def _install(checkout: Path, family: str = "", *, activate: bool = True) -> str:
         "( while sleep 50; do sudo -n -v 2>/dev/null || exit 0; done ) &",
         "bc250_sudo_keepalive=$!",
         "trap 'kill \"$bc250_sudo_keepalive\" 2>/dev/null || true' EXIT",
+        *compiler_install,
+        *(
+            ("command -v git >/dev/null 2>&1 || { echo 'ERROR: git is required to fetch the reviewed source.'; exit 29; }",)
+            if compiler_install
+            else ()
+        ),
         clone_or_update_commit(APU_TELEMETRY_UPSTREAM, checkout, APU_TELEMETRY_REVIEWED_COMMIT),
         verify,
         f"bc250_stage={stage}",
         'rm -rf "$bc250_stage"; mkdir -p "$bc250_stage"',
-        *(_pull_build_image() if steamos else ()),
+        *(_pull_build_image() if use_container else ()),
         'echo "== Building the daemon =="',
         # The compiler is silent for a while; a heartbeat shows it is not stuck.
         'bc250_hb_start=$SECONDS',

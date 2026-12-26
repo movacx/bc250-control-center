@@ -267,6 +267,10 @@ _AUDITED = {
     "[ERROR] protected BC250 OpenRC service helper is missing; reinstall Control Center.": "BC250-HELPER-001",
     "[ERROR] the reviewed root-owned SteamOS graphics backend is unavailable or changed": "BC250-HELPER-001",
     "[ERROR] umr is installed but does not start: a library it needs is missing.": "BC250-UMR-001",
+    "GPU load or live clock telemetry is unavailable. The Oberon profile was not changed; close 3D applications and refresh before retrying.": "BC250-GPU-001",
+    "Oberon profile changes require an idle GPU (observed 45% load, 1850 MHz). Wait for the GPU to return to 1000 MHz, then retry.": "BC250-BUSY-001",
+    "[ERROR] Kernel lockdown is active (none [integrity] confidentiality), so Linux rejected loading unsigned out-of-tree nct6687.ko": "BC250-KERNEL-001",
+    "Error! DKMS tree already contains: bc250-memory/1.0.0": "BC250-KERNEL-001",
 }
 
 
@@ -395,3 +399,13 @@ def test_tool_phase_preserves_a_more_specific_network_diagnosis(tmp_path):
         "echo 'curl: (6) Could not resolve host: github.com'; exit 6"
     ))
     assert "Diagnostic code: BC250-NET-001" in output
+
+
+def test_fatal_colon_lines_from_toolkits_report_their_own_explanation(tmp_path: Path) -> None:
+    """R-b0f0a7fb: Real Toolkit prints 'FATAL: ...' without brackets."""
+    output = _run_workflow(tmp_path, (
+        "echo 'FATAL: module failed guard checks — NOT replacing amdgpu.ko.zst'; "
+        "echo 'SteamOS Real Toolkit combined-install failed.'; exit 1"
+    ))
+    assert "Diagnostic code: BC250-WORKFLOW-001" in output
+    assert "What happened: module failed guard checks" in output

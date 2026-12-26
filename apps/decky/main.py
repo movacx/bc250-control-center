@@ -24,6 +24,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from dataclasses import asdict
@@ -663,6 +664,7 @@ class AceSampler:
         self._full_scan_at: float | None = None
         self._previous: tuple[float, dict[str, int], dict[str, int]] | None = None
         self._owners: dict[str, str] = {}
+        self._lock = threading.Lock()
 
     def _read(self, path: str) -> str | None:
         try:
@@ -724,6 +726,10 @@ class AceSampler:
         return [path for _started, paths in by_pid.values() for path in paths]
 
     def sample(self) -> dict[str, object]:
+        with self._lock:
+            return self._sample_locked()
+
+    def _sample_locked(self) -> dict[str, object]:
         now = self._clock()
         if self._discovered_at is None or now - self._discovered_at >= ACE_REDISCOVER_SECONDS:
             self._paths = self._discover(now)
@@ -1030,6 +1036,9 @@ class Plugin:
     def __init__(self) -> None:
         self._sensor_inventory = None
         self._sensor_inventory_lock = asyncio.Lock()
+        self._diagnostic_lock = threading.Lock()
+        self._fallback_cache: dict[str, tuple[float, dict]] = {}
+        self._fallback_inflight: set[str] = set()
         self._operation_lock = asyncio.Lock()
         # Serialize every helper subprocess, including passive status reads.
         # Polling therefore waits behind a write instead of racing UMR/hwmon,
@@ -1149,24 +1158,50 @@ class Plugin:
         }
         if code:
             entry["code"] = code
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
+        with self._diagnostic_lock:
             try:
-                lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-            except FileNotFoundError:
-                lines = []
-            lines = (lines + [json.dumps(entry, ensure_ascii=False)])[-MAX_DIAGNOSTICS:]
-            temporary = path.with_suffix(".tmp")
-            temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            os.chmod(temporary, 0o644)
-            os.replace(temporary, path)
-        except OSError:
-            decky.logger.info("BC250 diagnostic history could not be written")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+                except FileNotFoundError:
+                    lines = []
+                lines = (lines + [json.dumps(entry, ensure_ascii=False)])[-MAX_DIAGNOSTICS:]
+                fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".diagnostics.", suffix=".tmp")
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                        handle.write("\n".join(lines) + "\n")
+                    os.chmod(temporary, 0o644)
+                    os.replace(temporary, path)
+                except OSError:
+                    try:
+                        os.unlink(temporary)
+                    except OSError:
+                        pass
+                    raise
+            except OSError:
+                decky.logger.info("BC250 diagnostic history could not be written")
 
     async def _main(self):
         decky.logger.info("BC250 Quick Access plugin ready")
 
     async def _unload(self):
+        with self._bc250d_lock:
+            for handle in (self._bc250d_rfile, self._bc250d_sock):
+                if handle is not None:
+                    try:
+                        handle.close()
+                    except OSError:
+                        pass
+            type(self)._bc250d_rfile = None
+            type(self)._bc250d_sock = None
+        mm = getattr(type(self), "_shm_mm", None)
+        if mm is not None:
+            try:
+                mm.close()
+            except (OSError, ValueError):
+                pass
+            type(self)._shm_mm = None
+            type(self)._shm_inode = None
         decky.logger.info("BC250 Quick Access plugin unloaded")
 
     @staticmethod
@@ -1201,7 +1236,7 @@ class Plugin:
             return None
         line = " ".join(args) + "\n"
         encoded = line.encode("utf-8")
-        read_only = args[0] in {"ping", "gpu-resets", "gddr6-sensors", "qam-sensors", "cpu-telemetry"}
+        read_only = args[0] in {"ping", "gpu-resets", "qam-sensors", "cpu-telemetry"}
         with cls._bc250d_lock:
             for attempt in range(2):
                 if cls._bc250d_sock is None:
@@ -1539,39 +1574,86 @@ class Plugin:
                 result["gpu_dbus_diagnosis"] = diagnose({"error_code": "QUICK_ACCESS_GPU_DBUS"})
         return result
 
+    _SHM_PATH = "/run/bc250d/telemetry.shm"
+    _CPU_CORE_ID_CACHE: dict[int, int | None] = {}
+
+    @classmethod
+    def _cpu_core_id(cls, cpu_index: int) -> int | None:
+        if cpu_index in cls._CPU_CORE_ID_CACHE:
+            return cls._CPU_CORE_ID_CACHE[cpu_index]
+        core_id: int | None = None
+        try:
+            raw = pathlib.Path(f"/sys/devices/system/cpu/cpu{cpu_index}/topology/core_id").read_text(encoding="utf-8").strip()
+            core_id = int(raw)
+        except (OSError, ValueError):
+            core_id = None
+        cls._CPU_CORE_ID_CACHE[cpu_index] = core_id
+        return core_id
+    _SHM_HDR_STRUCT = struct.Struct("<IIQQII")
+    _SHM_SEQ_STRUCT = struct.Struct("<Q")
+    _SHM_PAY_STRUCT = struct.Struct("<16i4iI16i16i4i10i15i2i4Ii4I8i")
+    _shm_mm: mmap.mmap | None = None
+    _shm_inode: tuple[int, int] | None = None
+
     @classmethod
     def _read_shm_fresh(cls, max_age_ms: float = 2500.0) -> tuple | None:
         """Zero-copy Seqlock read from /run/bc250d/telemetry.shm (~5 us)."""
-        hdr_struct = struct.Struct("<IIQQII")
-        seq_struct = struct.Struct("<Q")
-        pay_struct = struct.Struct("<16i4iI16i16i4i10i15i2i4Ii4I8i")
-        mm = getattr(cls, "_shm_mm", None)
-        if mm is None:
+        try:
+            st = os.stat(cls._SHM_PATH)
+        except OSError:
+            return None
+        inode = (st.st_dev, st.st_ino)
+        mm = cls._shm_mm
+        if mm is None or cls._shm_inode != inode:
+            if mm is not None:
+                try:
+                    mm.close()
+                except (OSError, ValueError):
+                    pass
+                cls._shm_mm = None
+                cls._shm_inode = None
+            if st.st_size < 4096:
+                return None
             try:
-                fd = os.open("/run/bc250d/telemetry.shm", os.O_RDONLY | os.O_CLOEXEC)
+                fd = os.open(cls._SHM_PATH, os.O_RDONLY | os.O_CLOEXEC)
                 try:
                     mm = mmap.mmap(fd, 4096, mmap.MAP_SHARED, mmap.PROT_READ)
                 finally:
                     os.close(fd)
-            except OSError:
+            except (OSError, ValueError):
                 return None
             cls._shm_mm = mm
+            cls._shm_inode = inode
         try:
             for _ in range(16):
-                magic, version, seq1, updated_ms, _dur, flags = hdr_struct.unpack_from(mm, 0)
+                magic, version, seq1, updated_ms, _dur, flags = cls._SHM_HDR_STRUCT.unpack_from(mm, 0)
                 if magic != 0x4243_5431 or version != 1:
                     return None
                 if seq1 & 1:
                     continue
-                raw = pay_struct.unpack_from(mm, hdr_struct.size)
-                (seq2,) = seq_struct.unpack_from(mm, 8)
+                raw = cls._SHM_PAY_STRUCT.unpack_from(mm, cls._SHM_HDR_STRUCT.size)
+                (seq2,) = cls._SHM_SEQ_STRUCT.unpack_from(mm, 8)
                 if seq1 == seq2:
                     if abs(time.time() * 1000.0 - float(updated_ms)) > max_age_ms:
                         return None
                     return (raw, flags)
-        except OSError:
+        except (OSError, ValueError, struct.error):
             return None
         return None
+
+    async def _run_fallback_cached(self, action: str, *, timeout: int, min_interval: float) -> dict:
+        """Coalesce concurrent non-SHM fallback subprocesses so 500 ms polling cannot pile up."""
+        cached = self._fallback_cache.get(action)
+        if action in self._fallback_inflight and cached is not None:
+            return cached[1]
+        self._fallback_inflight.add(action)
+        try:
+            result = await asyncio.to_thread(self._run, action, timeout=timeout)
+            if result.get("ok") is not False:
+                self._fallback_cache[action] = (time.monotonic(), result)
+            return result
+        finally:
+            self._fallback_inflight.discard(action)
 
     async def cpu_telemetry(self) -> dict:
         """Read CPU clocks during a long tuning action without queuing.
@@ -1594,7 +1676,7 @@ class Plugin:
                 "cpu_temperature_c": None if temp_mc == unavail else round(temp_mc / 1000.0, 1),
                 "cpu_voltage_mv": None if volt == unavail else volt,
             }
-        result = await asyncio.to_thread(self._run, "cpu-telemetry", timeout=5)
+        result = await self._run_fallback_cached("cpu-telemetry", timeout=5, min_interval=0.4)
         if result.get("ok") is False:
             return result
         if type(result.get("protocol")) is not int or result["protocol"] != HELPER_PROTOCOL:
@@ -1626,7 +1708,7 @@ class Plugin:
                     "gddr6_hotspot_c": temperatures[hottest],
                     "gddr6_hotspot_chip": hottest,
                 }
-        result = await asyncio.to_thread(self._run, "gddr6-sensors", timeout=20)
+        result = await self._run_fallback_cached("gddr6-sensors", timeout=20, min_interval=2.5)
         if result.get("ok") is False:
             return result
         if type(result.get("protocol")) is not int or result["protocol"] != HELPER_PROTOCOL:
@@ -1696,6 +1778,15 @@ class Plugin:
                 "cpu_usage_percent": ot10(raw[19]),
                 "cpu_core_mhz": core_mhz,
                 "cpu_core_usage_percent": core_usage,
+                "cpu_cores": [
+                    {
+                        "core": index,
+                        "core_id": self._cpu_core_id(index),
+                        "frequency_mhz": core_mhz[index] if index < len(core_mhz) else None,
+                        "percent": core_usage[index] if index < len(core_usage) else None,
+                    }
+                    for index in range(max(len(core_mhz), len(core_usage)))
+                ],
                 "board_temperature_c": ot(raw[53]),
                 "vrm_mos_temperature_c": ot(raw[54]),
                 "nvme_temperature_c": ot(raw[55]),
@@ -1734,7 +1825,7 @@ class Plugin:
                 snap["vrm_source"] = "validated" if vrm.get("vrm_available") else None
             self._last_monitor = snap
             return snap
-        result = await asyncio.to_thread(self._run, "qam-sensors", timeout=10)
+        result = await self._run_fallback_cached("qam-sensors", timeout=10, min_interval=0.4)
         if result.get("ok") is False:
             return result
         if type(result.get("protocol")) is not int or result["protocol"] != HELPER_PROTOCOL:
@@ -1767,7 +1858,9 @@ class Plugin:
         async with self._sensor_inventory_lock:
             try:
                 if self._sensor_inventory is None:
-                    from bc250cc.infrastructure.telemetry.sensor_inventory import SensorInventory
+                    from bc250cc.infrastructure.telemetry.sensor_inventory import (
+                        SensorInventory,
+                    )
                     self._sensor_inventory = SensorInventory()
                 current = {**(self._last_status or {}), **self._last_monitor}
                 rows = await asyncio.to_thread(
@@ -1845,6 +1938,8 @@ class Plugin:
         Cyan is restarted so it loads the new points, and the live range is
         put back afterwards.
         """
+        if type(enabled) is not bool:
+            return _failure("QUICK_ACCESS_INVALID_REQUEST", "Unsupported GPU high-frequency request.")
         if self._operation_lock.locked():
             return _failure(
                 "QUICK_ACCESS_BUSY",
@@ -1877,6 +1972,20 @@ class Plugin:
                     self._run, "gpu-service", "enable" if enabled else "disable", timeout=120,
                 )
             return self._record_action("gpu", f"service-{'on' if enabled else 'off'}", result)
+
+    async def restart_gpu_governor_service(self) -> dict:
+        """Restart the installed GPU governor without changing boot-enable state."""
+        if self._operation_lock.locked():
+            return _failure(
+                "QUICK_ACCESS_BUSY",
+                "A BC250 operation is still running. Wait for its verified result before restarting the GPU governor service.",
+            )
+        async with self._operation_lock:
+            async with self._helper_lock:
+                result = await asyncio.to_thread(
+                    self._run, "gpu-service", "restart", timeout=120,
+                )
+            return self._record_action("gpu", "service-restart", result)
 
     async def apply_gpu_voltage_level(self, level: int) -> dict:
         """Governor curve (0) or +10/+20/+30 mV above 2000 MHz (1-3).
@@ -2145,6 +2254,7 @@ class Plugin:
             not isinstance(kind, str) or kind not in {"switch", "value"}
             or not isinstance(option, str) or not re.fullmatch(r"[a-zA-Z0-9_.=-]{1,80}", option)
             or not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9,]{0,64}", value)
+            or (kind == "switch" and value not in {"on", "off"})
         ):
             return _failure("QUICK_ACCESS_INVALID_REQUEST", "Invalid boot parameter.")
         action = "boot-option" if kind == "switch" else "boot-value"
@@ -2274,8 +2384,9 @@ class Plugin:
         # leaving the game's profile on after the game is the worse outcome.
         async with self._operation_lock, self._helper_lock:
             result = await asyncio.to_thread(self._restore_game_state, session)
-        store["session"] = None
-        await asyncio.to_thread(_save_game_store, self._game_store_path(), store)
+        if result.get("ok") is not False:
+            store["session"] = None
+            await asyncio.to_thread(_save_game_store, self._game_store_path(), store)
         return result
 
     def _apply_game_profile(self, app_id: str, name: str, entry: dict) -> dict:
@@ -2450,23 +2561,40 @@ class Plugin:
 
     async def trigger_sleep(self) -> dict:
         def _do():
-            proc = subprocess.run(["systemctl", "suspend"], capture_output=True, text=True, timeout=30, env=self._sleep_env())
-            return proc.returncode, (proc.stdout + proc.stderr).strip()
+            try:
+                proc = subprocess.run(["systemctl", "suspend"], capture_output=True, text=True, timeout=30, env=self._sleep_env())
+                return proc.returncode, (proc.stdout + proc.stderr).strip()
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                return 1, str(exc)
         code, out = await asyncio.to_thread(_do)
-        return {"ok": code == 0, "error": "" if code == 0 else (out or "Suspend failed")}
+        return {"ok": True} if code == 0 else _failure("QUICK_ACCESS_OPERATION_FAILED", out or "Suspend failed")
 
     async def trigger_hibernate(self) -> dict:
         def _do():
-            proc = subprocess.run(["systemctl", "hibernate"], capture_output=True, text=True, timeout=30, env=self._sleep_env())
-            return proc.returncode, (proc.stdout + proc.stderr).strip()
+            try:
+                proc = subprocess.run(["systemctl", "hibernate"], capture_output=True, text=True, timeout=30, env=self._sleep_env())
+                return proc.returncode, (proc.stdout + proc.stderr).strip()
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                return 1, str(exc)
         code, out = await asyncio.to_thread(_do)
-        return {"ok": code == 0, "error": "" if code == 0 else (out or "Hibernate failed")}
+        return {"ok": True} if code == 0 else _failure("QUICK_ACCESS_OPERATION_FAILED", out or "Hibernate failed")
 
     async def trigger_pause(self) -> dict:
         if not os.access(self._NATIVE_SLEEP_BIN, os.X_OK):
-            return {"ok": False, "error": "bc250-native-sleep is not installed"}
-        subprocess.Popen([self._NATIVE_SLEEP_BIN, "pause"], start_new_session=True, env=self._sleep_env())
-        return {"ok": True}
+            return _failure("QUICK_ACCESS_COMPONENT_MISSING", "bc250-native-sleep is not installed")
+        try:
+            subprocess.Popen(
+                [self._NATIVE_SLEEP_BIN, "pause"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+                close_fds=True,
+                env=self._sleep_env(),
+            )
+            return {"ok": True}
+        except OSError as exc:
+            return _failure("QUICK_ACCESS_OPERATION_FAILED", str(exc) or "Quick Pause failed")
 
     async def trigger_wake(self) -> dict:
         code, out = await asyncio.to_thread(self._run_native_sleep, "wake", timeout=15)
@@ -2517,6 +2645,156 @@ class Plugin:
         if not result.get("ok"):
             return _failure("QUICK_ACCESS_INVALID_REQUEST", str(result.get("error") or "Preset transaction failed."))
         return result
+
+    def _read_diagnostics(self) -> list[dict]:
+        path = self._settings_dir / DIAGNOSTICS_FILENAME
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            return []
+        entries: list[dict] = []
+        for line in lines:
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(item, dict):
+                entries.append(item)
+        entries.reverse()
+        return entries
+
+    async def diagnostics_list(self) -> dict:
+        items = await asyncio.to_thread(self._read_diagnostics)
+        return {"ok": True, "items": items}
+
+    async def diagnostics_clear(self) -> dict:
+        path = self._settings_dir / DIAGNOSTICS_FILENAME
+        def _clear():
+            with self._diagnostic_lock:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError as exc:
+                    return _failure("QUICK_ACCESS_OPERATION_FAILED", str(exc))
+            return {"ok": True}
+        return await asyncio.to_thread(_clear)
+
+    async def send_diagnostic_report(self, index: int = -1, at: float = -1.0) -> dict:
+        items = await asyncio.to_thread(self._read_diagnostics)
+        if not items:
+            return _failure("QUICK_ACCESS_INVALID_REQUEST", "No diagnostic errors recorded.")
+        selected = items[0]
+        if at >= 0:
+            match = next((entry for entry in items if entry.get("at") == at), None)
+            if match is not None:
+                selected = match
+            elif 0 <= index < len(items):
+                selected = items[index]
+        elif 0 <= index < len(items):
+            selected = items[index]
+
+        def _send():
+            import gzip
+            import secrets
+            import urllib.error
+            import urllib.request
+            from datetime import datetime
+
+            report_id = f"R-{secrets.token_hex(4)}"
+            code = str(selected.get("code") or "BC250-GENERAL-001")
+            module = str(selected.get("module") or "decky")
+            target = str(selected.get("target") or "")
+            error_text = str(selected.get("error") or "")
+            summary = f"Decky Quick Access · {module} ({code})"
+            where = f"{module}:{target}".strip(":")
+            history = [
+                {
+                    "at": str(entry.get("at") or ""),
+                    "code": str(entry.get("code") or ""),
+                    "source": str(entry.get("module") or "decky"),
+                    "title": str(entry.get("target") or ""),
+                    "detail": str(entry.get("error") or "")[:400],
+                }
+                for entry in items[:40]
+            ]
+            try:
+                plugin_version = str(json.loads((PLUGIN_ROOT / "package.json").read_text(encoding="utf-8")).get("version") or "2.0.0")
+            except (OSError, ValueError):
+                plugin_version = "2.0.0"
+            try:
+                from bc250cc.infrastructure.reports.problem_report import (
+                    ErrorDetails,
+                    Report,
+                    ReportError,
+                    payload,
+                    post_report,
+                )
+
+                document = payload(
+                    Report(
+                        id=report_id,
+                        kind="problem",
+                        summary=summary,
+                        version=plugin_version,
+                        opened_from="decky-quick-access",
+                        area=module,
+                        error=ErrorDetails(
+                            code=code,
+                            title=summary,
+                            what=error_text[:280],
+                            where=where,
+                            raw=error_text,
+                        ),
+                        history=history,
+                        system={"platform": sys.platform},
+                    )
+                )
+                try:
+                    post_report(document)
+                except ReportError as exc:
+                    return _failure("QUICK_ACCESS_OPERATION_FAILED", str(exc))
+                return {"ok": True, "id": report_id}
+            except ImportError:
+                pass
+            document = {
+                "schema": 2,
+                "id": report_id,
+                "kind": "problem",
+                "sent_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "summary": summary,
+                "app": {
+                    "version": plugin_version,
+                    "opened_from": "decky-quick-access",
+                },
+                "problem": {"area": module},
+                "error": {
+                    "code": code,
+                    "title": summary,
+                    "what": error_text[:280],
+                    "where": where,
+                    "raw": error_text,
+                },
+                "history": history,
+                "system": {"platform": sys.platform},
+            }
+            url = "https://bc250-reports.report-endpoint.workers.dev/v1/reports"
+            body = gzip.compress(json.dumps(document, ensure_ascii=False).encode("utf-8"))
+            req = urllib.request.Request(url, data=body, method="POST")
+            req.add_header("Content-Type", "application/json")
+            req.add_header("User-Agent", "BC250-Control-Center")
+            try:
+                with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310
+                    answer = json.loads(resp.read(65536).decode("utf-8", "replace"))
+            except urllib.error.HTTPError as exc:
+                msg = "The report service is busy. Wait a minute and try again." if exc.code == 429 else "The report service refused the report."
+                return _failure("QUICK_ACCESS_OPERATION_FAILED", msg)
+            except (urllib.error.URLError, TimeoutError, OSError):
+                return _failure("QUICK_ACCESS_OPERATION_FAILED", "The report service could not be reached.")
+            except ValueError:
+                return _failure("QUICK_ACCESS_OPERATION_FAILED", "The report service returned an unreadable response.")
+            if not (isinstance(answer, dict) and answer.get("ok") and answer.get("id") == report_id):
+                return _failure("QUICK_ACCESS_OPERATION_FAILED", "The report service did not confirm the report.")
+            return {"ok": True, "id": report_id}
+        return await asyncio.to_thread(_send)
 
 
 _MASTAG_PRESETS_URL = (
@@ -2595,9 +2873,9 @@ def _couch_memory(home: pathlib.Path, action: str, profile: str) -> dict:
         return result.stdout
 
     if action == "apply" and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", profile):
-        run("apply", profile, timeout=None)
+        run("apply", profile, timeout=120)
     elif action == "restore":
-        run("restore", timeout=None)
+        run("restore", timeout=120)
     elif action != "status":
         raise ValueError("Unsupported Couch 250 operation.")
     return {"available": True, "status": json.loads(run("status", "--json")),

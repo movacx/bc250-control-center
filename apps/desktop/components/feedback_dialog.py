@@ -163,7 +163,7 @@ def _field(label: str, widget: QWidget, *, hint: str = "", required: bool = Fals
     holder = QWidget()
     column = QVBoxLayout(holder)
     column.setContentsMargins(0, 0, 0, 0)
-    column.setSpacing(5)
+    column.setSpacing(3)
     title = QLabel(tr(label) + (" *" if required else ""))
     title.setProperty("feedbackLabel", True)
     column.addWidget(title)
@@ -323,8 +323,12 @@ class FeedbackDialog(QDialog):
             ))
         body = QWidget()
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(22, 16, 22, 14)
-        layout.setSpacing(14)
+        if embedded:
+            layout.setContentsMargins(0, 8, 0, 8)
+            layout.setSpacing(10)
+        else:
+            layout.setContentsMargins(18, 12, 18, 12)
+            layout.setSpacing(10)
         frame.addWidget(body, 1)
 
         self.kind_problem = QPushButton(tr("Report a problem"))
@@ -375,8 +379,8 @@ class FeedbackDialog(QDialog):
     def _problem_page(self) -> QWidget:
         page = QWidget()
         column = QVBoxLayout(page)
-        column.setContentsMargins(0, 0, 14, 0)
-        column.setSpacing(14)
+        column.setContentsMargins(0, 0, 10, 0)
+        column.setSpacing(10)
 
         self.summary = _line('Example: "GPU governor stops after a few seconds"')
         self.summary.setToolTip(tr(form.SUMMARY_HINT))
@@ -397,7 +401,7 @@ class FeedbackDialog(QDialog):
         )
         history.setVisible(not self._from_error)
         column.addWidget(history)
-        self.seen = _Checks(form.SEEN, columns=1)
+        self.seen = _Checks(form.SEEN, columns=2)
         column.addWidget(_field("What did you see?", self.seen))
         self.steps = _text_box("1. Open …  2. Press …  3. …", 84)
         column.addWidget(_field(
@@ -496,8 +500,8 @@ class FeedbackDialog(QDialog):
     def _idea_page(self) -> QWidget:
         page = QWidget()
         column = QVBoxLayout(page)
-        column.setContentsMargins(0, 0, 14, 0)
-        column.setSpacing(14)
+        column.setContentsMargins(0, 0, 10, 0)
+        column.setSpacing(10)
         self.ideas = _text_box("What would make Control Center better for you?", 180)
         column.addWidget(_field("Suggestions and ideas", self.ideas, required=True))
         self.idea_contact = _line("@name")

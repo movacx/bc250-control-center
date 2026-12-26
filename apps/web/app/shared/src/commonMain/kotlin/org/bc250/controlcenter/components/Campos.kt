@@ -1,5 +1,7 @@
 package org.bc250.controlcenter.componentes
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
@@ -32,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
@@ -66,12 +70,15 @@ fun Casilla(
     val grosorBorde = if (deRiesgo) 2.dp else 1.dp
     val lado = if (deRiesgo) 22.dp else 20.dp
     val forma = RoundedCornerShape(3.dp)
-    val fondo = if (marcada) color else if (deRiesgo) paleta.panel else paleta.panelAlterno
-    val borde = when {
-        marcada || (encima && activa) -> color
-        deRiesgo -> paleta.rojoBorde
-        else -> paleta.borde
-    }
+    val fondo by animateColorAsState(if (marcada) color else if (deRiesgo) paleta.panel else paleta.panelAlterno, tween(100))
+    val borde by animateColorAsState(
+        when {
+            marcada || (encima && activa) -> color
+            deRiesgo -> paleta.rojoBorde
+            else -> paleta.borde
+        },
+        tween(100),
+    )
     Box(
         modifier = modifier
             .size(lado)
@@ -123,7 +130,7 @@ fun CampoNumero(
             alCambiar(numero.coerceIn(minimo, maximo))
         }
     }
-    val borde = if (enfocado) paleta.color("focus") else paleta.borde
+    val borde by animateColorAsState(if (enfocado) paleta.color("focus") else paleta.borde, tween(100))
     val color = if (activo) paleta.texto else paleta.textoInactivo
     Row(
         modifier = modifier.height(43.dp).marco(paleta.control, borde, Medidas.radioPanel).padding(start = 12.dp, end = 4.dp),
@@ -178,15 +185,25 @@ fun CampoTexto(
     secreto: Boolean = false,
     activo: Boolean = true,
     alto: Dp = 40.dp,
+    foco: FocusRequester? = null,
     alAceptar: () -> Unit = {},
 ) {
     val paleta = ColoresActuales.current
     val interaccion = remember { MutableInteractionSource() }
     val enfocado by interaccion.collectIsFocusedAsState()
-    val borde = if (enfocado) paleta.color("focus") else paleta.borde
+    val encima by interaccion.collectIsHoveredAsState()
+    val borde by animateColorAsState(
+        when {
+            enfocado -> paleta.color("focus")
+            encima && activo -> paleta.bordeFuerte
+            else -> paleta.borde
+        },
+        tween(100),
+    )
     val vista = if (secreto) PasswordVisualTransformation() else VisualTransformation.None
+    val modificadorCampo = if (foco != null) Modifier.fillMaxWidth().focusRequester(foco) else Modifier.fillMaxWidth()
     Box(
-        modifier = modifier.height(alto).marco(paleta.control, borde, Medidas.radioPanel).padding(horizontal = 12.dp),
+        modifier = modifier.height(alto).hoverable(interaccion, activo).marco(paleta.control, borde, Medidas.radioPanel).padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (valor.isEmpty()) {
@@ -203,7 +220,7 @@ fun CampoTexto(
             visualTransformation = vista,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { alAceptar() }),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = modificadorCampo,
         )
     }
 }
@@ -225,7 +242,8 @@ fun FilaEleccion(
     var abierta by remember { mutableStateOf(false) }
     val interaccion = remember { MutableInteractionSource() }
     val encima by interaccion.collectIsHoveredAsState()
-    val borde = if (encima && activa) paleta.bordeFuerte else paleta.borde
+    val borde by animateColorAsState(if (abierta) paleta.acentoBorde else if (encima && activa) paleta.bordeFuerte else paleta.borde, tween(100))
+    val fondoFila by animateColorAsState(if (encima && activa) paleta.controlEncima else paleta.ventana, tween(100))
     val actual = opciones.firstOrNull { it.valor == elegida }
     val colorNombre = if (activa) paleta.apagado else paleta.sutil
     val colorValor = if (activa) paleta.texto else paleta.sutil
@@ -234,7 +252,7 @@ fun FilaEleccion(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 38.dp)
-                .marco(paleta.ventana, borde, Medidas.radioChico)
+                .marco(fondoFila, borde, Medidas.radioChico)
                 .pulsable(activa, interaccion) { abierta = true }
                 .padding(horizontal = 13.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -281,7 +299,7 @@ private fun FilaMenu(nombre: String, elegida: Boolean, alPulsar: () -> Unit) {
     val paleta = ColoresActuales.current
     val interaccion = remember { MutableInteractionSource() }
     val encima by interaccion.collectIsHoveredAsState()
-    val fondo = if (encima) paleta.controlEncima else Color.Transparent
+    val fondo by animateColorAsState(if (encima) paleta.controlEncima else if (elegida) paleta.acentoSuave else Color.Transparent, tween(90))
     Row(
         modifier = Modifier
             .background(fondo, RoundedCornerShape(4.dp))

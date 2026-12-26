@@ -367,6 +367,34 @@ def test_oberon_idle_gate_stays_fail_closed_without_sysfs_or_fdinfo():
         Repository()._require_oberon_idle_transition(interval=0)
 
 
+def test_oberon_idle_gate_uses_shm_clock_when_unpatched_8core_sysfs_clock_is_invalid(tmp_path):
+    """R-7bcb2ffa / R-8362964c / R-00f6a3f4: 8-core Bazzite/deckify boards use bc250d SHM clock."""
+    gpu_dir = tmp_path / "gpu"
+    gpu_dir.mkdir()
+
+    class Repository(GPURepository):
+        def _gpu_device_path(self):
+            return gpu_dir
+
+        def _leer_entero(self, _path):
+            return None
+
+        def _gpu_busy_fdinfo(self):
+            return 2
+
+        def _gpu_hwmon_live_metrics(self, _gpu):
+            return None, None
+
+        def _parse_dpm_actual(self, _text):
+            return None
+
+        @staticmethod
+        def _shm_live_gpu_metrics():
+            return 2, 1000
+
+    assert Repository()._require_oberon_idle_transition(samples=2, interval=0) == ((2, 1000), (2, 1000))
+
+
 def test_oberon_install_pins_source_and_transitive_yaml_dependency(tmp_path):
     repository = DependenciasRepository()
     repository._tool_dir = lambda: tmp_path

@@ -381,7 +381,9 @@
         "nct6687 is not available for",
         "kernel-devel mismatch",
         "matching kernel-devel is unavailable",
-        "rebuilt nct6687 has vermagic"
+        "rebuilt nct6687 has vermagic",
+        "Kernel lockdown is active",
+        "DKMS tree already contains"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -608,7 +610,8 @@
       "code": "BC250-GPU-001",
       "markers": [
         "QUICK_ACCESS_GPU_BUSY",
-        "gpu_busy_percent"
+        "gpu_busy_percent",
+        "GPU load or live clock telemetry is unavailable"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -652,7 +655,9 @@
         "Connection timed out",
         "Operation timed out",
         "Recv failure: Connection reset",
-        "Send failure: Connection reset"
+        "Send failure: Connection reset",
+        "Usable URL not found",
+        "Cannot prepare internal mirrorlist"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -753,6 +758,17 @@
       "retryable": false
     },
     {
+      "code": "BC250-GPU-005",
+      "markers": [
+        "patched_gpu_metrics",
+        "patched_freq_metrics",
+        "move_mount",
+        "mount --bind"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
       "code": "BC250-BUSY-001",
       "markers": [
         "Transaction in progress",
@@ -763,22 +779,13 @@
         "smu returned status 0x00",
         "smu returned status 0xFC",
         "smu timed out after",
-        "SMU_IN_USE"
+        "SMU_IN_USE",
+        "SMU_BUSY",
+        "Oberon profile changes require an idle GPU"
       ],
       "exit_statuses": [
         75
       ],
-      "retryable": false
-    },
-    {
-      "code": "BC250-GPU-005",
-      "markers": [
-        "patched_gpu_metrics",
-        "patched_freq_metrics",
-        "move_mount",
-        "mount --bind"
-      ],
-      "exit_statuses": [],
       "retryable": false
     },
     {
@@ -860,6 +867,7 @@
     "The network was not built. HelixSR is installed",
     "target must be an even value from 24 through 40",
     "Run automatic detection at this exact frequency",
+    "GPU load or live clock telemetry is unavailable",
     "System management is locked by the application",
     "BC-250 repository is serving a damaged package",
     "Failed to restore SteamOS read-only protection",
@@ -870,6 +878,7 @@
     "Another BC250 system setup change is running",
     "to install the protected system setup helper",
     "the reviewed SteamOS kernel backend supports",
+    "Oberon profile changes require an idle GPU",
     "DKMS installation did not produce a module",
     "systemd-sysext or another immutable layer",
     "cannot execute: required file not found",
@@ -890,6 +899,7 @@
     "GDDR6 patch did not finish in time",
     "stress is required by bc250-detect",
     "pacman database is still read-only",
+    "Cannot prepare internal mirrorlist",
     "STEAMOS_BUILD_RUNTIME_INCOMPATIBLE",
     "shared contract could not be read",
     "match the active immutable kernel",
@@ -941,6 +951,7 @@
     "Could not connect to server",
     "STEAMOS_AMDGPU_BUILD_FAILED",
     "headers for another kernel",
+    "DKMS tree already contains",
     "incorrect password attempt",
     "could not create directory",
     "is not protected by root:",
@@ -951,6 +962,7 @@
     "Frequency must be between",
     "QAM CPU frequency must be",
     "QUICK_ACCESS_FAN_EXTERNAL",
+    "Kernel lockdown is active",
     "expected PCI bus location",
     "ld returned 1 exit status",
     "REAL_TOOLKIT_PYTHON_GLIBC",
@@ -1022,6 +1034,7 @@
     "QUICK_ACCESS_CONTEXT",
     "CU_BACKEND_UNTRUSTED",
     "Connection timed out",
+    "Usable URL not found",
     "ninja: build stopped",
     "BC250_TOOL_AI_VULKAN",
     "Timeout was reached",
@@ -1082,6 +1095,7 @@
     "FAN_EXTERNAL",
     "SMU_IN_USE",
     "move_mount",
+    "SMU_BUSY",
     "expects:",
     "] Error ",
     "GLIBCXX_",

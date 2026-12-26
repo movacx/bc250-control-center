@@ -2160,7 +2160,7 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         border-radius: 12px;
     }}
     QFrame[feedbackForm='true'] QLineEdit, QFrame[feedbackForm='true'] QComboBox {{
-        padding: 7px 10px;
+        padding: 5px 9px;
         font-weight: 500;
     }}
     QFrame[feedbackForm='true'] QComboBox::drop-down {{
@@ -2180,10 +2180,10 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         min-height: 0px;
     }}
     QFrame[feedbackForm='true'] QCheckBox::indicator {{
-        width: 16px;
-        height: 16px;
+        width: 15px;
+        height: 15px;
         border: 1px solid {c['border']};
-        border-radius: 5px;
+        border-radius: 4px;
         background: {c['control']};
     }}
     QFrame[feedbackForm='true'] QCheckBox::indicator:hover {{
@@ -2207,13 +2207,13 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     QFrame[feedbackForm='true'] QCheckBox[feedbackCheck='true'] {{
         color: {c['text']};
         font-size: 12px;
-        spacing: 8px;
+        spacing: 7px;
     }}
     QFrame[feedbackForm='true'] QPushButton[feedbackKind] {{
         background: {c['control']};
         color: {c['muted']};
         border: 1px solid {c['border']};
-        padding: 8px 14px;
+        padding: 6px 12px;
         font-weight: 700;
     }}
     QFrame[feedbackForm='true'] QPushButton[feedbackKind='first'] {{

@@ -410,7 +410,7 @@ private fun ReporteMovil(bloque: JsonObject, ordenes: Ordenes, aplicacion: Aplic
     ParejaBotones {
         BotonMovil(t("Cancel"), Modifier.weight(1f)) { ordenes.ir("support") }
         BotonMovil(t("Send"), Modifier.weight(1f), ClaseBoton.PRINCIPAL,
-            aplicacion.puedeControlar && aplicacion.trabajo.terminado) { enviar(borrador, bloque, ordenes) }
+            aplicacion.puedeControlar && aplicacion.trabajo.libre) { enviar(borrador, bloque, ordenes) }
     }
 }
 

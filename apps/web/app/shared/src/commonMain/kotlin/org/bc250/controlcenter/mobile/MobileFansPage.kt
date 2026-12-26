@@ -47,7 +47,7 @@ private const val PERFILES = 1
 
 /** Si ahora se pueden cambiar los ventiladores. */
 fun ventiladoresLibres(aplicacion: Aplicacion, datos: JsonObject): Boolean {
-    return aplicacion.puedeControlar && aplicacion.trabajo.terminado && !datos.logico("external")
+    return aplicacion.puedeControlar && aplicacion.trabajo.libre && !datos.logico("external")
 }
 
 @Composable
@@ -173,7 +173,7 @@ private fun FilaVentilador(canal: JsonObject, alPulsar: () -> Unit) {
 @Composable
 private fun AvisosVentilador(aplicacion: Aplicacion, datos: JsonObject) {
     val paleta = ColoresActuales.current
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val servicio = datos.objeto("service")
     if (datos.texto("driver").isNotEmpty()) {
         NotaMovil(t(datos.texto("driver")), paleta.naranja, tamano = 13)
@@ -324,7 +324,7 @@ private fun HojaCalibrar(aplicacion: Aplicacion, datos: JsonObject) {
 @Composable
 private fun HojaArchivos(aplicacion: Aplicacion) {
     val movil = movil()
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     TituloHoja(t("Profiles in a file"))
     GrupoMovil {
         FilaAbrir(t("Import fan profiles"), activa = libre) { movil.abrirHoja { HojaImportar(aplicacion) } }
@@ -360,7 +360,7 @@ private fun HojaImportar(aplicacion: Aplicacion) {
 @Composable
 private fun HojaControlador(aplicacion: Aplicacion, datos: JsonObject) {
     val movil = movil()
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     fun usar(operacion: String, titulo: String) {
         movil.cerrarHoja()
         herramientaVentilador(aplicacion, operacion, titulo)

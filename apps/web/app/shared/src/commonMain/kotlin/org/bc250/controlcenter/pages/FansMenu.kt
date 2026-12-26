@@ -25,7 +25,7 @@ internal fun MenuVentiladores(aplicacion: Aplicacion, datos: JsonObject, numero:
     var nombre by remember { mutableStateOf(perfil) }
     var reemplazar by remember { mutableStateOf(false) }
     val tareas = rememberCoroutineScope()
-    val disponible = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val disponible = aplicacion.puedeControlar && aplicacion.trabajo.libre
     if (vista == "paths") {
         Dialogo({ vista = "menu" }, ancho = 850.dp) {
             TituloPanel(t("PWM paths"))

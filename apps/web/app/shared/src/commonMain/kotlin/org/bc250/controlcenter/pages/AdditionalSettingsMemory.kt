@@ -111,7 +111,7 @@ private fun EncabezadoMemoria(titulo: String, nota: String, botones: @Composable
 private fun TarjetaSwap(estado: EstadoExtras, fila: JsonObject, datos: JsonObject, lecturas: List<JsonObject>) {
     val actual = datos.texto("keep_policy", "preserve")
     var elegida by remember { mutableStateOf(actual) }
-    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado
+    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre
 
     fun verEstado() {
         val lineas = lecturas.map { lectura -> lectura.texto("label") + ": " + lectura.texto("value") }
@@ -175,7 +175,7 @@ private fun TarjetaTtm(estado: EstadoExtras, fila: JsonObject) {
     val restaurar = opciones.firstOrNull { opcion -> opcion.texto("value") == "-1" }
     val tamanos = opciones.filter { opcion -> opcion !== restaurar }
     var elegido by remember { mutableStateOf<JsonElement?>(null) }
-    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado
+    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre
 
     TarjetaMemoria {
         EncabezadoMemoria(t("Dynamic GPU Memory Limit (TTM)"), fila.texto("value")) {
@@ -192,7 +192,7 @@ private fun TarjetaTtm(estado: EstadoExtras, fila: JsonObject) {
 @Composable
 private fun TarjetaVram(estado: EstadoExtras, fila: JsonObject) {
     var elegido by remember { mutableStateOf<JsonElement?>(null) }
-    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado
+    val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre
 
     TarjetaMemoria {
         EncabezadoMemoria(t("VRAM size (UMA_SIZE)"), t("A reboot may be required.")) {

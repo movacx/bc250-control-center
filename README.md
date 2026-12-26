@@ -37,6 +37,7 @@ More screenshots are in the [gallery](https://movacx.github.io/bc250-control-cen
 | **TUI · curses** | A terminal, Linux TTY or SSH session, with no graphical desktop required | `bc250-control-center-tui` |
 | **Web · Kotlin Multiplatform** | A browser on your phone, tablet or computer on the same local network | `bc250-control-center web setup`, then open the displayed address or pairing QR |
 | **Android** | The phone interface in an app that remembers your board and session | Open the APK and pair it with the board's web service |
+| **Decky · Quick Access** | Steam Game Mode Quick Access panel for everyday controls and live monitoring | Install from **Dashboard › Decky**, then open the Quick Access menu (`...`) |
 
 The desktop package includes TUI and web access, but neither needs the desktop
 window to stay open. You can also install [only the TUI](#terminal-mode) or
@@ -301,9 +302,9 @@ APK, uninstall that development copy before installing the release APK.
 
 ## Decky plugin
 
-![Decky Quick Access: GPU, voltage, CPU and compute unit controls](assets/screenshots/decky-quick-access.png)
+![Decky Quick Access: menu, GPU, voltage, CPU, fans, compute units, memory, boot parameters, monitoring, per-game profiles and sleep](assets/screenshots/demo-decky.gif)
 
-BC250 Quick Access is an optional panel for the Quick Access menu in Steam's Game Mode. It provides GPU, Compute Unit, CPU, fan and VRAM controls, per-game GPU and fan profiles, and live async compute readings. Advanced configuration stays in the desktop application.
+BC250 Quick Access is an optional panel for the Quick Access menu in Steam's Game Mode. It provides live monitoring, GPU, Compute Unit, CPU, fan, memory, boot parameter and Native Sleep controls, per-game GPU/fan/community profiles, and built-in error reports. Advanced configuration stays in the desktop application.
 
 Install it from the **Decky** section of the Dashboard. Decky Loader is installed as well if it is missing; nothing else in the application installs Decky. See the [plugin README](apps/decky/README.md) for details.
 

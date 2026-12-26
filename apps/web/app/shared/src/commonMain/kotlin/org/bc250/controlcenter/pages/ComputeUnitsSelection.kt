@@ -88,7 +88,7 @@ class EleccionUnidades(private val aplicacion: Aplicacion) {
     val editada: Boolean get() = borrador != null
     val mascaras: List<Int> get() = borrador ?: vivas
     val libre: Boolean
-        get() = aplicacion.puedeControlar && aplicacion.trabajo.terminado && datos.isNotEmpty() && datos.texto("error").isEmpty()
+        get() = aplicacion.puedeControlar && aplicacion.trabajo.libre && datos.isNotEmpty() && datos.texto("error").isEmpty()
 
     val seleccion: JsonObject by derivedStateOf {
         val opinion = respuesta?.takeIf { (pedidas, _) -> pedidas == borrador }?.second ?: datos.objeto("selection")

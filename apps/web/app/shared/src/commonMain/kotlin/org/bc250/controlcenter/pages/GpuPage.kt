@@ -82,7 +82,7 @@ fun PaginaGpu(aplicacion: Aplicacion) {
             trabajoAnterior = aplicacion.trabajo.id
         }
     }
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado &&
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre &&
         datos.isNotEmpty() && datos.texto("error").isEmpty() && !datos.logico("empty")
     val oberon = datos.texto("governor_backend") == "oberon-governor"
     val puedeAplicar = libre && datos.objeto("availability").logico("range")

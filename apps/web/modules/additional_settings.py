@@ -170,7 +170,7 @@ def leer(ctx, live):
             "swap_policies": [{"value": clave, "title": tr(titulo), "detail": tr(DETALLES_MEMORIA.get(clave, ""))}
                               for clave, titulo in politicas], "helixsr_settings": opciones_helixsr(datos),
             "memory": datos.get("tools", {}).get("memory_runtime", {}),
-            "tools": {k: datos.get("tools", {}).get(k, {}) for k in ("fsr4", "helixsr")}}
+            "tools": {k: datos.get("tools", {}).get(k, {}) for k in ("fsr4", "helixsr", "community_presets")}}
 
 
 class Pendiente(BaseException):

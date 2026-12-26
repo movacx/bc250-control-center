@@ -166,7 +166,7 @@ private fun TarjetaConfiguracion(aplicacion: Aplicacion, datos: JsonObject) {
             texto = t(nombre),
             alPulsar = ::aplicar,
             clase = ClaseBoton.PRINCIPAL,
-            activo = perfil != null && aplicacion.puedeControlar && aplicacion.trabajo.terminado,
+            activo = perfil != null && aplicacion.puedeControlar && aplicacion.trabajo.libre,
             alto = 44.dp,
             tamano = 13,
             peso = 780,
@@ -435,9 +435,10 @@ internal val DatosProcesador = listOf(
 @Composable
 private fun TarjetaConsola(aplicacion: Aplicacion, datos: JsonObject) {
     val paleta = ColoresActuales.current
-    val trabajo = aplicacion.trabajo
+    val textoCpu = (aplicacion.trabajo.takeIf { it.accion.startsWith("cpu.") }
+        ?: aplicacion.trabajos.lastOrNull { it.accion.startsWith("cpu.") })?.texto.orEmpty()
     val inicial = t("CPU / SMU session console ready. No hardware command has been executed.")
-    val contenido = if (trabajo.texto.isEmpty()) inicial else trabajo.texto
+    val contenido = textoCpu.ifEmpty { inicial }
     TarjetaPagina(Modifier.fillMaxWidth(), margen = PaddingValues(14.dp), espacio = 0.dp) {
         TextoConsola(contenido, Modifier.fillMaxWidth().height(219.dp), paleta.color("console_text"))
         AgarreHorizontal()
@@ -587,7 +588,7 @@ private fun PanelArranque(aplicacion: Aplicacion, datos: JsonObject) {
     val habilitada = datos.objeto("persistence").logico("enabled")
     val persistente = datos.objeto("persistent")
     val disponible = persistente.isNotEmpty() && persistente.logico("persistence_supported", true)
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
 
     SubPanel {
         TituloPanel(t("Boot persistence"))
@@ -604,7 +605,7 @@ private fun PanelArranque(aplicacion: Aplicacion, datos: JsonObject) {
 private fun PanelDesbloqueo(aplicacion: Aplicacion, datos: JsonObject) {
     val paleta = ColoresActuales.current
     val controles = datos.objeto("unlock_controls")
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val instalado = controles.logico("installed")
     var modo by remember { mutableStateOf("") }
     val persistente = if (modo.isEmpty()) instalado else modo == "persistent"

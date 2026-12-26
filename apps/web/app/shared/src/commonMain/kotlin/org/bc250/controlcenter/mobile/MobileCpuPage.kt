@@ -76,7 +76,7 @@ fun PaginaCpuMovil(aplicacion: Aplicacion) {
     val movil = movil()
     val eleccion = remember { EleccionCpu() }
     val datos = aplicacion.lectura("cpu")
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val perfiles = remember(datos["profiles"]) { datos.objetos("profiles").map(::leerPerfil) }
     val perfil = perfiles.firstOrNull { opcion -> opcion.clave == eleccion.perfil }
     val enDesbloqueo = movil.detalle.isNotEmpty()
@@ -209,7 +209,7 @@ private fun Arranque(aplicacion: Aplicacion, datos: JsonObject) {
     val encendido = datos.objeto("persistence").logico("enabled")
     val persistente = datos.objeto("persistent")
     val disponible = persistente.isNotEmpty() && persistente.logico("persistence_supported", true)
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     SeccionMovil(t("Startup")) {
         GrupoMovil {
             FilaLibre(altoMinimo = 66.dp) {
@@ -349,7 +349,7 @@ private fun esPersistente(datos: JsonObject, eleccion: EleccionCpu): Boolean {
 
 private fun sePuedeDesbloquear(aplicacion: Aplicacion, datos: JsonObject, eleccion: EleccionCpu): Boolean {
     val permiso = if (esPersistente(datos, eleccion)) "persist_allowed" else "temporary_allowed"
-    return aplicacion.puedeControlar && aplicacion.trabajo.terminado && datos.objeto("unlock_controls").logico(permiso)
+    return aplicacion.puedeControlar && aplicacion.trabajo.libre && datos.objeto("unlock_controls").logico(permiso)
 }
 
 private fun mascaraElegida(datos: JsonObject, eleccion: EleccionCpu): Int {
@@ -408,7 +408,7 @@ private fun Desbloqueo(aplicacion: Aplicacion, datos: JsonObject, eleccion: Elec
     GrupoMovil {
         FilaAbrir(t("Firmware persistence guide")) { aplicacion.abrirEnlace(datos.texto("firmware_guide")) }
         if (instalado) {
-            val puedeQuitar = aplicacion.puedeControlar && aplicacion.trabajo.terminado && controles.logico("remove_allowed")
+            val puedeQuitar = aplicacion.puedeControlar && aplicacion.trabajo.libre && controles.logico("remove_allowed")
             FilaAbrir(
                 t("Remove persistence"),
                 t("Back to 6 cores after a full power-off"),

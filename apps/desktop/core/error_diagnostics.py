@@ -771,7 +771,11 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
     ),
     "BC250-PROTOCOL-001": (r"helper_version_mismatch",),
     "BC250-AUTH-001": (r"real toolkit launcher requires sudo", r"launch real toolkit from the desktop user through sudo"),
-    "BC250-BUSY-001": (r"another web runtime preparation is still in progress", r"state source.*is still loading"),
+    "BC250-BUSY-001": (
+        r"another web runtime preparation is still in progress",
+        r"state source.*is still loading",
+        r"oberon profile changes require an idle gpu",
+    ),
 
     # Wording our own scripts print, found by the error-code audit: without
     # these the desktop fell back to GENERAL/PLATFORM/FAN for each of them.
@@ -780,6 +784,7 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
         r"nct6687\.ko was not produced", r"nct6687 is not available for",
         r"was not installed for the active kernel", r"dkms installation did not produce a module",
         r"kernel-devel mismatch", r"matching kernel-devel is unavailable", r"rebuilt nct6687 has vermagic",
+        r"kernel lockdown is active", r"dkms tree already contains",
     ),
     "BC250-STORAGE-001": (
         'real toolkit source preparation needs at least .*free',r"mb free and this needs", r"steamos keeps /var small", r"not enough free space on", r"insufficient disk space", r"no space left on device"),
@@ -849,7 +854,10 @@ _MORE_PATTERNS: dict[str, tuple[str, ...]] = {
     "BC250-CMD-001": (r"(?:preview-voltage-level|apply-voltage-level|status) expects one",),
     "BC250-SERVICE-003": (
         'cyan is not running', 'openrc capability check is unavailable', 'cyan on openrc requires a ready privileged service environment',r"starting with the session needs systemd", r"the web server (?:did not start|could not restart)", r"systemctl is not available", r"service management is not supported", r"openrc is not the active", r"rc-service is not available"),
-    "BC250-GPU-001": (r"no recorded metrics", r"current metrics sample could not be recorded", r"temp-read"),
+    "BC250-GPU-001": (
+        r"no recorded metrics", r"current metrics sample could not be recorded", r"temp-read",
+        r"gpu load or live clock telemetry is unavailable",
+    ),
     "BC250-AUTH-003": (r"pkexec is not available",),
     "BC250-TERMINAL-001": (r"requested terminal workflow is empty",),
 }

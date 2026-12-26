@@ -6,7 +6,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from bc250cc.application.system import quick_auth, web_access, web_pairing, web_setup
+from bc250cc.application.system import (
+    quick_auth,
+    remote_access,
+    web_access,
+    web_pairing,
+    web_setup,
+)
 from PyQt6.QtCore import QByteArray, Qt, QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices, QGuiApplication, QPainter, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
@@ -56,6 +62,8 @@ class RemoteAccessPage(QWidget):
         self._background = BackgroundExecutor(self)
         self.hardware = None  # the system service, for the one permission that is not the web's own
         self._web_state = {}
+        self._ssh_state = {}
+        self._syncing_ssh = False
         self._firewall_repair_pending = False
         self._name_health_display = None
         self._name_ready_samples = 0
@@ -97,38 +105,66 @@ class RemoteAccessPage(QWidget):
         body = self.card.body
 
         # -- Status bar -----------------------------------------------------------------------
-        status_panel, status = self._panel(QHBoxLayout)
-        status.setSpacing(12)
+        status_panel, status_box = self._panel(QVBoxLayout)
+        status_box.setSpacing(10)
+        self.status_top_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self.status_top_layout.setContentsMargins(0, 0, 0, 0)
+        self.status_top_layout.setSpacing(12)
+        status_info = QHBoxLayout()
+        status_info.setContentsMargins(0, 0, 0, 0)
+        status_info.setSpacing(12)
         self.web_state_label = QLabel("")
         self.web_state_label.setObjectName("remoteStatusPill")
         self.web_state_label.setTextFormat(Qt.TextFormat.PlainText)
-        status.addWidget(self.web_state_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.web_state_label.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        status_info.addWidget(self.web_state_label, 0, Qt.AlignmentFlag.AlignVCenter)
         self.web_notice = self._label("")
-        status.addWidget(self.web_notice, 1)
-        # The active key, for signing in from a computer. A phone only needs the QR.
-        self.key_row = QWidget()
-        key_line = QHBoxLayout(self.key_row)
-        key_line.setContentsMargins(0, 0, 0, 0)
-        key_line.setSpacing(8)
-        self.key_caption = self._label("Remote access key")
-        key_line.addWidget(self.key_caption, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.web_pin_box = self._code("")
-        self.web_pin_box.setWordWrap(False)
-        key_line.addWidget(self.web_pin_box, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.web_copy_pin_button = self._button("Copy", self._copy_web_pin)
-        self.web_new_key_button = self._button("New access key", self._new_web_key)
-        key_line.addWidget(self.web_copy_pin_button)
-        key_line.addWidget(self.web_new_key_button)
-        key_line.addStretch(1)
-        status.addWidget(self.key_row, 1)
+        self.web_notice.setMinimumWidth(140)
+        status_info.addWidget(self.web_notice, 1, Qt.AlignmentFlag.AlignVCenter)
+        self.status_top_layout.addLayout(status_info, 1)
+
+        status_actions = QHBoxLayout()
+        status_actions.setContentsMargins(0, 0, 0, 0)
+        status_actions.setSpacing(8)
         self.web_open_button = self._button("Open in browser", self._open_web)
         self.web_switch_button = self._button("Start web access", self._toggle_web, primary=True)
         # Everything a phone still needs, as one press; hidden when nothing is missing.
         self.web_prepare_button = self._button("Prepare the connection", self._prepare_connection, primary=True)
         self.web_prepare_button.hide()
-        status.addWidget(self.web_prepare_button)
-        status.addWidget(self.web_open_button)
-        status.addWidget(self.web_switch_button)
+        for button in (self.web_prepare_button, self.web_open_button, self.web_switch_button):
+            button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+            status_actions.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
+        status_actions.addStretch(1)
+        self.status_top_layout.addLayout(status_actions, 0)
+        status_box.addLayout(self.status_top_layout)
+
+        # The active key, for signing in from a computer. A phone only needs the QR.
+        self.key_row = QWidget()
+        self.key_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight, self.key_row)
+        self.key_layout.setContentsMargins(0, 0, 0, 0)
+        self.key_layout.setSpacing(8)
+        key_code_row = QHBoxLayout()
+        key_code_row.setContentsMargins(0, 0, 0, 0)
+        key_code_row.setSpacing(8)
+        self.key_caption = self._label("Remote access key")
+        self.key_caption.setWordWrap(False)
+        key_code_row.addWidget(self.key_caption, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.web_pin_box = self._code("")
+        self.web_pin_box.setWordWrap(False)
+        self.web_pin_box.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        key_code_row.addWidget(self.web_pin_box, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.key_layout.addLayout(key_code_row, 0)
+        key_buttons = QHBoxLayout()
+        key_buttons.setContentsMargins(0, 0, 0, 0)
+        key_buttons.setSpacing(8)
+        self.web_copy_pin_button = self._button("Copy", self._copy_web_pin)
+        self.web_new_key_button = self._button("New access key", self._new_web_key)
+        for button in (self.web_copy_pin_button, self.web_new_key_button):
+            button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+            key_buttons.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
+        key_buttons.addStretch(1)
+        self.key_layout.addLayout(key_buttons, 1)
+        status_box.addWidget(self.key_row)
         body.addWidget(status_panel)
 
         # -- Pair a device ----------------------------------------------------------------------
@@ -265,6 +301,53 @@ class RemoteAccessPage(QWidget):
         permissions.addWidget(self._label(quick_auth.DETAIL))
         body.addWidget(permission_panel)
 
+        # -- SSH ----------------------------------------------------------------------------------
+        ssh_panel, ssh_box = self._panel(QVBoxLayout)
+        ssh_box.setSpacing(8)
+        ssh_head = QHBoxLayout()
+        ssh_head.setSpacing(10)
+        ssh_head.addWidget(self._label("SSH", strong=True))
+        self.ssh_state_label = QLabel("")
+        self.ssh_state_label.setObjectName("sshStatusPill")
+        self.ssh_state_label.setTextFormat(Qt.TextFormat.PlainText)
+        ssh_head.addWidget(self.ssh_state_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        ssh_head.addStretch(1)
+        ssh_box.addLayout(ssh_head)
+
+        self.ssh_detail_label = self._label("")
+        ssh_box.addWidget(self.ssh_detail_label)
+
+        self.ssh_cmd_row = QWidget()
+        ssh_cmd_line = QHBoxLayout(self.ssh_cmd_row)
+        ssh_cmd_line.setContentsMargins(0, 0, 0, 0)
+        ssh_cmd_line.setSpacing(8)
+        self.ssh_command_box = self._code("")
+        self.ssh_command_box.setWordWrap(False)
+        ssh_cmd_line.addWidget(self.ssh_command_box, 1)
+        self.ssh_copy_button = self._button("Copy", self._copy_ssh_command)
+        ssh_cmd_line.addWidget(self.ssh_copy_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        ssh_box.addWidget(self.ssh_cmd_row)
+
+        self.ssh_active_switch = ToggleSwitch()
+        self.ssh_active_switch.setAccessibleName(tr("Active"))
+        self.ssh_active_switch.toggled.connect(lambda checked: self._ssh_toggled("active", checked))
+        self.ssh_boot_switch = ToggleSwitch()
+        self.ssh_boot_switch.setAccessibleName(tr("Start with the session"))
+        self.ssh_boot_switch.toggled.connect(lambda checked: self._ssh_toggled("boot", checked))
+        ssh_toggles = QHBoxLayout()
+        ssh_toggles.setSpacing(10)
+        for index, (switch, text) in enumerate((
+            (self.ssh_active_switch, "Active"),
+            (self.ssh_boot_switch, "Start with the session"),
+        )):
+            if index:
+                ssh_toggles.addSpacing(18)
+            ssh_toggles.addWidget(switch, 0, Qt.AlignmentFlag.AlignVCenter)
+            ssh_toggles.addWidget(self._label(text), 1)
+        ssh_toggles.addStretch(1)
+        ssh_box.addLayout(ssh_toggles)
+        body.addWidget(ssh_panel)
+
         # The fingerprint is still kept for anyone who wants to compare it; it is just not shown.
         self.web_fingerprint_box = self._code("")
         self.web_fingerprint_box.hide()
@@ -274,6 +357,7 @@ class RemoteAccessPage(QWidget):
         self.timer.timeout.connect(self.refresh)
         self.apply_appearance()
         self._render_web()
+        self._render_ssh()
 
     # -- building blocks ----------------------------------------------------------------------
 
@@ -333,6 +417,7 @@ class RemoteAccessPage(QWidget):
         for divider in self._dividers:
             divider.setStyleSheet(f"QFrame#remoteDivider {{ background: {c['border_soft']}; border: none; }}")
         self._style_status_pill()
+        self._style_ssh_pill()
 
     def _style_status_pill(self):
         c = COLORS
@@ -342,10 +427,23 @@ class RemoteAccessPage(QWidget):
             f"QLabel#remoteStatusPill {{ color: {foreground}; background: {background}; border: none;"
             " border-radius: 12px; padding: 5px 14px; font-size: 12px; font-weight: 700; }"))
 
+    def _style_ssh_pill(self):
+        if not hasattr(self, "ssh_state_label"):
+            return
+        c = COLORS
+        active = bool(self._ssh_state.get("active"))
+        foreground, background = (c["green"], c["green_soft"]) if active else (c["muted"], c["neutral_soft"])
+        self.ssh_state_label.setStyleSheet(scale_stylesheet(
+            f"QLabel#sshStatusPill {{ color: {foreground}; background: {background}; border: none;"
+            " border-radius: 12px; padding: 4px 12px; font-size: 11px; font-weight: 700; }"))
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.pairing_layout.setDirection(QBoxLayout.Direction.TopToBottom if self.width() < 740 else QBoxLayout.Direction.LeftToRight)
-        self.device_actions_layout.setDirection(QBoxLayout.Direction.TopToBottom if self.width() < 560 else QBoxLayout.Direction.LeftToRight)
+        width = self.width()
+        self.status_top_layout.setDirection(QBoxLayout.Direction.TopToBottom if width < 820 else QBoxLayout.Direction.LeftToRight)
+        self.key_layout.setDirection(QBoxLayout.Direction.TopToBottom if width < 620 else QBoxLayout.Direction.LeftToRight)
+        self.pairing_layout.setDirection(QBoxLayout.Direction.TopToBottom if width < 740 else QBoxLayout.Direction.LeftToRight)
+        self.device_actions_layout.setDirection(QBoxLayout.Direction.TopToBottom if width < 560 else QBoxLayout.Direction.LeftToRight)
 
     def hideEvent(self, event):
         self._view_settings.sync()
@@ -364,9 +462,66 @@ class RemoteAccessPage(QWidget):
     def refresh(self):
         self._background.start("web_status", web_access.status, on_success=self._apply_web,
                                on_error=lambda message: self.web_notice.setText(tr(message)))
+        self._background.start("ssh_status", remote_access.status, on_success=self._apply_ssh)
 
     def retranslate_dynamic_copy(self):
         self._render_web()
+        self._render_ssh()
+
+    def _apply_ssh(self, state):
+        self._ssh_state = dict(state or {})
+        self._render_ssh()
+
+    def _render_ssh(self):
+        ssh = self._ssh_state
+        unit = str(ssh.get("unit") or "")
+        supported = bool(ssh.get("supported", ssh.get("systemd"))) and bool(unit)
+        active = bool(ssh.get("active"))
+        enabled = bool(ssh.get("enabled"))
+        busy = self._background.is_running("ssh_configure")
+
+        self.ssh_state_label.setText(tr("Active" if active else "Idle" if supported else "Not available"))
+        self._style_ssh_pill()
+
+        detail = str(ssh.get("detail") or "")
+        if not supported and not detail and ssh:
+            detail = "No SSH server is installed. Install the openssh-server package first."
+        self.ssh_detail_label.setText(tr(detail) if detail else "")
+        self.ssh_detail_label.setVisible(bool(detail))
+
+        addrs = ssh.get("addresses") or []
+        host = str(addrs[0]) if addrs else ""
+        port = int(ssh.get("port") or 22)
+        user = str(ssh.get("user") or "")
+        cmd = f"ssh -p {port} {user + '@' if user else ''}{host}" if host else ""
+        self.ssh_command_box.setText(cmd or "—")
+        self.ssh_cmd_row.setVisible(bool(cmd))
+        self.ssh_copy_button.setEnabled(bool(cmd))
+
+        self._syncing_ssh = True
+        try:
+            self.ssh_active_switch.setChecked(active)
+            self.ssh_boot_switch.setChecked(enabled)
+            self.ssh_active_switch.setEnabled(supported and not busy)
+            self.ssh_boot_switch.setEnabled(supported and not busy)
+        finally:
+            self._syncing_ssh = False
+
+    def _ssh_toggled(self, field: str, checked: bool):
+        if self._syncing_ssh:
+            return
+        self._background.start(
+            "ssh_configure",
+            lambda: remote_access.configure(**{field: bool(checked)}),
+            on_error=lambda message: show_toast(self, "SSH", tr(message), tone="red"),
+            on_finished=self.refresh,
+        )
+        self._render_ssh()
+
+    def _copy_ssh_command(self):
+        text = self.ssh_command_box.text()
+        if text and text != "—":
+            self._copy(text)
 
     def _apply_web(self, state):
         self._web_state = dict(state or {})
@@ -448,6 +603,7 @@ class RemoteAccessPage(QWidget):
         self.web_notice.setVisible(bool(notice))
         self.key_row.setVisible(running and bool(state.get("key")))
         self._style_status_pill()
+        self._style_ssh_pill()
         self.web_switch_button.setEnabled(not self._background.is_running("switch_web"))
         self.web_switch_button.setText(tr("Stop web access" if running else "Start web access"))
         self.web_switch_button.setProperty("PrimaryAction", not running)

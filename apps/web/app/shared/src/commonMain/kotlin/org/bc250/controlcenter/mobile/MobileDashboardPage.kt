@@ -109,7 +109,7 @@ private fun InstrumentoMovil(aplicacion: Aplicacion, datos: JsonObject, tarjeta:
         val telemetria = datos.objeto("telemetry")
         if (clave == "gpu" && telemetria.logico("visible")) {
             FilaAbrir(telemetria.texto("label"),
-                activa = !telemetria.logico("pending") && aplicacion.puedeControlar && aplicacion.trabajo.terminado) {
+                activa = !telemetria.logico("pending") && aplicacion.puedeControlar && aplicacion.trabajo.libre) {
                 repararTelemetriaPanel(aplicacion, telemetria) { alDialogo("telemetry") }
             }
         }
@@ -196,8 +196,8 @@ private fun LecturaPanelMovil(fila: JsonObject) {
 private fun PreparacionMovil(aplicacion: Aplicacion, datos: JsonObject, seleccion: Set<String>?,
                             alMarcar: (Set<String>) -> Unit, alDialogo: (String) -> Unit) {
     val componentes = datos.objetos("components")
-    val elegidos = (seleccion ?: seleccionInicialPanel(componentes)) - sensoresInstaladosPanel(componentes)
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val elegidos = seleccion ?: seleccionInicialPanel(componentes)
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val movil = movil()
     GrupoMovil {
         FilaLibre {
@@ -206,10 +206,9 @@ private fun PreparacionMovil(aplicacion: Aplicacion, datos: JsonObject, seleccio
         }
         for (componente in componentes) {
             val clave = componente.texto("key")
-            val instalado = sensorInstaladoPanel(componente)
-            val activa = libre && componente.logico("available") && clave != "runtime" && !instalado
+            val activa = libre && componente.logico("available") && clave != "runtime"
             FilaLibre(alPulsar = { alMarcar(marcarComponentePanel(elegidos, clave)) }, activa = activa) {
-                CasillaMovil(clave in elegidos || instalado, activa || clave == "runtime")
+                CasillaMovil(clave in elegidos, activa || clave == "runtime")
                 TextosFila(componente.texto("title"))
                 FlechaDetalle { alDialogo("component:$clave") }
             }
@@ -238,7 +237,7 @@ private fun MemoriaMovil(aplicacion: Aplicacion, datos: JsonObject) {
     val activo = datos.logico("active")
     val externo = datos.logico("passive")
     val listo = datos.logico("repository_ready") || activo || datos.logico("kernel_driver")
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val muestra = datos.objeto("sample")
     val valor = muestra.numero("average_c")?.takeIf { muestra.objetos("chips").isNotEmpty() }?.let { "$it °C" }
         ?: t(if (activo || externo) "Waiting for sample" else "Off")
@@ -302,7 +301,7 @@ private fun AlimentacionMovil(aplicacion: Aplicacion, datos: JsonObject, alAyuda
             if (!datos.logico("vrm_present")) BotonMovil(t("How to enable"), Modifier.fillMaxWidth(), alPulsar = alAyuda)
             if (datos.logico("vrm_repair")) {
                 BotonMovil(t("Repair sensor"), Modifier.fillMaxWidth(),
-                    activo = aplicacion.puedeControlar && aplicacion.trabajo.terminado) { repararAlimentacionPanel(aplicacion) }
+                    activo = aplicacion.puedeControlar && aplicacion.trabajo.libre) { repararAlimentacionPanel(aplicacion) }
             }
         }
     }
@@ -311,7 +310,7 @@ private fun AlimentacionMovil(aplicacion: Aplicacion, datos: JsonObject, alAyuda
 @Composable
 private fun EnlacesPanelMovil(aplicacion: Aplicacion, datos: JsonObject, alDialogo: (String) -> Unit) {
     val quick = datos.objeto("quick_access")
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     GrupoMovil {
         FilaLibre { TextosFila(quick.texto("title"), quick.texto("detail")) }
         if (!quick.logico("supported")) FilaDato(t("Unavailable"), "")

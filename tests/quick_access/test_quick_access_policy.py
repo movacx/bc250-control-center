@@ -223,7 +223,8 @@ def test_qam_menu_links_directly_to_each_module_with_focus_return():
         assert f'page === "{page}"' in content
     assert "restoreFocus && key === previous" in menu
     assert 'label={text.panelBack}' in content
-    assert 'openPage("home")' in content
+    assert "goBack()" in content
+    assert 'openPage("home")' in frontend
 
 
 def test_qam_action_rows_keep_identical_geometry_when_buttons_are_disabled():

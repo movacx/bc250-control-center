@@ -871,20 +871,16 @@ class PreparationComponentCard(QFrame):
     def set_capability(self, capability: Mapping[str, object]) -> None:
         available = bool(capability.get("available", True))
         installed = bool(capability.get("installed", False))
-        was_installed = bool(self.property("installed"))
-        sensor_ready = self.key == "board_sensors" and installed
         self.setProperty("installed", installed)
         self.setProperty("available", available)
-        self.checkbox.setEnabled(available and self.key != "runtime" and not sensor_ready)
-        self.checkbox.setToolTip(tr("Installed" if sensor_ready else "Include this component when preparing"))
+        self.checkbox.setEnabled(available and self.key != "runtime")
+        self.checkbox.setToolTip(tr("Include this component when preparing"))
         self.setCursor(
             Qt.CursorShape.PointingHandCursor
             if self.checkbox.isEnabled()
             else Qt.CursorShape.ArrowCursor
         )
-        if sensor_ready:
-            self.checkbox.setChecked(True)
-        elif not available or (self.key == "board_sensors" and was_installed):
+        if not available:
             self.checkbox.setChecked(False)
         elif self.key == "runtime":
             self.checkbox.setChecked(True)
@@ -3043,7 +3039,10 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         Each group is a single surface with the tools as rows divided by thin
         lines; the description and actions of a row open on demand.
         """
-        from bc250cc.application.preparation.advanced_tools import AI_CATEGORY, AI_TOOL_KEYS
+        from bc250cc.application.preparation.advanced_tools import (
+            AI_CATEGORY,
+            AI_TOOL_KEYS,
+        )
 
         self.compatibility_groups = (
             ("System", (
@@ -3188,7 +3187,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         return {
             key
             for key, card in self.component_cards.items()
-            if card.checkbox.isChecked() and not (key == "board_sensors" and card.property("installed"))
+            if card.checkbox.isChecked()
         }
 
     def _emit_prepare(self) -> None:

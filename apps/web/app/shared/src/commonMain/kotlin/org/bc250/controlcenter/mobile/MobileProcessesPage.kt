@@ -43,7 +43,7 @@ fun PaginaProcesosMovil(aplicacion: Aplicacion) {
     LecturasProcesos(aplicacion, estado)
     val movil = movil()
     val elegidos = estado.elegidos
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val reanudar = elegidos.isNotEmpty() && elegidos.all { it.logico("paused") }
     PaginaMovil("processes", pie = {
         BotonMovil(t(if (reanudar) "Resume" else "Pause"), Modifier.weight(1f), activo = libre && elegidos.isNotEmpty()) {
@@ -84,7 +84,7 @@ private fun LecturasProcesos(aplicacion: Aplicacion, estado: EstadoProcesos) {
                 estado.datos = respuesta
                 estado.seleccion = estado.seleccion.intersect(estado.filas.map { it.texto("key") }.toSet())
             }
-            delay(3000)
+            aplicacion.pausar(3000)
         }
     }
 }

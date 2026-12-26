@@ -2691,6 +2691,8 @@ def update_helixsr_game(appid: str) -> dict:
     if not ready:
         raise RuntimeError("Install HelixSR and build its network files first.")
     source = helixsr_dll_folder()
+    if not (source / HELIXSR_DLL).is_file():
+        raise RuntimeError("Install HelixSR and build its network files first.")
     version = helixsr_release()["version"]
     records = _records()
     record = records.get(appid)

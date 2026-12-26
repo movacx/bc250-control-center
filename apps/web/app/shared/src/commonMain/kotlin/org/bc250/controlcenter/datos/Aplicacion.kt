@@ -48,7 +48,15 @@ data class Trabajo(
     val paginas: Int = 0,
     val solapadas: Int = 0,
     val prefijo: List<String> = emptyList(),
+    val tieneMuestra: Boolean = false,
 ) {
+    /** Monitoreo pasivo en vivo (GDDR6) ya autenticado: no debe bloquear controles de otras páginas. */
+    val enSegundoPlano: Boolean
+        get() = !terminado && accion == "gddr6.monitor" && !esperaClave && !esperaRespuesta && tieneMuestra
+
+    /** Si el usuario puede lanzar otra acción (el servidor detiene gddr6.monitor automáticamente si hace falta). */
+    val libre: Boolean get() = terminado || enSegundoPlano
+
     /** Terminó mal sin que la persona lo detuviera. */
     val fallo: Boolean get() = id > 0 && terminado && !correcto && !cancelado
     val puedeReportar: Boolean get() = fallo && !requiereAccion && accion != "support.preview" && accion != "support.send"
@@ -518,6 +526,12 @@ class Aplicacion(private val tareas: CoroutineScope) {
             }
             if (respuesta.correcta) {
                 metricas = respuesta.datos.objeto("metrics")
+                val enMarcha = respuesta.datos.objeto("job")
+                val idRemoto = enMarcha.entero("id")
+                if (idRemoto > 0 && !enMarcha.logico("done", defecto = true) && (trabajo.terminado || trabajo.id != idRemoto)) {
+                    trabajo = Trabajo(id = idRemoto, terminado = false)
+                    seguirTrabajo()
+                }
             }
             delay(1000)
         }
@@ -578,9 +592,10 @@ class Aplicacion(private val tareas: CoroutineScope) {
             val respuesta = conexion.enviar("/api/action", datos)
             if (respuesta.correcta) {
                 // La operación se ve desde el toque, sin esperar a la primera lectura.
-                trabajo = Trabajo(id = respuesta.datos.entero("job"), titulo = titulo, terminado = false)
-                anotarTrabajo(trabajo)
-                consolaVisible = !enTelefono && respuesta.datos.logico("show_console", defecto = true)
+                val mostrarConsola = !enTelefono && respuesta.datos.logico("show_console", defecto = true)
+                trabajo = Trabajo(id = respuesta.datos.entero("job"), titulo = titulo, accion = accion, terminado = false)
+                if (mostrarConsola) anotarTrabajo(trabajo)
+                consolaVisible = mostrarConsola
                 seguirTrabajo()
             } else {
                 avisar(respuesta.error.ifEmpty { t("Not connected") }, error = true)
@@ -624,7 +639,10 @@ class Aplicacion(private val tareas: CoroutineScope) {
                 consolaVisible = false
             }
             // Las demás páginas se leen al abrirse; hasta entonces se ve lo último que se supo.
-            leerPreferencias()
+            val accionFinal = trabajo.accion
+            if (accionFinal.startsWith("settings.") || accionFinal.startsWith("preferences.") || accionFinal.startsWith("appearance.")) {
+                leerPreferencias()
+            }
         }
     }
 
@@ -652,9 +670,19 @@ class Aplicacion(private val tareas: CoroutineScope) {
             // El final y lo que cambió se ven a la vez: nunca el final con los datos de antes.
             withTimeoutOrNull(ESPERA_FINAL) { leerPagina(pagina) }
         }
+        val anterior = trabajo
         trabajo = nuevo
-        if (!enTelefono && (nuevo.esperaRespuesta || nuevo.fallo)) consolaVisible = true
-        anotarTrabajo(nuevo)
+        if (nuevo.enSegundoPlano && (!anterior.tieneMuestra || anterior.esperaClave)) {
+            // En cuanto llega la primera muestra de GDDR6 tras autenticar, se esconde la consola
+            // para que la lectura corra limpia en segundo plano sin estorbar otras páginas.
+            consolaVisible = false
+            trabajos.removeAll { it.id == nuevo.id }
+        } else if (!enTelefono && (nuevo.esperaRespuesta || nuevo.fallo)) {
+            consolaVisible = true
+            anotarTrabajo(nuevo)
+        } else if (!nuevo.enSegundoPlano && (consolaVisible || trabajos.any { it.id == nuevo.id })) {
+            anotarTrabajo(nuevo)
+        }
         if (enTelefono && nuevo.terminado && nuevo.paginas > nuevo.prefijo.size) {
             val completo = completarRegistro(nuevo)
             if (trabajo === nuevo) {
@@ -681,6 +709,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
             accion = datos.texto("kind"),
             esperaClave = datos.logico("waiting"),
             esperaRespuesta = datos.logico("interactive"),
+            tieneMuestra = datos.objeto("sample").objetos("chips").isNotEmpty(),
         )
     }
 
@@ -732,6 +761,17 @@ class Aplicacion(private val tareas: CoroutineScope) {
         trabajos.removeAll { abierto -> abierto.id == id && abierto.terminado }
         if (trabajos.isEmpty()) {
             consolaVisible = false
+        } else if (trabajoElegido == id) {
+            trabajoElegido = trabajos.last().id
+        }
+    }
+
+    fun limpiarTrabajosTerminados() {
+        trabajos.removeAll { abierto -> abierto.terminado }
+        if (trabajos.isEmpty()) {
+            consolaVisible = false
+        } else if (trabajos.none { it.id == trabajoElegido }) {
+            trabajoElegido = trabajos.last().id
         }
     }
 

@@ -136,6 +136,9 @@ def pacman_lock(service, state: dict) -> Choice | None:
     detail = tr(LOCK_DETAIL) + (" " + tr_format("Running now: {names}", names=holders) if holders else "")
     actions = [Action(tr("Release lock"), service.liberar_bloqueo_pacman, tr(LOCK_QUESTION))] if kind == "stale" else []
     status, tone = words[kind]
+    actions.append(Action(tr("Check again"), show=lambda ui, s=tr(status), d=detail: ui.show_text(
+        tr("Package manager lock · pacman"), f"{s}\n\n{d}"
+    )))
     return component(tr("Package manager lock · pacman"), tr(status), tone, detail, actions)
 
 
@@ -156,7 +159,11 @@ def kernel_headers(service, state: dict) -> Choice | None:
     actions = [Action(tr("Repair"), service.reparar_cabeceras_kernel, tr(HEADERS_QUESTION))] \
         if kind in ("mismatch", "missing", "modules-missing") else []
     status, tone = words[kind]
-    return component(tr("Kernel headers · DKMS"), tr(status), tone, " ".join(filter(None, (tr(HEADERS_DETAIL), said))), actions)
+    detail = " ".join(filter(None, (tr(HEADERS_DETAIL), said)))
+    actions.append(Action(tr("Check again"), show=lambda ui, s=tr(status), d=detail: ui.show_text(
+        tr("Kernel headers · DKMS"), f"{s}\n\n{d}"
+    )))
+    return component(tr("Kernel headers · DKMS"), tr(status), tone, detail, actions)
 
 
 def real_sleep(service, info: dict) -> Choice | None:
@@ -207,15 +214,16 @@ def accessory(service, key: str, title: str, detail: str, info: dict) -> Choice 
     installed = state in ("update-available", "relogin-required", "installed", "active")
     actions = []
     if install:
+        label = "Install service" if key == "apu_telemetry" and install == "Install" else install
         work = (lambda: service.gestionar_apu_telemetry("install")) if key == "apu_telemetry" else \
             (lambda: service.manage_accessory(key, "install"))
-        actions.append(Action(tr(install), work, ""))
+        actions.append(Action(tr(label), work, ""))
     if key == "hdmi_cec" and (installed or state == "managed-elsewhere"):
         actions.append(Action(tr("Open TV control"), show=lambda ui: tv_control(ui, service)))
     if installed:
         work = (lambda: service.gestionar_apu_telemetry("uninstall")) if key == "apu_telemetry" else \
             (lambda: service.manage_accessory(key, "remove"))
-        actions.append(Action(tr("Remove"), work, tr(accessory_rows.removal_text(key)), True))
+        actions.append(Action(tr("Remove service" if key == "apu_telemetry" else "Remove"), work, tr(accessory_rows.removal_text(key)), True))
     return component(tr(title), tr(status), TONES.get(tone, "dim"),
                      " ".join(filter(None, (tr(detail), "" if blocked else tr(note)))), actions, blocked=blocked)
 

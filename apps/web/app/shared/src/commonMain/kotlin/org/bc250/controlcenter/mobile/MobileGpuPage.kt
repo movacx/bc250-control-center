@@ -58,7 +58,7 @@ fun esOberon(datos: JsonObject): Boolean {
 /** Si ahora se puede operar con el gobernador. */
 fun gpuLibre(aplicacion: Aplicacion, datos: JsonObject): Boolean {
     val legible = datos.isNotEmpty() && datos.texto("error").isEmpty() && !datos.logico("empty")
-    return aplicacion.puedeControlar && aplicacion.trabajo.terminado && legible
+    return aplicacion.puedeControlar && aplicacion.trabajo.libre && legible
 }
 
 @Composable
@@ -245,7 +245,7 @@ private fun Gobernador(aplicacion: Aplicacion, datos: JsonObject, libre: Boolean
 @Composable
 private fun HojaGobernador(aplicacion: Aplicacion, datos: JsonObject) {
     val movil = movil()
-    val libre = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre
     val actual = if (esOberon(datos)) GOBERNADOR_OBERON else GOBERNADOR_CYAN
     fun elegir(nuevo: String) {
         movil.cerrarHoja()

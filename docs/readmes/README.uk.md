@@ -250,7 +250,7 @@ bash tools/install-web.sh
 
 ## Плагін Decky
 
-![Decky Quick Access: GPU, напруга, CPU та обчислювальні блоки](../../assets/screenshots/decky-quick-access.png)
+![Decky Quick Access: GPU, напруга, CPU та обчислювальні блоки](../../assets/screenshots/demo-decky.gif)
 
 BC250 Quick Access — необов’язкова панель у меню швидкого доступу ігрового режиму Steam. Вона дає керування GPU, Compute Units, CPU, вентиляторами та VRAM, профілі GPU й вентиляторів для кожної гри та показники async compute наживо. Розширені налаштування лишаються в настільному застосунку.
 

@@ -112,7 +112,7 @@ private fun PanelRemoto(contenido: @Composable () -> Unit) {
 }
 
 private fun libre(aplicacion: Aplicacion): Boolean {
-    return aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    return aplicacion.puedeControlar && aplicacion.trabajo.libre
 }
 
 // -- estado -------------------------------------------------------------------------------------------
@@ -237,7 +237,7 @@ private fun PanelEmparejar(aplicacion: Aplicacion, datos: JsonObject, web: JsonO
     LaunchedEffect(direccion, web.logico("running"), web.logico("lan")) {
         while (true) {
             matriz = leerMatriz(aplicacion.consultar("remote.qr", mapOf("address" to direccion)))
-            delay(30000)
+            aplicacion.pausar(30000)
         }
     }
     PanelRemoto {

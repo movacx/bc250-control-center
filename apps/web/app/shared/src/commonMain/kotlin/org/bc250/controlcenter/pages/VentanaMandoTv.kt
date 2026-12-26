@@ -381,7 +381,7 @@ private fun FilaAutomatica(estado: EstadoMando, fila: JsonObject, alCerrar: () -
                 Texto(fila.texto("note"), tamano = 11, color = paleta.naranja)
             }
         }
-        val activo = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado && !fila.logico("foreign")
+        val activo = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre && !fila.logico("foreign")
         Boton(nombreBoton, ::cambiar, Modifier.width(88.dp), activo = activo, alto = 32.dp, tamano = 12)
     }
 }

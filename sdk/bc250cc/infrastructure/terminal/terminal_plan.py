@@ -297,7 +297,7 @@ def _first_error_shell(translate=None) -> str:
     """
     translate = translate if callable(translate) else _TRANSLATOR
     return (
-        "bc250_error_re='^[[:space:]]*(\\\\[(ERROR|FATAL)\\\\][: ]*|ERROR: )'; "
+        "bc250_error_re='^[[:space:]]*(\\\\[(ERROR|FATAL)\\\\][: ]*|(ERROR|FATAL): )'; "
         'if [ "$status" -ne 0 ] && [ -n "$error_scan" ]; then '
         # The last run of ERROR/FATAL lines is the failure that stopped the
         # workflow; an earlier one may have been recovered from (the AUR build

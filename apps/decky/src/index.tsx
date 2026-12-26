@@ -22,7 +22,7 @@ import {
   useState,
 } from "react";
 import { FaMicrochip } from "react-icons/fa";
-import { LuActivity, LuArrowLeft, LuCpu, LuFan, LuGamepad2, LuGrid3X3, LuLibrary, LuListStart, LuMemoryStick,
+import { LuActivity, LuTriangleAlert, LuArrowLeft, LuCpu, LuFan, LuGamepad2, LuGrid3X3, LuLibrary, LuListStart, LuMemoryStick,
   LuMicrochip, LuMonitor, LuMoon, LuSettings, LuSlidersHorizontal } from "react-icons/lu";
 import { accentStyle, Action, ActionRow, Choice, KeepNativeFocus, ListButton, PadButton, PanelStyles, Reading, SectionTabs, SwitchRow } from "./panel";
 
@@ -217,6 +217,8 @@ type Result = Failed & {
   gpu_vbios_version?: string;
   cpu_voltage_mv?: number | null;
   cpu_usage_percent?: number | null;
+  cpu_core_mhz?: (number | null)[];
+  cpu_core_usage_percent?: (number | null)[];
   cpu_cores?: { core: number; core_id?: number | null; percent: number | null; frequency_mhz: number | null }[];
   cpu_physical_slots?: number;
   board_temperature_c?: number | null;
@@ -367,6 +369,7 @@ const applyGpuProfile = callable<[profile: string], Result>("apply_gpu_profile")
 const applyGpuSafePoint = callable<[frequency: number], Result>("apply_gpu_safe_point");
 const setGpuHighFrequencyPoints = callable<[enabled: boolean], Result>("set_gpu_high_frequency_points");
 const setGpuGovernorService = callable<[enabled: boolean], Result>("set_gpu_governor_service");
+const restartGpuGovernorService = callable<[], Result>("restart_gpu_governor_service");
 const applyGpuVoltageLevel = callable<[level: number], Result>("apply_gpu_voltage_level");
 const applyGpuVoltagePoints = callable<[points: { frequency: number; voltage: number }[]], Result>("apply_gpu_voltage_points");
 const applyGpuCompatibility = callable<[setMethod: string, usageMethod: string, fixMetrics: boolean, fixFrequency: boolean, tempRead: string], Result>("apply_gpu_compatibility");
@@ -444,6 +447,10 @@ type NativeSleepState = {
   error?: string;
 };
 
+type DiagnosticEntry = { at?: number; module?: string; target?: string; code?: string; error?: string };
+const getDiagnostics = callable<[], Result & { items?: DiagnosticEntry[] }>("diagnostics_list");
+const clearDiagnostics = callable<[], Result>("diagnostics_clear");
+const sendDiagnosticReport = callable<[index: number, at?: number], Result & { id?: string }>("send_diagnostic_report");
 const getSleepStatus = callable<[], NativeSleepState>("sleep_status");
 const setSleepMode = callable<[mode: string], Result>("set_sleep_mode");
 const setSleepShutdownMode = callable<[mode: string], Result>("set_sleep_shutdown_mode");
@@ -749,17 +756,17 @@ const ACCENT_SWATCHES: Record<AccentKey, { focus: string; focus_soft: string; la
   purple: { focus: tokens.colors.purple, focus_soft: tokens.colors.purple_soft, label: text.accentPurple },
   green: { focus: tokens.colors.green, focus_soft: tokens.colors.green_soft, label: text.accentGreen },
 };
-const REFRESH_INTERVAL_OPTIONS = [2000, 5000, 10000, 30000] as const;
+const REFRESH_INTERVAL_OPTIONS = [500, 1000, 2000, 3000] as const;
 const GDDR6_TIMEOUT_OPTIONS = [2, 5, 10] as const;
 const ENTRY_VIEW_OPTIONS: { key: EntryView; label: string }[] = [
   { key: "home", label: text.panelHome }, { key: "last", label: text.panelLastView }, { key: "monitor", label: text.monitoring },
 ];
 const MONITOR_SECTIONS: { key: MonitorSection; label: string }[] = [
   { key: "cpu", label: "CPU" }, { key: "gpu", label: "GPU" },
-  { key: "cooling", label: text.fans }, { key: "all", label: text.allSensors },
+  { key: "all", label: text.allSensors },
 ];
 const DEFAULT_SETTINGS: QuickAccessSettings = {
-  accent: "blue", refreshIntervalMs: 5000, sensorLayout: "list", launchCoach: false,
+  accent: "blue", refreshIntervalMs: 2000, sensorLayout: "list", launchCoach: false,
   entryView: "last", monitorSection: "cpu", gddr6Minutes: 10,
 };
 // GDDR6 monitoring as on the desktop: nothing is read until the player asks,
@@ -900,6 +907,7 @@ function GovernorServiceRow({ state, busy, execute }: {
   const pending = review?.target === target ? review.enable : null;
   const mayEnable = installed && !conflict && !(running && atBoot);
   const mayDisable = installed && !conflict && (running || atBoot);
+  const mayRestart = installed && !conflict;
   const confirmAction = () => {
     if (pending === null) return;
     setReview(null);
@@ -910,6 +918,7 @@ function GovernorServiceRow({ state, busy, execute }: {
     <ActionRow>
       <Action label={text.enableService} disabled={busy || !mayEnable} onActivate={() => setReview({ enable: true, target })} />
       <Action label={text.disableService} disabled={busy || !mayDisable} onActivate={() => setReview({ enable: false, target })} />
+      <Action label={text.restartService} fullWidth disabled={busy || !mayRestart} onActivate={() => void execute(`GPU · ${text.restartService}`, restartGpuGovernorService, "gpu")} />
     </ActionRow>
     {pending === null ? null : <InlineConfirm
       message={(pending ? text.enableServiceHint : text.disableServiceHint).replace("{name}", name)}
@@ -1035,7 +1044,6 @@ function physicalCores(cores: CoreEntry[], slots?: number | null) {
 }
 
 function CoreGrid({ cores, slots }: { cores: CoreEntry[]; slots?: number | null }) {
-  const accent = useAccent();
   if (!cores.length) return null;
   const groups = physicalCores(cores, slots);
   const active = groups.filter((group) => group.threads.length > 0).length;
@@ -1046,30 +1054,24 @@ function CoreGrid({ cores, slots }: { cores: CoreEntry[]; slots?: number | null 
     if ((lead?.percent ?? 0) >= 1) return lead;
     return threads.reduce((low, entry) => (entry.frequency_mhz ?? Infinity) < (low?.frequency_mhz ?? Infinity) ? entry : low, threads[0]);
   };
-  // One column per physical core: the bar's height is the core's load, its
-  // clock and number underneath. Locked cores keep their column, empty.
-  return <div style={{ marginBottom: 10, padding: "7px 8px 6px" }}>
-    <div style={{ color: tokens.colors.subtle, fontSize: 13, marginBottom: 6 }}>{text.cpuCoresSummary.replace("{active}", String(active)).replace("{total}", String(groups.length)).replace("{threads}", String(cores.length))}</div>
-    <div style={{ display: "grid", gap: 4, gridTemplateColumns: `repeat(${groups.length},minmax(0,1fr))` }}>
+  return <div style={{ padding: "2px 0 4px" }}>
+    <div style={{ color: tokens.colors.subtle, fontSize: 13, marginBottom: 4 }}>{text.cpuCoresSummary.replace("{active}", String(active)).replace("{total}", String(groups.length)).replace("{threads}", String(cores.length))}</div>
+    <SensorReadings>
       {groups.map((group) => {
         const locked = !group.threads.length;
         const lead = locked ? undefined : busiest(group.threads);
         const usage = group.threads.filter((entry) => entry.percent != null);
-        const load = usage.length ? Math.round(usage.reduce((sum, entry) => sum + (entry.percent ?? 0), 0) / usage.length) : 0;
-        const tone = load >= 85 ? tokens.colors.red : load >= 60 ? tokens.colors.amber : accent.focus;
-        return <div key={group.id} title={locked ? text.cpuCoreLocked : `${load}%`} style={{ alignItems: "center", display: "flex", flexDirection: "column", gap: 3, opacity: locked ? .4 : 1 }}>
-          <div style={{ alignItems: "flex-end", background: tokens.colors.panel, border: locked ? `1px dashed ${tokens.colors.border}` : "none", borderRadius: 3, display: "flex", height: 34, overflow: "hidden", width: "100%" }}>
-            {locked ? null : <div style={{ background: tone, height: `${Math.max(4, Math.min(100, load))}%`, transition: "height .4s ease", width: "100%" }} />}
-          </div>
-          <div style={{ fontSize: 13, fontWeight: 650, whiteSpace: "nowrap" }}>{lead?.frequency_mhz != null ? (lead.frequency_mhz / 1000).toFixed(1) : "—"}</div>
-          <div style={{ color: tokens.colors.subtle, fontSize: 13 }}>{group.id + 1}</div>
-        </div>;
+        const load = usage.length ? Math.round(usage.reduce((sum, entry) => sum + (entry.percent ?? 0), 0) / usage.length) : null;
+        const clock = lead?.frequency_mhz != null ? `${(lead.frequency_mhz / 1000).toFixed(2)} GHz` : "—";
+        const value = locked ? text.cpuCoreLocked : `${clock} · ${load == null ? "—" : `${load}%`}`;
+        const tone = !locked && load != null && load >= 85 ? tokens.colors.red : !locked && load != null && load >= 60 ? tokens.colors.amber : tokens.colors.text;
+        return <Reading key={group.id} label={`Core ${group.id + 1}`} value={value} tone={locked ? tokens.colors.subtle : tone} />;
       })}
-    </div>
+    </SensorReadings>
   </div>;
 }
 
-type MonitorSection = "cpu" | "gpu" | "cooling" | "all";
+type MonitorSection = "cpu" | "gpu" | "all";
 
 
 
@@ -1082,15 +1084,30 @@ function Gddr6Switch() {
 // no-op activate, and wrapped in one the controller landed on it and swallowed
 // A -- the switch could be selected but never toggled. Only the read-only
 // temperatures below it are a scroll stop.
+function resolvedCpuCores(state: Status): CoreEntry[] {
+  if (state.cpu_cores?.length) return state.cpu_cores;
+  const mhz = state.cpu_core_mhz ?? [];
+  const usage = state.cpu_core_usage_percent ?? [];
+  const count = Math.max(mhz.length, usage.length);
+  if (!count) return [];
+  return Array.from({ length: count }, (_, index) => ({
+    core: index,
+    frequency_mhz: mhz[index] ?? null,
+    percent: usage[index] ?? null,
+  }));
+}
+
 function Gddr6Panel({ state }: { state: Status }) {
   const panelContext = useContext(SettingsContext);
-  if (!panelContext.gddr6.live) return <div style={{ marginBottom: 6 }}><Gddr6Switch /></div>;
   const chips = new Map(state.gddr6_chips?.map((chip) => [chip.chip, chip.temperature_c]));
-  const available = state.gddr6_display_present || chips.size > 0;
+  const hasReadings = state.gddr6_display_present || chips.size > 0;
+  if (!panelContext.gddr6.live && !hasReadings) {
+    return <div style={{ marginBottom: 6 }}><Gddr6Switch /></div>;
+  }
   return <div style={{ marginBottom: 6 }}>
     <Gddr6Switch />
     <ScrollStop>
-      {!available
+      {!hasReadings
         ? state.gddr6_patch_failure
           ? <InlineError failure={state.gddr6_patch_failure} reason />
           : <div style={{ color: tokens.colors.subtle, fontSize: 13, margin: "0 2px 6px" }}>{state.gddr6_reason === "GDDR6_PATCH_INACTIVE" ? text.gddr6Patching : text.gddr6Unavailable}</div>
@@ -1134,10 +1151,10 @@ function Divider() {
   return <hr style={{ border: 0, borderTop: "1px solid var(--bc250-divider)", margin: "8px 0" }} />;
 }
 
-function DisclosureRow({ label, value, open, onActivate, disabled = false, warn = false }: {
-  label: string; value?: string; open: boolean; onActivate: () => void; disabled?: boolean; warn?: boolean;
+function DisclosureRow({ label, value, open, onActivate, disabled = false, warn = false, className }: {
+  label: string; value?: string; open: boolean; onActivate: () => void; disabled?: boolean; warn?: boolean; className?: string;
 }) {
-  return <ListButton label={label} value={value}
+  return <ListButton label={label} value={value} className={["bc250-disclosure-button", className].filter(Boolean).join(" ")}
     warning={warn} expanded={open} disabled={disabled} onActivate={onActivate} />;
 }
 
@@ -1180,7 +1197,12 @@ function CyanCompatibility({ state, busy, execute }: { state: Status; busy: bool
     setReviewedSignature(null);
     void execute(`GPU · ${text.compatTitle}`, () => applyGpuCompatibility(value.set_method, value.usage_method, value.fix_metrics, value.fix_frequency, value.temp_read), "gpu");
   };
-  return <>
+  return <Focusable flow-children="down" onCancel={open ? (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setReviewedSignature(null);
+    setOpen(false);
+  } : undefined}>
     <DisclosureRow label={text.compatTitle} value={`${current.set_method === "smu" ? "SMU" : "Kernel"} · ${current.usage_method}`} open={open} warn={current.usage_method === "process"} onActivate={() => { setReviewedSignature(null); setOpen(!open); }} />
     {open ? <Drawer>
       {!cyanActive ? <div style={{ color: tokens.colors.amber, fontSize: 13, margin: "0 2px 6px" }}>{text.compatNeedsCyan}</div> : null}
@@ -1204,7 +1226,7 @@ function CyanCompatibility({ state, busy, execute }: { state: Status; busy: bool
         <Action label={text.voltageDiscard} disabled={busy || !changed} onActivate={() => setDraft(null)} />
       </ActionRow>}
     </Drawer> : null}
-  </>;
+  </Focusable>;
 }
 
 // The desktop voltage drawer, cut down to what a controller can do safely:
@@ -1242,7 +1264,11 @@ function VoltageLab({ state, busy, execute }: { state: Status; busy: boolean; ex
     strDescription={text.voltageConfirm}
     strOKButtonText={text.voltageApplyPoints}
     onOK={() => void execute(`GPU · ${text.voltageLab}`, () => applyGpuVoltagePoints(changed.map((point) => ({ frequency: point.frequency, voltage: valueOf(point) }))), "gpu")} />);
-  return <>
+  return <Focusable flow-children="down" onCancel={open ? (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+  } : undefined}>
     <DisclosureRow label={text.voltageLab} value={points.length ? levelLabel : text.unavailable} open={open} disabled={!points.length} onActivate={() => setOpen(!open)} />
     {open ? <Drawer>
       {!cyanRunning ? <div style={{ color: tokens.colors.amber, fontSize: 13, margin: "0 2px 6px" }}>{text.voltageNeedsCyan}</div> : null}
@@ -1253,19 +1279,20 @@ function VoltageLab({ state, busy, execute }: { state: Status; busy: boolean; ex
           {points.map((point, index) => {
             const value = valueOf(point);
             const moved = value !== point.voltage;
+            const below = index > 0 ? valueOf(points[index - 1]) : 0;
+            const above = index < points.length - 1 ? valueOf(points[index + 1]) : 1210;
             return <Focusable key={point.frequency} flow-children="row" style={{ alignItems: "center", borderTop: index ? `1px solid ${tokens.colors.border_soft}` : "none", display: "grid", gap: 6, gridTemplateColumns: "minmax(0, 1fr) 32px max-content 32px", padding: "5px 0" }}>
               <span style={{ color: tokens.colors.muted, fontSize: 13, fontWeight: 650 }}>{ghz(point.frequency)} GHz</span>
-              <PadButton label="-5 mV" disabled={busy || !cyanRunning || value <= floorOf(point)} onActivate={() => nudge(point, -VOLTAGE_STEP_MV)} className="bc250-nudge">−</PadButton>
+              <PadButton label="-5 mV" disabled={busy || !cyanRunning || value <= Math.max(floorOf(point), below)} onActivate={() => nudge(point, -VOLTAGE_STEP_MV)} className="bc250-nudge">−</PadButton>
               <span style={{ color: moved ? accent.focus : tokens.colors.text, fontSize: 13, fontWeight: 650, textAlign: "center" }}>{value} mV</span>
-              <PadButton label="+5 mV" disabled={busy || !cyanRunning || value >= floorOf(point) + VOLTAGE_MAX_ABOVE_DEFAULT_MV} onActivate={() => nudge(point, VOLTAGE_STEP_MV)} className="bc250-nudge">+</PadButton>
+              <PadButton label="+5 mV" disabled={busy || !cyanRunning || value >= Math.min(floorOf(point) + VOLTAGE_MAX_ABOVE_DEFAULT_MV, above)} onActivate={() => nudge(point, VOLTAGE_STEP_MV)} className="bc250-nudge">+</PadButton>
             </Focusable>;
           })}
         </Focusable>
       </div>
-      <div style={{ height: 8 }} />
       <ActionRow marginBottom={2}><Action label={text.voltageApplyPoints} primary disabled={busy || !cyanRunning || !changed.length} onActivate={confirmPoints} /><Action label={text.voltageDiscard} disabled={busy || !changed.length} onActivate={() => setDraft({})} /></ActionRow>
     </Drawer> : null}
-  </>;
+  </Focusable>;
 }
 
 // Desktop defaults arrive with an English name, built in or exported with the
@@ -1364,8 +1391,17 @@ function GpuResetNotice({ state }: { state: Status }) {
   </div>;
 }
 
-function GpuDetails({ state }: { state: Status }) {
+function GpuMemoryBars({ state }: { state: Status }) {
   const accent = useAccent();
+  const mib = 1024 * 1024;
+  return <div style={{ paddingTop: 4 }}>
+    <UsageBar label="VRAM" used={state.gpu_vram_used_mib != null ? state.gpu_vram_used_mib * mib : null} total={state.gpu_vram_total_mib != null ? state.gpu_vram_total_mib * mib : null} color={accent.focus} />
+    <UsageBar label="GTT" used={state.gpu_gtt_used_mib != null ? state.gpu_gtt_used_mib * mib : null} total={state.gpu_gtt_total_mib != null ? state.gpu_gtt_total_mib * mib : null} color={tokens.colors.cyan} />
+  </div>;
+}
+
+function GpuDetails({ state }: { state: Status }) {
+  const [open, setOpen] = useState(false);
   const mhz = (value: number | null | undefined) => value != null ? `${value} MHz` : "—";
   const range = (pair: [number, number] | null | undefined) => pair ? `${pair[0]}–${pair[1]} MHz` : "—";
   const rows: [string, string][] = [
@@ -1380,13 +1416,16 @@ function GpuDetails({ state }: { state: Status }) {
     ["VBIOS", state.gpu_vbios_version || "—"],
     [text.gpuResets, resetsText(state.gpu_resets)],
   ];
-  const mib = 1024 * 1024;
-  return <DetailSection title={text.gpuDetails} rows={rows}>
-    <div style={{ borderTop: `1px solid ${tokens.colors.border}`, paddingTop: 6 }}>
-      <UsageBar label="VRAM" used={state.gpu_vram_used_mib != null ? state.gpu_vram_used_mib * mib : null} total={state.gpu_vram_total_mib != null ? state.gpu_vram_total_mib * mib : null} color={accent.focus} />
-      <UsageBar label="GTT" used={state.gpu_gtt_used_mib != null ? state.gpu_gtt_used_mib * mib : null} total={state.gpu_gtt_total_mib != null ? state.gpu_gtt_total_mib * mib : null} color={tokens.colors.cyan} />
-    </div>
-  </DetailSection>;
+  return <Focusable flow-children="down" onCancel={open ? (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+  } : undefined}>
+    <DisclosureRow label={text.gpuDetails} value={state.gpu_governor_label || undefined} open={open} onActivate={() => setOpen(!open)} />
+    {open ? <Drawer>
+      <SensorReadings>{rows.map(([label, value]) => <Reading key={label} label={label} value={value} />)}</SensorReadings>
+    </Drawer> : null}
+  </Focusable>;
 }
 
 function GpuOverview({ state }: { state: Status }) {
@@ -1453,13 +1492,52 @@ function BoardReadings({ state }: { state: Status }) {
   </div>;
 }
 
-function SensorInventoryPanel({ interval }: { interval: number }) {
-  const [open, setOpen] = useState(false);
+function SystemMemoryReadings({ state }: { state: Status }) {
+  const ramTotal = state.memory_ram_total_bytes ?? null;
+  const ramAvailable = state.memory_ram_available_bytes ?? null;
+  const ramUsed = ramTotal != null && ramAvailable != null ? Math.max(0, ramTotal - ramAvailable) : null;
+  const swapTotal = state.memory_swap_total_bytes ?? null;
+  const swapFree = state.memory_swap_free_bytes ?? null;
+  const swapUsed = swapTotal != null && swapFree != null ? Math.max(0, swapTotal - swapFree) : null;
+  const compression = state.memory_zswap_enabled == null ? "—" : state.memory_zswap_enabled ? text.enabled : text.disabled;
+  return <div>
+    <SectionTitle title="RAM / Swap" />
+    <UsageBar label="RAM" used={ramUsed} total={ramTotal} color={tokens.colors.green} />
+    <UsageBar label="Swap" used={swapUsed} total={swapTotal} color={tokens.colors.amber} />
+    <UsageBar label={text.storage} used={state.storage_used_bytes ?? null} total={state.storage_total_bytes ?? null} color={tokens.colors.blue} />
+    <SensorReadings>
+      <Reading label={text.memoryFree} value={formatBytes(ramAvailable)} />
+      <Reading label="zram" value={formatBytes(state.memory_zram_total_bytes)} />
+      <Reading label="zswap" value={compression} />
+    </SensorReadings>
+  </div>;
+}
+
+function CollapsibleSection({ label, value, open, onToggle, children }: {
+  label: string; value?: string; open: boolean; onToggle: () => void; children: ReactNode;
+}) {
+  return <Focusable flow-children="down" onCancel={open ? (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onToggle();
+  } : undefined}>
+    <DisclosureRow label={label} value={value} open={open} onActivate={onToggle} />
+    {open ? <Drawer>{children}</Drawer> : null}
+  </Focusable>;
+}
+
+function matchesSensorFilter(sensor: KernelSensor, filter: MonitorSection): boolean {
+  if (filter === "all") return true;
+  const hay = `${sensor.group} ${sensor.device}`.toLowerCase();
+  if (filter === "cpu") return hay.includes("cpu") || hay.includes("bc-250") || hay.includes("k10temp") || hay.includes("zen");
+  return hay.includes("gpu") || hay.includes("amdgpu") || hay.includes("skillfish") || hay.includes("cyan") || hay.includes("vram");
+}
+
+function SensorInventoryPanel({ interval, filter }: { interval: number; filter: MonitorSection }) {
   const [devices, setDevices] = useState<KernelSensor[]>([]);
   const [error, setError] = useState("");
   const [device, setDevice] = useState<string | null>(null);
   useEffect(() => {
-    if (!open) return;
     let current = true;
     let pending = false;
     const sample = async () => {
@@ -1482,46 +1560,48 @@ function SensorInventoryPanel({ interval }: { interval: number }) {
     void sample();
     const timer = globalThis.setInterval(() => void sample(), Math.max(5000, interval));
     return () => { current = false; globalThis.clearInterval(timer); };
-  }, [open, interval]);
+  }, [interval]);
   const groups = new Map<string, KernelSensor[]>();
   for (const sensor of devices) {
+    if (!matchesSensorFilter(sensor, filter)) continue;
     const key = `${sensor.group}/${sensor.device}`;
     const group = groups.get(key);
     if (group) group.push(sensor);
     else groups.set(key, [sensor]);
   }
-  return <section>
-    <DisclosureRow label={text.sensorInventory} value={devices.length ? String(devices.length) : undefined}
-      open={open} onActivate={() => setOpen(!open)} />
-    {open ? <Drawer>
-      {error ? <p className="bc250-note" role="status">{error}</p> : null}
-      {!devices.length && !error ? <p className="bc250-note" role="status">{text.sensorReading}</p> : null}
-      <Focusable flow-children="down">
-        {[...groups.entries()].map(([key, rows]) => <div key={key}>
-          <DisclosureRow label={rows[0].device} value={String(rows.length)} open={device === key}
-            onActivate={() => setDevice(device === key ? null : key)} />
-          {device === key ? <Drawer>
-            {Array.from({ length: Math.ceil(rows.length / 6) }, (_, index) => <ScrollStop key={index}>
-              <SensorReadings>{rows.slice(index * 6, (index + 1) * 6).map((row) => <Reading key={row.key}
-                label={row.fields.reduce((label, [field, value]) => label.replace(`{${field}}`, String(value)), row.label)}
-                value={row.value == null ? "—" : row.unit === "B" ? formatBytes(row.value) :
-                  `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(row.value)} ${row.unit}`} />)}</SensorReadings>
-            </ScrollStop>)}
-          </Drawer> : null}
-        </div>)}
-      </Focusable>
-    </Drawer> : null}
-  </section>;
+  if (!groups.size && !error) return null;
+  return <Focusable flow-children="down" onCancel={device ? (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDevice(null);
+  } : undefined}>
+    {error ? <p className="bc250-note" role="status">{error}</p> : null}
+    {[...groups.entries()].map(([key, rows]) => <div key={key}>
+      <DisclosureRow label={rows[0].device} value={String(rows.length)} open={device === key}
+        onActivate={() => setDevice(device === key ? null : key)} />
+      {device === key ? <Drawer>
+        {Array.from({ length: Math.ceil(rows.length / 6) }, (_, index) => <ScrollStop key={index}>
+          <SensorReadings>{rows.slice(index * 6, (index + 1) * 6).map((row) => <Reading key={row.key}
+            label={row.fields.reduce((label, [field, value]) => label.replace(`{${field}}`, String(value)), row.label)}
+            value={row.value == null ? "—" : row.unit === "B" ? formatBytes(row.value) :
+              `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(row.value)} ${row.unit}`} />)}</SensorReadings>
+        </ScrollStop>)}
+      </Drawer> : null}
+    </div>)}
+  </Focusable>;
 }
 
 function MonitorTab({ state, cpuRun, onLayoutChange }: {
   state: Status; cpuRun?: { target: number; elapsed: number } | null; onLayoutChange: (layout: SensorLayout) => void;
 }) {
   const { settings } = useContext(SettingsContext);
-  const [section, setSection] = useState(settings.monitorSection);
-  // Built once and reused by both each module's own tab and the "All" tab,
-  // so the two views can never drift into showing different numbers for the
-  // same sensor.
+  const [section, setSection] = useState<MonitorSection>(settings.monitorSection);
+  const [openKey, setOpenKey] = useState<string | null>(() => settings.monitorSection === "gpu" ? "gpu" : settings.monitorSection === "cpu" ? "cpu" : null);
+  const toggle = (key: string) => setOpenKey((current) => current === key ? null : key);
+  const switchSection = (next: MonitorSection) => {
+    setSection(next);
+    setOpenKey(next === "gpu" ? "gpu" : next === "cpu" ? "cpu" : null);
+  };
   const cpuVrmTiles = [
     { label: "VRM CPU · TEMP", value: state.vrm_cpu_temperature_c != null ? `${state.vrm_cpu_temperature_c.toFixed(1)} °C` : "—" },
     { label: `VRM CPU · ${text.gpuVoltage.toUpperCase()}`, value: state.vrm_cpu_voltage_v != null ? `${state.vrm_cpu_voltage_v.toFixed(2)} V` : "—" },
@@ -1538,41 +1618,88 @@ function MonitorTab({ state, cpuRun, onLayoutChange }: {
     { label: text.inputVoltage.toUpperCase(), value: state.vrm_input_voltage_v != null ? `${state.vrm_input_voltage_v.toFixed(2)} V` : "—" },
     { label: text.totalPower.toUpperCase(), value: state.vrm_total_power_w != null ? `${state.vrm_total_power_w.toFixed(1)} W` : "—" },
   ];
+  const cpuSummary = [
+    state.cpu_frequency_mhz != null ? `${(state.cpu_frequency_mhz / 1000).toFixed(2)} GHz` : null,
+    state.cpu_temperature_c != null ? `${state.cpu_temperature_c.toFixed(0)}°C` : null,
+  ].filter(Boolean).join(" · ") || undefined;
+  const gpuSummary = [
+    state.gpu_core_mhz != null ? `${(state.gpu_core_mhz / 1000).toFixed(2)} GHz` : null,
+    state.gpu_temperature_c != null ? `${state.gpu_temperature_c.toFixed(0)}°C` : null,
+  ].filter(Boolean).join(" · ") || undefined;
+  const powerSummary = state.vrm_total_power_w != null ? `${state.vrm_total_power_w.toFixed(1)} W` : undefined;
+  const cores = resolvedCpuCores(state);
+  const coreGroups = physicalCores(cores, state.cpu_physical_slots);
+  const activeCoreCount = coreGroups.filter((group) => group.threads.length > 0).length;
+  const gddr6Summary = state.gddr6_hotspot_c != null
+    ? `${state.gddr6_hotspot_c.toFixed(0)}°C`
+    : state.gddr6_available ? text.enabled : undefined;
+  const ramSummary = state.memory_ram_total_bytes != null && state.memory_ram_available_bytes != null
+    ? `${formatBytes(Math.max(0, state.memory_ram_total_bytes - state.memory_ram_available_bytes))} / ${formatBytes(state.memory_ram_total_bytes)}`
+    : undefined;
 
   return <>
     <SectionTitle title={text.monitoring} />
-    <SectionTabs label={text.panelSensorGroup} items={MONITOR_SECTIONS} value={section} onChange={setSection} />
+    <SectionTabs label={text.panelSensorGroup} items={MONITOR_SECTIONS} value={section} onChange={switchSection} />
     <SensorLayoutSelector value={settings.sensorLayout} onChange={onLayoutChange} />
 
-    {section === "cpu" ? <Focusable flow-children="down">
-      {cpuRunNotice(state, cpuRun)}
-      <ScrollStop><CpuOverview state={state} /><CpuOcCard state={state} /></ScrollStop>
-      <ScrollStop><CoreGrid cores={state.cpu_cores ?? []} slots={state.cpu_physical_slots} /></ScrollStop>
-      <ScrollStop><RailVrm state={state} label="VRM CPU" tiles={cpuVrmTiles} /></ScrollStop>
-    </Focusable> : null}
-
-    {section === "gpu" ? <Focusable flow-children="down">
-      <ScrollStop><GpuOverview state={state} /><AceReading state={state} /><GpuResetNotice state={state} /></ScrollStop>
-      <ScrollStop><GpuDetails state={state} /></ScrollStop>
-      <ScrollStop><RailVrm state={state} label="VRM GPU" tiles={gpuVrmTiles} /></ScrollStop>
-      <Gddr6Panel state={state} />
-    </Focusable> : null}
-
-    {section === "all" || section === "cooling" ? <Focusable flow-children="down">
-      {section === "all" ? <>
-        <ScrollStop><SectionTitle title="CPU" /><CpuOverview state={state} /><CpuOcCard state={state} /></ScrollStop>
-        <ScrollStop><CoreGrid cores={state.cpu_cores ?? []} slots={state.cpu_physical_slots} /></ScrollStop>
-        <ScrollStop><RailVrm state={state} label="VRM CPU" tiles={cpuVrmTiles} /></ScrollStop>
-        <ScrollStop><SectionTitle title="GPU" /><GpuOverview state={state} /><AceReading state={state} /><GpuResetNotice state={state} /></ScrollStop>
-        <ScrollStop><GpuDetails state={state} /></ScrollStop>
-        <ScrollStop><RailVrm state={state} label="VRM GPU" tiles={gpuVrmTiles} /></ScrollStop>
-        <Gddr6Panel state={state} />
+    <Focusable flow-children="down">
+      {section === "cpu" || section === "all" ? <>
+        {cpuRunNotice(state, cpuRun)}
+        <CollapsibleSection label="CPU" value={cpuSummary} open={openKey === "cpu"} onToggle={() => toggle("cpu")}>
+          <CpuOverview state={state} />
+          <CpuOcCard state={state} />
+        </CollapsibleSection>
+        <CollapsibleSection label="CPU Cores" value={activeCoreCount ? `${activeCoreCount} / ${coreGroups.length}` : undefined} open={openKey === "cores"} onToggle={() => toggle("cores")}>
+          {cores.length
+            ? <CoreGrid cores={cores} slots={state.cpu_physical_slots} />
+            : <p className="bc250-note">{text.unavailable}</p>}
+        </CollapsibleSection>
       </> : null}
-      <FanReadings state={state} />
-      <ScrollStop><BoardReadings state={state} /></ScrollStop>
-      <ScrollStop><SectionTitle title={text.power} /><RailVrm state={state} label="VRM" tiles={powerTiles} /></ScrollStop>
-    </Focusable> : null}
-    <SensorInventoryPanel interval={settings.refreshIntervalMs} />
+
+      {section === "gpu" || section === "all" ? <>
+        <CollapsibleSection label="GPU" value={gpuSummary} open={openKey === "gpu"} onToggle={() => toggle("gpu")}>
+          <GpuOverview state={state} />
+          <AceReading state={state} />
+          <GpuResetNotice state={state} />
+          <GpuMemoryBars state={state} />
+        </CollapsibleSection>
+        <CollapsibleSection label={text.memoryMonitoring} value={gddr6Summary} open={openKey === "gddr6"} onToggle={() => toggle("gddr6")}>
+          <Gddr6Panel state={state} />
+        </CollapsibleSection>
+      </> : null}
+
+      {section === "all" ? <>
+        <CollapsibleSection label={text.power} value={powerSummary} open={openKey === "power"} onToggle={() => toggle("power")}>
+          <RailVrm state={state} label="VRM" tiles={powerTiles} />
+          <RailVrm state={state} label="VRM CPU" tiles={cpuVrmTiles} />
+          <RailVrm state={state} label="VRM GPU" tiles={gpuVrmTiles} />
+        </CollapsibleSection>
+        <CollapsibleSection label={`${text.fans} & ${text.board}`} open={openKey === "cooling"} onToggle={() => toggle("cooling")}>
+          <FanReadings state={state} />
+          <BoardReadings state={state} />
+        </CollapsibleSection>
+        <CollapsibleSection label="RAM / Swap" value={ramSummary} open={openKey === "memory"} onToggle={() => toggle("memory")}>
+          <SystemMemoryReadings state={state} />
+        </CollapsibleSection>
+      </> : null}
+
+      {section === "cpu" ? (
+        <CollapsibleSection label="VRM CPU" value={state.vrm_cpu_power_w != null ? `${state.vrm_cpu_power_w.toFixed(1)} W` : undefined} open={openKey === "vrm-cpu"} onToggle={() => toggle("vrm-cpu")}>
+          <RailVrm state={state} label="VRM CPU" tiles={cpuVrmTiles} />
+        </CollapsibleSection>
+      ) : null}
+
+      {section === "gpu" ? <>
+        <CollapsibleSection label="VRM GPU" value={state.vrm_gpu_power_w != null ? `${state.vrm_gpu_power_w.toFixed(1)} W` : undefined} open={openKey === "vrm-gpu"} onToggle={() => toggle("vrm-gpu")}>
+          <RailVrm state={state} label="VRM GPU" tiles={gpuVrmTiles} />
+        </CollapsibleSection>
+        <GpuDetails state={state} />
+      </> : null}
+
+      {section === "all" ? <GpuDetails state={state} /> : null}
+
+      <SensorInventoryPanel interval={settings.refreshIntervalMs} filter={section} />
+    </Focusable>
   </>;
 }
 
@@ -1654,33 +1781,54 @@ function GpuMemoryLimit({ ttm, error, busy, execute, onState }: {
 
 function CouchMemory({ busy }: { busy: boolean }) {
   const [data, setData] = useState<CouchResult | null>(null);
+  const [error, setError] = useState<string>("");
   const [selected, select] = useState("");
   const [working, setWorking] = useState(false);
+  const workingRef = useRef(false);
+  const mountedRef = useRef(true);
   useEffect(() => {
-    let current = true;
-    void couchMemory("status", "").then((snapshot) => { if (current) setData(snapshot); }).catch(() => {});
-    return () => { current = false; };
+    mountedRef.current = true;
+    void couchMemory("status", "")
+      .then((snapshot) => {
+        if (!mountedRef.current) return;
+        if (snapshot.ok === false) setError(failureLine(snapshot));
+        else { setError(""); setData(snapshot); }
+      })
+      .catch((failure) => { if (mountedRef.current) setError(failureLine(failed(failure))); });
+    return () => { mountedRef.current = false; };
   }, []);
+  if (error && !data) {
+    return <section style={{ marginBottom: 12 }}>
+      <SectionTitle title={text.couchMemoryTitle} />
+      <p className="bc250-note" role="alert" style={{ color: tokens.colors.red }}>{error}</p>
+    </section>;
+  }
   if (!data?.available) return null;
   const entries = data.profiles ?? [];
   const choice = entries.find((entry) => entry.id === selected);
-  const active = data.status?.reboot_required ? data.status.pending_profile : data.status?.profile;
+  const currentProfile = data.status?.profile;
+  const pendingProfile = data.status?.reboot_required ? data.status.pending_profile : undefined;
   const change = (action: "apply" | "restore") => {
+    if (workingRef.current) return;
     showModal(<ConfirmModal strTitle={text.couchMemoryTitle}
       strDescription={action === "apply" ? choice?.summary || choice?.description || choice?.id || "" : text.couchRestore}
       onOK={() => {
+        if (workingRef.current) return;
+        workingRef.current = true;
         setWorking(true);
         void couchMemory(action, choice?.id ?? "").then((result) => {
           if (result.ok === false) throw new Error(result.error || text.couchMemoryTitle);
-          setData(result);
-        }).catch((error) => toaster.toast({ title: text.couchMemoryTitle, body: failureLine(failed(error)) }))
-          .finally(() => setWorking(false));
+          if (mountedRef.current) { setError(""); setData(result); }
+        }).catch((failure) => toaster.toast({ title: text.couchMemoryTitle, body: failureLine(failed(failure)) }))
+          .finally(() => { workingRef.current = false; if (mountedRef.current) setWorking(false); });
       }} />);
   };
   return <section style={{ marginBottom: 12 }}>
     <SectionTitle title={text.couchMemoryTitle} />
-    <StatusRow label={text.couchMemoryTitle} active={null} value={active || "—"} />
-    <Choice label={text.couchMemoryTitle} options={entries.map((entry) => ({ key: entry.id, label: entry.label || entry.id }))}
+    <StatusRow label={text.current} active={null} value={currentProfile || "—"} />
+    {pendingProfile ? <StatusRow label={text.vramPending} active={null} value={pendingProfile} /> : null}
+    {error ? <p className="bc250-note" role="alert" style={{ color: tokens.colors.red }}>{error}</p> : null}
+    <Choice label={text.couchApply} options={entries.map((entry) => ({ key: entry.id, label: entry.label || entry.id }))}
       value={selected} onChange={select} disabled={busy || working} />
     <ActionRow>
       <Action label={text.couchApply} primary disabled={!choice || busy || working} onActivate={() => change("apply")} />
@@ -1845,7 +1993,7 @@ function MemoryTab({ state, busy, execute }: { state: Status; busy: boolean; exe
   </section>;
 }
 
-type PanelPage = "home" | "monitor" | "gpu" | "cpu" | "cu" | "fan" | "game" | "sleep" | "memory" | "boot" | "settings";
+type PanelPage = "home" | "monitor" | "gpu" | "cpu" | "cu" | "fan" | "game" | "sleep" | "memory" | "boot" | "reports" | "settings";
 
 const panelPages: { key: Exclude<PanelPage, "home">; label: string; icon: ReactNode; separated?: boolean }[] = [
   { key: "monitor", label: text.monitoring, icon: <LuActivity /> },
@@ -1857,7 +2005,8 @@ const panelPages: { key: Exclude<PanelPage, "home">; label: string; icon: ReactN
   { key: "cu", label: text.compute, icon: <LuGrid3X3 /> },
   { key: "memory", label: text.memoryAndVideo, icon: <LuMemoryStick /> },
   { key: "boot", label: text.bootParameters, icon: <LuListStart /> },
-  { key: "settings", label: text.settingsTab, separated: true, icon: <LuSettings /> },
+  { key: "reports", label: text.reportsTab, separated: true, icon: <LuTriangleAlert /> },
+  { key: "settings", label: text.settingsTab, icon: <LuSettings /> },
 ];
 
 // Remember the last page for users who choose to resume where they left off.
@@ -2003,7 +2152,7 @@ function Content() {
     if (cpuTelemetryRefreshing.current) return;
     cpuTelemetryRefreshing.current = true;
     try {
-      const result = await getCpuTelemetry();
+      const result = await withTimeout(getCpuTelemetry(), STATUS_TIMEOUT_MS);
       if (result.ok !== false) setState((current) => ({
         ...current,
         ...(typeof result.cpu_frequency_mhz === "number" ? { cpu_frequency_mhz: result.cpu_frequency_mhz } : {}),
@@ -2033,16 +2182,18 @@ function Content() {
   const sampleMonitorSensors = useCallback(async () => {
     if (monitorSensorsRefreshing.current) return;
     monitorSensorsRefreshing.current = true;
+    let received = false;
     let fields: Partial<Status> = {};
     let legacyProfiles: FanPreset[] | undefined;
     try {
       const { ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis,
-        fan_profiles: helperProfiles, ...snapshot } = await getMonitorSnapshot();
-      if (ok !== false) { fields = snapshot; legacyProfiles = helperProfiles; }
+        fan_profiles: helperProfiles, ...snapshot } = await withTimeout(getMonitorSnapshot(), STATUS_TIMEOUT_MS);
+      if (ok !== false) { received = true; fields = snapshot; legacyProfiles = helperProfiles; }
     } catch {
       // Same trade-off as sampleCpuTelemetry: a missed passive sample just
-      // retries in 5 s, so it fails silently rather than surfacing a toast.
+      // retries on the next tick, so it fails silently rather than surfacing a toast.
     } finally { monitorSensorsRefreshing.current = false; }
+    if (!received) return;
     if (fields.vrm_available) lastVrmSample.current = rememberSensorSample(VRM_VALUES, fields);
     const readings = displaySensorSample(VRM_VALUES, lastVrmSample.current);
     setState((current) => {
@@ -2059,11 +2210,13 @@ function Content() {
   // Monitorización and Memoria y Video alive while a long board operation
   // (e.g. a ~920 s cpu-detect) holds status()'s own helper lock. Without
   // this, both tabs simply froze on stale "—" values for that whole time.
+  const needsMonitorPolling = page === "monitor" || page === "memory" || page === "cpu" || page === "fan";
   useEffect(() => {
+    if (!needsMonitorPolling) return;
     void sampleMonitorSensors();
     const timer = globalThis.setInterval(() => void sampleMonitorSensors(), settings.refreshIntervalMs);
     return () => globalThis.clearInterval(timer);
-  }, [sampleMonitorSensors, settings.refreshIntervalMs]);
+  }, [sampleMonitorSensors, settings.refreshIntervalMs, needsMonitorPolling]);
 
   // Everything on screen predates a suspend, and the timers above only fire
   // again on their next tick: flag it stale and read the board now.
@@ -2098,15 +2251,16 @@ function Content() {
     if (gddr6Refreshing.current) return;
     gddr6Refreshing.current = true;
     const session = gddr6LiveUntil;
+    let received = false;
     let fields: Partial<Status> = {};
     try {
-      const { ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...snapshot } = await getGddr6Sensors();
-      if (ok !== false) fields = snapshot;
+      const { ok, protocol: _protocol, error: _error, error_code: _code, diagnosis: _diagnosis, ...snapshot } = await withTimeout(getGddr6Sensors(), STATUS_TIMEOUT_MS);
+      if (ok !== false) { received = true; fields = snapshot; }
     } catch {
       // Same trade-off as sampleMonitorSensors: a missed passive sample just
       // retries on the next tick.
     } finally { gddr6Refreshing.current = false; }
-    if (session !== gddr6LiveUntil || Date.now() >= session) return;
+    if (session !== gddr6LiveUntil || Date.now() >= session || !received) return;
     const available = Boolean(fields.gddr6_available && fields.gddr6_chips?.length);
     if (available) lastGddr6Sample.current = rememberSensorSample(MEMORY_VALUES, fields);
     const present = lastGddr6Sample.current !== null;
@@ -2123,7 +2277,7 @@ function Content() {
   useEffect(() => {
     if (!gddr6Live || gddr6Paused) return;
     void sampleGddr6();
-    const timer = globalThis.setInterval(() => void sampleGddr6(), settings.refreshIntervalMs * 2);
+    const timer = globalThis.setInterval(() => void sampleGddr6(), Math.max(2000, settings.refreshIntervalMs * 2));
     return () => globalThis.clearInterval(timer);
   }, [sampleGddr6, settings.refreshIntervalMs, gddr6Live, gddr6Paused]);
   // Turning GDDR6 on applies this boot's SMU patch when it is missing,
@@ -2210,7 +2364,7 @@ function Content() {
     strTitle={mode === "detect" ? (cpuManual ? text.cpuApplyManual : text.cpuApplyAuto) : text.install}
     strDescription={mode === "detect"
       ? cpuManual
-        ? `${cpuFrequency} MHz · ${text.cpuScale} ${cpuScale} · VID ${text.estimated} ${selectedEstimatedVid} mV · ${cpuLimit}°C. ${text.manualApplyWarning}`
+        ? `${cpuFrequency} MHz · ${text.cpuScale} ${cpuScale} · VID ${text.estimated} ${selectedEstimatedVid ?? "—"} mV · ${cpuLimit}°C. ${text.manualApplyWarning}`
         : `${cpuFrequency} MHz · ${text.cpuVoltage} ${cpuVid} mV · ${cpuLimit}°C. ${text.automaticApplyWarning}`
       : `${activeCpu?.frequency ?? "—"} MHz · ${text.cpuScale} ${activeCpu?.scale ?? "—"} · ${activeCpu?.estimated_vid ?? "—"} mV ${text.estimated} · ${activeCpu?.temperature ?? cpuLimit}°C. ${text.installExactProfile}`}
     strOKButtonText={mode === "detect" ? (cpuManual ? text.cpuApplyManual : text.cpuApplyAuto) : text.install}
@@ -2220,10 +2374,15 @@ function Content() {
     }}
   />);
 
-  return <Focusable flow-children="down" className={page === "cu" ? "bc250-panel bc250-cu" : "bc250-panel"} style={page === "cu" ? undefined : accentStyle(accent)} onCancel={page === "home" ? undefined : (event) => {
+  const subBackRef = useRef<(() => boolean) | null>(null);
+  const goBack = () => {
+    if (subBackRef.current?.()) return;
+    openPage("home");
+  };
+  return <Focusable flow-children="down" className={page === "cu" ? "bc250-panel bc250-cu" : "bc250-panel"} style={accentStyle(accent)} onCancel={page === "home" ? undefined : (event) => {
     event.preventDefault();
     event.stopPropagation();
-    openPage("home");
+    goBack();
   }}>
     <PanelStyles />
     <KeepNativeFocus.Provider value={page === "cu"}>
@@ -2232,14 +2391,15 @@ function Content() {
     {feedback ? <Notice failure={feedback} dismiss={() => setFeedback(null)} /> : null}
 
     {page === "home" ? <PanelMenu open={openPage} previous={previousPage.current} restoreFocus={navigated.current} /> : <>
-    <ListButton className="bc250-back" icon={page === "cu" ? undefined : <LuArrowLeft />} label={text.panelBack} preferredFocus focusOnMount={navigated.current} onActivate={() => openPage("home")} />
-    {busy && (page === "gpu" || page === "cu" || page === "fan") ? <p className="bc250-note" role="status">{text.operationInProgress}</p> : null}
+    <ListButton className="bc250-back" icon={<LuArrowLeft />} label={text.panelBack} preferredFocus focusOnMount={navigated.current} onActivate={goBack} />
+    {busy && page !== "settings" && !(page === "cpu" && cpuOperation) ? <p className="bc250-note" role="status">{text.operationInProgress}</p> : null}
     </>}
     {page === "monitor" ? <MonitorTab state={state} onLayoutChange={(sensorLayout) => setSettings({ ...settings, sensorLayout })} cpuRun={cpuOperation ? { target: cpuOperation.target, elapsed: cpuElapsed } : null} /> : null}
     {page === "memory" ? <MemoryTab state={state} busy={busy} execute={execute} /> : null}
     {page === "boot" ? <BootParameters busy={busy} /> : null}
     {page === "sleep" ? <SleepTab /> : null}
-    {page === "game" ? <GameProfiles state={state} busy={busy} /> : null}
+    {page === "game" ? <GameProfiles state={state} busy={busy} registerBack={(fn) => { subBackRef.current = fn; }} /> : null}
+    {page === "reports" ? <ReportsTab /> : null}
     {page === "settings" ? <SettingsTab settings={settings} setSettings={setSettings} /> : null}
 
     {page === "gpu" ? <section style={{ marginBottom: 12 }}><SectionTitle title="GPU" trailing={governorName ? <span style={{ color: tokens.colors.subtle, fontSize: 13 }}>{governorName}</span> : undefined} />
@@ -2256,24 +2416,31 @@ function Content() {
           onActivate={() => { void execute(`GPU · ${profile.name}`, () => applyGpuProfile(profile.key), "gpu"); }} />;
       })}
     </Focusable>
-    {points.length || state.gpu_governor === "cyan" ? <>
+    {points.length || state.gpu_governor === "cyan" ? <Focusable flow-children="down" onCancel={highOpen ? (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setHighOpen(false);
+    } : undefined}>
       <DisclosureRow label={text.more} value={points.length ? text.enabled : text.disabled} open={highOpen} disabled={busy || !gpuReady} onActivate={() => setHighOpen(!highOpen)} />
       {highOpen ? <Drawer>
         <HighPointsSwitch state={state} busy={busy} execute={execute} />
         {points.length ? <>
           <Divider />
-          <Focusable flow-children="down" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD}>
+          <Focusable flow-children="grid" className="bc250-freq-grid" navEntryPreferPosition={NavEntryPositionPreferences.PREFERRED_CHILD}>
             {points.map((point, index) => {
               const current = point.frequency === liveHighPoint?.frequency;
               const allowed = Boolean(state.gpu_allowed_range && point.frequency <= state.gpu_allowed_range[1]);
-              return <ProfileRow key={point.frequency} title={`${ghz(point.frequency)} GHz`} detail={`${point.voltage} mV`}
+              return <PadButton key={point.frequency} className="bc250-freq-tile"
                 current={current} disabled={busy || !gpuReady || !allowed} preferredFocus={current || (!liveHighPoint && index === 0)}
-                onActivate={() => { if (!current) void execute(`GPU · ${governorName || text.advanced}`, () => applyGpuSafePoint(point.frequency), "gpu"); }} />;
+                onActivate={() => { if (!current) void execute(`GPU · ${governorName || text.advanced}`, () => applyGpuSafePoint(point.frequency), "gpu"); }}>
+                <span>{ghz(point.frequency)} GHz</span>
+                <small>{point.voltage} mV</small>
+              </PadButton>;
             })}
           </Focusable>
         </> : null}
       </Drawer> : null}
-    </> : null}
+    </Focusable> : null}
     <VoltageLab state={state} busy={busy} execute={execute} />
     <CyanCompatibility state={state} busy={busy} execute={execute} />
     <GovernorServiceRow state={state} busy={busy} execute={execute} />
@@ -2416,7 +2583,7 @@ function FanPresetRow({ state, busy, execute }: { state: Status; busy: boolean; 
 // The running game's own GPU profile and fan preset. Saved choices are names
 // the panel already offers; Decky applies them when the game starts and puts
 // the previous ones back when it ends, whether or not this panel is open.
-function GameProfiles({ state, busy }: { state: Status; busy: boolean }) {
+function GameProfiles({ state, busy, registerBack }: { state: Status; busy: boolean; registerBack?: (fn: (() => boolean) | null) => void }) {
   const game = useRunningGame();
   const [store, setStore] = useState<GameStore>({});
   const [view, setView] = useState<"current" | "saved" | "community">(() => game ? "current" : "saved");
@@ -2427,6 +2594,7 @@ function GameProfiles({ state, busy }: { state: Status; busy: boolean }) {
   const [showDetails, setShowDetails] = useState(false);
   const [showMastagDetails, setShowMastagDetails] = useState(false);
   const [presets, setPresets] = useState<CommunityPresetResult | null>(null);
+  const [presetsError, setPresetsError] = useState<string>("");
   const [presetsLoading, setPresetsLoading] = useState(false);
   const presetRequest = useRef(0);
   const [browsedGame, setBrowsedGame] = useState<{ appId: string; name: string } | null>(null);
@@ -2447,6 +2615,7 @@ function GameProfiles({ state, busy }: { state: Status; busy: boolean }) {
     const request = ++presetRequest.current;
     const subject = targetGame;
     setPresetsLoading(true);
+    setPresetsError("");
     try {
       const result = await getCommunityPresets(subject?.appId ?? "", subject?.name ?? "", refresh);
       if (request !== presetRequest.current) return;
@@ -2469,11 +2638,17 @@ function GameProfiles({ state, busy }: { state: Status; busy: boolean }) {
             toaster.toast({ title: text.communityPresets, body: text.communityPresetsUpdated });
           }
         }
-      } else if (refresh) {
-        toaster.toast({ title: text.communityPresets, body: failureLine(result) });
+      } else {
+        const message = failureLine(result);
+        setPresetsError(message);
+        if (refresh) toaster.toast({ title: text.communityPresets, body: message });
       }
     } catch (error) {
-      if (refresh && request === presetRequest.current) toaster.toast({ title: text.communityPresets, body: failureLine(failed(error)) });
+      if (request === presetRequest.current) {
+        const message = failureLine(failed(error));
+        setPresetsError(message);
+        if (refresh) toaster.toast({ title: text.communityPresets, body: message });
+      }
     } finally {
       if (request === presetRequest.current) setPresetsLoading(false);
     }
@@ -2613,11 +2788,31 @@ function GameProfiles({ state, busy }: { state: Status; busy: boolean }) {
     setReturnToGame(null);
     setView(next);
   };
-  const openCatalog = (library: boolean, selected: RunningGame = null) => {
+  const openCatalog = useCallback((library: boolean, selected: RunningGame = null) => {
     setPresets(null);
     setBrowseLibrary(library);
     setBrowsedGame(selected);
-  };
+  }, []);
+  useEffect(() => {
+    if (!registerBack) return;
+    registerBack(() => {
+      if (removeTarget) {
+        setRemoveTarget(null);
+        return true;
+      }
+      if (editTarget) {
+        closeEditor();
+        return true;
+      }
+      if (view === "community" && targetGame) {
+        if (presetsLoading) return true;
+        openCatalog(true);
+        return true;
+      }
+      return false;
+    });
+    return () => registerBack(null);
+  }, [registerBack, removeTarget, editTarget, closeEditor, view, targetGame, presetsLoading, openCatalog]);
   return <section>
     <SectionTitle title={text.perGameProfiles} />
     <SectionTabs label={text.perGameProfiles} value={view} onChange={changeView} items={[
@@ -2652,7 +2847,7 @@ function GameProfiles({ state, busy }: { state: Status; busy: boolean }) {
     {view === "community" ? <section>
       {targetGame ? <>
         <SectionTitle title={targetGame.name} />
-        <ListButton label={text.communityBackToList} icon={<LuLibrary />} disabled={presetsLoading}
+        <ListButton className="bc250-disclosure-button" label={text.communityBackToList} icon={<LuArrowLeft />} disabled={presetsLoading}
           onActivate={() => openCatalog(true)} />
         <ListButton label={games.some((entry) => entry.app_id === targetGame.appId) ? text.editProfile : text.assignProfile}
           icon={<LuSlidersHorizontal />} disabled={busy || working || presetsLoading}
@@ -2663,7 +2858,9 @@ function GameProfiles({ state, busy }: { state: Status; busy: boolean }) {
       </> : game ? <ListButton label={game.name} icon={<LuGamepad2 />} disabled={presetsLoading}
         onActivate={() => openCatalog(false)} /> : null}
       {!presets?.loaded ? (
-        <p className="bc250-note" role="status">{presetsLoading ? text.communityPresetsRefreshing : text.communityPresetsNotLoaded}</p>
+        <p className="bc250-note" role={presetsError ? "alert" : "status"} style={presetsError ? { color: tokens.colors.red } : undefined}>
+          {presetsLoading ? text.communityPresetsRefreshing : presetsError || text.communityPresetsNotLoaded}
+        </p>
       ) : !targetGame ? (
         <div style={{ marginBottom: 6 }}>
           <div style={{ color: tokens.colors.muted, fontSize: 13, fontWeight: 700, marginBottom: 5 }}>
@@ -2811,20 +3008,29 @@ function GameProfiles({ state, busy }: { state: Status; busy: boolean }) {
 function SleepTab() {
   const [sleep, setSleep] = useState<NativeSleepState | null>(null);
   const [working, setWorking] = useState(false);
+  const workingRef = useRef(false);
+  const mountedRef = useRef(true);
   const [openDrawer, setOpenDrawer] = useState<"power" | "status" | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const load = useCallback(async () => {
     try {
-      setSleep(await getSleepStatus());
+      const next = await withTimeout(getSleepStatus(), STATUS_TIMEOUT_MS);
+      if (mountedRef.current) setSleep(next);
     } catch (error) {
-      setSleep({ available: false, installed: false, error: String(error), problems: [] });
+      if (mountedRef.current) setSleep({ available: false, installed: false, error: failureLine(failed(error)), problems: [] });
     }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
 
   const act = async (title: string, op: () => Promise<Result>) => {
-    if (working) return;
+    if (workingRef.current) return;
+    workingRef.current = true;
     setWorking(true);
     try {
       const res = await op();
@@ -2832,15 +3038,33 @@ function SleepTab() {
     } catch (error) {
       toaster.toast({ title, body: failureLine(failed(error)) });
     } finally {
-      setWorking(false);
+      workingRef.current = false;
+      if (mountedRef.current) setWorking(false);
       await load();
     }
+  };
+
+  const confirmAction = (title: string, op: () => Promise<Result>) => {
+    showModal(<ConfirmModal
+      strTitle={title}
+      strDescription={text.sleepTitle}
+      strOKButtonText={title}
+      onOK={() => void act(title, op)}
+    />);
   };
 
   if (!sleep) {
     return <section style={{ marginBottom: 12 }}>
       <SectionTitle title={text.sleepTitle} />
       <div style={{ color: tokens.colors.subtle, fontSize: 13, padding: "6px 2px" }}>{text.sleepLoading}</div>
+    </section>;
+  }
+
+  if (sleep.error) {
+    return <section style={{ marginBottom: 12 }}>
+      <SectionTitle title={text.sleepTitle} />
+      <p className="bc250-note" role="alert" style={{ color: tokens.colors.red }}>{sleep.error}</p>
+      <ActionRow><Action label={text.bootRecheck} disabled={working} onActivate={() => void load()} /></ActionRow>
     </section>;
   }
 
@@ -2857,7 +3081,6 @@ function SleepTab() {
   const mode = sleep.mode ?? "s3";
   const shutdownMode = sleep.shutdown_mode ?? "default";
   const diskMode = sleep.hibernate_disk_mode ?? "platform";
-  const modeDesc = mode === "hibernate" ? text.sleepDescS4 : mode === "pause" ? text.sleepDescPause : text.sleepDescS3;
   const problems = sleep.problems ?? [];
   const powerSummary = `${shutdownMode === "wake" ? text.sleepShutdownWake : text.sleepShutdownDefault} · ${diskMode === "shutdown" ? text.sleepDiskShutdown : text.sleepDiskPlatform}`;
   const statusSummary = problems.length ? `${problems.length}` : sleep.s3_ready ? text.sleepReady : text.sleepOff;
@@ -2867,84 +3090,201 @@ function SleepTab() {
   return <section style={{ marginBottom: 8 }}>
     <SectionTitle
       title={text.sleepTitle}
-      trailing={
-        <small style={{ color: statusTone }}>
-          {headerStatus}
-        </small>
-      }
+      trailing={<small style={{ color: statusTone }}>{headerStatus}</small>}
     />
 
-    <Choice label={text.sleepMode} description={modeDesc} value={mode} disabled={working}
+    <Choice label={text.sleepMode} value={mode} disabled={working}
       options={[
         { key: "s3", label: `${text.sleepModeS3} · ACPI` },
         { key: "hibernate", label: `${text.sleepModeS4} · ${text.sleepDiskStorage}` },
         { key: "pause", label: `${text.sleepModePause} · ${sleep.unlocked_8_cores ? text.sleepEightCores : text.sleepInstant}` },
       ]}
       onChange={(next) => void act(text.sleepTab, () => setSleepMode(next))} />
-    {mode === "s3" && sleep.unlocked_8_cores ? <p className="bc250-note" style={{ color: tokens.colors.amber }}>{text.sleepUnlockedWarn}</p> : null}
+    {mode === "s3" && sleep.unlocked_8_cores ? (
+      <p className="bc250-note" style={{ color: tokens.colors.amber, marginTop: 6 }}>{text.sleepUnlockedWarn}</p>
+    ) : null}
 
     <SectionTitle title={text.sleepActions} />
-    <ListButton label={sleep.pause_active ? text.sleepResumeNow : text.sleepNow} disabled={working}
-      onActivate={() => void act(sleep.pause_active ? text.sleepResumeNow : text.sleepNow, sleep.pause_active ? triggerWake : triggerSleep)} />
-    <ListButton label={sleep.pause_active ? text.sleepNow : text.sleepPauseNow} disabled={working}
-      onActivate={() => void act(sleep.pause_active ? text.sleepNow : text.sleepPauseNow, sleep.pause_active ? triggerSleep : triggerPause)} />
-    <ListButton label={text.sleepHibernateNow} disabled={working || !sleep.hibernate_ready}
-      onActivate={() => void act(text.sleepHibernateNow, triggerHibernate)} />
+    <ActionRow marginBottom={6}>
+      <Action
+        label={sleep.pause_active ? text.sleepResumeNow : text.sleepNow}
+        primary
+        disabled={working}
+        onActivate={() => confirmAction(sleep.pause_active ? text.sleepResumeNow : text.sleepNow, sleep.pause_active ? triggerWake : triggerSleep)}
+      />
+      <Action
+        label={sleep.pause_active ? text.sleepNow : text.sleepPauseNow}
+        disabled={working}
+        onActivate={() => confirmAction(sleep.pause_active ? text.sleepNow : text.sleepPauseNow, sleep.pause_active ? triggerSleep : triggerPause)}
+      />
+      <Action
+        label={text.sleepHibernateNow}
+        fullWidth
+        disabled={working || !sleep.hibernate_ready}
+        onActivate={() => confirmAction(text.sleepHibernateNow, triggerHibernate)}
+      />
+    </ActionRow>
 
-    <DisclosureRow
-      label={text.sleepPowerOff}
-      value={powerSummary}
-      open={openDrawer === "power"}
-      onActivate={() => setOpenDrawer(openDrawer === "power" ? null : "power")}
-    />
-    {openDrawer === "power" ? (
-      <Drawer>
-        <Choice label={text.sleepPowerOff}
-          disabled={working}
-          value={shutdownMode}
-          onChange={(next) => { if (next !== shutdownMode) void act(text.sleepPowerOff, () => setSleepShutdownMode(next)); }}
-          options={[
-            { key: "default", label: text.sleepShutdownDefault },
-            { key: "wake", label: text.sleepShutdownWake },
-          ]}
-        />
-        <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.35, margin: "-2px 2px 4px" }}>
-          {shutdownMode === "wake" ? text.sleepShutdownWakeDesc : text.sleepShutdownDefaultDesc}
-        </div>
-        <Divider />
-        <Choice label={text.sleepHibernateDisk}
-          disabled={working}
-          value={diskMode}
-          onChange={(next) => { if (next !== diskMode) void act(text.sleepHibernateDisk, () => setSleepHibernateMode(next)); }}
-          options={[
-            { key: "platform", label: text.sleepDiskPlatform },
-            { key: "shutdown", label: text.sleepDiskShutdown },
-          ]}
-        />
-        <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.35, margin: "-2px 2px 2px" }}>{text.sleepDiskDesc}</div>
-      </Drawer>
-    ) : null}
+    <Focusable flow-children="down" onCancel={openDrawer === "power" ? (event) => { event.preventDefault(); event.stopPropagation(); setOpenDrawer(null); } : undefined}>
+      <DisclosureRow
+        label={text.sleepPowerOff}
+        value={powerSummary}
+        open={openDrawer === "power"}
+        onActivate={() => setOpenDrawer(openDrawer === "power" ? null : "power")}
+      />
+      {openDrawer === "power" ? (
+        <Drawer>
+          <Choice
+            label="S5"
+            disabled={working}
+            value={shutdownMode}
+            onChange={(next) => { if (next !== shutdownMode) void act(text.sleepPowerOff, () => setSleepShutdownMode(next)); }}
+            options={[
+              { key: "default", label: text.sleepShutdownDefault },
+              { key: "wake", label: text.sleepShutdownWake },
+            ]}
+          />
+          <Choice
+            label={text.sleepHibernateDisk}
+            disabled={working}
+            value={diskMode}
+            onChange={(next) => { if (next !== diskMode) void act(text.sleepHibernateDisk, () => setSleepHibernateMode(next)); }}
+            options={[
+              { key: "platform", label: text.sleepDiskPlatform },
+              { key: "shutdown", label: text.sleepDiskShutdown },
+            ]}
+          />
+        </Drawer>
+      ) : null}
+    </Focusable>
 
-    <DisclosureRow
-      label={text.sleepStatus}
-      value={statusSummary}
-      warn={problems.length > 0 || !sleep.s3_ready}
-      open={openDrawer === "status"}
-      onActivate={() => setOpenDrawer(openDrawer === "status" ? null : "status")}
-    />
-    {openDrawer === "status" ? (
-      <Drawer>
-        <StatusRow label="ACPI S3" value={sleep.s3_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.s3_ready)} />
-        <StatusRow label={text.sleepHibernateStatus} value={sleep.hibernate_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.hibernate_ready)} />
-        <StatusRow label={text.sleepModule} value={sleep.bc250_pm_loaded ? text.sleepReady : text.sleepOff} active={Boolean(sleep.bc250_pm_loaded)} />
-        <StatusRow label={text.sleepThreads} value={`${sleep.cpu_threads_online || "—"} / ${sleep.cpu_threads_present ?? "—"}`} active={null} />
-        {problems.length ? (
-          <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 6, color: tokens.colors.amber, fontSize: 13, lineHeight: 1.4, marginTop: 6, padding: "6px 8px" }}>
-            {problems.map((p, idx) => <div key={idx}>• {p}</div>)}
-          </div>
-        ) : null}
-      </Drawer>
-    ) : null}
+    <Focusable flow-children="down" onCancel={openDrawer === "status" ? (event) => { event.preventDefault(); event.stopPropagation(); setOpenDrawer(null); } : undefined}>
+      <DisclosureRow
+        label={text.sleepStatus}
+        value={statusSummary}
+        warn={problems.length > 0 || !sleep.s3_ready}
+        open={openDrawer === "status"}
+        onActivate={() => setOpenDrawer(openDrawer === "status" ? null : "status")}
+      />
+      {openDrawer === "status" ? (
+        <Drawer>
+          <StatusRow label="ACPI S3" value={sleep.s3_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.s3_ready)} />
+          <StatusRow label={text.sleepHibernateStatus} value={sleep.hibernate_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.hibernate_ready)} />
+          <StatusRow label={text.sleepModule} value={sleep.bc250_pm_loaded ? text.sleepReady : text.sleepOff} active={Boolean(sleep.bc250_pm_loaded)} />
+          <StatusRow label={text.sleepThreads} value={`${sleep.cpu_threads_online || "—"} / ${sleep.cpu_threads_present ?? "—"}`} active={null} />
+          {problems.length ? (
+            <div style={{ background: tokens.colors.amber_soft, border: `1px solid ${tokens.colors.amber}`, borderRadius: 4, color: tokens.colors.amber, fontSize: 13, lineHeight: 1.35, marginTop: 6, padding: "6px 8px" }}>
+              {problems.map((p, idx) => <div key={idx}>• {p}</div>)}
+            </div>
+          ) : null}
+        </Drawer>
+      ) : null}
+    </Focusable>
+  </section>;
+}
+
+function ReportsTab() {
+  const [items, setItems] = useState<DiagnosticEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState(false);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const mountedRef = useRef(true);
+  const workingRef = useRef(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const reply = await withTimeout(getDiagnostics(), STATUS_TIMEOUT_MS);
+      if (!mountedRef.current) return;
+      if (reply.ok === false) setError(failureLine(reply));
+      else { setError(""); setItems(reply.items ?? []); }
+    } catch (failure) {
+      if (mountedRef.current) setError(failureLine(failed(failure)));
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    void load();
+    return () => { mountedRef.current = false; };
+  }, [load]);
+
+  const send = async (index: number, at = -1) => {
+    if (workingRef.current) return;
+    workingRef.current = true;
+    setWorking(true);
+    try {
+      const reply = await withTimeout(sendDiagnosticReport(index, at), 20_000);
+      if (reply.ok === false) {
+        toaster.toast({ title: text.reportsTab, body: failureLine(reply) });
+      } else {
+        toaster.toast({
+          title: text.reportsTab,
+          body: text.reportsSent.replace("{id}", String(reply.id || "OK")),
+        });
+      }
+    } catch (failure) {
+      toaster.toast({ title: text.reportsTab, body: failureLine(failed(failure)) });
+    } finally {
+      workingRef.current = false;
+      if (mountedRef.current) setWorking(false);
+    }
+  };
+
+  const clear = () => {
+    showModal(<ConfirmModal
+      strTitle={text.reportsClear}
+      strDescription={text.reportsTab}
+      bDestructiveWarning
+      strOKButtonText={text.reportsClear}
+      onOK={() => {
+        if (workingRef.current) return;
+        workingRef.current = true;
+        setWorking(true);
+        void clearDiagnostics()
+          .then((reply) => {
+            if (reply.ok === false) toaster.toast({ title: text.reportsTab, body: failureLine(reply) });
+            else if (mountedRef.current) { setItems([]); setOpenIndex(null); }
+          })
+          .catch((failure) => toaster.toast({ title: text.reportsTab, body: failureLine(failed(failure)) }))
+          .finally(() => { workingRef.current = false; if (mountedRef.current) setWorking(false); });
+      }}
+    />);
+  };
+
+  return <section>
+    <SectionTitle title={text.reportsTab} trailing={items.length ? <small>{items.length}</small> : undefined} />
+    {error ? <p className="bc250-note" role="alert" style={{ color: tokens.colors.red }}>{error}</p> : null}
+    <ActionRow marginBottom={6}>
+      <Action label={text.reportsSendAll} primary disabled={working || !items.length} onActivate={() => void send(-1)} />
+      <Action label={text.reportsClear} danger disabled={working || !items.length} onActivate={clear} />
+    </ActionRow>
+    {loading ? <p className="bc250-note" role="status">{text.sensorReading}</p>
+      : !items.length ? <p className="bc250-note">{text.reportsEmpty}</p>
+      : <Focusable flow-children="down">
+        {items.map((item, index) => {
+          const code = item.code || "BC250-GENERAL-001";
+          const when = typeof item.at === "number" ? new Date(item.at * 1000).toLocaleString() : "";
+          const shortDate = typeof item.at === "number" ? new Date(item.at * 1000).toLocaleDateString() : undefined;
+          return <CollapsibleSection
+            key={`${item.at ?? index}-${index}`}
+            label={item.module ? `${item.module} · ${code}` : code}
+            value={shortDate}
+            open={openIndex === index}
+            onToggle={() => setOpenIndex(openIndex === index ? null : index)}
+          >
+            {item.target ? <Reading label={text.target} value={item.target} /> : null}
+            {when ? <Reading label={text.details} value={when} /> : null}
+            {item.error ? <p className="bc250-note" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.error}</p> : null}
+            <ActionRow>
+              <Action label={text.reportsSend} primary disabled={working} onActivate={() => void send(index, item.at ?? -1)} />
+            </ActionRow>
+          </CollapsibleSection>;
+        })}
+      </Focusable>}
   </section>;
 }
 

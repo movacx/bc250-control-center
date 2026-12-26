@@ -155,7 +155,7 @@ private fun AccionesFilaExtras(estado: EstadoExtras, pestana: String, fila: Json
         val principal = acciones.firstOrNull()
         Box(Modifier.width(190.dp)) {
             if (principal != null) {
-                val puede = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado && principal.logico("enabled", true)
+                val puede = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre && principal.logico("enabled", true)
                 Boton(principal.texto("label"), { estado.pulsar(pestana, fila, principal) }, Modifier.fillMaxWidth(),
                     clase = claseDeFila(fila, principal, puede),
                     activo = puede,
@@ -171,7 +171,7 @@ private fun AccionesFilaExtras(estado: EstadoExtras, pestana: String, fila: Json
                         Boton(t("Details"), { menu = false; estado.detalle = fila }, Modifier.fillMaxWidth())
                         acciones.drop(1).forEach { operacion ->
                             Boton(operacion.texto("label"), { menu = false; estado.pulsar(pestana, fila, operacion) }, Modifier.fillMaxWidth(),
-                                activo = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.terminado && operacion.logico("enabled", true))
+                                activo = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre && operacion.logico("enabled", true))
                         }
                         fila.objetos("links").forEach { enlace ->
                             Boton(enlace.texto("label"), { menu = false; estado.aplicacion.abrirEnlace(enlace.texto("url")) }, Modifier.fillMaxWidth())

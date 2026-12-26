@@ -97,9 +97,10 @@ class Live:
 
     def touch(self) -> None:
         self._wanted = time.monotonic()
-        if self._thread is None or not self._thread.is_alive():
-            self._thread = threading.Thread(target=self._loop, name="bc250-web-metrics", daemon=True)
-            self._thread.start()
+        with self._cache_lock:
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._loop, name="bc250-web-metrics", daemon=True)
+                self._thread.start()
 
     def _loop(self) -> None:
         ctx = self.ctx
@@ -154,10 +155,14 @@ class Live:
             if lock.acquire(blocking=False):
                 threading.Thread(target=self._renew, args=(key, read, lock), name=f"bc250-web-{key}", daemon=True).start()
             return value
-        with lock:
+        if not lock.acquire(timeout=4.0):
+            return value if value is not None else {}
+        try:
             stamp, value = self._cache.get(key, (0.0, None))
             if value is None or time.monotonic() - stamp >= seconds:
                 value = self._store(key, read)
+        finally:
+            lock.release()
         return value
 
     def _store(self, key: str, read):

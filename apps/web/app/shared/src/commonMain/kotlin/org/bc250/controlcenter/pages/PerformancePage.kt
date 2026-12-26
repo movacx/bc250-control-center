@@ -60,7 +60,7 @@ fun PaginaRendimiento(aplicacion: Aplicacion) {
             val respuesta = consultarRendimiento(aplicacion, pestaña, vista, escala, ventana, tipos, buscar, ocultar, marcados)
             fallo = respuesta.isEmpty()
             if (!fallo) datos = respuesta
-            delay(1000)
+            aplicacion.pausar(1000)
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())

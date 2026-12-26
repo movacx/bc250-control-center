@@ -472,13 +472,18 @@ def smu_run_share(path: str | None = None):
         yield
         return
     try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        except OSError:
-            raise RuntimeError(
-                "SMU_BUSY: CPU overclocking is using the SMU right now. Wait for "
-                "it to finish and try again."
-            ) from None
+        wait_deadline = time.monotonic() + 0.40
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= wait_deadline:
+                    raise RuntimeError(
+                        "SMU_BUSY: CPU overclocking is using the SMU right now. Wait for "
+                        "it to finish and try again."
+                    ) from None
+                time.sleep(0.05)
         try:
             yield
         finally:
@@ -1170,5 +1175,9 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main(sys.argv))
     except Exception as error:
-        print(f"ERROR: {error}", file=sys.stderr)
+        message = str(error).strip()
+        if message.startswith("ERROR:"):
+            print(message, file=sys.stderr)
+        else:
+            print(f"ERROR: {message}", file=sys.stderr)
         raise SystemExit(1)

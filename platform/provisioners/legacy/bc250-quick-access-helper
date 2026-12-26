@@ -1650,8 +1650,8 @@ def gpu_service_action(action: str) -> int:
     second governor next to a running one, and every result is read back
     from systemd before it is reported as done.
     """
-    if action not in {"enable", "disable"}:
-        return fail("QUICK_ACCESS_GPU_SERVICE: action must be enable or disable.", 2)
+    if action not in {"enable", "disable", "restart"}:
+        return fail("QUICK_ACCESS_GPU_SERVICE: action must be enable, disable or restart.", 2)
     state = governor_service_state()
     if state["gpu_service_conflict"]:
         return fail(
@@ -1697,6 +1697,32 @@ def gpu_service_action(action: str) -> int:
             )
         message = f"{service} is enabled and running."
         remember_governor_target(target)
+    elif action == "restart":
+        other = next(unit for name, unit in GOVERNOR_SERVICES.items() if name != target)
+        if governor_unit_state(other)["active"]:
+            return fail(
+                "QUICK_ACCESS_GPU_CONFLICT: the other GPU governor is running; only one "
+                "may run at a time.",
+                69,
+            )
+        run(["/usr/bin/systemctl", "reset-failed", service], timeout=15)
+        result = run(["/usr/bin/systemctl", "restart", "--no-block", service], timeout=45)
+        if result.returncode != 0:
+            return fail(
+                "QUICK_ACCESS_GPU_SERVICE: "
+                + (result.stderr.strip() or result.stdout.strip() or f"could not restart {service}."),
+                69,
+            )
+        if not wait_for_governor_ready(target, service):
+            return fail(
+                f"QUICK_ACCESS_GPU_SERVICE: {service} was restarted but did not stay "
+                "running. If Cyan kernel compatibility uses a kernel option this "
+                "kernel lacks, switch it back to SMU / busy-flag: it can be changed "
+                "while Cyan is stopped.",
+                69,
+            )
+        message = f"{service} restarted and is running."
+        remember_governor_target(target)
     else:
         result = run(["/usr/bin/systemctl", "disable", "--now", service], timeout=45)
         if result.returncode != 0:
@@ -1716,7 +1742,7 @@ def gpu_service_action(action: str) -> int:
         remember_governor_target(target)
     print(json.dumps({
         "ok": True,
-        "gpu_service_action": "enabled" if action == "enable" else "disabled",
+        "gpu_service_action": {"enable": "enabled", "disable": "disabled", "restart": "restarted"}[action],
         "message": message,
         **governor_service_state(),
     }))
@@ -2612,7 +2638,7 @@ def oberon_idle_transition_ready(
             return False, "live GPU clock telemetry is unavailable"
         observed.append((-1 if busy is None else busy, clock))
         if busy is None:
-            if clock != 1000:
+            if not 0 < clock <= OBERON_IDLE_MAX_CLOCK_MHZ:
                 return False, f"GPU load is unavailable and the clock is {clock} MHz"
         elif not 0 <= busy <= OBERON_IDLE_MAX_BUSY_PERCENT:
             return False, f"GPU is active ({busy}% load, {clock} MHz)"
@@ -4596,7 +4622,7 @@ def main(argv: Sequence[str]) -> int:
         or (len(argv) == 6 and argv[1] in {"cu-table", "cu-save"})
     )
     if not valid_arity:
-        return fail("Usage: status | cpu-telemetry | qam-sensors | gddr6-sensors | gddr6-patch | gpu-profile <name> | gpu-safe-point <toml-mhz> | gpu-high-points <0|1> | gpu-service <enable|disable> | gpu-voltage-level <0-3> | gpu-voltage-custom <mhz=mv>... | gpu-compat <smu|kernel> <busy-flag|process|kernel> <0|1> <0|1> [drm|sysfs] | cu-mode <name> | cu-table <m0> <m1> <m2> <m3> | cu-save <m0> <m1> <m2> <m3> | cu-service <install|remove> | fan-auto <channel> | fan-system <preset> [percent] | fan-resume | fan-channel <1-5> <automatic|20-100> | cpu-apply-saved | cpu-detect <frequency> <vid> [<temperature>] | cpu-scale <frequency> <scale> | cpu-service <install|remove> | vram-apply <mb> | ttm-status | ttm-apply <8|10|12|14|default>", 2)
+        return fail("Usage: status | cpu-telemetry | qam-sensors | gddr6-sensors | gddr6-patch | gpu-profile <name> | gpu-safe-point <toml-mhz> | gpu-high-points <0|1> | gpu-service <enable|disable|restart> | gpu-voltage-level <0-3> | gpu-voltage-custom <mhz=mv>... | gpu-compat <smu|kernel> <busy-flag|process|kernel> <0|1> <0|1> [drm|sysfs] | cu-mode <name> | cu-table <m0> <m1> <m2> <m3> | cu-save <m0> <m1> <m2> <m3> | cu-service <install|remove> | fan-auto <channel> | fan-system <preset> [percent] | fan-resume | fan-channel <1-5> <automatic|20-100> | cpu-apply-saved | cpu-detect <frequency> <vid> [<temperature>] | cpu-scale <frequency> <scale> | cpu-service <install|remove> | vram-apply <mb> | ttm-status | ttm-apply <8|10|12|14|default>", 2)
     action = argv[1]
     if action == "status" and len(argv) == 2:
         return status()

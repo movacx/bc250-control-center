@@ -2,7 +2,7 @@ import { callable } from "@decky/api";
 import { ConfirmModal, Focusable, showModal, TextField } from "@decky/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { text, type QuickAccessTextKey } from "./i18n";
-import { Action, ActionRow, ListButton, Reading } from "./panel";
+import { Action, ActionRow, ListButton, Reading, SwitchRow } from "./panel";
 
 type BootItem<T> = { active: T; configured: T; managed: T; external: boolean; supported?: boolean };
 type BootState = {
@@ -59,8 +59,14 @@ export function BootParameters({ busy }: { busy: boolean }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [editor, setEditor] = useState<string | null>(null);
+  const [returnFocus, setReturnFocus] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const pending = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const request = useCallback(async (operation: () => Promise<BootResult>) => {
     if (pending.current) return;
@@ -69,13 +75,15 @@ export function BootParameters({ busy }: { busy: boolean }) {
     setError("");
     try {
       const result = await operation();
+      if (!mounted.current) return;
       if (result.ok && result.boot) setBoot(result.boot);
       else setError((result.error || text.error).replace(/^QUICK_ACCESS_BOOT:\s*/, ""));
     } catch (reason) {
+      if (!mounted.current) return;
       setError(reason instanceof Error ? reason.message : text.error);
     } finally {
       pending.current = false;
-      setLoading(false);
+      if (mounted.current) setLoading(false);
     }
   }, []);
 
@@ -83,7 +91,7 @@ export function BootParameters({ busy }: { busy: boolean }) {
     if (!busy) void request(readBootParameters);
   }, [busy, request]);
 
-  const blocked = busy || loading || Boolean(error);
+  const blocked = busy || loading || (Boolean(error) && !boot);
   const confirm = (kind: ParameterKind, argument: string, value: string, label: string, warning?: string) => {
     showModal(<ConfirmModal
       strTitle={label}
@@ -103,13 +111,12 @@ export function BootParameters({ busy }: { busy: boolean }) {
     const supported = boot.parameters[spec.argument]?.supported ?? true;
     if (!supported && !item.managed && item.configured === item.active) return [];
     const enable = !item.managed;
-    return [<ListButton key={spec.argument}
+    return [<SwitchRow key={spec.argument}
       label={text[spec.label]} checked={item.configured}
-      detail={!supported && item.managed ? text.bootIsUnsupported : undefined}
-      value={parameterStatus(item, item.configured ? text.enabled : text.disabled)}
-      warning={item.configured !== item.active}
+      description={!supported && item.managed ? text.bootIsUnsupported : item.configured !== item.active ? parameterStatus(item, item.configured ? text.enabled : text.disabled) : undefined}
+      danger={item.configured !== item.active}
       disabled={blocked || (item.external && !item.managed) || (!supported && enable)}
-      onActivate={() => confirm("switch", spec.argument, enable ? "on" : "off", text[spec.label],
+      onChange={() => confirm("switch", spec.argument, enable ? "on" : "off", text[spec.label],
         enable && spec.warning ? text[spec.warning] : undefined)} />];
   }) : [];
 
@@ -125,13 +132,16 @@ export function BootParameters({ busy }: { busy: boolean }) {
       event.preventDefault();
       event.stopPropagation();
       setEditor(null);
+      setReturnFocus(spec.argument);
     } : undefined}>
       <ListButton label={text[spec.label]} expanded={open}
+        focusOnMount={!open && returnFocus === spec.argument}
         detail={!item.supported && item.managed ? text.bootIsUnsupported : undefined}
         value={parameterStatus(item, item.configured ? text.enabled : text.disabled)}
         warning={item.configured !== item.active}
         disabled={blocked || (!canEdit && !item.managed)}
         onActivate={() => {
+          setReturnFocus(null);
           setDraft(item.configured ?? "");
           setEditor(open ? null : spec.argument);
         }} />

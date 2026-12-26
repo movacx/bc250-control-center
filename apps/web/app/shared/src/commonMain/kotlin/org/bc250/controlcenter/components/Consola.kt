@@ -1,8 +1,12 @@
 package org.bc250.controlcenter.componentes
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -135,13 +140,22 @@ private fun CabeceraConsola(aplicacion: Aplicacion, trabajo: Trabajo, arrastre: 
 private fun PestanaConsola(aplicacion: Aplicacion, trabajo: Trabajo, elegida: Boolean) {
     val paleta = ColoresActuales.current
     val varias = aplicacion.trabajos.size > 1
-    val fondo = if (varias && elegida) paleta.color("console_bg") else Color.Transparent
-    val color = if (varias && !elegida) paleta.apagado else paleta.texto
+    val interaccion = remember { MutableInteractionSource() }
+    val encima by interaccion.collectIsHoveredAsState()
+    val fondo by animateColorAsState(
+        when {
+            varias && elegida -> paleta.color("console_bg")
+            encima -> paleta.panelElevado
+            else -> Color.Transparent
+        },
+        tween(100),
+    )
+    val color by animateColorAsState(if (varias && !elegida && !encima) paleta.apagado else paleta.texto, tween(100))
     Column(Modifier.width(IntrinsicSize.Max).background(fondo)) {
         Row(
             modifier = Modifier
                 .height(32.dp)
-                .pulsable { aplicacion.trabajoElegido = trabajo.id }
+                .pulsable(true, interaccion) { aplicacion.trabajoElegido = trabajo.id }
                 .padding(start = 8.dp, end = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -180,7 +194,9 @@ private fun AccionesConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
     val portapapeles = LocalClipboardManager.current
     fun copiar() {
         portapapeles.setText(AnnotatedString(trabajo.texto))
+        aplicacion.avisar(t("Copied to clipboard"))
     }
+    val hayTerminados = aplicacion.trabajos.count { it.terminado } > 1
     Row(
         modifier = Modifier.marco(Color.Transparent, paleta.bordeSuave, 4.dp).padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -189,6 +205,9 @@ private fun AccionesConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
         if (!trabajo.terminado) {
             AccionConsola(Res.drawable.stop_red, t("Stop"), aplicacion::interrumpirTrabajo)
         }
+        if (hayTerminados) {
+            AccionConsola(Res.drawable.close_gray, t("Clear finished"), aplicacion::limpiarTrabajosTerminados)
+        }
         AccionConsola(Res.drawable.copy_gray, t("Copy"), ::copiar)
         AccionConsola(Res.drawable.chevron_down_gray, t("Hide")) { aplicacion.consolaVisible = false }
     }
@@ -196,13 +215,18 @@ private fun AccionesConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
 
 @Composable
 private fun AccionConsola(icono: DrawableResource, nombre: String, alPulsar: () -> Unit) {
+    val paleta = ColoresActuales.current
+    val interaccion = remember { MutableInteractionSource() }
+    val encima by interaccion.collectIsHoveredAsState()
+    val fondo by animateColorAsState(if (encima) paleta.controlEncima else Color.Transparent, tween(100))
+    val color by animateColorAsState(if (encima) paleta.texto else paleta.apagado, tween(100))
     Row(
-        modifier = Modifier.height(28.dp).pulsable(alPulsar = alPulsar).padding(horizontal = 8.dp),
+        modifier = Modifier.height(28.dp).background(fondo).pulsable(true, interaccion, alPulsar).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icono(icono, 16.dp)
-        Texto(nombre, tamano = 13, peso = 640, color = ColoresActuales.current.apagado)
+        Texto(nombre, tamano = 13, peso = 640, color = color)
     }
 }
 
@@ -212,6 +236,13 @@ private fun AccionConsola(icono: DrawableResource, nombre: String, alPulsar: () 
 private fun RespuestaConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
     val paleta = ColoresActuales.current
     var respuesta by remember(trabajo.id, trabajo.esperaClave) { mutableStateOf("") }
+    val foco = remember(trabajo.id, trabajo.esperaClave) { FocusRequester() }
+    LaunchedEffect(trabajo.id, trabajo.esperaClave, trabajo.esperaRespuesta) {
+        try {
+            foco.requestFocus()
+        } catch (_: Throwable) {
+        }
+    }
     fun enviar() {
         aplicacion.responderTrabajo(respuesta)
         respuesta = ""
@@ -229,6 +260,7 @@ private fun RespuestaConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
             alCambiar = { nuevo -> respuesta = nuevo },
             secreto = trabajo.esperaClave,
             ayuda = t("Type here and press Enter"),
+            foco = foco,
             alAceptar = ::enviar,
             modifier = Modifier.weight(1f),
         )
@@ -242,15 +274,20 @@ private fun RespuestaConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
 @Composable
 fun BalizaConsola(aplicacion: Aplicacion, modifier: Modifier = Modifier) {
     val paleta = ColoresActuales.current
+    val interaccion = remember { MutableInteractionSource() }
+    val encima by interaccion.collectIsHoveredAsState()
+    val borde by animateColorAsState(if (encima) paleta.acentoBorde else paleta.borde, tween(110))
+    val titulo = aplicacion.trabajo.titulo.trim()
+    val etiqueta = if (titulo.isNotEmpty()) "${t("Working")} · $titulo" else t("Working")
     Row(
         modifier = modifier.padding(end = 26.dp, bottom = 20.dp)
-            .marco(paleta.panelElevado, paleta.borde, 10.dp)
-            .pulsable { aplicacion.consolaVisible = true }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .marco(paleta.panelElevado, borde, 8.dp)
+            .pulsable(true, interaccion) { aplicacion.consolaVisible = true }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         org.bc250.controlcenter.movil.Giro()
-        Texto(t("Working"), tamano = 13, color = paleta.texto)
+        Texto(etiqueta, tamano = 13, color = paleta.texto, lineas = 1)
     }
 }

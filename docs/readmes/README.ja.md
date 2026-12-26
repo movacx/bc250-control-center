@@ -250,7 +250,7 @@ Androidアプリはモバイル版ウェブと同じレイアウトを使用し�
 
 ## Decky プラグイン
 
-![Decky Quick Access：GPU、電圧、CPU、コンピュートユニット](../../assets/screenshots/decky-quick-access.png)
+![Decky Quick Access：GPU、電圧、CPU、コンピュートユニット](../../assets/screenshots/demo-decky.gif)
 
 BC250 Quick Access は、Steam のゲームモードにあるクイックアクセスメニュー用のオプションのパネルです。GPU、Compute Units、CPU、ファン、VRAM の操作に加え、ゲームごとの GPU とファンのプロファイル、リアルタイムの async compute 表示を備えています。高度な設定はデスクトップアプリに残ります。
 

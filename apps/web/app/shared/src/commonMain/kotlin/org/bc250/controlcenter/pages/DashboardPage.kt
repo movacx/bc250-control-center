@@ -29,13 +29,13 @@ fun PaginaPanel(aplicacion: Aplicacion) {
         while (true) {
             novedades = aplicacion.consultar("panel.update")
             if (novedades.logico("available")) dialogo = "update"
-            delay(900000)
+            aplicacion.pausar(900000)
         }
     }
     LaunchedEffect(Unit) {
         while (true) {
             aplicacion.leerPagina("dashboard")
-            aplicacion.pausar(3000)
+            aplicacion.pausar(1200)
         }
     }
     val datos = JsonObject(aplicacion.lectura("dashboard") + ("update" to novedades))
@@ -130,7 +130,7 @@ private fun InstrumentoPanel(aplicacion: Aplicacion, tarjeta: JsonObject, datos:
         if (clave == "gpu" && telemetria.logico("visible")) {
             Boton(telemetria.texto("label"), {
                 repararTelemetriaPanel(aplicacion, telemetria, alTelemetria)
-            }, activo = !telemetria.logico("pending") && aplicacion.puedeControlar && aplicacion.trabajo.terminado,
+            }, activo = !telemetria.logico("pending") && aplicacion.puedeControlar && aplicacion.trabajo.libre,
                 alto = 30.dp, tamano = 11)
         }
         Spacer(Modifier.weight(1f))

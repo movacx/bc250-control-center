@@ -54,6 +54,7 @@ class ConsoleSession:
         self._sample = {}
         self._sample_at = 0.0
         self._sample_buffer = b""
+        self._sample_prompt_fed = 0
         self._monitor_stopped = False
         argv = [sys.executable, "-u", "-m", "apps.web.console_worker"]
         self.console.process, self.console.master = self.console._spawn(argv)
@@ -61,20 +62,56 @@ class ConsoleSession:
 
     def _feed(self, data: bytes) -> None:
         target = self.job_console if self._active else self.console
-        if target is not None and data:
-            target._feed(data)
+        if not data:
+            return
         if self._active and self._kind == "gddr6.monitor":
             self._sample_buffer += data
             while b"\n" in self._sample_buffer:
                 line, self._sample_buffer = self._sample_buffer.split(b"\n", 1)
-                try:
-                    sample = json.loads(line[line.find(b"{"):].strip())
-                except ValueError:
-                    continue
-                if isinstance(sample, dict) and isinstance(sample.get("chips"), list):
-                    self._sample, self._sample_at = sample, time.monotonic()
+                already_fed = min(self._sample_prompt_fed, len(line))
+                self._sample_prompt_fed = 0
+                brace = line.find(b"{")
+                is_sample_json = False
+                if brace >= 0:
+                    try:
+                        sample = json.loads(line[brace:].strip())
+                        if isinstance(sample, dict) and (
+                            isinstance(sample.get("chips"), list)
+                            or "session_ended" in sample
+                            or "blocked_reason" in sample
+                        ):
+                            is_sample_json = True
+                            if isinstance(sample.get("chips"), list):
+                                self._sample, self._sample_at = sample, time.monotonic()
+                    except ValueError:
+                        pass
+                if is_sample_json:
+                    prefix = line[:brace]
+                    if target is not None and len(prefix) > already_fed:
+                        target._feed(prefix[already_fed:] + b"\n")
+                    elif target is not None and already_fed > 0:
+                        target._feed(b"\n")
+                elif target is not None:
+                    rest = line[already_fed:] + b"\n"
+                    if rest:
+                        target._feed(rest)
             if len(self._sample_buffer) > 65536:
                 self._sample_buffer = b""
+                self._sample_prompt_fed = 0
+            # Stream password prompts immediately even before a newline arrives,
+            # while holding back partial JSON sample lines that begin with '{'.
+            stripped = self._sample_buffer.lstrip()
+            if (
+                target is not None
+                and self._sample_buffer
+                and not stripped.startswith(b"{")
+                and len(self._sample_buffer) > self._sample_prompt_fed
+            ):
+                target._feed(self._sample_buffer[self._sample_prompt_fed:])
+                self._sample_prompt_fed = len(self._sample_buffer)
+            return
+        if target is not None:
+            target._feed(data)
 
     def _read(self) -> None:
         pending = b""
@@ -153,8 +190,9 @@ class ConsoleSession:
                         status = result.get("exit_code")
                         if self.job_console.interrupted and status == -2:
                             status = OperationExit.CANCELLED
-                        self.job_console.exit_status = status
-                        self.job_console.finish(bool(result.get("ok")) or (self._monitor_stopped and status in (-2, OperationExit.CANCELLED)), result.get("error", ""))
+                        stopped_monitor = self._monitor_stopped and status in (0, 1, -2, -15, 130, 143, OperationExit.CANCELLED)
+                        self.job_console.exit_status = 0 if stopped_monitor else status
+                        self.job_console.finish(bool(result.get("ok")) or stopped_monitor, "" if stopped_monitor else result.get("error", ""))
                         self._active = False
                         self.ready, self.closed = False, True  # the tty is only open while it is needed
                     break
@@ -187,6 +225,7 @@ class ConsoleSession:
             self._log_epoch = 0
             self._kind = values["action"]
             self._sample, self._sample_at, self._sample_buffer = {}, 0.0, b""
+            self._sample_prompt_fed = 0
             self._monitor_stopped = False
             self.job_console = Console(str(values.get("title", ""))[:80], 24, 100)
             self._active = True

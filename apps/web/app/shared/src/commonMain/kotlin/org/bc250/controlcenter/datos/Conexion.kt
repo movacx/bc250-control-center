@@ -11,6 +11,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 
 /** Lo que contestó el servidor: el código y el contenido ya leído. */
@@ -44,9 +45,11 @@ class Conexion(var direccion: String = direccionInicial()) {
 
     suspend fun pedir(ruta: String, parametros: Map<String, String> = emptyMap()): Respuesta {
         return try {
-            val respuesta = cliente.get(direccion + ruta + consulta(parametros)) {
-                header("X-BC250-Language", idioma)
-            }
+            val respuesta = withTimeoutOrNull(10_000L) {
+                cliente.get(direccion + ruta + consulta(parametros)) {
+                    header("X-BC250-Language", idioma)
+                }
+            } ?: return sinConexion()
             convertir(respuesta)
         } catch (cancelada: CancellationException) {
             throw cancelada
@@ -57,12 +60,14 @@ class Conexion(var direccion: String = direccionInicial()) {
 
     suspend fun enviar(ruta: String, datos: JsonObject = ObjetoVacio): Respuesta {
         return try {
-            val respuesta = cliente.post(direccion + ruta) {
-                header("X-BC250-Language", idioma)
-                header("X-CSRF-Token", sello)
-                contentType(ContentType.Application.Json)
-                setBody(datos.toString())
-            }
+            val respuesta = withTimeoutOrNull(25_000L) {
+                cliente.post(direccion + ruta) {
+                    header("X-BC250-Language", idioma)
+                    header("X-CSRF-Token", sello)
+                    contentType(ContentType.Application.Json)
+                    setBody(datos.toString())
+                }
+            } ?: return sinConexion()
             convertir(respuesta)
         } catch (cancelada: CancellationException) {
             throw cancelada

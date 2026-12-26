@@ -397,21 +397,19 @@ class DashboardPage(Page):
         chosen = 0
         for key, label in COMPONENTS:
             available = bool(capabilities.get(key, {}).get("available", True))
-            prepared_sensor = key == "board_sensors" and sensors_installed
-            on = prepared_sensor or (key in selected and available)
-            chosen += on and not prepared_sensor
+            on = key in selected and available
+            chosen += on
 
             def toggle(ui_, key=key):
                 selected.symmetric_difference_update({key})
 
             mark = "[x]" if on else "[ ]"
             note = tr("Installed") if installed.get(key) else (capabilities.get(key, {}).get("detail") if not available else "")
-            out.append(Choice(f"{mark} {tr(label)}", toggle, str(note or ""), enabled=available and not prepared_sensor,
+            out.append(Choice(f"{mark} {tr(label)}", toggle, str(note or ""), enabled=available and key != "runtime",
                               tone="ok" if on else ""))
 
         def prepare(ui_):
             components = [key for key, _label in COMPONENTS if key in selected
-                          and not (key == "board_sensors" and sensors_installed)
                           and capabilities.get(key, {}).get("available", True)]
             if not components:
                 return

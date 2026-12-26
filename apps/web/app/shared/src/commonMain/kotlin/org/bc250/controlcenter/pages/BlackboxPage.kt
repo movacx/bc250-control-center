@@ -11,7 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
 import org.bc250.controlcenter.componentes.*
 import org.bc250.controlcenter.datos.*
@@ -27,12 +26,12 @@ fun PaginaCajaNegra(aplicacion: Aplicacion) {
         while (true) {
             aplicacion.leerPagina("black_box")
             primeraLectura = true
-            delay(1000)
+            aplicacion.pausar(1000)
         }
     }
     val datos = aplicacion.lectura("black_box")
     val inicio = datos.objeto("autostart")
-    val disponible = aplicacion.puedeControlar && aplicacion.trabajo.terminado
+    val disponible = aplicacion.puedeControlar && aplicacion.trabajo.libre
     MarcoSupervision { alto ->
         Column(Modifier.padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
           Texto(t("Black box"), 14, peso = 780)
@@ -43,7 +42,11 @@ fun PaginaCajaNegra(aplicacion: Aplicacion) {
         Box(Modifier.fillMaxWidth().heightIn(min = 35.dp), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
           FranjaSupervision(izquierda = {
             val grabando = datos.logico("running")
-            BotonRegistro(t(if (grabando) "Stop recording" else "Start recording"), disponible && datos.logico("supported")) {
+            val cambiando = !aplicacion.trabajo.terminado && aplicacion.trabajo.accion == "black_box.control"
+            BotonRegistro(
+                t(if (cambiando) "Working..." else if (grabando) "Stop recording" else "Start recording"),
+                disponible && datos.logico("supported"),
+            ) {
                 controlarCajaNegra(aplicacion, if (grabando) "stop" else "start")
             }
             BotonRegistro(t("Open folder")) { carpeta = true }

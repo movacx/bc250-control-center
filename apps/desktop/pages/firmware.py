@@ -111,8 +111,8 @@ SIDE_STRETCH = 9
 #: the bottom of the window whatever its height.
 FOOT_CLEARANCE = 124
 PAGE_BOTTOM = 24
-#: Between two sections of the side table, before it shares out spare height.
-SECTION_GAP = 18
+#: Between two sections of the side table, around each hairline divider.
+SECTION_GAP = 16
 #: "Before you start" heads the right column when shown. Hidden, its warning
 #: is still given where it is acted on: in the confirmation and the tour.
 SAFETY_PANEL_SHOWN = False
@@ -632,9 +632,11 @@ class _LogoPreview(QWidget):
     the preview shows what the board will show, compression included.
     """
 
-    #: Beside the picture's facts, the larger share of the width they share;
-    #: the real size is in the tooltip and the facts.
-    MAX_WIDTH = 440
+    #: Beside the picture's facts, scales dynamically up to the native 672 px
+    #: width of the BC-250 boot logo on large displays while staying compact
+    #: in normal windows.
+    MAX_WIDTH = LOGO_WIDTH
+    DEFAULT_WIDTH = 340
     MIN_WIDTH = 200
     #: The board's screen is black whatever the theme; so is the placeholder's.
     PLACEHOLDER_INK = QColor(138, 143, 152)
@@ -646,10 +648,10 @@ class _LogoPreview(QWidget):
         self.setMinimumWidth(self.MIN_WIDTH)
         self.setMaximumWidth(self.MAX_WIDTH)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setFixedHeight(self.MAX_WIDTH * LOGO_HEIGHT // LOGO_WIDTH)
+        self.setFixedHeight(self.DEFAULT_WIDTH * LOGO_HEIGHT // LOGO_WIDTH)
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt API name
-        return QSize(self.MAX_WIDTH, self.MAX_WIDTH * LOGO_HEIGHT // LOGO_WIDTH)
+        return QSize(self.DEFAULT_WIDTH, self.DEFAULT_WIDTH * LOGO_HEIGHT // LOGO_WIDTH)
 
     def set_logo(self, image: QImage | None, placeholder: str) -> None:
         self._pixmap = QPixmap.fromImage(image) if image is not None and not image.isNull() else None
@@ -705,19 +707,30 @@ class _LogoSection(QWidget):
 
     GAP = 20
     #: The preview's share of the width, and the least the facts keep.
-    PREVIEW_SHARE = 0.58
+    PREVIEW_SHARE = 0.54
     FACTS_WIDTH = 300
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.preview: _LogoPreview | None = None
 
+    def update_preview_bounds(self, width: int | None = None) -> None:
+        if self.preview is None:
+            return
+        usable = (self.width() if width is None else width) - self.GAP
+        share = min(int(usable * self.PREVIEW_SHARE), usable - self.FACTS_WIDTH)
+        window = self.window()
+        if window is not None and window.height() > 0:
+            # Keep the preview compact in normal windows (~850-920 px tall) so
+            # USB drives and Prepare USB stay visible without scrolling, while
+            # scaling up smoothly on tall/maximized screens.
+            height_budget = max(_LogoPreview.MIN_WIDTH, int((window.height() - 520) * LOGO_WIDTH / LOGO_HEIGHT))
+            share = min(share, max(_LogoPreview.DEFAULT_WIDTH, height_budget))
+        self.preview.setMaximumWidth(max(_LogoPreview.MIN_WIDTH, min(_LogoPreview.MAX_WIDTH, share)))
+
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API name
         super().resizeEvent(event)
-        if self.preview is not None:
-            width = event.size().width() - self.GAP
-            share = min(int(width * self.PREVIEW_SHARE), width - self.FACTS_WIDTH)
-            self.preview.setMaximumWidth(max(_LogoPreview.MIN_WIDTH, min(_LogoPreview.MAX_WIDTH, share)))
+        self.update_preview_bounds(event.size().width())
 
 
 class _FirmwareList(QScrollArea):
@@ -848,14 +861,12 @@ class FirmwarePage(QWidget):
         card.drop_header()
         card.body.setSpacing(0)
 
-        # The sections sit at one rhythm; what a tall column has to spare is
-        # shared out between them, never left as one gap, and the button
-        # stays at the bottom, level with the end of the list.
+        # Sections keep a compact, natural rhythm separated by clean hairlines;
+        # the card sizes dynamically to its content instead of stretching huge
+        # empty voids when the window is maximized.
         self.logo_panel = self._build_logo_section()
         card.body.addWidget(self.logo_panel)
-        self._section_gap(card.body)
-        card.body.addWidget(_hairline())
-        self._section_gap(card.body)
+        self._section_divider(card.body)
 
         board = QWidget()
         board_box = QVBoxLayout(board)
@@ -872,7 +883,7 @@ class FirmwarePage(QWidget):
         self.board_note.hide()
         board_box.addWidget(self.board_note)
         card.body.addWidget(board)
-        self._section_gap(card.body)
+        self._section_divider(card.body)
 
         self.usb_panel = QWidget()
         usb_box = QVBoxLayout(self.usb_panel)
@@ -900,7 +911,7 @@ class FirmwarePage(QWidget):
         ))
         self.usb_cards: dict[str, UsbDriveCard] = {}
         card.body.addWidget(self.usb_panel)
-        self._section_gap(card.body)
+        self._section_divider(card.body)
 
         self.prepare_panel = QWidget()
         prepare_box = QVBoxLayout(self.prepare_panel)
@@ -969,11 +980,11 @@ class FirmwarePage(QWidget):
         return card
 
     @staticmethod
-    def _section_gap(box: QVBoxLayout) -> None:
-        """The space between two sections of the side table: at least
-        SECTION_GAP, and an equal share of whatever the column has to spare."""
+    def _section_divider(box: QVBoxLayout) -> None:
+        """Compact, fixed rhythm between two sections of the side panel."""
         box.addSpacing(SECTION_GAP)
-        box.addStretch(1)
+        box.addWidget(_hairline())
+        box.addSpacing(SECTION_GAP)
 
     def _build_safety_panel(self) -> SectionCard:
         """What to know before flashing, first in the column it applies to."""
@@ -1119,6 +1130,8 @@ class FirmwarePage(QWidget):
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API name
         super().resizeEvent(event)
         self._reflow(event.size().width())
+        if isinstance(self.logo_panel, _LogoSection):
+            self.logo_panel.update_preview_bounds()
 
     def _reflow(self, width: int) -> None:
         stacked = width < STACK_WIDTH
@@ -1143,14 +1156,13 @@ class FirmwarePage(QWidget):
             self.content_layout.setStretch(1, 1)
             self.firmware_list.setMaximumHeight(STACKED_LIST_HEIGHT)
         else:
-            # The list runs the full height of the page, beside the right
-            # column. No alignment: it takes the height of every row, which
-            # that column decides, and the spare height of a tall window goes
-            # to the side table, spread between its sections. Both end just
-            # above the sidebar's Firmware button.
+            # The list runs the full height of the page on the left; the right
+            # card aligns to the top and sizes dynamically to its content
+            # (logo preview, drives, progress steps) without stretching empty
+            # white gaps across a tall screen.
             self.workspace.addWidget(self.firmware_panel, 0, 0, len(column), 1)
             for row, panel in enumerate(column):
-                self.workspace.addWidget(panel, row, 1)
+                self.workspace.addWidget(panel, row, 1, Qt.AlignmentFlag.AlignTop)
             self.workspace.setRowStretch(len(column) - 1, 1)
             self.workspace.setColumnStretch(0, CONTROLS_STRETCH)
             self.workspace.setColumnStretch(1, SIDE_STRETCH)

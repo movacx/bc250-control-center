@@ -160,7 +160,7 @@ def test_kernel_memory_band_keeps_its_grid_when_a_sample_is_missing(page):
     assert page.memory_summary.cell_host.isHidden()
 
 
-def test_installed_board_sensors_are_checked_without_being_prepared_again(page):
+def test_installed_board_sensors_remain_selectable_when_available(page):
     sidebar = page.readiness
     card = sidebar.component_cards["board_sensors"]
     assert not card.checkbox.isChecked()
@@ -168,16 +168,15 @@ def test_installed_board_sensors_are_checked_without_being_prepared_again(page):
 
     prepared = {"prepare_components": {"board_sensors": {"available": True, "installed": True}}}
     page.apply_state(replace(DashboardState(), preparation_tools=prepared))
-    assert card.checkbox.isChecked()
-    assert not card.checkbox.isEnabled()
-    assert "board_sensors" not in sidebar.selected_components
-    page.apply_state(DashboardState())
-    assert card.checkbox.isChecked()
-
-    missing = {"prepare_components": {"board_sensors": {"available": True, "installed": False}}}
-    page.apply_state(replace(DashboardState(), preparation_tools=missing))
     assert not card.checkbox.isChecked()
     assert card.checkbox.isEnabled()
+    card.checkbox.setChecked(True)
+    assert "board_sensors" in sidebar.selected_components
+
+    unavailable = {"prepare_components": {"board_sensors": {"available": False, "installed": False}}}
+    page.apply_state(replace(DashboardState(), preparation_tools=unavailable))
+    assert not card.checkbox.isChecked()
+    assert not card.checkbox.isEnabled()
 
 
 def test_manual_gddr6_on_a_p2_board_names_the_firmware_not_the_collector(qtbot):

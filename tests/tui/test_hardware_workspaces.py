@@ -95,6 +95,10 @@ class HardwareWorkspaceTests(unittest.TestCase):
         self.assertNotIn("service", dict(self.pages["gpu"].tabs(self.ctx)))
 
     def test_a_component_row_offers_its_actions_and_runs_only_a_confirmed_one(self):
+        self.ctx.service.estado_herramientas_bc250 = lambda: {
+            "governor_pkg": True, "umr": False, "stress": True,
+            "system_setup": {"helper_available": True, "acpi": {"available": True, "installed": False}},
+        }
         row = next(choice for choice in self.layout("extras", "compatibility").choices
                    if choice.label.startswith("CPU power"))
         self.assertTrue(row.info and row.info.summary)

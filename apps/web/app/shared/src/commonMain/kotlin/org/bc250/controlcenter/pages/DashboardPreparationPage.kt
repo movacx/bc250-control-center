@@ -1,7 +1,11 @@
 package org.bc250.controlcenter.paginas
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
@@ -27,8 +31,8 @@ internal fun PreparacionPanel(aplicacion: Aplicacion, datos: JsonObject, alDialo
     var pestaña by remember { mutableStateOf("components") }
     var seleccion by remember { mutableStateOf<Set<String>?>(null) }
     val componentes = datos.objetos("components")
-    val seleccionados = (seleccion ?: seleccionInicialPanel(componentes)) - sensoresInstaladosPanel(componentes)
-    val libre = aplicacion.trabajo.terminado && aplicacion.puedeControlar
+    val seleccionados = seleccion ?: seleccionInicialPanel(componentes)
+    val libre = aplicacion.trabajo.libre && aplicacion.puedeControlar
     Column(Modifier.fillMaxWidth().marco(paleta.panel, paleta.borde, 7.dp).padding(start = 1.dp, top = 13.dp, end = 1.dp, bottom = 11.dp), Arrangement.spacedBy(0.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
             if (maxWidth >= M.anchoMovil) {
@@ -107,8 +111,7 @@ private fun ComponentePanel(datos: JsonObject, elegido: Boolean, libre: Boolean,
     alMarcar: () -> Unit, alDetalle: () -> Unit) {
     val paleta = ColoresActuales.current
     val disponible = datos.logico("available")
-    val instalado = sensorInstaladoPanel(datos)
-    val habilitado = disponible && libre && datos.texto("key") != "runtime" && !instalado
+    val habilitado = disponible && libre && datos.texto("key") != "runtime"
     Row(modifier.heightIn(min = 34.dp).combinedClickable(
         enabled = habilitado,
         onClick = alMarcar, onLongClick = alDetalle).marco(paleta.panelAlterno, paleta.bordeSuave, 6.dp).padding(horizontal = 11.dp),
@@ -116,7 +119,7 @@ private fun ComponentePanel(datos: JsonObject, elegido: Boolean, libre: Boolean,
         Texto(datos.texto("title"), tamano = 13, peso = 650,
             color = if (disponible) paleta.texto else paleta.textoInactivo,
             modifier = Modifier.weight(1f))
-        CasillaChica(elegido || instalado, habilitado, alMarcar)
+        CasillaChica(elegido, habilitado, alMarcar)
     }
 }
 
@@ -222,13 +225,22 @@ internal fun sensoresInstaladosPanel(componentes: List<JsonObject>): Set<String>
 @Composable
 internal fun PestanaPanel(texto: String, abierta: Boolean, modifier: Modifier, alPulsar: () -> Unit) {
     val paleta = ColoresActuales.current
-    val fondo = if (abierta) paleta.acentoSuave else paleta.panel
-    val color = if (abierta) paleta.acento else paleta.apagado
+    val interaccion = remember { MutableInteractionSource() }
+    val encima by interaccion.collectIsHoveredAsState()
+    val fondo by animateColorAsState(
+        when {
+            abierta -> paleta.acentoSuave
+            encima -> paleta.panelAlterno
+            else -> paleta.panel
+        },
+        tween(110),
+    )
+    val color by animateColorAsState(if (abierta) paleta.acento else if (encima) paleta.texto else paleta.apagado, tween(110))
     Box(
         modifier = modifier
             .height(34.dp)
             .background(fondo, RoundedCornerShape(4.dp))
-            .pulsable(alPulsar = alPulsar),
+            .pulsable(true, interaccion, alPulsar),
         contentAlignment = Alignment.Center,
     ) {
         Texto(texto, tamano = 13, peso = 700, color = color)
