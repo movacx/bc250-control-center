@@ -496,6 +496,11 @@ class SwapList(QWidget):
         for index, row in enumerate(self.rows):
             value = str(combo.itemData(index) or "")
             detail = tr(self.details.get(value, ""))
+            item = model.item(index) if hasattr(model, "item") else None
+            row_enabled = combo.isEnabled() and (item is None or item.isEnabled())
+            reason = item.toolTip().strip() if item is not None else ""
+            shown_detail = reason if (not row_enabled and reason) else detail
+            tooltip = f"{reason}\n{detail}".strip() if (not row_enabled and reason and detail) else (reason or detail)
             badges = _SWAP_POLICY_BADGES.get(value)
             if badges is not None:
                 disk_raw, mode_raw = badges
@@ -503,18 +508,17 @@ class SwapList(QWidget):
                 mode_text = mode_raw if mode_raw in ("ZRAM", "ZSWAP") else tr(mode_raw)
                 row.set_content(
                     combo.itemText(index),
-                    detail,
+                    shown_detail,
                     disk=disk_text,
                     disk_active=disk_raw not in _QUIET_BADGE_KEYS,
                     mode=mode_text,
                     mode_active=mode_raw not in _QUIET_BADGE_KEYS,
-                    tooltip=detail,
+                    tooltip=tooltip,
                 )
             else:
-                row.set_content(combo.itemText(index), detail, tooltip=detail)
+                row.set_content(combo.itemText(index), shown_detail, tooltip=tooltip)
             row.set_selected(index == combo.currentIndex())
-            item = model.item(index) if hasattr(model, "item") else None
-            row.setEnabled(combo.isEnabled() and (item is None or item.isEnabled()))
+            row.setEnabled(row_enabled)
             footer = getattr(self, "_footer", None)
             footer_shown = footer is not None and not footer.isHidden()
             _repolish(row, "last", index == len(self.rows) - 1 and not footer_shown)

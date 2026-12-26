@@ -176,17 +176,38 @@ class ReleaseWelcomeDialog(QDialog):
         p1.addStretch(1)
         self.pages.addWidget(page1)
 
-        # Page 2: Focused community feedback / suggest a tool screen
+        # Page 2: Additional settings / sensors notice + community feedback screen
         page2 = QWidget()
         p2 = QVBoxLayout(page2)
-        p2.setContentsMargins(0, 24, 0, 0)
+        p2.setContentsMargins(0, 12, 0, 0)
         p2.setSpacing(14)
-        p2.addStretch(1)
+
+        updates_box = QFrame()
+        updates_box.setObjectName("DialogDetail")
+        updates_col = QVBoxLayout(updates_box)
+        updates_col.setContentsMargins(24, 20, 24, 20)
+        updates_col.setSpacing(10)
+
+        updates_title = QLabel(tr("Additional settings and sensor dependencies"))
+        updates_title.setObjectName("DialogDetailText")
+        updates_col.addWidget(updates_title)
+
+        updates_col.addWidget(
+            _body_label(
+                "More options were added in Additional settings. Please review them and let us know if anything is missing."
+            )
+        )
+        updates_col.addWidget(
+            _body_label(
+                "Prepare dependencies now includes power and VRAM sensor options for Ubuntu, Fedora, Debian, Arch, and derivatives. OpenRC support is still pending."
+            )
+        )
+        p2.addWidget(updates_box)
 
         idea_box = QFrame()
         idea_box.setObjectName("DialogDetail")
         idea_col = QVBoxLayout(idea_box)
-        idea_col.setContentsMargins(24, 24, 24, 24)
+        idea_col.setContentsMargins(24, 20, 24, 20)
         idea_col.setSpacing(12)
 
         idea_title = QLabel(tr("Want a tool integrated? Is one missing?"))
