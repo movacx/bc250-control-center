@@ -335,6 +335,7 @@ DECKY_PREVIEW_IMAGE = (
     Path(__file__).resolve().parents[3]
     / "assets"
     / "screenshots"
+    / "decky"
     / "decky-quick-access.png"
 )
 
@@ -2256,15 +2257,17 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         *,
         settings=None,
         standalone: bool = False,
+        memory_only: bool = False,
     ) -> None:
         """``standalone`` is the copy on the Additional settings page.
 
-        It carries Compatibility, Memory & Swap and Drivers, and opens on
-        Compatibility. Components and Decky stay on the Dashboard.
+        ``memory_only`` is the dedicated Memory and swap page in the sidebar.
+        Components and Decky stay on the Dashboard.
         """
         super().__init__(parent)
         self._settings = settings or application_settings()
         self._standalone = bool(standalone)
+        self._memory_only = bool(memory_only)
         self._tools = initial_distribution_tools()
         self._boot_status_known = False
         self.setProperty("dashboardPreparation", True)
@@ -2283,7 +2286,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         heading_copy.setSpacing(3)
         heading_copy.addWidget(
             _label(
-                "Additional settings" if self._standalone else "Prepare BC250 system",
+                "Memory and swap" if self._memory_only else ("Additional settings" if self._standalone else "Prepare BC250 system"),
                 "dashboardCardTitle",
             )
         )
@@ -2320,9 +2323,13 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
                 lambda _checked=False, value=index: self.select_tab(value)
             )
             self.tab_buttons.append(button)
-        # The Dashboard shows Components and Decky. Additional settings shows
-        # the other tabs. Keep all the pages built so their state keeps flowing.
-        self._hidden_tabs = frozenset({0, 3}) if self._standalone else frozenset({1, 2, 4, 5, 6})
+        # The Dashboard shows Components and Decky. Memory and swap has its own
+        # sidebar page. Additional settings shows the remaining tabs.
+        if self._memory_only:
+            self._hidden_tabs = frozenset({0, 1, 3, 4, 5, 6})
+            self.tabs_host.hide()
+        else:
+            self._hidden_tabs = frozenset({0, 2, 3}) if self._standalone else frozenset({1, 2, 4, 5, 6})
         for hidden in self._hidden_tabs:
             self.tab_buttons[hidden].hide()
         root.addWidget(self.tabs_host)

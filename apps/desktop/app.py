@@ -337,6 +337,15 @@ class ControlCenterWindow(QMainWindow):
                 page.operation_busy_changed.connect(lambda busy: None if busy else self._tools_changed())
             return page
 
+        def _make_memory():
+            from .pages.additional_settings import AdditionalSettingsPage
+            page = AdditionalSettingsPage(memory_only=True, state_feed=lambda active: self.dashboard.feed_state(active))
+            self.dashboard.state_applied.connect(page.apply_state)
+            page.apply_state(self.dashboard.state)
+            page.dependency_action_requested.connect(self._dashboard_dependency_action)
+            page.driver_support_requested.connect(self._dashboard_driver_support)
+            return page
+
         def _make_extras():
             from .pages.additional_settings import AdditionalSettingsPage
             page = AdditionalSettingsPage(state_feed=lambda active: self.dashboard.feed_state(active))
@@ -384,6 +393,7 @@ class ControlCenterWindow(QMainWindow):
             {
                 "cpu": _make_cpu,
                 "gpu": _make_gpu,
+                "memory": _make_memory,
                 "extras": _make_extras,
                 "cu": _make_cu,
                 "performance": _make_performance,

@@ -37,11 +37,12 @@ class AdditionalSettingsPage(QWidget):
         self,
         *,
         state_feed: Callable[[bool], None] | None = None,
+        memory_only: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._state_feed = state_feed
-        self.panel = PreparationSidebar(standalone=True)
+        self.panel = PreparationSidebar(standalone=True, memory_only=memory_only)
         self.panel.prepare_requested.connect(self.dependency_action_requested)
         self.panel.dependency_action_requested.connect(self.dependency_action_requested)
         self.panel.driver_support_requested.connect(self.driver_support_requested)
