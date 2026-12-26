@@ -1,51 +1,63 @@
 # BC250 Quick Access (Decky)
 
-Optional Game Mode panel for BC250 Control Center. It is designed for controller use and offers a small set of verified hardware actions; it does not replace the desktop application.
+Optional Game Mode panel for BC250 Control Center (`v2.0.0`). Built for controller navigation and quick hardware adjustments without leaving Steam Big Picture. It complements the desktop app rather than replacing it.
 
-## Screenshots
+<p align="center">
+  <img src="../../assets/screenshots/decky/demo-decky.gif" alt="BC250 Quick Access demo" width="520">
+</p>
 
-| Board setup | Monitoring |
+## What is inside
+
+The sidebar groups every page into three blocks:
+
+| Section | What it does |
 |---|---|
-| [<img src="../../../assets/screenshots/decky/decky-quick-access.png" alt="BC250 Quick Access: GPU" width="100%">](https://movacx.github.io/bc250-control-center/gallery/#decky) | [<img src="../../../assets/screenshots/decky/decky-quick-access-monitoring.png" alt="BC250 Quick Access: monitoring" width="100%">](https://movacx.github.io/bc250-control-center/gallery/#decky-menu) |
-
-## Available controls
-
-- GPU: conservative Cyan ranges and already validated safe-points.
-- Compute Units: live 4×5 WGP selection, saved boot table and service actions.
-- CPU: bounded detector, temporary profile and validated scale test.
-- Fans: manual PWM 1–5 control and return to automatic mode.
-- Memory & video: VRAM size (CMOS) and the GPU memory limit (TTM `pages_limit`, how much system memory the GPU may use as GTT). Both take effect at the next reboot, and a change made in Desktop Mode shows up here as pending too.
-
-GPU hangs: the GPU card shows an amber counter when the kernel log has a GPU hang or reset since this boot (a ring timeout, a failed ring reset or a full reset that loses the VRAM), and the GPU details list when it happened and which process was on the ring. It is read-only, from `journalctl -k`; the desktop app's diagnostic report carries the same line plus the Vulkan driver in use.
-
-The panel shows live status while it is open and keeps Desktop and Quick Access CU and memory state synchronized. Advanced GPU voltage editing, arbitrary commands, firmware work, swap/zram/zswap policy and fan curves remain in the desktop application or are intentionally unavailable.
+| **Monitoring** | Live telemetry filtered by `CPU`, `GPU`, or `All`. Groups board sensors, per-core frequencies/loads, memory/swap, and GDDR6 readings. Default polling interval is `2 s` (configurable between `0.5`, `1`, `2`, and `3 s`). |
+| **Per-game profiles** | Local GPU/fan overrides plus community Steam presets (launch options, Proton notes) per title. |
+| **Sleep** | Controls for `bc250-native-sleep` with confirmation dialogs before applying changes. |
+| **GPU** | Cyan Skillfish frequency profiles, safe-points, high-frequency toggle, voltage lab, compatibility options, and governor service restart. Also shows a read-only GPU hang counter from `journalctl -k` when a ring timeout or reset occurred since boot. |
+| **CPU** | Bounded detector, temporary frequency/VID profile, validated scale test, and boot service install/remove. |
+| **Fans** | Manual PWM 1–5 control and return to automatic mode. |
+| **Compute Units** | Live 4×5 WGP grid selection, saved boot table, and service install/remove. |
+| **Memory & video** | VRAM size (CMOS) and GPU memory limit (TTM `pages_limit`). Changes take effect on the next reboot and stay in sync with Desktop Mode. |
+| **Boot parameters** | Toggle supported kernel boot arguments through the shared desktop helper. |
+| **Reports** | Lists stored diagnostic errors captured by the plugin and lets you send or clear them directly (uses the same Cloudflare report schema as Desktop Mode). |
+| **Settings** | Language, accent color, default entry view, monitoring section, polling interval, and GDDR6 memory monitoring mode (auto/manual). |
 
 ### GPU memory limit (TTM)
 
-amdgpu sizes its GTT domain once, when the driver loads, so the limit is a kernel boot argument. The panel never writes it itself: it goes through the desktop's own `bc250-system-setup-helper` (`ttm-status` / `ttm-apply`), so Desktop Mode and Game Mode read and change one state.
+`amdgpu` sizes its GTT domain once at driver load, so the limit is stored as a kernel boot argument. The plugin never edits boot files directly; it delegates to the desktop `bc250-system-setup-helper` (`ttm-status` / `ttm-apply`), keeping Game Mode and Desktop Mode on the same state.
 
-| System | How the limit is kept |
+| System | How the limit is stored |
 |---|---|
-| CachyOS (Limine) | marked block in `/etc/default/limine`, then `limine-mkinitcpio` |
-| Arch, CachyOS, Manjaro (GRUB) | marked block at the end of `/etc/default/grub` (upstream GRUB does not read `grub.d`) |
-| Debian, Ubuntu (GRUB) | drop-in in `/etc/default/grub.d`, then `update-grub` |
-| Fedora, Nobara | `grubby --update-kernel=ALL`, only the argument it added |
-| Bazzite and other rpm-ostree images | `rpm-ostree kargs`; what was there before is saved in `/etc/bc250-control-center/ttm-kargs.original` and put back on restore |
-| SteamOS, systemd-boot, rEFInd | not managed; the panel says why and shows the exact `ttm.pages_limit=` value to add by hand |
+| CachyOS (Limine) | Marked block in `/etc/default/limine`, then `limine-mkinitcpio` |
+| Arch, CachyOS, Manjaro (GRUB) | Marked block in `/etc/default/grub` |
+| Debian, Ubuntu (GRUB) | Drop-in under `/etc/default/grub.d`, then `update-grub` |
+| Fedora, Nobara | `grubby --update-kernel=ALL` (only the added argument) |
+| Bazzite / rpm-ostree images | `rpm-ostree kargs` (previous args saved in `/etc/bc250-control-center/ttm-kargs.original`) |
+| SteamOS, systemd-boot, rEFInd | Read-only; explains why and shows the exact `ttm.pages_limit=` value to add manually |
 
-A `ttm.pages_limit` set by another tool is reported and left alone, `amdgpu.gttsize` (which overrides the limit) is reported, and a limit larger than the memory the next boot will have — for example after choosing a bigger VRAM size — is not offered.
+If another tool already set `ttm.pages_limit` or `amdgpu.gttsize`, the plugin reports it and leaves it untouched. Sizes larger than the memory available on the next boot are not offered.
+
+### Languages
+
+Available in 8 locales: `de`, `en`, `es`, `es-419`, `pl`, `pt`, `ru`, and `uk`.
 
 ## Install
 
-BC250 Quick Access is installed from **BC250 Control Center**, not as a standalone plugin download.
+BC250 Quick Access is deployed from **BC250 Control Center** rather than as a standalone zip.
 
-1. Install and open BC250 Control Center in Desktop Mode.
-2. Open **Dashboard** and scroll to the lower **Decky** section.
-3. Choose **Install Decky + Quick Access (Beta)** when Decky Loader is missing, or **Install / repair BC250 Quick Access** when Decky is already present.
-4. Review the terminal result, then restart Game Mode or reload Decky.
+1. Open BC250 Control Center in Desktop Mode.
+2. Scroll to the **Decky** section on the **Dashboard**.
+3. Click **Install Decky + Quick Access (Beta)** if Decky Loader is not installed, or **Install / repair BC250 Quick Access** if it already is.
+4. Reload Decky or restart Game Mode (`sudo systemctl restart plugin_loader.service` if updating manually).
 
-The application detects the existing Decky state and uses the appropriate official/bootstrap route before deploying the BC250 plugin. SteamOS is the primary target; Bazzite and CachyOS Game Mode are compatibility targets.
+SteamOS is the primary target; Bazzite and CachyOS Game Mode are compatibility targets.
+
+## What stays on Desktop Mode
+
+Full fan curve editing, swap/zram/zswap policies, firmware (BIOS) updates, package/driver setup, and arbitrary terminal commands remain in the desktop application.
 
 ## Safety
 
-Every action is checked again by the root-owned helper and read back when possible. Hardware validation on the target BC-250 is still required before release.
+Every write action is re-validated by the root-owned helper and read back when supported by the hardware.
