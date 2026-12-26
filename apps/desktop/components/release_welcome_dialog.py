@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QScrollArea,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -73,10 +73,10 @@ class ReleaseWelcomeDialog(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         enable_adaptive_dialog(
             self,
-            preferred_width=840,
-            preferred_height=760,
+            preferred_width=820,
+            preferred_height=690,
             minimum_width=520,
-            minimum_height=440,
+            minimum_height=460,
         )
 
         outer = QVBoxLayout(self)
@@ -89,9 +89,16 @@ class ReleaseWelcomeDialog(QDialog):
 
         titles = QVBoxLayout()
         titles.setSpacing(4)
+        top_row = QHBoxLayout()
         eyebrow = QLabel(tr("A note from the developer"))
         eyebrow.setObjectName("DialogEyebrow")
-        titles.addWidget(eyebrow)
+        top_row.addWidget(eyebrow)
+        top_row.addStretch(1)
+        self.step_label = QLabel("1 / 2")
+        self.step_label.setObjectName("DialogSubtitle")
+        self.step_label.setProperty("i18nLiteral", True)
+        top_row.addWidget(self.step_label)
+        titles.addLayout(top_row)
 
         title = QLabel(tr("Happy New Year and welcome to 2.0.0"))
         title.setObjectName("DialogTitle")
@@ -104,28 +111,22 @@ class ReleaseWelcomeDialog(QDialog):
         titles.addWidget(subtitle)
         frame.addLayout(titles)
 
-        body = QWidget()
-        body.setObjectName("GuidePanelContent")
-        content = QVBoxLayout(body)
-        content.setContentsMargins(0, 2, 6, 4)
-        content.setSpacing(14)
+        self.pages = QStackedWidget()
+        frame.addWidget(self.pages, 1)
 
-        scroll = QScrollArea()
-        scroll.setObjectName("DialogContentScroll")
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setWidget(body)
-        frame.addWidget(scroll, 1)
+        # Page 1: New Year greeting + Redesigned Decky Quick Access GIF preview
+        page1 = QWidget()
+        p1 = QVBoxLayout(page1)
+        p1.setContentsMargins(0, 2, 0, 0)
+        p1.setSpacing(12)
 
-        content.addWidget(
+        p1.addWidget(
             _body_label(
                 "Happy New Year! Thank you very much for all the support, reports, and testing you sent "
                 "over these months. Every improvement in 2.0.0 exists thanks to the community."
             )
         )
 
-        # Decky Quick Access preview card
         decky_box = QFrame()
         decky_box.setObjectName("DialogDetail")
         decky_col = QVBoxLayout(decky_box)
@@ -171,34 +172,44 @@ class ReleaseWelcomeDialog(QDialog):
                 preview_wrap.addWidget(preview)
                 preview_wrap.addStretch(1)
                 decky_col.addLayout(preview_wrap)
-        content.addWidget(decky_box)
+        p1.addWidget(decky_box)
+        p1.addStretch(1)
+        self.pages.addWidget(page1)
 
-        # Suggest a tool card
+        # Page 2: Focused community feedback / suggest a tool screen
+        page2 = QWidget()
+        p2 = QVBoxLayout(page2)
+        p2.setContentsMargins(0, 24, 0, 0)
+        p2.setSpacing(14)
+        p2.addStretch(1)
+
         idea_box = QFrame()
         idea_box.setObjectName("DialogDetail")
-        idea_row = QHBoxLayout(idea_box)
-        idea_row.setContentsMargins(18, 14, 18, 14)
-        idea_row.setSpacing(16)
+        idea_col = QVBoxLayout(idea_box)
+        idea_col.setContentsMargins(24, 24, 24, 24)
+        idea_col.setSpacing(12)
 
-        idea_text_col = QVBoxLayout()
-        idea_text_col.setSpacing(4)
         idea_title = QLabel(tr("Want a tool integrated? Is one missing?"))
         idea_title.setObjectName("DialogDetailText")
-        idea_text_col.addWidget(idea_title)
+        idea_col.addWidget(idea_title)
 
         idea_desc = _body_label(
             "If there is a tool, script, or BC-250 tweak you think is missing, send it here so we can review and add it."
         )
-        idea_text_col.addWidget(idea_desc)
-        idea_row.addLayout(idea_text_col, 1)
+        idea_col.addWidget(idea_desc)
 
+        idea_actions = QHBoxLayout()
+        idea_actions.setContentsMargins(0, 6, 0, 0)
         self.idea_button = QPushButton(tr("Suggest an idea"))
-        self.idea_button.setObjectName("DialogSecondary")
+        self.idea_button.setObjectName("DialogPrimary")
         self.idea_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.idea_button.clicked.connect(self._handle_suggest_idea)
-        idea_row.addWidget(self.idea_button, 0, Qt.AlignmentFlag.AlignVCenter)
-        content.addWidget(idea_box)
-        content.addStretch(1)
+        idea_actions.addWidget(self.idea_button)
+        idea_actions.addStretch(1)
+        idea_col.addLayout(idea_actions)
+        p2.addWidget(idea_box)
+        p2.addStretch(1)
+        self.pages.addWidget(page2)
 
         footer = QHBoxLayout()
         footer.setSpacing(8)
@@ -223,15 +234,41 @@ class ReleaseWelcomeDialog(QDialog):
         footer.addWidget(self.kofi_link)
 
         footer.addStretch(1)
+        self.back_button = QPushButton(tr("Back"))
+        self.back_button.setObjectName("DialogSecondary")
+        self.back_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.back_button.clicked.connect(lambda: self._go_to_page(0))
+        footer.addWidget(self.back_button)
+
+        self.next_button = QPushButton(tr("Next"))
+        self.next_button.setObjectName("DialogPrimary")
+        self.next_button.setDefault(True)
+        self.next_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.next_button.clicked.connect(lambda: self._go_to_page(1))
+        footer.addWidget(self.next_button)
+
         self.close_button = QPushButton(tr("Close"))
         self.close_button.setObjectName("DialogPrimary")
-        self.close_button.setDefault(True)
         self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_button.clicked.connect(self.accept)
         footer.addWidget(self.close_button)
         frame.addLayout(footer)
 
+        self._go_to_page(0)
         localize_widget_tree(self)
+
+    def _go_to_page(self, index: int) -> None:
+        self.pages.setCurrentIndex(index)
+        self.step_label.setText(f"{index + 1} / 2")
+        on_first = index == 0
+        self.back_button.setVisible(not on_first)
+        self.next_button.setVisible(on_first)
+        self.close_button.setVisible(not on_first)
+        if self._decky_movie is not None:
+            if on_first:
+                self._decky_movie.start()
+            else:
+                self._decky_movie.setPaused(True)
 
     def _handle_update_decky(self) -> None:
         self.accept()
