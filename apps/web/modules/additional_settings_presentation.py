@@ -14,6 +14,7 @@ from bc250cc.application.preparation.distribution_rows import (
 from bc250cc.application.preparation.gpu_dependency_plan import (
     build_gpu_dependency_plan,
 )
+from bc250cc.application.preparation.memory_policy import memory_policy_verdict
 from bc250cc.shared.contract import vram_size_choices
 
 from apps.tui.pages import advanced_tools, compatibility_catalog
@@ -30,14 +31,10 @@ from .additional_settings_compat import Action
 TAB_TITLES = (("compatibility", "Compatibility"), ("boot", "Kernel boot options"), ("upscaling", "Upscaling"), ("memory", "Memory & Swap"),
               ("drivers", "Drivers"))
 MEMORY_POLICIES = (
-    ("current", "Keep current configuration"),
-    ("zram", "ZRAM (compressed RAM swap)"),
+    ("current", "Keep Bazzite default (ZRAM)"),
     ("zram-swap-16", "Recommended · ZRAM + 16 GiB emergency swap"),
-    ("swap-16", "Disk swap · 16 GiB"),
-    ("swap-32", "Disk swap · 32 GiB"),
-    ("zswap-16", "ZSWAP + 16 GiB swapfile"),
-    ("zswap-32", "Heavy games · ZSWAP + 32 GiB swapfile"),
-    ("restore", "Restore BC250 memory changes"),
+    ("zswap-16", "Advanced · ZSWAP + 16 GiB swapfile"),
+    ("zswap-32", "Advanced heavy loads · ZSWAP + 32 GiB swapfile"),
 )
 SWAP_POLICIES = (
     ("preserve", "Keep current configuration"),
@@ -48,6 +45,13 @@ SWAP_POLICIES = (
     ("zswap-32", "Advanced heavy loads · ZSWAP + 32 GiB swapfile"),
     ("restore", "Restore BC250 memory changes"),
 )
+STEAMOS_SWAP_POLICIES = tuple(
+    (key, "ZRAM · half of RAM" if key == "zram" else label) for key, label in SWAP_POLICIES
+)
+
+
+def memory_policies(family):
+    return MEMORY_POLICIES if family == "bazzite" else STEAMOS_SWAP_POLICIES if family == "steamos" else SWAP_POLICIES
 #: The ACPI correction's states, as the desktop's card names them.
 ACPI_STATUS = {"active": ("Active", "ok"), "pending-reboot": ("Reboot required", "warn"),
                "not-active": ("Not active", "warn"), "incomplete": ("Incomplete", "warn"),
@@ -311,19 +315,14 @@ class AdditionalSettingsPage(Page):
         def gib(value):
             return f"{value / 2**30:.1f} GiB" if value else "--"
 
-        policies = [(key, tr(label)) for key, label in (MEMORY_POLICIES if bazzite else SWAP_POLICIES)]
+        policies = [(key, tr(label)) for key, label in memory_policies(family)]
         def verdict(policy):
-            """(allowed, takes over ZRAM, why not) for one swap policy."""
-            takeover = not bazzite and bool(memory.get("zram_takeover_available")) and policy in ("zswap-16", "zswap-32") \
-                and policy not in (memory.get("policies") or ())
-            allowed = bazzite or not memory or takeover or policy == "restore" \
-                or policy in (memory.get("policies") or ()) or policy in (memory.get("direct_switches") or ())
-            return allowed, takeover, str((memory.get("policy_reasons") or {}).get(policy) or "")
+            return memory_policy_verdict(policy, memory, bazzite=bazzite)
 
         note = tr("A reboot may be required.")
 
         def set_swap(ui_):
-            policy = ui_.choose(tr("Swap"), [(key, label) for key, label in policies if key != keep])
+            policy = ui_.choose(tr("Swap"), [(key, label) for key, label in policies if bazzite or key != keep])
             if policy is None:
                 return
             allowed, takeover, reason = verdict(policy)
@@ -355,7 +354,7 @@ class AdditionalSettingsPage(Page):
         ttm_note = tr("The limit is saved as a kernel boot argument, shared with BC250 Quick Access in Game Mode, and takes "
                       "effect at the next reboot.")
         ttm = [(value, f"{value} GiB") for value in presets]
-        if memory.get("ttm_restore_available") or ttm_state.get("managed"):
+        if bazzite or memory.get("ttm_restore_available") or ttm_state.get("managed"):
             ttm.append((-1, tr("Restore previous TTM limit")))
         vram = [(size, f"{size} MB") for size in vram_size_choices()]
         targets = [("", tr("Default (/var/lib)").replace("/var/lib", str(memory.get("default_swap_mount") or "/var/lib")))] + [

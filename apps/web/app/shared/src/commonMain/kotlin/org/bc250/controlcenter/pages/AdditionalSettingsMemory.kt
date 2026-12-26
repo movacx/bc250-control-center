@@ -38,6 +38,7 @@ import org.bc250.controlcenter.componentes.marco
 import org.bc250.controlcenter.componentes.pulsable
 import org.bc250.controlcenter.datos.ObjetoVacio
 import org.bc250.controlcenter.datos.objeto
+import org.bc250.controlcenter.datos.logico
 import org.bc250.controlcenter.datos.objetos
 import org.bc250.controlcenter.datos.t
 import org.bc250.controlcenter.datos.texto
@@ -55,9 +56,10 @@ internal fun MemoriaExtras(estado: EstadoExtras, datos: JsonObject, paneles: Lis
     val lecturas = paneles.firstOrNull()?.objetos("readings") ?: emptyList()
     val filas = paneles.getOrNull(1)?.objetos("rows") ?: emptyList()
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        TarjetaSwap(estado, filas.getOrNull(FILA_SWAP) ?: ObjetoVacio, datos, lecturas)
-        TarjetaTtm(estado, filas.getOrNull(FILA_TTM) ?: ObjetoVacio)
         TarjetaVram(estado, filas.getOrNull(FILA_VRAM) ?: ObjetoVacio)
+        TarjetaTtm(estado, filas.getOrNull(FILA_TTM) ?: ObjetoVacio)
+        TarjetaSwap(estado, filas.getOrNull(FILA_SWAP) ?: ObjetoVacio, datos, lecturas)
+        paneles.drop(2).forEach { panel -> PanelExtras(estado, "memory", panel) }
     }
 }
 
@@ -112,6 +114,9 @@ private fun TarjetaSwap(estado: EstadoExtras, fila: JsonObject, datos: JsonObjec
     val actual = datos.texto("keep_policy", "preserve")
     var elegida by remember { mutableStateOf(actual) }
     val libre = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre
+    val disponible = datos.objetos("swap_policies").any {
+        it.texto("value") == elegida && it.logico("available", true)
+    }
 
     fun verEstado() {
         val lineas = lecturas.map { lectura -> lectura.texto("label") + ": " + lectura.texto("value") }
@@ -125,9 +130,11 @@ private fun TarjetaSwap(estado: EstadoExtras, fila: JsonObject, datos: JsonObjec
     TarjetaMemoria {
         EncabezadoMemoria(t("Swap and compression"), "") {
             Boton(t("View detailed status"), ::verEstado, alto = 36.dp)
-            Boton(t("Apply Swap"), ::aplicar, clase = ClaseBoton.PRINCIPAL, activo = libre && elegida != actual, alto = 36.dp)
         }
         TablaSwap(datos.objetos("swap_policies"), elegida) { valor -> elegida = valor }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Boton(t("Apply Swap"), ::aplicar, clase = ClaseBoton.PRINCIPAL, activo = libre && disponible && elegida != actual, alto = 36.dp)
+        }
     }
 }
 
@@ -157,12 +164,15 @@ private fun FilaSwap(politica: JsonObject, elegida: Boolean, fondo: Color, alEle
     Column(Modifier.fillMaxWidth().background(fondo)) {
         LineaDivisoria()
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).pulsable(alPulsar = alElegir).padding(start = 14.dp, end = 14.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).pulsable(politica.logico("available", true), alPulsar = alElegir).padding(start = 14.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Opcion(elegida, color = paleta.acento)
             Texto(politica.texto("title"), 14, Modifier.weight(470f).padding(start = 15.dp), peso = 700)
             Texto(politica.texto("detail"), 13, Modifier.weight(1003f), color = paleta.apagado)
+        }
+        if (!politica.logico("available", true) && politica.texto("reason").isNotEmpty()) {
+            Texto(politica.texto("reason"), 11, Modifier.padding(start = 45.dp, end = 14.dp, bottom = 5.dp), color = paleta.apagado)
         }
     }
 }

@@ -10,6 +10,8 @@ import hashlib
 import json
 from dataclasses import asdict
 
+from bc250cc.application.preparation.memory_policy import memory_policy_verdict
+
 from apps.tui.content import Buttons, Choice, Field, Note
 from apps.tui.i18n import tr
 from apps.tui.pages.base import os_family
@@ -25,14 +27,13 @@ from .additional_settings_addons import (
 from .additional_settings_compat import Action, Fila
 from .additional_settings_presentation import (
     GOVERNORS,
-    MEMORY_POLICIES,
-    SWAP_POLICIES,
     AdditionalSettingsPage,
+    memory_policies,
 )
 
 #: Lo que hace cada política, con las palabras del escritorio (``dashboard_widgets``).
 DETALLES_MEMORIA = {
-    "current": "The current ZRAM, ZSWAP and backing-swap configuration would be preserved.",
+    "current": "Restores Bazzite's ZRAM default and undoes BC250 swap changes.",
     "preserve": "The current ZRAM, ZSWAP and backing-swap configuration would be preserved.",
     "zram": "ZRAM would remain the compressed in-memory swap device; no disk swapfile would be created.",
     "zram-swap-16": "ZRAM remains primary and a verified 16 GiB disk swapfile is used only as an emergency fallback.",
@@ -162,13 +163,18 @@ def leer(ctx, live):
     ctx.service = SoloLectura(ctx.service)
     datos = inventario(ctx)
     familia, nombre = os_family(ctx)
-    politicas = MEMORY_POLICIES if familia == "bazzite" else SWAP_POLICIES
+    politicas = memory_policies(familia)
+    memory = ((datos.get("tools") or {}).get("system_setup") or {}).get("memory") or {}
+    opciones = []
+    for clave, titulo in politicas:
+        disponible, _takeover, motivo = memory_policy_verdict(clave, memory, bazzite=familia == "bazzite")
+        opciones.append({"value": clave, "title": tr(titulo), "detail": tr(DETALLES_MEMORIA.get(clave, "")),
+                         "available": disponible, "reason": tr(motivo)})
     vistas = {}
     for clave, titulo in PESTANAS:
         vistas[clave] = {"title": titulo, "panels": [describir_panel(p) for p in paneles(ctx, datos, clave)]}
-    return {"system": nombre, "tabs": vistas, "keep_policy": politicas[0][0],
-            "swap_policies": [{"value": clave, "title": tr(titulo), "detail": tr(DETALLES_MEMORIA.get(clave, ""))}
-                              for clave, titulo in politicas], "helixsr_settings": opciones_helixsr(datos),
+    return {"system": nombre, "tabs": vistas, "keep_policy": "preserve",
+            "swap_policies": opciones, "helixsr_settings": opciones_helixsr(datos),
             "memory": datos.get("tools", {}).get("memory_runtime", {}),
             "tools": {k: datos.get("tools", {}).get(k, {}) for k in ("fsr4", "helixsr", "community_presets")}}
 

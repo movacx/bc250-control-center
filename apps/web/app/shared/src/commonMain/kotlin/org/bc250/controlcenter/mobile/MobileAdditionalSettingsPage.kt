@@ -27,7 +27,7 @@ private val PestanasAdicionales = listOf(
 )
 
 @Composable
-fun PaginaAjustesAdicionalesMovil(aplicacion: Aplicacion) {
+fun PaginaAjustesAdicionalesMovil(aplicacion: Aplicacion, soloMemoria: Boolean = false) {
     val tareas = rememberCoroutineScope()
     val estado = remember(aplicacion) { EstadoExtras(aplicacion, tareas) }
     val telefono = movil()
@@ -45,9 +45,9 @@ fun PaginaAjustesAdicionalesMovil(aplicacion: Aplicacion) {
         }
     }
     val datos = aplicacion.lectura("extras")
-    val pestana = PestanasAdicionales[telefono.pestana("extras").coerceIn(PestanasAdicionales.indices)].first
-    PaginaMovil("extras") {
-        FilaOpciones(PestanasAdicionales.map { (clave, nombre) -> clave to t(nombre) }, setOf(pestana)) { elegida ->
+    val pestana = if (soloMemoria) "memory" else PestanasAdicionales[telefono.pestana("extras").coerceIn(PestanasAdicionales.indices)].first
+    PaginaMovil(if (soloMemoria) "memory" else "extras") {
+        if (!soloMemoria) FilaOpciones(PestanasAdicionales.map { (clave, nombre) -> clave to t(nombre) }, setOf(pestana)) { elegida ->
             telefono.elegirPestana("extras", PestanasAdicionales.indexOfFirst { it.first == elegida })
         }
         EstadoLecturaMovil(datos)
@@ -178,6 +178,14 @@ private fun MemoriaMovil(estado: EstadoExtras, datos: JsonObject, paneles: List<
     val opciones = ttm.objeto("form").objetos("options").filter { it.texto("value") != "-1" }
     val actual = datos.texto("keep_policy", "preserve")
     var politica by remember { mutableStateOf(actual) }
+    val politicaDisponible = datos.objetos("swap_policies").any {
+        it.texto("value") == politica && it.logico("available", true)
+    }
+    GrupoMovil {
+        FilaAbrir(t("VRAM size (UMA_SIZE)"), vram.texto("value")) {
+            telefono.abrirHoja { LimiteMemoriaMovil(estado, true) }
+        }
+    }
     SeccionMovil(t("Dynamic GPU Memory Limit (TTM)")) {
         GrupoMovil {
             Column(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp)) {
@@ -198,19 +206,18 @@ private fun MemoriaMovil(estado: EstadoExtras, datos: JsonObject, paneles: List<
     }
     SeccionMovil(t("Swap and compression")) {
         for (opcion in datos.objetos("swap_policies")) {
-            TarjetaPerfilMovil(opcion.texto("title"), "", "", politica == opcion.texto("value")) {
+            val detalle = listOf(opcion.texto("detail"), opcion.texto("reason")).filter { it.isNotEmpty() }.joinToString("\n")
+            TarjetaPerfilMovil(opcion.texto("title"), "", detalle, politica == opcion.texto("value"),
+                activo = libre && opcion.logico("available", true)) {
                 politica = opcion.texto("value")
             }
         }
-        BotonMovil(t("Apply Swap"), Modifier.fillMaxWidth(), ClaseBoton.PRINCIPAL, libre && politica != actual) {
+        BotonMovil(t("Apply Swap"), Modifier.fillMaxWidth(), ClaseBoton.PRINCIPAL, libre && politicaDisponible && politica != actual) {
             estado.abrirConRespuesta("memory", swap, JsonPrimitive(politica))
             telefono.abrirHoja { PasoAdicionalMovil(estado) }
         }
     }
     GrupoMovil {
-        FilaAbrir(t("VRAM size (UMA_SIZE)"), vram.texto("value")) {
-            telefono.abrirHoja { LimiteMemoriaMovil(estado, true) }
-        }
         FilaAbrir(t("View detailed status")) {
             telefono.abrirHoja {
                 TituloHoja(t("View detailed status"))
@@ -226,6 +233,7 @@ private fun MemoriaMovil(estado: EstadoExtras, datos: JsonObject, paneles: List<
             }
         }
     }
+    paneles.drop(2).forEach { panel -> PanelAdicionalMovil(estado, "memory", panel) }
 }
 
 @Composable

@@ -114,10 +114,10 @@ internal class EstadoExtras(val aplicacion: Aplicacion, private val tareas: Coro
 }
 
 @Composable
-fun PaginaAjustesAdicionales(aplicacion: Aplicacion) {
+fun PaginaAjustesAdicionales(aplicacion: Aplicacion, soloMemoria: Boolean = false) {
     val tareas = rememberCoroutineScope()
     val estado = remember(aplicacion) { EstadoExtras(aplicacion, tareas) }
-    var pestana by remember { mutableStateOf("compatibility") }
+    var pestana by remember(soloMemoria) { mutableStateOf(if (soloMemoria) "memory" else "compatibility") }
     LaunchedEffect(aplicacion.partePedida) {
         if (aplicacion.partePedida.isNotEmpty() && aplicacion.pagina == "extras") {
             pestana = aplicacion.partePedida
@@ -136,13 +136,15 @@ fun PaginaAjustesAdicionales(aplicacion: Aplicacion) {
         PaginaDesplazable(PaddingValues(start = 18.dp, top = 8.dp, end = 26.dp, bottom = 20.dp)) {
             Column(Modifier.fillMaxWidth().marco(paleta.panel, paleta.borde, Medidas.radioTarjeta).padding(1.dp)) {
                 Column(Modifier.fillMaxWidth().height(60.dp).padding(start = 16.dp, end = 16.dp, top = 12.dp), Arrangement.spacedBy(3.dp)) {
-                    Texto(t("Additional settings"), tamano = 14, peso = 750)
+                    Texto(t(if (soloMemoria) "Memory & Swap" else "Additional settings"), tamano = 14, peso = 750)
                     Texto(t("Detected system: {distribution}", "distribution" to datos.texto("system", t("Not detected"))),
                         tamano = 11, color = paleta.apagado)
                 }
                 LineaDivisoria()
-                PestanasExtras(pestana) { elegida -> pestana = elegida }
-                LineaDivisoria()
+                if (!soloMemoria) {
+                    PestanasExtras(pestana) { elegida -> pestana = elegida }
+                    LineaDivisoria()
+                }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), Arrangement.spacedBy(6.dp)) {
                     if (datos.isEmpty()) {
                         Texto(t("Waiting for data…"), tamano = 13, color = paleta.apagado)

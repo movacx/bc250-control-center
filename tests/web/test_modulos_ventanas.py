@@ -232,6 +232,26 @@ def test_uma_and_directmesh_follow_the_same_capabilities_in_web(ctx, monkeypatch
     assert any("Dynamic UMA" in row["title"] for panel in tabs["boot"]["panels"] for row in panel["rows"])
 
 
+def test_bazzite_memory_web_restores_the_default_and_rejects_invalid_policies(ctx, monkeypatch):
+    from apps.web.modules import additional_settings_presentation
+
+    monkeypatch.setattr(ajustes_adicionales, "os_family", lambda _ctx: ("bazzite", "Bazzite"))
+    monkeypatch.setattr(additional_settings_presentation, "os_family", lambda _ctx: ("bazzite", "Bazzite"))
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: {"os_family": "bazzite"})
+    data = ajustes_adicionales.leer(ctx, None)
+    assert data["keep_policy"] == "preserve"
+    assert [option["value"] for option in data["swap_policies"]] == [
+        "current", "zram-swap-16", "zswap-16", "zswap-32",
+    ]
+    rows = data["tabs"]["memory"]["panels"][1]["rows"]
+    row = rows[0]
+    request = {"tab": "memory", "row": row["id"], "operation": row["actions"][0]["id"]}
+    restore = ajustes_adicionales.resolver(ctx, {**request, "answers": ["current"]})
+    assert restore["kind"] == "confirm"
+    with pytest.raises(Invalid):
+        ajustes_adicionales.resolver(ctx, {**request, "answers": ["swap-16"]})
+
+
 def test_preguntar_nunca_ejecuta():
     ejecutadas = []
 

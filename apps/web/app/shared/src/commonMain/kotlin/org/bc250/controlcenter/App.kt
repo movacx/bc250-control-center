@@ -237,6 +237,7 @@ private fun PaginaElegidaMovil(aplicacion: Aplicacion) {
         "processes" -> PaginaProcesosMovil(aplicacion)
         "black_box" -> PaginaCajaNegraMovil(aplicacion)
         "extras" -> PaginaAjustesAdicionalesMovil(aplicacion)
+        "memory" -> PaginaAjustesAdicionalesMovil(aplicacion, soloMemoria = true)
         "remote" -> PaginaAccesoRemotoMovil(aplicacion)
         "firmware" -> PaginaFirmwareMovil(aplicacion)
     }
@@ -250,6 +251,7 @@ private fun PaginaElegida(aplicacion: Aplicacion, destino: String = aplicacion.p
         "cu" -> PaginaUnidades(aplicacion)
         "gpu" -> PaginaGpu(aplicacion)
         "extras" -> PaginaAjustesAdicionales(aplicacion)
+        "memory" -> PaginaAjustesAdicionales(aplicacion, soloMemoria = true)
         "performance" -> PaginaRendimiento(aplicacion)
         "fans" -> PaginaVentiladores(aplicacion)
         "processes" -> PaginaProcesos(aplicacion)

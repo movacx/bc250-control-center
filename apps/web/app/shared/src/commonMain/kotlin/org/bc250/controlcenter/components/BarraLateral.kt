@@ -45,6 +45,7 @@ import org.bc250.controlcenter.recursos.nav_performance
 import org.bc250.controlcenter.recursos.nav_processes
 import org.bc250.controlcenter.recursos.nav_remote
 import org.bc250.controlcenter.recursos.nav_settings
+import org.bc250.controlcenter.recursos.nav_memory
 import org.bc250.controlcenter.tema.ColoresActuales
 import org.bc250.controlcenter.tema.Medidas
 import org.jetbrains.compose.resources.DrawableResource
@@ -63,6 +64,7 @@ val GruposDeSecciones = listOf(
             Seccion("cpu", "CPU / SMU", Res.drawable.nav_cpu),
             Seccion("cu", "Compute Units", Res.drawable.nav_compute),
             Seccion("gpu", "GPU Governor", Res.drawable.nav_gpu),
+            Seccion("memory", "Memory & Swap", Res.drawable.nav_memory),
             Seccion("extras", "Additional settings", Res.drawable.nav_settings),
         ),
     ),
