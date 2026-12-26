@@ -344,7 +344,6 @@ class RemoteAccessPage(QWidget):
                 ssh_toggles.addSpacing(18)
             ssh_toggles.addWidget(switch, 0, Qt.AlignmentFlag.AlignVCenter)
             ssh_toggles.addWidget(self._label(text), 1)
-        ssh_toggles.addStretch(1)
         ssh_box.addLayout(ssh_toggles)
         body.addWidget(ssh_panel)
 
