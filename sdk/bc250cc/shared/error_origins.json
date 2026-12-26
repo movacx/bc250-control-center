@@ -87,6 +87,7 @@
    "ControlCenterWindow._welcome_prepare": "UI-0029",
    "ControlCenterWindow._welcome_tools_probe": "UI-0030",
    "ControlCenterWindow._welcome_finished": "UI-0031",
+   "ControlCenterWindow.open_release_welcome": "UI-0946",
    "ControlCenterWindow.start_tour": "UI-0032",
    "ControlCenterWindow._run_tour": "UI-0033",
    "ControlCenterWindow._introduce_feature": "UI-0034",
@@ -809,6 +810,8 @@
    "_mib_label": "MEM-0047",
    "read_vram_total_mb": "MEM-0048",
    "_Section.__init__": "MEM-0049",
+   "_SwapSection.__init__": "MEM-0088",
+   "_SwapSection.sync_selection": "MEM-0089",
    "MemoryWorkspace.__init__": "MEM-0050",
    "MemoryWorkspace._refresh_cards": "MEM-0051",
    "MemoryWorkspace.showEvent": "MEM-0052",
@@ -970,6 +973,18 @@
    "RealToolkitRows.set_provider_state": "UI-0796",
    "SteamOSAlternativeRows.__init__": "UI-0797",
    "SteamOSAlternativeRows.set_provider_state": "UI-0798"
+  },
+  "apps/desktop/components/release_welcome_dialog.py": {
+   "release_welcome_pending": "UI-0947",
+   "mark_release_welcome_done": "UI-0948",
+   "_body_label": "UI-0949",
+   "ReleaseWelcomeDialog.__init__": "UI-0950",
+   "ReleaseWelcomeDialog._go_to_page": "UI-0951",
+   "ReleaseWelcomeDialog._handle_update_decky": "UI-0952",
+   "ReleaseWelcomeDialog._handle_suggest_idea": "UI-0953",
+   "ReleaseWelcomeDialog._open_kofi": "UI-0954",
+   "ReleaseWelcomeDialog.done": "UI-0955",
+   "ReleaseWelcomeDialog.showEvent": "UI-0956"
   },
   "apps/desktop/components/remote_widgets.py": {
    "_scale": "UI-0203",
@@ -3115,12 +3130,13 @@
    "_LogoPreview.paintEvent": "FW-0057",
    "_LogoPreview.showing_logo": "FW-0058",
    "_LogoSection.__init__": "FW-0059",
+   "_LogoSection.update_preview_bounds": "FW-0242",
    "_LogoSection.resizeEvent": "FW-0060",
    "_FirmwareList.sizeHint": "FW-0061",
    "FirmwarePage.__init__": "FW-0062",
    "FirmwarePage._build_firmware_panel": "FW-0063",
    "FirmwarePage._build_side_panel": "FW-0064",
-   "FirmwarePage._section_gap": "FW-0065",
+   "FirmwarePage._section_divider": "FW-0243",
    "FirmwarePage._build_safety_panel": "FW-0066",
    "FirmwarePage._build_logo_section": "FW-0067",
    "FirmwarePage.resizeEvent": "FW-0068",
@@ -3791,11 +3807,16 @@
    "RemoteAccessPage._button": "UI-0666",
    "RemoteAccessPage.apply_appearance": "UI-0636",
    "RemoteAccessPage._style_status_pill": "UI-0708",
+   "RemoteAccessPage._style_ssh_pill": "UI-0957",
    "RemoteAccessPage.resizeEvent": "UI-0667",
    "RemoteAccessPage.hideEvent": "UI-0678",
    "RemoteAccessPage.set_updates_active": "UI-0637",
    "RemoteAccessPage.refresh": "UI-0638",
    "RemoteAccessPage.retranslate_dynamic_copy": "UI-0639",
+   "RemoteAccessPage._apply_ssh": "UI-0958",
+   "RemoteAccessPage._render_ssh": "UI-0959",
+   "RemoteAccessPage._ssh_toggled": "UI-0960",
+   "RemoteAccessPage._copy_ssh_command": "UI-0961",
    "RemoteAccessPage._apply_web": "UI-0656",
    "RemoteAccessPage._notice": "UI-0709",
    "RemoteAccessPage._render_web": "UI-0657",
@@ -4337,7 +4358,9 @@
   "bc250cc/application/preparation/distribution_rows.py": {
    "distribution_group": "PREP-0150",
    "acpi_offered": "PREP-0151",
-   "native_row_offered": "PREP-0152"
+   "native_row_offered": "PREP-0152",
+   "dynamic_uma_route": "PREP-0190",
+   "directmesh_offered": "PREP-0191"
   },
   "bc250cc/application/preparation/gpu_dependency_plan.py": {
    "GpuDependencyPlan.has_conflicts": "GPU-0402",
@@ -4409,6 +4432,7 @@
    "governor_warning_needed": "SYS-0017"
   },
   "bc250cc/application/system/daemon_service.py": {
+   "status_fields": "SYS-0643",
    "running": "SYS-0350",
    "command": "SYS-0351"
   },
@@ -5110,6 +5134,7 @@
    "DependenciasRepository._os_repository": "CORE-0383",
    "DependenciasRepository.gestionar_batocera_bc250": "CORE-0622",
    "DependenciasRepository.gestionar_imagen_steamos": "CORE-0623",
+   "DependenciasRepository.verificar_hdr10_dynamic": "CORE-0686",
    "DependenciasRepository.gestionar_computo_bc250": "CORE-0624",
    "DependenciasRepository.couch_memory_profiles": "CORE-0625",
    "DependenciasRepository.gestionar_couch_memory": "CORE-0626",
@@ -5450,6 +5475,7 @@
    "_holder": "DIST-0382",
    "_wait_for_lock": "DIST-0383",
    "combined_module_active": "DIST-0384",
+   "_stock_amdgpu_present": "DIST-0426",
    "_require_prerequisites": "DIST-0385",
    "_reachable": "DIST-0386",
    "_preflight_space": "DIST-0387",
@@ -5826,6 +5852,7 @@
    "GPURepository._require_openrc_governor_preflight": "GPU-0886",
    "GPURepository.estado_bc250_daemon": "GPU-0887",
    "GPURepository._oberon_profile_voltages": "GPU-0888",
+   "GPURepository._shm_live_gpu_metrics": "GPU-1048",
    "GPURepository._require_oberon_idle_transition": "GPU-0889",
    "GPURepository._restart_governor": "GPU-0890",
    "GPURepository._restart_governor_if_active": "GPU-0891",
@@ -5975,6 +6002,12 @@
    "build_directmesh_check_command": "GPU-0973",
    "build_directmesh_uninstall_command": "GPU-0974",
    "build_directmesh_releases_command": "GPU-0975"
+  },
+  "bc250cc/infrastructure/gpu/stack/experimental.py": {
+   "rocm_command": "GPU-1049",
+   "rocm_prepared": "GPU-1050",
+   "hdr_command": "GPU-1051",
+   "hdr_present": "GPU-1052"
   },
   "bc250cc/infrastructure/gpu/stack/fedora_gfx1013.py": {
    "build_progress_functions": "GPU-0976",
@@ -6333,6 +6366,7 @@
    "SistemaService.gestionar_batocera_bc250": "SYS-0630",
    "SistemaService.gestionar_imagen_steamos": "SYS-0631",
    "SistemaService.gestionar_computo_bc250": "SYS-0632",
+   "SistemaService.verificar_hdr10_dynamic": "SYS-0644",
    "SistemaService.estado_perfiles_couch": "SYS-0633",
    "SistemaService.couch_memory_profiles": "SYS-0634",
    "SistemaService.gestionar_couch_memory": "SYS-0635",
@@ -7021,6 +7055,7 @@
    "apu_telemetry_state": "TEL-0454",
    "accessory_state": "TEL-0455",
    "_header": "TEL-0456",
+   "_mutable_compiler_install": "TEL-0660",
    "_host_build": "TEL-0457",
    "_container_build": "TEL-0458",
    "_pull_build_image": "TEL-0459",
@@ -8598,6 +8633,7 @@
   "FAN-0486",
   "FAN-0515",
   "FAN-0560",
+  "FW-0065",
   "GPU-0203",
   "GPU-0216",
   "GPU-0217",
