@@ -16,15 +16,15 @@ HOLD="${2:-3.2}"
 FADE=$(awk -v hold="$HOLD" 'BEGIN { duration = 0.6; if (duration > hold / 2) duration = hold / 2; printf "%.3f", duration }')
 FPS=20
 PICTURES=(
-  dashboard-overview.png cpu-tuning.png compute-units.png gpu-governor.png
-  additional-compatibility.png kernel-boot-options.png additional-scaling.png memory-swap.png additional-drivers.png
-  monitor-1.png fan-control.png black-box.png firmware-bios.png
-  settings-general.png settings-appearance.png settings-terminal.png
-  mobile-interface.png mobile-settings.png
-  tui-dashboard.png tui-cpu-tuning.png tui-compute-units.png tui-gpu-governor.png
-  tui-compatibility.png tui-performance.png tui-fan-control.png
-  decky-menu.png decky-quick-access.png decky-gpu-more-frequencies.png decky-cpu.png decky-compute-units.png
-  decky-memory.png decky-boot-parameters.png decky-quick-access-monitoring.png decky-game-preset.png decky-sleep.png
+  desktop/dashboard-overview.png desktop/cpu-tuning.png desktop/compute-units.png desktop/gpu-governor.png
+  desktop/additional-compatibility.png desktop/kernel-boot-options.png desktop/additional-scaling.png desktop/memory-swap.png desktop/additional-drivers.png
+  desktop/monitor-1.png desktop/fan-control.png desktop/black-box.png desktop/firmware-bios.png
+  desktop/settings-general.png desktop/settings-appearance.png desktop/settings-terminal.png
+  mobile/mobile-interface.png mobile/mobile-settings.png
+  tui/tui-dashboard.png tui/tui-cpu-tuning.png tui/tui-compute-units.png tui/tui-gpu-governor.png
+  tui/tui-compatibility.png tui/tui-performance.png tui/tui-fan-control.png
+  decky/decky-menu.png decky/decky-quick-access.png decky/decky-gpu-more-frequencies.png decky/decky-cpu.png decky/decky-compute-units.png
+  decky/decky-memory.png decky/decky-boot-parameters.png decky/decky-quick-access-monitoring.png decky/decky-game-preset.png decky/decky-sleep.png
 )
 size=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "assets/screenshots/${PICTURES[0]}")
 HEIGHT=$(awk -v width="$WIDTH" -v source_width="${size%x*}" -v source_height="${size#*x}" 'BEGIN { printf "%d", int(width * source_height / source_width / 2 + 0.5) * 2 }')

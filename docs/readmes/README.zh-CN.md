@@ -156,7 +156,7 @@ bash tools/uninstall-local.sh
 
 ## 终端模式
 
-![重新设计的终端仪表板](../../assets/screenshots/tui-dashboard.png)
+![重新设计的终端仪表板](../../assets/screenshots/tui/tui-dashboard.png)
 
 TUI 在终端仿真器、Linux TTY 或 SSH 会话中运行。它共享桌面应用程序的硬件控制和监控服务。 Python 3.11 或更高版本，需要 `curses` 和 `psutil`； PyQt6 不是。
 
@@ -212,7 +212,7 @@ ssh -t user@board-ip bc250-control-center-tui
 
 ## 网页界面
 
-![电脑浏览器中的网页仪表板](../../assets/screenshots/web-dashboard.png)
+![电脑浏览器中的网页仪表板](../../assets/screenshots/web/web-dashboard.png)
 
 ### 安装与启动
 
@@ -246,11 +246,11 @@ Android 应用与手机网页采用相同的布局：仪表板、CPU、计算单
 
 从发布版本的附件中下载 APK，并在 Android 提示时允许安装。APK 只安装手机端；请按照上面的步骤，在 BC-250 上单独准备网页访问。两台设备应处于同一局域网。如果 Android 提示与开发版 APK 存在签名冲突，请先卸载该开发版，再安装正式发布的 APK。
 
-![手机仪表板与硬件控制](../../assets/screenshots/mobile-interface.png)
+![手机仪表板与硬件控制](../../assets/screenshots/mobile/mobile-interface.png)
 
 ## Decky 插件
 
-![Decky Quick Access：GPU、电压、CPU 和计算单元](../../assets/screenshots/demo-decky.gif)
+![Decky Quick Access：GPU、电压、CPU 和计算单元](../../assets/screenshots/decky/demo-decky.gif)
 
 BC250 Quick Access 是 Steam 游戏模式快速访问菜单中的可选面板。它提供 GPU、计算单元、CPU、风扇和 VRAM 控制，按游戏设置的 GPU 和风扇配置文件，以及实时的 async compute 读数。高级配置仍保留在桌面应用中。
 

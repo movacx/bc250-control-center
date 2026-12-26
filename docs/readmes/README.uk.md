@@ -156,7 +156,7 @@ bash tools/uninstall-local.sh
 
 ## Термінальний режим
 
-![Оновлена панель термінала](../../assets/screenshots/tui-dashboard.png)
+![Оновлена панель термінала](../../assets/screenshots/tui/tui-dashboard.png)
 
 TUI працює в емуляторі терміналу, TTY Linux або сеансі SSH. Він ділиться апаратним керуванням і службами моніторингу настільної програми. Python 3.11 або новіша версія, потрібні `curses` і `psutil`; PyQt6 – ні.
 
@@ -212,7 +212,7 @@ ssh -t user@board-ip bc250-control-center-tui
 
 ## Вебінтерфейс
 
-![Вебпанель у браузері комп'ютера](../../assets/screenshots/web-dashboard.png)
+![Вебпанель у браузері комп'ютера](../../assets/screenshots/web/web-dashboard.png)
 
 ### Установлення та запуск
 
@@ -246,11 +246,11 @@ bash tools/install-web.sh
 
 Завантажте APK із вкладень випуску й дозвольте встановлення, коли Android запитає. APK установлює лише клієнт телефона; вебдоступ на BC-250 підготуйте окремо за наведеними вище кроками. Обидва пристрої мають бути в одній локальній мережі. Якщо Android повідомляє про конфлікт підписів з APK для розробки, видаліть цю тестову копію перед установленням APK опублікованого випуску.
 
-![Мобільна панель і керування обладнанням](../../assets/screenshots/mobile-interface.png)
+![Мобільна панель і керування обладнанням](../../assets/screenshots/mobile/mobile-interface.png)
 
 ## Плагін Decky
 
-![Decky Quick Access: GPU, напруга, CPU та обчислювальні блоки](../../assets/screenshots/demo-decky.gif)
+![Decky Quick Access: GPU, напруга, CPU та обчислювальні блоки](../../assets/screenshots/decky/demo-decky.gif)
 
 BC250 Quick Access — необов’язкова панель у меню швидкого доступу ігрового режиму Steam. Вона дає керування GPU, Compute Units, CPU, вентиляторами та VRAM, профілі GPU й вентиляторів для кожної гри та показники async compute наживо. Розширені налаштування лишаються в настільному застосунку.
 

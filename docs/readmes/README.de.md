@@ -156,7 +156,7 @@ Der Kernelablauf löst vor der Installation die Abhängigkeiten auf und prüft, 
 
 ## Terminalmodus
 
-![Neu gestaltetes Terminal-Dashboard](../../assets/screenshots/tui-dashboard.png)
+![Neu gestaltetes Terminal-Dashboard](../../assets/screenshots/tui/tui-dashboard.png)
 
 Die TUI läuft in einem Terminalemulator, einem Linux TTY oder einer SSH-Sitzung. Es teilt die Hardwaresteuerung und Überwachungsdienste der Desktop-Anwendung. Python 3.11 oder neuer, `curses` und `psutil` sind erforderlich; PyQt6 ist nicht.
 
@@ -212,7 +212,7 @@ Ersetzen Sie `user` und `board-ip` durch das Linux-Konto und die Adresse des Boa
 
 ## Webschnittstelle
 
-![Web-Dashboard im Desktop-Browser](../../assets/screenshots/web-dashboard.png)
+![Web-Dashboard im Desktop-Browser](../../assets/screenshots/web/web-dashboard.png)
 
 ### Installieren und starten
 
@@ -246,11 +246,11 @@ Die Android-App verwendet das gleiche mobile Layout wie die Weboberfläche: Dash
 
 Lade die APK aus den Release-Anhängen herunter und erlaube die Installation, wenn Android danach fragt. Die APK installiert nur den Handy-Client; richte den Webzugriff auf der BC-250 gesondert wie oben beschrieben ein. Beide Geräte müssen im selben lokalen Netzwerk sein. Meldet Android einen Signaturkonflikt mit einer Entwicklungs-APK, deinstalliere diese Entwicklungsversion vor der Installation der Release-APK.
 
-![Mobiles Dashboard und Hardwaresteuerung](../../assets/screenshots/mobile-interface.png)
+![Mobiles Dashboard und Hardwaresteuerung](../../assets/screenshots/mobile/mobile-interface.png)
 
 ## Decky-Plugin
 
-![Decky Quick Access: GPU, Spannung, CPU und Recheneinheiten](../../assets/screenshots/demo-decky.gif)
+![Decky Quick Access: GPU, Spannung, CPU und Recheneinheiten](../../assets/screenshots/decky/demo-decky.gif)
 
 BC250 Quick Access ist ein optionales Panel für das Schnellzugriffsmenü des Spielmodus von Steam. Es bietet Steuerungen für GPU, Compute Units, CPU, Lüfter und VRAM, GPU- und Lüfterprofile pro Spiel sowie Live-Anzeigen für Async Compute. Die erweiterte Konfiguration bleibt in der Desktop-Anwendung.
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-SCREENSHOTS = Path(__file__).resolve().parents[2] / "assets/screenshots"
+SCREENSHOTS = Path(__file__).resolve().parents[2] / "assets/screenshots/mobile"
 SIZE = (1920, 999)
 GROUPS = {
     "mobile-interface.png": (

@@ -156,7 +156,7 @@ O processo resolve as dependências e verifica se todos os pacotes solicitados e
 
 ## Modo terminal
 
-![Painel de terminal redesenhado](../../assets/screenshots/tui-dashboard.png)
+![Painel de terminal redesenhado](../../assets/screenshots/tui/tui-dashboard.png)
 
 A TUI é executada em um emulador de terminal, um TTY Linux ou uma sessão SSH. Ele compartilha os controles de hardware e serviços de monitoramento do aplicativo de desktop. Python 3.11 ou mais recente, `curses` e `psutil` são obrigatórios; PyQt6 não é.
 
@@ -212,7 +212,7 @@ Substitua `user` e `board-ip` pela conta e endereço Linux da placa.
 
 ## Interface web
 
-![Painel web em um navegador de computador](../../assets/screenshots/web-dashboard.png)
+![Painel web em um navegador de computador](../../assets/screenshots/web/web-dashboard.png)
 
 ### Instalar e iniciar
 
@@ -246,11 +246,11 @@ O aplicativo Android usa o mesmo layout da web móvel: painel, CPU, unidades de 
 
 Baixe o APK nos anexos da versão e permita a instalação quando o Android solicitar. O APK instala apenas o cliente do celular; prepare o acesso web na BC-250 separadamente seguindo os passos acima. Mantenha ambos os dispositivos na mesma rede local. Se o Android informar um conflito de assinatura com um APK de desenvolvimento, desinstale essa cópia antes de instalar o APK da versão publicada.
 
-![Painel móvel e controles do hardware](../../assets/screenshots/mobile-interface.png)
+![Painel móvel e controles do hardware](../../assets/screenshots/mobile/mobile-interface.png)
 
 ## Plugin Decky
 
-![Decky Quick Access: GPU, tensão, CPU e unidades de computação](../../assets/screenshots/demo-decky.gif)
+![Decky Quick Access: GPU, tensão, CPU e unidades de computação](../../assets/screenshots/decky/demo-decky.gif)
 
 O BC250 Quick Access é um painel opcional para o menu de acesso rápido do Modo Jogo da Steam. Oferece controles de GPU, Unidades de Computação, CPU, ventiladores e VRAM, perfis de GPU e ventiladores por jogo e leituras ao vivo de async compute. A configuração avançada continua no aplicativo de desktop.
 

@@ -173,7 +173,7 @@ The kernel workflow resolves dependencies and checks that every requested packag
 
 ## Terminal mode
 
-![Redesigned terminal dashboard](assets/screenshots/tui-dashboard.png)
+![Redesigned terminal dashboard](assets/screenshots/tui/tui-dashboard.png)
 
 The TUI runs in a terminal emulator, a Linux TTY or an SSH session. It shares
 the desktop application's hardware controls and monitoring services. Python
@@ -237,7 +237,7 @@ Replace `user` and `board-ip` with the board's Linux account and address.
 
 ## Web interface
 
-![Web dashboard in a desktop browser](assets/screenshots/web-dashboard.png)
+![Web dashboard in a desktop browser](assets/screenshots/web/web-dashboard.png)
 
 ### Install and start
 
@@ -298,11 +298,11 @@ web access on the BC-250 separately using the steps above. Keep both devices on
 the same local network. If Android reports a signature conflict with a development
 APK, uninstall that development copy before installing the release APK.
 
-![Mobile dashboard and hardware controls](assets/screenshots/mobile-interface.png)
+![Mobile dashboard and hardware controls](assets/screenshots/mobile/mobile-interface.png)
 
 ## Decky plugin
 
-![Decky Quick Access: menu, GPU, voltage, CPU, fans, compute units, memory, boot parameters, monitoring, per-game profiles and sleep](assets/screenshots/demo-decky.gif)
+![Decky Quick Access: menu, GPU, voltage, CPU, fans, compute units, memory, boot parameters, monitoring, per-game profiles and sleep](assets/screenshots/decky/demo-decky.gif)
 
 BC250 Quick Access is an optional panel for the Quick Access menu in Steam's Game Mode. It provides live monitoring, GPU, Compute Unit, CPU, fan, memory, boot parameter and Native Sleep controls, per-game GPU/fan/community profiles, and built-in error reports. Advanced configuration stays in the desktop application.
 

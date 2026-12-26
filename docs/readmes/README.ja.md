@@ -156,7 +156,7 @@ bash tools/uninstall-local.sh
 
 ## ターミナルモード
 
-![再設計された端末ダッシュボード](../../assets/screenshots/tui-dashboard.png)
+![再設計された端末ダッシュボード](../../assets/screenshots/tui/tui-dashboard.png)
 
 TUI は、ターミナル エミュレータ、Linux TTY、または SSH セッションで実行されます。デスクトップ アプリケーションのハードウェア制御と監視サービスを共有します。 Python 3.11 以降、`curses` および `psutil` が必要です。 PyQt6 はそうではありません。
 
@@ -212,7 +212,7 @@ ssh -t user@board-ip bc250-control-center-tui
 
 ## ウェブインターフェイス
 
-![PCブラウザー上のウェブダッシュボード](../../assets/screenshots/web-dashboard.png)
+![PCブラウザー上のウェブダッシュボード](../../assets/screenshots/web/web-dashboard.png)
 
 ### インストールと起動
 
@@ -246,11 +246,11 @@ Androidアプリはモバイル版ウェブと同じレイアウトを使用し�
 
 リリースに添付されたAPKをダウンロードし、Androidの確認が表示されたらインストールを許可してください。APKがインストールするのはスマートフォン側のクライアントだけです。BC-250のウェブアクセスは上記の手順で別途準備してください。両方のデバイスを同じローカルネットワークに接続します。開発用APKとの署名の不一致が表示された場合は、開発版をアンインストールしてからリリース版APKをインストールしてください。
 
-![モバイルダッシュボードとハードウェア制御](../../assets/screenshots/mobile-interface.png)
+![モバイルダッシュボードとハードウェア制御](../../assets/screenshots/mobile/mobile-interface.png)
 
 ## Decky プラグイン
 
-![Decky Quick Access：GPU、電圧、CPU、コンピュートユニット](../../assets/screenshots/demo-decky.gif)
+![Decky Quick Access：GPU、電圧、CPU、コンピュートユニット](../../assets/screenshots/decky/demo-decky.gif)
 
 BC250 Quick Access は、Steam のゲームモードにあるクイックアクセスメニュー用のオプションのパネルです。GPU、Compute Units、CPU、ファン、VRAM の操作に加え、ゲームごとの GPU とファンのプロファイル、リアルタイムの async compute 表示を備えています。高度な設定はデスクトップアプリに残ります。
 

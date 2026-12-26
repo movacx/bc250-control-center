@@ -14,20 +14,20 @@ HOLD="${2:-2.8}"
 FADE=$(awk -v hold="$HOLD" 'BEGIN { duration = 0.55; if (duration > hold / 2) duration = hold / 2; printf "%.3f", duration }')
 FPS=20
 PICTURES=(
-  decky-menu.png
-  decky-quick-access.png
-  decky-gpu-more-frequencies.png
-  decky-gpu-voltage.png
-  decky-gpu-compatibility.png
-  decky-cpu.png
-  decky-fans.png
-  decky-compute-units.png
-  decky-memory.png
-  decky-boot-parameters.png
-  decky-quick-access-monitoring.png
-  decky-game-profiles.png
-  decky-game-preset.png
-  decky-sleep.png
+  decky/decky-menu.png
+  decky/decky-quick-access.png
+  decky/decky-gpu-more-frequencies.png
+  decky/decky-gpu-voltage.png
+  decky/decky-gpu-compatibility.png
+  decky/decky-cpu.png
+  decky/decky-fans.png
+  decky/decky-compute-units.png
+  decky/decky-memory.png
+  decky/decky-boot-parameters.png
+  decky/decky-quick-access-monitoring.png
+  decky/decky-game-profiles.png
+  decky/decky-game-preset.png
+  decky/decky-sleep.png
 )
 size=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "assets/screenshots/${PICTURES[0]}")
 HEIGHT=$(awk -v width="$WIDTH" -v source_width="${size%x*}" -v source_height="${size#*x}" 'BEGIN { printf "%d", int(width * source_height / source_width / 2 + 0.5) * 2 }')
@@ -56,9 +56,9 @@ for ((i = 1; i < index; i++)); do
 done
 duration=$(awk -v offset="$offset" -v fade="$FADE" 'BEGIN { printf "%.3f", offset + fade }')
 filter="${labels}${chain}[${previous}]trim=duration=${duration},split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
-staged=$(mktemp assets/screenshots/demo-decky.XXXXXX.gif)
+staged=$(mktemp assets/screenshots/decky/demo-decky.XXXXXX.gif)
 trap 'rm -f -- "$staged"' EXIT
 ffmpeg -hide_banner -loglevel error -filter_complex_threads 1 -y "${inputs[@]}" -filter_complex "$filter" -loop 0 "$staged"
 chmod 0644 "$staged"
-mv -- "$staged" assets/screenshots/demo-decky.gif
-ls -lh assets/screenshots/demo-decky.gif
+mv -- "$staged" assets/screenshots/decky/demo-decky.gif
+ls -lh assets/screenshots/decky/demo-decky.gif

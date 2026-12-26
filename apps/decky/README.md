@@ -6,7 +6,7 @@ Optional Game Mode panel for BC250 Control Center. It is designed for controller
 
 | Board setup | Monitoring |
 |---|---|
-| [<img src="../../../assets/screenshots/decky-quick-access.png" alt="BC250 Quick Access: board setup" width="100%">](https://movacx.github.io/bc250-control-center/gallery/#decky) | [<img src="../../../assets/screenshots/decky-quick-access-monitoring.png" alt="BC250 Quick Access: monitoring" width="100%">](https://movacx.github.io/bc250-control-center/gallery/#decky-monitoring) |
+| [<img src="../../../assets/screenshots/decky/decky-quick-access.png" alt="BC250 Quick Access: GPU" width="100%">](https://movacx.github.io/bc250-control-center/gallery/#decky) | [<img src="../../../assets/screenshots/decky/decky-quick-access-monitoring.png" alt="BC250 Quick Access: monitoring" width="100%">](https://movacx.github.io/bc250-control-center/gallery/#decky-menu) |
 
 ## Available controls
 

@@ -29,9 +29,9 @@ def test_every_screenshot_the_gallery_names_exists():
 
 def test_the_workflow_publishes_the_whole_folder_and_its_listing():
     assert "photos.json" in WORKFLOW and "photos.json" in GALLERY
-    assert "source.iterdir()" in WORKFLOW
+    assert 'source.rglob("*")' in WORKFLOW
     # No picture is named in the workflow any more: the folder is the list.
-    assert not re.search(r"assets/screenshots/[\w-]+\.png", WORKFLOW)
+    assert not re.search(r"assets/screenshots/[\w/-]+\.png", WORKFLOW)
 
 
 def test_links_shared_before_the_rename_keep_working():

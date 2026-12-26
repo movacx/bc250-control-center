@@ -156,7 +156,7 @@ La procédure résout les dépendances et vérifie que tous les paquets demandé
 
 ## Mode terminal
 
-![Tableau de bord du terminal repensé](../../assets/screenshots/tui-dashboard.png)
+![Tableau de bord du terminal repensé](../../assets/screenshots/tui/tui-dashboard.png)
 
 Le TUI s'exécute dans un émulateur de terminal, un TTY Linux ou une session SSH. Il partage les contrôles matériels et les services de surveillance de l'application de bureau. Python 3.11 ou version ultérieure, `curses` et `psutil` sont requis ; PyQt6 ne l'est pas.
 
@@ -212,7 +212,7 @@ Remplacez `user` et `board-ip` par le compte et l'adresse Linux de la carte.
 
 ## Interface web
 
-![Tableau de bord web dans un navigateur d'ordinateur](../../assets/screenshots/web-dashboard.png)
+![Tableau de bord web dans un navigateur d'ordinateur](../../assets/screenshots/web/web-dashboard.png)
 
 ### Installer et démarrer
 
@@ -246,11 +246,11 @@ L'application Android reprend la présentation du web mobile : tableau de bord, 
 
 Téléchargez l'APK joint à la version et autorisez son installation lorsque Android le demande. L'APK installe seulement le client du téléphone ; préparez séparément l'accès web sur la BC-250 en suivant les étapes ci-dessus. Gardez les deux appareils sur le même réseau local. Si Android signale un conflit de signature avec une APK de développement, désinstallez cette copie avant d'installer l'APK de la version publiée.
 
-![Tableau de bord mobile et commandes du matériel](../../assets/screenshots/mobile-interface.png)
+![Tableau de bord mobile et commandes du matériel](../../assets/screenshots/mobile/mobile-interface.png)
 
 ## Plugin Decky
 
-![Decky Quick Access : GPU, tension, CPU et unités de calcul](../../assets/screenshots/demo-decky.gif)
+![Decky Quick Access : GPU, tension, CPU et unités de calcul](../../assets/screenshots/decky/demo-decky.gif)
 
 BC250 Quick Access est un panneau optionnel pour le menu d’accès rapide du Mode Jeu de Steam. Il offre des commandes pour le GPU, les Compute Units, le CPU, les ventilateurs et la VRAM, des profils GPU et ventilateurs par jeu, ainsi que des relevés en direct de l’async compute. La configuration avancée reste dans l’application de bureau.
 

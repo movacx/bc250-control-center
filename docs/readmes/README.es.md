@@ -156,7 +156,7 @@ El proceso resuelve las dependencias y comprueba que estén incluidos todos los 
 
 ## Modo terminal
 
-![Panel de terminal rediseñado](../../assets/screenshots/tui-dashboard.png)
+![Panel de terminal rediseñado](../../assets/screenshots/tui/tui-dashboard.png)
 
 TUI funciona en un emulador de terminal, una TTY de Linux o una sesión SSH. Comparte los controles de hardware y los servicios de monitorización del escritorio. Requiere Python 3.11 o posterior, `curses` y `psutil`; no necesita PyQt6.
 
@@ -212,7 +212,7 @@ Reemplace `user` y `board-ip` con la cuenta y dirección Linux de la placa.
 
 ## Interfaz web
 
-![Panel web en un navegador de escritorio](../../assets/screenshots/web-dashboard.png)
+![Panel web en un navegador de escritorio](../../assets/screenshots/web/web-dashboard.png)
 
 ### Instalar e iniciar
 
@@ -246,11 +246,11 @@ La app Android utiliza el mismo diseño que la web móvil: Panel, CPU, unidades 
 
 Descarga el APK adjunto a la versión y permite su instalación cuando Android lo solicite. El APK solo instala el cliente del teléfono; prepara el acceso web en la BC-250 por separado siguiendo los pasos anteriores. Mantén ambos dispositivos en la misma red local. Si Android indica un conflicto de firmas con un APK de desarrollo, desinstala esa copia de desarrollo antes de instalar el APK de la versión publicada.
 
-![Panel móvil y controles del hardware](../../assets/screenshots/mobile-interface.png)
+![Panel móvil y controles del hardware](../../assets/screenshots/mobile/mobile-interface.png)
 
 ## Plugin de Decky
 
-![Decky Quick Access: GPU, voltajes, CPU y unidades de cómputo](../../assets/screenshots/demo-decky.gif)
+![Decky Quick Access: GPU, voltajes, CPU y unidades de cómputo](../../assets/screenshots/decky/demo-decky.gif)
 
 BC250 Quick Access es un panel opcional para el menú de acceso rápido del Modo Juego de Steam. Ofrece controles de GPU, Unidades de Cómputo, CPU, ventiladores y VRAM, perfiles de GPU y ventiladores por juego, y lecturas en vivo de async compute. La configuración avanzada se queda en la aplicación de escritorio.
 

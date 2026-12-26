@@ -156,7 +156,7 @@ Przed instalacją procedura rozwiązuje zależności i sprawdza obecność wszys
 
 ## Tryb terminala
 
-![Przeprojektowany pulpit terminala](../../assets/screenshots/tui-dashboard.png)
+![Przeprojektowany pulpit terminala](../../assets/screenshots/tui/tui-dashboard.png)
 
 TUI działa w emulatorze terminala, TTY Linux lub w sesji SSH. Udostępnia kontrolę sprzętu i usługi monitorowania aplikacji komputerowej. Python 3.11 lub nowszy, wymagane są `curses` i `psutil`; PyQt6 nie jest.
 
@@ -212,7 +212,7 @@ Zastąp `user` i `board-ip` kontem i adresem Linux płytki.
 
 ## Interfejs webowy
 
-![Panel webowy w przeglądarce komputera](../../assets/screenshots/web-dashboard.png)
+![Panel webowy w przeglądarce komputera](../../assets/screenshots/web/web-dashboard.png)
 
 ### Instalacja i uruchamianie
 
@@ -246,11 +246,11 @@ Aplikacja Android ma taki sam układ jak mobilna wersja webowa: pulpit, CPU, jed
 
 Pobierz APK z załączników wydania i zezwól na instalację, gdy Android o to poprosi. APK instaluje wyłącznie klienta telefonu; dostęp webowy na BC-250 przygotuj osobno według powyższych kroków. Oba urządzenia muszą być w tej samej sieci lokalnej. Jeśli Android zgłosi konflikt podpisu z deweloperskim APK, odinstaluj tę kopię przed zainstalowaniem APK wydania.
 
-![Panel mobilny i sterowanie sprzętem](../../assets/screenshots/mobile-interface.png)
+![Panel mobilny i sterowanie sprzętem](../../assets/screenshots/mobile/mobile-interface.png)
 
 ## Wtyczka Decky
 
-![Decky Quick Access: GPU, napięcie, CPU i jednostki obliczeniowe](../../assets/screenshots/demo-decky.gif)
+![Decky Quick Access: GPU, napięcie, CPU i jednostki obliczeniowe](../../assets/screenshots/decky/demo-decky.gif)
 
 BC250 Quick Access to opcjonalny panel w menu szybkiego dostępu Trybu Gry Steam. Zapewnia sterowanie GPU, Compute Units, CPU, wentylatorami i VRAM, profile GPU i wentylatorów dla poszczególnych gier oraz odczyty async compute na żywo. Zaawansowana konfiguracja pozostaje w aplikacji desktopowej.
 

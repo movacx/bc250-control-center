@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QIcon
+from PyQt6.QtGui import QIcon, QMovie
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
@@ -72,10 +73,10 @@ class ReleaseWelcomeDialog(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         enable_adaptive_dialog(
             self,
-            preferred_width=620,
-            preferred_height=540,
+            preferred_width=640,
+            preferred_height=680,
             minimum_width=420,
-            minimum_height=340,
+            minimum_height=380,
         )
 
         outer = QVBoxLayout(self)
@@ -140,6 +141,21 @@ class ReleaseWelcomeDialog(QDialog):
             "native sleep controls, and cleaner GPU and fan profiles."
         )
         decky_col.addWidget(decky_desc)
+
+        self._decky_movie: QMovie | None = None
+        decky_gif = Path(__file__).resolve().parents[3] / "assets" / "screenshots" / "decky" / "demo-decky.gif"
+        if decky_gif.is_file():
+            preview = QLabel()
+            preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            preview.setMinimumHeight(180)
+            movie = QMovie(str(decky_gif), parent=self)
+            movie.setCacheMode(QMovie.CacheMode.CacheNone)
+            movie.setScaledSize(QSize(520, 330))
+            if movie.isValid():
+                self._decky_movie = movie
+                preview.setMovie(movie)
+                movie.start()
+                decky_col.addWidget(preview)
 
         decky_actions = QHBoxLayout()
         decky_actions.addStretch(1)
