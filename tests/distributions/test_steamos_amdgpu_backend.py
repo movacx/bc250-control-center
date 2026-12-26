@@ -102,7 +102,7 @@ def test_stage_command_requires_every_full_install_member(tmp_path):
     assert "archive --format=tar" in command
     assert (
         "bc250-audio-fix bc250-mesh-shader.sh bc250-update-persistence.sh bc250-storage.sh "
-        "bc250-mesa-patches/libdrm-2.4.134-wrap.patch |"
+        "bc250-mesa-patches/libdrm-2.4.134-wrap.patch fetch-steamos-package.sh |"
     ) in command
     assert " scripts" not in command.split("archive --format=tar", 1)[1].split("|", 1)[0]
     for name in backend.BACKEND_REQUIRED_EXECUTABLES + backend.BACKEND_REQUIRED_REGULARS:
@@ -318,18 +318,31 @@ def _guard_passes(tmp_path: Path, guard: str) -> bool:
     ("6aee5530a07f2c1a4fd2f23c00a87986030c5b35", True),
     ("0d567d3264faae02006b7324caf4b76fbc2b15c6", True),
     ("b3d98d342349d6f47e5e85069fcf52a4413d4a80", True),
+    ("2ab4f3ba2b9b215522517be42bb9b78a8cfa1b5e", True),
     ("b" * 40, False),
 ])
 def test_stock_module_rollback_accepts_the_previous_reviewed_stage_only(tmp_path, staged, accepted):
     root = tmp_path / "backend"
     old_members = [name for name in backend.BACKEND_REQUIRED_EXECUTABLES
-                   if name != "bc250-audio-fix/fetch-build-deps.sh"]
+                   if name not in {"bc250-audio-fix/fetch-build-deps.sh", "fetch-steamos-package.sh"}]
     _fake_staged_tree(root, staged, old_members)
     current = "b3d98d342349d6f47e5e85069fcf52a4413d4a80"
 
     assert _guard_passes(tmp_path, backend.rollback_backend_guard(current, root)) is accepted
     # Every other action keeps requiring the complete current stage.
     assert _guard_passes(tmp_path, backend.protected_backend_guard(root, reviewed_revision=current)) is False
+
+
+def test_v0413_stage_remains_readable_and_can_roll_back_without_new_members(tmp_path):
+    root = tmp_path / "backend"
+    old = "2ab4f3ba2b9b215522517be42bb9b78a8cfa1b5e"
+    current = "0969dd8c6b0fb3939ff67ba597cb5a47c9cc3843"
+    _, executables, regulars = backend.LEGACY_STAGES[old]
+    _fake_staged_tree(root, old, (*executables, *regulars))
+    assert not (root / "fetch-steamos-package.sh").exists()
+    assert _guard_passes(tmp_path, backend.existing_backend_guard(current, root))
+    assert _guard_passes(tmp_path, backend.rollback_backend_guard(current, root))
+    assert not _guard_passes(tmp_path, backend.protected_backend_guard(root, reviewed_revision=current))
 
 
 def test_rollback_guard_refuses_a_stage_that_carries_the_tracking_hook(tmp_path):

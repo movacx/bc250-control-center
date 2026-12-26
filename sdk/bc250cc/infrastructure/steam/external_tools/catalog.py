@@ -233,14 +233,16 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         automated=True,
         rollback="Use the selected component's upstream revert/recovery path; preserve native Control Center services and other providers' installations.",
         validation_level="code-reviewed-mocked-hardware-gate-pending",
+        update_strategy="upstream-branch",
+        payload_distribution="runtime-fetch-upstream-main",
     ),
     "steamos_amdgpu": ExternalToolSpec(
         key="steamos_amdgpu",
         upstream="https://github.com/keyboardspecialist/bc250-steamos",
         license="mixed-per-subproject",
-        # v0.41.3 uses the cached Rust toolchain and fixes the full kernel
-        # build when the pristine Valve source tree's .git directory is parked.
-        reviewed_revision="2ab4f3ba2b9b215522517be42bb9b78a8cfa1b5e",
+        # v0.41.6 matches headers to the installed SteamOS channel and kernel
+        # build and includes the kernel 7.3.9 GFX1013 compatibility patch.
+        reviewed_revision="0969dd8c6b0fb3939ff67ba597cb5a47c9cc3843",
         privilege_class="boot-kernel-initramfs",
         hardware_writes=False,
         automated=True,
@@ -315,7 +317,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="vaapi_video",
         upstream="https://github.com/simpmix/bc250-encoding-decoding-fix",
         license="GPL-3.0-only",
-        reviewed_revision="b2a20ade3f37e9d5d062c6f578f112c9106d9a35",
+        reviewed_revision="96bed3fac40f698a95763515d8adfb69c0fa3830",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,

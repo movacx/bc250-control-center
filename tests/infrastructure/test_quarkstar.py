@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from bc250cc.infrastructure.gpu.stack import quarkstar
+from bc250cc.application.preparation.advanced_tools import run_tool, tool_rows
 
 
 @pytest.mark.parametrize(("family", "package_commands"), [
@@ -72,12 +73,22 @@ GPU""",
     run("install")
     assert package_log.read_text().splitlines() == package_commands
     state = quarkstar.inventory(family=family, immutable=False)
-    assert state["installed"]
+    assert state["installed"] and not state["outdated"]
     runtime = Path(state["path"])
     run("check")
 
+    (runtime / ".bc250-quarkstar").write_text("e8444bf854e1c6b89c55c153788009124e2e714f\n")
+    old = quarkstar.inventory(family=family, immutable=False)
+    row = next(row for row in tool_rows({"quarkstar": old}) if row[0] == "q36")
+    assert old["outdated"] and row[1] == "Update available" and "update" in row[3]
+    calls = []
+    service = type("Service", (), {"gestionar_computo_bc250": lambda self, key, action: calls.append((key, action))})()
+    run_tool(service, "q36", "update")
+    assert calls == [("q36", "install")]
+
     monkeypatch.setenv("NEW_TEST_STATUS", "7")
     run("install", status=7)
+    assert quarkstar.inventory(family=family, immutable=False)["outdated"]
     run("check")
     model = runtime / "unmanaged.gguf"
     model.write_text("user data")
@@ -101,6 +112,8 @@ def test_install_requires_a_supported_mutable_system(tmp_path, monkeypatch):
 @pytest.mark.parametrize(("message", "expected", "status"), [
     ("compilation succeeded but failed to optimize: Invalid capability operand: 6030", "-O0", 0),
     ("extension not supported: GL_EXT_integer_dot_product", "-V -Od -S comp", 0),
+    ("", "-O0", 0),
+    ("std::bad_alloc", "-O0", 0),
     ("shader syntax error", "", 17),
 ])
 def test_shader_compiler_recovers_from_only_known_toolchain_failures(message, expected, status, tmp_path, monkeypatch):

@@ -35,7 +35,7 @@ STEAMOS_AMDGPU_BACKEND_REVISION = (
 # workflow.  Validate these exact committed members before replacing an
 # existing protected backend so a partial archive cannot fail after the old
 # runtime has already been displaced.
-BACKEND_REQUIRED_EXECUTABLES = (
+_PRE_0416_REQUIRED_EXECUTABLES = (
     "bc250-mesh-shader.sh",
     "bc250-audio-fix/patch-driver.sh",
     "bc250-audio-fix/boot-config.sh",
@@ -54,16 +54,20 @@ BACKEND_REQUIRED_EXECUTABLES = (
     "bc250-update-persistence.sh",
     "bc250-storage.sh",
 )
+BACKEND_REQUIRED_EXECUTABLES = (*_PRE_0416_REQUIRED_EXECUTABLES, "fetch-steamos-package.sh")
 _PRE_RUST_REQUIRED_REGULARS = (
     "bc250-audio-fix/build-env.sh",
     # bc250-mesh-shader.sh setup refuses to build Mesa 26.3 without this
     # patch next to it (upstream v0.40). It is data for ``patch``, not code.
     "bc250-mesa-patches/libdrm-2.4.134-wrap.patch",
 )
-BACKEND_REQUIRED_REGULARS = (*_PRE_RUST_REQUIRED_REGULARS, "bc250-audio-fix/rust-env.sh")
+_PRE_0416_REQUIRED_REGULARS = (*_PRE_RUST_REQUIRED_REGULARS, "bc250-audio-fix/rust-env.sh")
+BACKEND_REQUIRED_REGULARS = (*_PRE_0416_REQUIRED_REGULARS,
+                             "bc250-audio-fix/bc250-gfx1013-compute-gfxoff-guard-7.3.9.patch")
 #: What is copied from the reviewed commit: the kernel subtree, the RADV
-#: entrypoint, the two parent siblings the boot transaction calls, and the
-#: one Mesa patch file. Upstream's ``tools/`` directory is deliberately not
+#: entrypoint, its parent helpers and the one Mesa patch file. The header
+#: fetcher is a sibling of the audio-fix directory, not inside it.
+#: Upstream's ``tools/`` directory is deliberately not
 #: copied: since v0.37 its entrypoints source ``tools/feature-tracking.sh``
 #: when it is present, which would run upstream's Python event recorder as
 #: root. Without it the hook is skipped (upstream checks ``-f``) and the
@@ -74,6 +78,7 @@ BACKEND_ARCHIVE_PATHS = (
     "bc250-update-persistence.sh",
     "bc250-storage.sh",
     "bc250-mesa-patches/libdrm-2.4.134-wrap.patch",
+    "fetch-steamos-package.sh",
 )
 BACKEND_EXCLUDED_PATHS = ("scripts",)
 #: Protected copies staged by an earlier Control Center release that are still
@@ -86,19 +91,23 @@ BACKEND_EXCLUDED_PATHS = ("scripts",)
 #: contains. Every install, update or removal stages the current revision
 #: first, so an old copy is replaced on the first such action.
 LEGACY_STAGES: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
-    # v0.41.3 leaves the status entrypoints and rollback chain unchanged.
+    # These earlier stages are only trusted for status and rollback. A write
+    # stages the current revision, including the parent header fetcher.
+    "2ab4f3ba2b9b215522517be42bb9b78a8cfa1b5e": (
+        "v0.41.3", _PRE_0416_REQUIRED_EXECUTABLES, _PRE_0416_REQUIRED_REGULARS,
+    ),
     "b3d98d342349d6f47e5e85069fcf52a4413d4a80": (
-        "v0.41.0", BACKEND_REQUIRED_EXECUTABLES, _PRE_RUST_REQUIRED_REGULARS,
+        "v0.41.0", _PRE_0416_REQUIRED_EXECUTABLES, _PRE_RUST_REQUIRED_REGULARS,
     ),
     "0d567d3264faae02006b7324caf4b76fbc2b15c6": (
-        "v0.40.1", BACKEND_REQUIRED_EXECUTABLES, _PRE_RUST_REQUIRED_REGULARS,
+        "v0.40.1", _PRE_0416_REQUIRED_EXECUTABLES, _PRE_RUST_REQUIRED_REGULARS,
     ),
     "6aee5530a07f2c1a4fd2f23c00a87986030c5b35": (
-        "v0.40.0", BACKEND_REQUIRED_EXECUTABLES, _PRE_RUST_REQUIRED_REGULARS,
+        "v0.40.0", _PRE_0416_REQUIRED_EXECUTABLES, _PRE_RUST_REQUIRED_REGULARS,
     ),
     "e1563f2051727702a000b6ff6f6c524e2792aa21": (
         "v0.30.0",
-        tuple(name for name in BACKEND_REQUIRED_EXECUTABLES
+        tuple(name for name in _PRE_0416_REQUIRED_EXECUTABLES
               if name != "bc250-audio-fix/fetch-build-deps.sh"),
         ("bc250-audio-fix/build-env.sh",),
     ),
@@ -290,7 +299,7 @@ def stage_backend_command(
     """Stage the exact reviewed toolkit subset without executing checkout files.
 
     The archive preserves the parent relationship between ``bc250-audio-fix``
-    and its update-persistence/storage siblings and carries only the members of
+    and its fetcher/update-persistence/storage siblings and carries only the members of
     ``BACKEND_ARCHIVE_PATHS``.  A temporary root-owned tree
     is verified before it replaces the previous staged tree; if final
     verification fails, the previous protected runtime is restored.  The

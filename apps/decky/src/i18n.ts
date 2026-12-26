@@ -17,13 +17,18 @@ const catalogs: Record<QuickAccessLocale, Record<QuickAccessTextKey, string>> = 
 export function normalizeQuickAccessLanguage(value: unknown): QuickAccessLocale {
   const raw = String(value ?? "").trim().toLowerCase().replaceAll("_", "-").split(".", 1)[0];
   const aliases: Record<string, QuickAccessLocale> = {
-    english: "en", spanish: "es", latam: "es", "spanish-latam": "es",
+    english: "en", spanish: "es", latam: "es-419", "spanish-latam": "es-419",
     portuguese: "pt", brazilian: "pt", "brazilian-portuguese": "pt",
     russian: "ru", polish: "pl", german: "de", ukrainian: "uk",
   };
   const exact = aliases[raw] ?? raw;
   const supported = new Set<QuickAccessLocale>(["en", "es", "es-419", "pt", "ru", "pl", "de", "uk"]);
   if (supported.has(exact as QuickAccessLocale)) return exact as QuickAccessLocale;
+  // Steam can report a country locale instead of its "latam" language name.
+  const latinSpanish = new Set(["419", "ar", "bo", "cl", "co", "cr", "cu", "do", "ec", "gt", "hn",
+    "mx", "ni", "pa", "pe", "pr", "py", "sv", "us", "uy", "ve"]);
+  const parts = exact.split("-");
+  if (parts[0] === "es" && parts.slice(1).some((part) => latinSpanish.has(part))) return "es-419";
   const base = String(exact).split("-", 1)[0];
   return base === "es" || base === "pt" || base === "ru" || base === "pl" || base === "de" || base === "uk" ? base : "en";
 }
@@ -36,7 +41,10 @@ type SteamLanguageGlobals = typeof globalThis & {
 function detectedLanguage(): unknown {
   const steam = globalThis as SteamLanguageGlobals;
   const localeList = steam.LocalizationManager?.m_rgLocalesToUse;
-  if (Array.isArray(localeList) && localeList.length) return localeList[0];
+  if (Array.isArray(localeList)) {
+    const first = localeList.find((value) => typeof value === "string" && value.trim());
+    if (first) return first;
+  }
   const steamLanguage = steam.SteamClient?.Settings?.GetCurrentLanguage?.();
   if (typeof steamLanguage === "string") return steamLanguage;
   return globalThis.navigator?.language ?? "en";

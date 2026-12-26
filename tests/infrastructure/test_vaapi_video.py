@@ -301,6 +301,21 @@ def test_the_64_bit_update_preserves_the_32_bit_driver_and_its_search_path():
     assert f"LIBVA_DRIVERS_PATH={vaapi.RUNTIME}:/usr/lib64/dri" in command
 
 
+def test_upgrade_from_058_reports_both_versions_correctly(paths, monkeypatch):
+    _install(paths, version="0.5.8")
+    monkeypatch.setattr(vaapi, "vaapi_supported32", lambda _family: (True, ""))
+    companion = vaapi.driver32_dir()
+    companion.mkdir()
+    vaapi.driver32().write_bytes(b"old driver")
+    (companion / "VERSION").write_text("0.5.8\n")
+    assert _state(family="steamos", lib32_files=[])['state'] == 'outdated'
+
+    vaapi.MANIFEST.write_text(f"VERSION={vaapi.VERSION}\n")
+    state = _state(family="steamos", lib32_files=[])
+    assert state['state'] == 'relogin-required'
+    assert state['driver32']['state'] == 'outdated'
+
+
 def test_the_search_path_names_the_32_bit_folder_only_when_it_is_there(paths):
     assert vaapi.libva_driver_path().startswith(f"{vaapi.RUNTIME}:/usr/lib64/dri")
     vaapi.driver32_dir().mkdir(parents=True)

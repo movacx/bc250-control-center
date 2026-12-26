@@ -69,9 +69,9 @@ from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
 from bc250cc.infrastructure.web import container_network
 
 UPSTREAM = "https://github.com/simpmix/bc250-encoding-decoding-fix"
-VERSION = "0.5.8"
-REVIEWED_COMMIT = "b2a20ade3f37e9d5d062c6f578f112c9106d9a35"
-ARCHIVE_SHA256 = "896d7f14d66cee6ee401d47914a647cfddf53683f2215abc76b4019141826d3e"
+VERSION = "0.5.9"
+REVIEWED_COMMIT = "96bed3fac40f698a95763515d8adfb69c0fa3830"
+ARCHIVE_SHA256 = "efb3dc209ccb114a3e3e5f266264c857f900e5c5a280dedac4f31dea8e3f62b7"
 ARCHIVE_URL = f"https://codeload.github.com/simpmix/bc250-encoding-decoding-fix/tar.gz/{REVIEWED_COMMIT}"
 BUILD_IMAGE = "registry.fedoraproject.org/fedora:44"
 BUILD_PACKAGES = "gcc gcc-c++ cmake make pkgconf libva-devel libdrm-devel vulkan-loader-devel glslang"

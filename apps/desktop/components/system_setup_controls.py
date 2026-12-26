@@ -231,7 +231,7 @@ def update_memory_controls(owner, tools):
     # without ZSWAP in front of it. Anything else used to be selectable and
     # then refused at apply time.
     configured = str(memory.get("configured_policy") or "preserve")
-    if configured not in {"preserve", "restore"} and memory.get("phase") == "configured":
+    if configured not in {"preserve", "restore"}:
         reachable = {"preserve", "restore", configured, *(memory.get("direct_switches") or [])}
         for value in selectable - reachable:
             policy_reasons[value] = "Restore the current BC250 memory policy before choosing another"

@@ -32,10 +32,10 @@ from ._shared import (
 )
 
 REPOSITORY = "https://github.com/Lexonight1/thermalright-trcc-linux"
-VERSION = "9.12.9"
+VERSION = "9.12.10"
 TAG = f"v{VERSION}"
 #: The tag's commit, for the external tools manifest.
-REVIEWED_REVISION = "706fa7c88930a344fc5e250937390baf75eaa3d3"
+REVIEWED_REVISION = "f91aa77e4c60f0264605af28fb6c1f92eff8d7fa"
 PACKAGE = "trcc-linux"
 BINARY = Path("/usr/bin/trcc")
 
@@ -43,15 +43,15 @@ BINARY = Path("/usr/bin/trcc")
 ASSETS = {
     "pacman": (
         f"trcc-linux-{VERSION}-1-any.pkg.tar.zst",
-        "79c663dae1658c9bbb2f6dc1a9a8c7e38e2447e0ba08190d1c2300e0940866be",
+        "1255c2083729ca8b4a9a678a5b47ee3ba46be13e74395ec44f778695b154b812",
     ),
     "rpm": (
         f"trcc-linux-{VERSION}-1.fc44.noarch.rpm",
-        "3d7c6e2970b053c4f1a1f7ab84a9f6f56cbd87f5153385c137b199c0fe649937",
+        "43f5bf6a237983514eec531af9f6a7165afad964c63ad404252a9091a0e252be",
     ),
     "deb": (
         f"trcc-linux_{VERSION}-1_all.deb",
-        "54e6431a745622e7afc68ce571015d10616fd08177aaf75b1ae490f6fc5885d4",
+        "98c325180691e206a68a693469f3337f157539c7f50a95bd62efed9954e566e1",
     ),
 }
 #: For a release without PySide6 packages (Ubuntu 24.04, Debian 12): the
@@ -59,12 +59,12 @@ ASSETS = {
 #: python3-pyside6.* there and apt refuses ("held broken packages").
 LEGACY_DEB = (
     f"trcc-linux_{VERSION}-1.legacy_all.deb",
-    "c2fd8f7aad7f0be2df6c206bb831a273047890ac01503d50cb64b3efb3b69834",
+    "71db49860152cc7add750468120e48c9a99acf2031955b30b40a11d959aba8d1",
 )
 #: Fedora and Bazzite 45 carry Python 3.15. Use the matching upstream build.
 FEDORA_RELEASES = {
     45: (f"trcc-linux-{VERSION}-1.fc45.noarch.rpm",
-         "944f09ed3e53a280b53b8c5bff6110d44b9ffb46e95673bd82eb6e48084fa586"),
+         "4d5ae4f051a3b0a43affd3cebd9ee911267cb2f6ac007f354b2525d9cfdb07d3"),
 }
 #: How each distribution family installs it.
 ROUTES = {

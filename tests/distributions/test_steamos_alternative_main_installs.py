@@ -34,7 +34,7 @@ REAL_KERNEL = "7.2.7-valve2-2-neptune-72-g31504582a073"
 OS_RELEASE = Path("tests/fixtures/steamos_amdgpu/os-release-steamos-3.9.5")
 #: The members Control Center 1.22.x required in its protected copy.
 MAIN_EXECUTABLES = tuple(name for name in backend.BACKEND_REQUIRED_EXECUTABLES
-                         if name != "bc250-audio-fix/fetch-build-deps.sh")
+                         if name not in {"bc250-audio-fix/fetch-build-deps.sh", "fetch-steamos-package.sh"})
 MAIN_REGULARS = ("bc250-audio-fix/build-env.sh",)
 
 

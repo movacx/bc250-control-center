@@ -8,9 +8,9 @@ from pathlib import Path
 
 from bc250cc.infrastructure.accessories._shared import download_and_verify, shell_header, tool_context
 
-REVISION = "e8444bf854e1c6b89c55c153788009124e2e714f"
+REVISION = "994b2925c09beaaa0dc485e777e58ef1cd112e66"
 SOURCE = f"https://codeload.github.com/Ninnix/q36/tar.gz/{REVISION}"
-SOURCE_DIGEST = "649d7a4885aa6b5a2af117bbf28956deb18e13f9a821079ba3c6d7b3b638506a"
+SOURCE_DIGEST = "cf28ecfc349572ffc01501f72657b2858b439beb80239e8d4791c25e946b9062"
 GLSLANG_SOURCE = "https://codeload.github.com/KhronosGroup/glslang/tar.gz/refs/tags/16.4.0"
 GLSLANG_DIGEST = "c634d6237eb0cc04d5ddf5dc9955daa175d82b0f8797acab45b49965e9f6df13"
 _PACKAGES = {
@@ -34,11 +34,19 @@ def _root() -> Path:
 
 def inventory(*, family: str, immutable: bool) -> dict:
     runtime = _root() / "runtime"
-    managed = (runtime / ".bc250-quarkstar").is_file()
+    marker = runtime / ".bc250-quarkstar"
+    managed = marker.is_file()
+    try:
+        revision = marker.read_text(encoding="ascii").strip() if managed else ""
+    except (OSError, UnicodeError):
+        revision = ""
+    installed = managed and (runtime / "q36").is_file() and (runtime / "q36_test").is_file()
     return {
         "supported": bool(_package_family(family, immutable)),
         "managed": managed,
-        "installed": managed and (runtime / "q36").is_file() and (runtime / "q36_test").is_file(),
+        "installed": installed,
+        "revision": revision,
+        "outdated": installed and revision != REVISION,
         "path": str(runtime),
     }
 
@@ -140,7 +148,9 @@ bc250_check_compute() (
 
 _SHADER_COMPILER = r'''cat > "$bc250_stage/source/bc250-glslc" <<'BC250_GLSLC'
 #!/usr/bin/env bash
-if output=$(glslc "$@" 2>&1); then
+# Some optimized shaders need multiple GiB. Limit this process so a failed
+# optimization cannot exhaust the whole BC-250 and then retry without it.
+if output=$( (ulimit -v 2097152; exec glslc "$@") 2>&1); then
     if [[ -n "$output" ]]; then printf '%s\n' "$output" >&2; fi
     exit 0
 else
@@ -156,20 +166,31 @@ if [[ "$output" == *"extension not supported: GL_EXT_integer_dot_product"* && -x
         esac
     done
     echo "Compiling this shader with QuarkStar's fallback GLSL compiler." >&2
+    ulimit -v 2097152
     exec ./bc250-glslang "${arguments[@]}"
 fi
-# Older SPIRV-Tools can compile shaders using SPV_KHR_float_controls2 but
-# their optimizer rejects its FloatControls2 capability (6030).
-if [[ "$output" != *"compilation succeeded but failed to optimize: Invalid capability operand: 6030"* ]]; then
+# Older SPIRV-Tools may reject capability 6030; a memory-limited optimizer
+# can also fail silently or report allocation failure. Do not retry other
+# errors, and never treat a failed unoptimized compilation as success.
+lower_output=${output,,}
+if [[ "$output" != *"compilation succeeded but failed to optimize: Invalid capability operand: 6030"* &&
+      -n "$output" && "$lower_output" != *"bad_alloc"* && "$lower_output" != *"out of memory"* &&
+      "$lower_output" != *"cannot allocate memory"* ]]; then
     printf '%s\n' "$output" >&2
     exit "$status"
 fi
 arguments=()
+optimized=false
 for argument in "$@"; do
-    if [[ "$argument" == -O ]]; then argument=-O0; fi
+    if [[ "$argument" == -O ]]; then argument=-O0; optimized=true; fi
     arguments+=("$argument")
 done
-echo "Retrying this QuarkStar shader without the incompatible SPIR-V optimizer." >&2
+if [[ "$optimized" != true ]]; then
+    printf '%s\n' "$output" >&2
+    exit "$status"
+fi
+echo "Retrying this QuarkStar shader without SPIR-V optimization; inference speed may differ." >&2
+ulimit -v 2097152
 exec glslc "${arguments[@]}"
 BC250_GLSLC
 chmod 755 "$bc250_stage/source/bc250-glslc"
@@ -245,12 +266,10 @@ def command(*, family: str, immutable: bool, action: str) -> str:
         'tar -xzf "$bc250_stage/quarkstar.tar.gz" --strip-components=1 -C "$bc250_stage/source"',
         _SHADER_COMPILER,
         'ulimit -c 0',
-        # Shader optimization can consume several GiB per compiler process.
+        # One optimized shader can use several GiB on its own.  Two parallel
+        # compilers can exhaust a 16 GiB BC-250 even with 8 GiB initially free.
         '''jobs=1
-if (( $(nproc) > 1 )) && awk '/^MemAvailable:/ { exit !($2 >= 8 * 1024 * 1024) }' /proc/meminfo; then
-    jobs=2
-fi
-echo "Compiling QuarkStar and its Vulkan shaders ($jobs jobs). Shader optimization can take several minutes."''',
+echo "Compiling QuarkStar and its Vulkan shaders ($jobs job to limit memory use). Shader optimization can take several minutes."''',
         tool_context("BC250_TOOL_AI_BUILD"),
         _prepare_glslang(package_family),
         'make -C "$bc250_stage/source" -j "$jobs" GLSLC=./bc250-glslc VULKAN_CFLAGS=-DQ36_VULKAN_REQUIRE_BC250 q36 q36_test',

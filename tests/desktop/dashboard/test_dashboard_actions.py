@@ -375,6 +375,17 @@ def test_dashboard_preparation_keeps_the_bazzite_swap_and_ttm_controls(qtbot):
     }
 
 
+def test_dashboard_bazzite_keeps_ttm_choice_when_live_limit_is_not_offered(qtbot):
+    page = DashboardPage(object())
+    qtbot.addWidget(page)
+    page.apply_state(DashboardState(preparation_tools={
+        "os_family": "bazzite",
+        "memory_runtime": {"ttm_limit_bytes": 14 * 1024**3, "physical_ram_bytes": 9 * 1024**3},
+    }))
+    assert page.readiness.ttm_limit_combo.findData(14) == -1
+    assert page.readiness.ttm_limit_combo.currentData() == 0
+
+
 def test_dashboard_stages_and_restores_bazzite_cpu_mitigations(qtbot):
     set_language("en")
     page = DashboardPage(object())

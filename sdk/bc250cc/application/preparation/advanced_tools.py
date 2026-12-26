@@ -92,12 +92,14 @@ def _tool_rows(tools):
     if native_q36:
         installed = quarkstar.get("installed")
         if installed:
-            actions = ("launch", "check", "remove")
+            update = quarkstar.get("outdated") and quarkstar.get("supported")
+            actions = ("launch", "check", "update", "remove") if update else ("launch", "check", "remove")
         elif quarkstar.get("managed"):
             actions = ("install", "remove") if quarkstar.get("supported") else ("remove",)
         else:
             actions = ("install",)
-        status = "Installed" if installed else "Incomplete" if quarkstar.get("managed") else "Not installed"
+        status = ("Update available" if quarkstar.get("outdated") and quarkstar.get("supported") else "Installed") \
+            if installed else "Incomplete" if quarkstar.get("managed") else "Not installed"
         yield "q36", status, "", actions
     if stack.get("supported"):
         for key in (("pytorch",) if native_q36 else ("q36", "pytorch")):
