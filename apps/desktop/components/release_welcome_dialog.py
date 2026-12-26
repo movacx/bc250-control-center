@@ -73,10 +73,10 @@ class ReleaseWelcomeDialog(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         enable_adaptive_dialog(
             self,
-            preferred_width=640,
-            preferred_height=680,
-            minimum_width=420,
-            minimum_height=380,
+            preferred_width=840,
+            preferred_height=760,
+            minimum_width=520,
+            minimum_height=440,
         )
 
         outer = QVBoxLayout(self)
@@ -84,11 +84,11 @@ class ReleaseWelcomeDialog(QDialog):
         card = dialog_card(self)
         outer.addWidget(card)
         frame = QVBoxLayout(card)
-        frame.setContentsMargins(26, 22, 26, 18)
-        frame.setSpacing(12)
+        frame.setContentsMargins(30, 24, 30, 20)
+        frame.setSpacing(14)
 
         titles = QVBoxLayout()
-        titles.setSpacing(3)
+        titles.setSpacing(4)
         eyebrow = QLabel(tr("A note from the developer"))
         eyebrow.setObjectName("DialogEyebrow")
         titles.addWidget(eyebrow)
@@ -107,8 +107,8 @@ class ReleaseWelcomeDialog(QDialog):
         body = QWidget()
         body.setObjectName("GuidePanelContent")
         content = QVBoxLayout(body)
-        content.setContentsMargins(0, 2, 4, 0)
-        content.setSpacing(12)
+        content.setContentsMargins(0, 2, 6, 4)
+        content.setSpacing(14)
 
         scroll = QScrollArea()
         scroll.setObjectName("DialogContentScroll")
@@ -125,72 +125,78 @@ class ReleaseWelcomeDialog(QDialog):
             )
         )
 
-        # Decky Quick Access card
+        # Decky Quick Access preview card
         decky_box = QFrame()
         decky_box.setObjectName("DialogDetail")
         decky_col = QVBoxLayout(decky_box)
-        decky_col.setContentsMargins(14, 11, 14, 11)
-        decky_col.setSpacing(8)
+        decky_col.setContentsMargins(18, 14, 18, 16)
+        decky_col.setSpacing(10)
 
+        decky_header = QHBoxLayout()
+        decky_header.setSpacing(12)
+        decky_text_col = QVBoxLayout()
+        decky_text_col.setSpacing(4)
         decky_title = QLabel(tr("Redesigned Decky Quick Access"))
         decky_title.setObjectName("DialogDetailText")
-        decky_col.addWidget(decky_title)
-
+        decky_text_col.addWidget(decky_title)
         decky_desc = _body_label(
             "Decky Quick Access was redesigned from scratch with game presets, boot parameters, "
             "native sleep controls, and cleaner GPU and fan profiles."
         )
-        decky_col.addWidget(decky_desc)
+        decky_text_col.addWidget(decky_desc)
+        decky_header.addLayout(decky_text_col, 1)
 
-        self._decky_movie: QMovie | None = None
-        decky_gif = Path(__file__).resolve().parents[3] / "assets" / "screenshots" / "decky" / "demo-decky.gif"
-        if decky_gif.is_file():
-            preview = QLabel()
-            preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            preview.setMinimumHeight(180)
-            movie = QMovie(str(decky_gif), parent=self)
-            movie.setCacheMode(QMovie.CacheMode.CacheNone)
-            movie.setScaledSize(QSize(520, 330))
-            if movie.isValid():
-                self._decky_movie = movie
-                preview.setMovie(movie)
-                movie.start()
-                decky_col.addWidget(preview)
-
-        decky_actions = QHBoxLayout()
-        decky_actions.addStretch(1)
         self.decky_button = QPushButton(tr("Install / Update"))
         self.decky_button.setObjectName("DialogSecondary")
         self.decky_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.decky_button.clicked.connect(self._handle_update_decky)
-        decky_actions.addWidget(self.decky_button)
-        decky_col.addLayout(decky_actions)
+        decky_header.addWidget(self.decky_button, 0, Qt.AlignmentFlag.AlignTop)
+        decky_col.addLayout(decky_header)
+
+        self._decky_movie: QMovie | None = None
+        decky_gif = Path(__file__).resolve().parents[3] / "assets" / "screenshots" / "decky" / "demo-decky.gif"
+        if decky_gif.is_file():
+            preview_wrap = QHBoxLayout()
+            preview_wrap.setContentsMargins(0, 4, 0, 0)
+            preview = QLabel()
+            preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            movie = QMovie(str(decky_gif), parent=self)
+            movie.setCacheMode(QMovie.CacheMode.CacheNone)
+            movie.setScaledSize(QSize(640, 407))
+            if movie.isValid():
+                self._decky_movie = movie
+                preview.setMovie(movie)
+                movie.start()
+                preview_wrap.addStretch(1)
+                preview_wrap.addWidget(preview)
+                preview_wrap.addStretch(1)
+                decky_col.addLayout(preview_wrap)
         content.addWidget(decky_box)
 
         # Suggest a tool card
         idea_box = QFrame()
         idea_box.setObjectName("DialogDetail")
-        idea_col = QVBoxLayout(idea_box)
-        idea_col.setContentsMargins(14, 11, 14, 11)
-        idea_col.setSpacing(8)
+        idea_row = QHBoxLayout(idea_box)
+        idea_row.setContentsMargins(18, 14, 18, 14)
+        idea_row.setSpacing(16)
 
+        idea_text_col = QVBoxLayout()
+        idea_text_col.setSpacing(4)
         idea_title = QLabel(tr("Want a tool integrated? Is one missing?"))
         idea_title.setObjectName("DialogDetailText")
-        idea_col.addWidget(idea_title)
+        idea_text_col.addWidget(idea_title)
 
         idea_desc = _body_label(
             "If there is a tool, script, or BC-250 tweak you think is missing, send it here so we can review and add it."
         )
-        idea_col.addWidget(idea_desc)
+        idea_text_col.addWidget(idea_desc)
+        idea_row.addLayout(idea_text_col, 1)
 
-        idea_actions = QHBoxLayout()
-        idea_actions.addStretch(1)
         self.idea_button = QPushButton(tr("Suggest an idea"))
         self.idea_button.setObjectName("DialogSecondary")
         self.idea_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.idea_button.clicked.connect(self._handle_suggest_idea)
-        idea_actions.addWidget(self.idea_button)
-        idea_col.addLayout(idea_actions)
+        idea_row.addWidget(self.idea_button, 0, Qt.AlignmentFlag.AlignVCenter)
         content.addWidget(idea_box)
         content.addStretch(1)
 
@@ -246,6 +252,11 @@ class ReleaseWelcomeDialog(QDialog):
             if clipboard is not None:
                 clipboard.setText(self._kofi_url)
             self.kofi_button.setToolTip(tr("Copied"))
+
+    def done(self, result: int) -> None:
+        if self._decky_movie is not None:
+            self._decky_movie.stop()
+        super().done(result)
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt API name
         super().showEvent(event)
