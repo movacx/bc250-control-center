@@ -1613,12 +1613,17 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
     }}
     QWidget[memoryWorkspace='true'] QLabel[memoryOptionTitle='true'][selected='true'] {{ color: {c['blue']}; }}
     QWidget[memoryWorkspace='true'] QLabel[memoryOptionTitle='true']:disabled,
-    QWidget[memoryWorkspace='true'] QLabel[memoryOptionCell='true']:disabled,
+    QWidget[memoryWorkspace='true'] QLabel[memoryOptionBadge='true']:disabled,
     QWidget[memoryWorkspace='true'] QLabel[memoryOptionDetail='true']:disabled {{ color: {c['subtle']}; }}
-    QWidget[memoryWorkspace='true'] QLabel[memoryOptionCell='true'] {{
-        color: {c['text']}; font-size: 12px; font-weight: 600;
+    QWidget[memoryWorkspace='true'] QLabel[memoryOptionBadge='true'] {{
+        color: {c['subtle']}; font-size: 12px; font-weight: 500;
     }}
-    QWidget[memoryWorkspace='true'] QLabel[memoryOptionCell='true'][selected='true'] {{ color: {c['text']}; }}
+    QWidget[memoryWorkspace='true'] QLabel[memoryOptionBadge='true'][active='true'] {{
+        color: {c['text']}; font-weight: 700;
+    }}
+    QWidget[memoryWorkspace='true'] QLabel[memorySelectedPolicy='true'] {{
+        color: {c['text']}; font-size: 12px; font-weight: 650;
+    }}
     QWidget[memoryWorkspace='true'] QLabel[memoryOptionDetail='true'] {{ color: {c['muted']}; font-size: 12px; }}
     QWidget[memoryWorkspace='true'] QPushButton[memoryChoice='true'] {{
         background: transparent; color: {c['muted']}; border: 1px solid {c['border']};
@@ -1649,9 +1654,6 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         background: transparent; border: none; border-left: 3px solid transparent;
         border-top: 1px solid {c['border']};
     }}
-    QWidget[memoryWorkspace='true'] QFrame[memoryListRow='true'][alternate='true'] {{
-        background: {_blend(c['panel_raised'], c['text'], 0.03) if ACTIVE_MODE != 'light' else c['panel']};
-    }}
     QWidget[memoryWorkspace='true'] QFrame[memoryListRow='true'][last='true'] {{
         border-bottom: none; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px;
     }}
@@ -1660,7 +1662,7 @@ def application_stylesheet(mode: str | None = None, accent: str | None = None, d
         background: {c['control_hover']};
     }}
     QWidget[memoryWorkspace='true'] QFrame[memoryListRow='true'][selected='true'] {{
-        background: {_blend(c['panel_raised'], c['blue'], 0.08) if ACTIVE_MODE != 'light' else _blend(c['panel'], c['blue'], 0.06)};
+        background: {_blend(c['panel_raised'], c['text'], 0.05) if ACTIVE_MODE != 'light' else _blend(c['panel'], c['text'], 0.04)};
         border-left: 3px solid {c['blue']};
     }}
     QWidget[memoryWorkspace='true'] QLabel[memoryOptionDetail='true'][selected='true'] {{ color: {c['text']}; }}
