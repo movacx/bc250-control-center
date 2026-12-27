@@ -1611,6 +1611,7 @@ class SettingsPage(QWidget):
     console_theme_changed = pyqtSignal(str)
     gddr6_manual_changed = pyqtSignal(bool)
     vrm_manual_changed = pyqtSignal(bool)
+    telemetry_interval_changed = pyqtSignal(int)
     tour_requested = pyqtSignal()
     update_requested = pyqtSignal()
     version_install_requested = pyqtSignal(str)
@@ -2541,6 +2542,21 @@ class SettingsPage(QWidget):
             "Telemetry",
             "Where the board readings come from, and the background monitor.",
         )
+        sampling = SettingsGroup("Monitoring")
+        interval_ms = int(self.app_settings.value("settings/telemetry_interval_ms", 1000) or 1000)
+        if interval_ms not in (500, 1000, 2000):
+            interval_ms = 1000
+        self.app_settings.setValue("settings/telemetry_interval_ms", interval_ms)
+        sampling.add_row(SettingRow(
+            "Monitoring interval",
+            "How often sensors update across the interface (default 1 s).",
+            self._segmented(self._stored(self._coded_combo(
+                [("0.5 s", 500), ("1 s", 1000), ("2 s", 2000)],
+                "settings/telemetry_interval_ms", interval_ms,
+                lambda value: self.telemetry_interval_changed.emit(int(value)),
+            ), page)),
+        ))
+        layout.addWidget(sampling)
         # Sources first: they decide what the rest of the page can show.
         layout.addWidget(self._build_sensor_sources_group())
         layout.addWidget(self._build_vrm_manual_group())
@@ -2707,7 +2723,7 @@ class SettingsPage(QWidget):
             "bc250-control-centerd keeps sampling while the app is closed.",
             self.daemon_status_label,
         ))
-        daemon_interval = int(self.app_settings.value("settings/daemon_interval", 2) or 2)
+        daemon_interval = int(self.app_settings.value("settings/daemon_interval", 1) or 1)
         self.app_settings.setValue("settings/daemon_interval", daemon_interval)
         group.add_row(SettingRow(
             "Sampling interval",
@@ -4457,6 +4473,7 @@ class SettingsDialog(QDialog):
     console_theme_changed = pyqtSignal(str)
     gddr6_manual_changed = pyqtSignal(bool)
     vrm_manual_changed = pyqtSignal(bool)
+    telemetry_interval_changed = pyqtSignal(int)
     tour_requested = pyqtSignal()
     update_requested = pyqtSignal()
     version_install_requested = pyqtSignal(str)
@@ -4519,6 +4536,7 @@ class SettingsDialog(QDialog):
         self.page.console_theme_changed.connect(self.console_theme_changed.emit)
         self.page.gddr6_manual_changed.connect(self.gddr6_manual_changed.emit)
         self.page.vrm_manual_changed.connect(self.vrm_manual_changed.emit)
+        self.page.telemetry_interval_changed.connect(self.telemetry_interval_changed.emit)
         outer.addWidget(self.page, 1)
         self._lift_window()
 

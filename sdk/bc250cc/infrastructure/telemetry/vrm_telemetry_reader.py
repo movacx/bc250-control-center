@@ -53,13 +53,13 @@ KERNEL_VRM_HWMON_NAME = "bc250_vrm"
 KERNEL_MEMORY_HWMON_NAME = "bc250_memory"
 #: Each attribute read is an I2C transaction with a settling delay, and the
 #: dashboard asks for the rails from more than one place per refresh.
-_KERNEL_CACHE_SECONDS = 1.0
+_KERNEL_CACHE_SECONDS = 0.5
 #: Held exclusively by a CPU tuning run for its whole length (see
 #: ``bc250-cpu-smu-helper``). Reading the VRM driver means PMBus traffic on the
 #: bus the SMU also uses, so nothing is read while a run holds it.
 SMU_RUN_LOCK = Path("/run/bc250-smu-run.lock")
 #: Least seconds between two reads of the GDDR6 chips through the kernel.
-KERNEL_MEMORY_SECONDS = 2.0
+KERNEL_MEMORY_SECONDS = 0.5
 KERNEL_MEMORY_RETRY_SECONDS = 2.0
 _memory_cache: dict[str, tuple[float, list[dict[str, Any]] | None]] = {}
 _kernel_cache: dict[str, tuple[float, dict[str, Any] | None]] = {}

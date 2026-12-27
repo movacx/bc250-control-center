@@ -2754,6 +2754,7 @@
    "DashboardPage.retranslate_dynamic_copy": "DASH-0244",
    "DashboardPage._apply_smu_contention": "DASH-0380",
    "DashboardPage._dismiss_smu_notice": "DASH-0381",
+   "DashboardPage.set_telemetry_interval": "DASH-0390",
    "DashboardPage.refresh_temperature_unit": "DASH-0372",
    "DashboardPage._apply_live_sample": "DASH-0245",
    "DashboardPage._live_failed": "DASH-0246",

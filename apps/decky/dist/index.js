@@ -8340,6 +8340,7 @@ const valueOptions = [
         pattern: /^8b8490[0-9a-f]{48}$/i },
 ];
 const bootLoaderNames = {
+    "rpm-ostree": "rpm-ostree",
     grub: "GRUB", "steamos-grub": "GRUB (SteamOS)", grubby: "GRUB / grubby",
     limine: "Limine", "limine-conf": "Limine", refind: "rEFInd",
 };
@@ -8401,6 +8402,8 @@ function BootParameters({ busy }) {
     const switchRows = (mastag) => boot && boot.available ? switches.flatMap((spec) => {
         if (Boolean(spec.mastag) !== mastag)
             return [];
+        if (spec.argument === "modules-load=bc250_memory" && boot.arguments["modprobe.blacklist=bc250_memory"]?.configured)
+            return [];
         const item = boot.arguments[spec.argument];
         if (!item || !boot.allowed.includes(spec.argument))
             return [];
@@ -8408,7 +8411,7 @@ function BootParameters({ busy }) {
         if (!supported && !item.managed && item.configured === item.active)
             return [];
         const enable = !item.managed;
-        return [SP_JSX.jsx(SwitchRow, { label: text[spec.label], checked: item.configured, description: !supported && item.managed ? text.bootIsUnsupported : item.configured !== item.active ? parameterStatus(item, item.configured ? text.enabled : text.disabled) : undefined, danger: item.configured !== item.active, disabled: blocked || (item.external && !item.managed) || (!supported && enable), onChange: () => confirm("switch", spec.argument, enable ? "on" : "off", text[spec.label], enable && spec.warning ? text[spec.warning] : undefined) }, spec.argument)];
+        return [SP_JSX.jsx(SwitchRow, { label: text[spec.label], checked: item.configured, description: !supported && item.managed ? text.bootIsUnsupported : item.external || item.configured !== item.active ? parameterStatus(item, item.configured ? text.enabled : text.disabled) : undefined, danger: item.configured !== item.active, disabled: blocked || (item.external && !item.managed) || (!supported && enable), onChange: () => confirm("switch", spec.argument, enable ? "on" : "off", text[spec.label], enable && spec.warning ? text[spec.warning] : undefined) }, spec.argument)];
     }) : [];
     const mastagRows = switchRows(true);
     const advancedRows = boot?.available && boot.backend !== "steamos-grub" ? valueOptions.flatMap((spec) => {
@@ -8416,9 +8419,9 @@ function BootParameters({ busy }) {
         if (!item || (!item.supported && !item.managed && item.configured === item.active))
             return [];
         const value = draft.trim();
-        const valid = spec.pattern.test(value);
+        const valid = spec.pattern.test(value) && (spec.argument !== "amdgpu.bc250_cc_wgp_mask" || value.split(",").some((part) => parseInt(part, 16) !== 0));
         const open = editor === spec.argument;
-        const canEdit = item.supported && !(item.external && !item.managed);
+        const canEdit = item.supported && !item.external;
         return [SP_JSX.jsxs(DFL.Focusable, { "flow-children": "down", onCancel: open ? (event) => {
                     event.preventDefault();
                     event.stopPropagation();
@@ -10169,7 +10172,7 @@ const ACCENT_SWATCHES = {
     purple: { focus: tokens.colors.purple, focus_soft: tokens.colors.purple_soft, label: text.accentPurple },
     green: { focus: tokens.colors.green, focus_soft: tokens.colors.green_soft, label: text.accentGreen },
 };
-const REFRESH_INTERVAL_OPTIONS = [500, 1000, 2000, 3000];
+const REFRESH_INTERVAL_OPTIONS = [500, 1000, 2000];
 const GDDR6_TIMEOUT_OPTIONS = [2, 5, 10];
 const ENTRY_VIEW_OPTIONS = [
     { key: "home", label: text.panelHome }, { key: "last", label: text.panelLastView }, { key: "monitor", label: text.monitoring },
@@ -10179,7 +10182,7 @@ const MONITOR_SECTIONS = [
     { key: "all", label: text.allSensors },
 ];
 const DEFAULT_SETTINGS = {
-    accent: "blue", refreshIntervalMs: 2000, sensorLayout: "list", launchCoach: false,
+    accent: "blue", refreshIntervalMs: 1000, sensorLayout: "list", launchCoach: false,
     entryView: "last", monitorSection: "cpu", gddr6Minutes: 10,
 };
 // GDDR6 monitoring as on the desktop: nothing is read until the player asks,
@@ -10736,7 +10739,7 @@ function SensorInventoryPanel({ interval, filter }) {
             }
         };
         void sample();
-        const timer = globalThis.setInterval(() => void sample(), Math.max(5000, interval));
+        const timer = globalThis.setInterval(() => void sample(), interval);
         return () => { current = false; globalThis.clearInterval(timer); };
     }, [interval]);
     const groups = new Map();
@@ -11191,7 +11194,7 @@ function Content() {
             refreshing.current = false;
         }
     }, []);
-    SP_REACT.useEffect(() => { void refresh("initial"); const timer = globalThis.setInterval(() => void refresh("poll"), 5000); return () => globalThis.clearInterval(timer); }, [refresh]);
+    SP_REACT.useEffect(() => { void refresh("initial"); const timer = globalThis.setInterval(() => void refresh("poll"), settings.refreshIntervalMs); return () => globalThis.clearInterval(timer); }, [refresh, settings.refreshIntervalMs]);
     const sampleCpuTelemetry = SP_REACT.useCallback(async () => {
         if (cpuTelemetryRefreshing.current)
             return;
@@ -11348,7 +11351,7 @@ function Content() {
         if (!gddr6Live || gddr6Paused)
             return;
         void sampleGddr6();
-        const timer = globalThis.setInterval(() => void sampleGddr6(), Math.max(2000, settings.refreshIntervalMs * 2));
+        const timer = globalThis.setInterval(() => void sampleGddr6(), settings.refreshIntervalMs);
         return () => globalThis.clearInterval(timer);
     }, [sampleGddr6, settings.refreshIntervalMs, gddr6Live, gddr6Paused]);
     // Turning GDDR6 on applies this boot's SMU patch when it is missing,

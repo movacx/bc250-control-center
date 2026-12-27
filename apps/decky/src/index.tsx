@@ -756,7 +756,7 @@ const ACCENT_SWATCHES: Record<AccentKey, { focus: string; focus_soft: string; la
   purple: { focus: tokens.colors.purple, focus_soft: tokens.colors.purple_soft, label: text.accentPurple },
   green: { focus: tokens.colors.green, focus_soft: tokens.colors.green_soft, label: text.accentGreen },
 };
-const REFRESH_INTERVAL_OPTIONS = [500, 1000, 2000, 3000] as const;
+const REFRESH_INTERVAL_OPTIONS = [500, 1000, 2000] as const;
 const GDDR6_TIMEOUT_OPTIONS = [2, 5, 10] as const;
 const ENTRY_VIEW_OPTIONS: { key: EntryView; label: string }[] = [
   { key: "home", label: text.panelHome }, { key: "last", label: text.panelLastView }, { key: "monitor", label: text.monitoring },
@@ -766,7 +766,7 @@ const MONITOR_SECTIONS: { key: MonitorSection; label: string }[] = [
   { key: "all", label: text.allSensors },
 ];
 const DEFAULT_SETTINGS: QuickAccessSettings = {
-  accent: "blue", refreshIntervalMs: 2000, sensorLayout: "list", launchCoach: false,
+  accent: "blue", refreshIntervalMs: 1000, sensorLayout: "list", launchCoach: false,
   entryView: "last", monitorSection: "cpu", gddr6Minutes: 10,
 };
 // GDDR6 monitoring as on the desktop: nothing is read until the player asks,
@@ -1558,7 +1558,7 @@ function SensorInventoryPanel({ interval, filter }: { interval: number; filter: 
       }
     };
     void sample();
-    const timer = globalThis.setInterval(() => void sample(), Math.max(5000, interval));
+    const timer = globalThis.setInterval(() => void sample(), interval);
     return () => { current = false; globalThis.clearInterval(timer); };
   }, [interval]);
   const groups = new Map<string, KernelSensor[]>();
@@ -2146,7 +2146,7 @@ function Content() {
     } catch (error) { const failure = failed(error); if (reason === "initial") setLoaded(true); setStale(true); setStaleFailure(failure); if (reason === "initial") setFeedback(failure); }
     finally { refreshing.current = false; }
   }, []);
-  useEffect(() => { void refresh("initial"); const timer = globalThis.setInterval(() => void refresh("poll"), 5000); return () => globalThis.clearInterval(timer); }, [refresh]);
+  useEffect(() => { void refresh("initial"); const timer = globalThis.setInterval(() => void refresh("poll"), settings.refreshIntervalMs); return () => globalThis.clearInterval(timer); }, [refresh, settings.refreshIntervalMs]);
 
   const sampleCpuTelemetry = useCallback(async () => {
     if (cpuTelemetryRefreshing.current) return;
@@ -2277,7 +2277,7 @@ function Content() {
   useEffect(() => {
     if (!gddr6Live || gddr6Paused) return;
     void sampleGddr6();
-    const timer = globalThis.setInterval(() => void sampleGddr6(), Math.max(2000, settings.refreshIntervalMs * 2));
+    const timer = globalThis.setInterval(() => void sampleGddr6(), settings.refreshIntervalMs);
     return () => globalThis.clearInterval(timer);
   }, [sampleGddr6, settings.refreshIntervalMs, gddr6Live, gddr6Paused]);
   // Turning GDDR6 on applies this boot's SMU patch when it is missing,

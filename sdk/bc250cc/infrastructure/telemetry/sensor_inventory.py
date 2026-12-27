@@ -272,10 +272,8 @@ class _CpuTimes:
 
 
 #: Drivers whose every read goes out over a channel other programs share, and
-#: the least seconds between two of them. bc250_memory asks the SMU eight times
-#: outside the lock the governor and amdgpu use: read every second next to them,
-#: the SMU stopped answering and the GPU reset (2026-11-24).
-SLOW_DRIVERS = {"bc250_memory": 15.0, "bc250_vrm": 3.0}
+#: the minimum cache window (seconds) so UI polling from 0.5 s to 2 s updates live.
+SLOW_DRIVERS = {"bc250_memory": 0.5, "bc250_vrm": 0.5}
 
 
 class SensorInventory:

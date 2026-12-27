@@ -436,8 +436,12 @@ class DashboardPage(QWidget):
         self._reflow(1400)
         self.apply_state(self.state)
 
+        interval_ms = int(self.settings.value("settings/telemetry_interval_ms", 1000) or 1000)
+        if interval_ms not in (500, 1000, 2000):
+            interval_ms = 1000
+
         self.timer = QTimer(self)
-        self.timer.setInterval(5000)
+        self.timer.setInterval(interval_ms)
         self.timer.timeout.connect(self.refresh)
         self._refresher = AsyncRefresh(
             self,
@@ -449,7 +453,7 @@ class DashboardPage(QWidget):
             self._refresh_failed,
         )
         self.live_timer = QTimer(self)
-        self.live_timer.setInterval(1000)
+        self.live_timer.setInterval(interval_ms)
         self._live_refresher = AsyncRefresh(
             self,
             "dashboard-live-sensors",
@@ -524,6 +528,13 @@ class DashboardPage(QWidget):
         notice, self._smu_notice = self._smu_notice, None
         if notice is not None and not sip.isdeleted(notice):
             notice.dismiss(immediate=True)
+
+    def set_telemetry_interval(self, interval_ms: int) -> None:
+        ms = int(interval_ms)
+        if ms not in (500, 1000, 2000):
+            ms = 1000
+        self.timer.setInterval(ms)
+        self.live_timer.setInterval(ms)
 
     def refresh_temperature_unit(self) -> None:
         """°C ↔ °F: draw the last state again rather than wait for a sample."""

@@ -993,7 +993,6 @@ class ControlCenterWindow(QMainWindow):
 
     def open_release_welcome(self) -> None:
         """Show the one-time 2.0.0 New Year and Quick Access announcement dialog."""
-        mark_release_welcome_done(self.settings)
 
         def _update_decky() -> None:
             for nav in ("_navigate_to_page", "show_page", "_show_page"):
@@ -1022,6 +1021,7 @@ class ControlCenterWindow(QMainWindow):
             on_suggest_idea=_suggest_idea,
         )
         dialog.exec()
+        mark_release_welcome_done(self.settings)
 
     # ------------------------------------------------------------ the tour
 
@@ -1167,6 +1167,9 @@ class ControlCenterWindow(QMainWindow):
         self._sync_current_page_layout()
         # The notices held back while the tour pointed at the pages.
         self.dashboard.announce_pending_attention()
+        if getattr(self, "_release_welcome_pending", False):
+            self._release_welcome_pending = False
+            QTimer.singleShot(200, self.open_release_welcome)
 
     def _apply_language(self, language: str, *, persist: bool = True) -> None:
         requested = normalize_language(language)
@@ -1559,6 +1562,7 @@ class ControlCenterWindow(QMainWindow):
             dialog.console_theme_changed.connect(self._set_console_theme)
             dialog.gddr6_manual_changed.connect(self._set_gddr6_manual_override)
             dialog.vrm_manual_changed.connect(self._set_vrm_manual)
+            dialog.telemetry_interval_changed.connect(self.dashboard.set_telemetry_interval)
             dialog.tour_requested.connect(self._tour_requested_from_settings)
             dialog.update_requested.connect(self._update_requested_from_settings)
             dialog.version_install_requested.connect(self._update_requested_from_settings)
