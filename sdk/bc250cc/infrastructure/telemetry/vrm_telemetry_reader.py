@@ -59,7 +59,7 @@ _KERNEL_CACHE_SECONDS = 1.0
 #: bus the SMU also uses, so nothing is read while a run holds it.
 SMU_RUN_LOCK = Path("/run/bc250-smu-run.lock")
 #: Least seconds between two reads of the GDDR6 chips through the kernel.
-KERNEL_MEMORY_SECONDS = 15.0
+KERNEL_MEMORY_SECONDS = 2.0
 KERNEL_MEMORY_RETRY_SECONDS = 2.0
 _memory_cache: dict[str, tuple[float, list[dict[str, Any]] | None]] = {}
 _kernel_cache: dict[str, tuple[float, dict[str, Any] | None]] = {}

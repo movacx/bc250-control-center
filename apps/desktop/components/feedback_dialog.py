@@ -371,6 +371,7 @@ class FeedbackDialog(QDialog):
         self.polkit_note.setVisible(needs_password())
         self._reading = True
         self.send_button.setEnabled(False)
+        self.send_button.setText(tr("Reading system…"))
         self.send_button.setToolTip(tr("Still reading this system…"))
         self._executor.start("report", read_report, self._report_ready, lambda _message: self._report_ready({}))
 
@@ -584,13 +585,18 @@ class FeedbackDialog(QDialog):
         facts = facts if isinstance(facts, dict) else {}
         self._facts = facts
         self._reading = False
-        if self.send_button.text() == tr("Send"):
+        if not getattr(self, "_sending", False):
+            self.send_button.setText(tr("Send"))
             self.send_button.setEnabled(True)
             self.send_button.setToolTip("")
         if not self.version.text():
             self.version.setText(str(facts.get("version") or ""))
         for choice, key in (
-            (self.install, "install"), (self.cores, "cores"), (self.distribution, "distribution"), (self.bios, "bios"),
+            (self.install, "install"),
+            (self.cores, "cores"),
+            (self.cus, "cus"),
+            (self.distribution, "distribution"),
+            (self.bios, "bios"),
         ):
             if not choice.value() and facts.get(key):
                 choice.set_value(str(facts[key]))

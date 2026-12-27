@@ -65,7 +65,19 @@ def read_report_facts(attachments: bool = True) -> dict[str, object]:
         "distribution": form.suggested_distribution(release),
         "bios": form.suggested_bios(firmware.get("variant", "")),
         "cores": form.suggested_cores(cores),
+        "cus": form.suggested_cus(_detected_active_cus()),
     }
+
+
+def _detected_active_cus() -> int | None:
+    try:
+        from bc250cc.infrastructure.gpu.stack.cu_repository import CuRepository
+
+        status = CuRepository().estado_cu()
+        active = status.get("active_cus")
+        return int(active) if isinstance(active, int) else None
+    except Exception:  # noqa: BLE001 - optional probe
+        return None
 
 
 def _attachments_or_none(collect) -> list[tuple[str, str]]:

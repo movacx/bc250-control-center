@@ -4092,6 +4092,7 @@
   "Reading CU map...": "Чтение карты CU...",
   "Reading live WGP routing": "Чтение текущей маршрутизации WGP",
   "Reading now: {value}.": "Сейчас: {value}.",
+  "Reading system…": "Чтение данных системы…",
   "Reading the diagnosis…": "Читаю диагноз…",
   "Reading the latest release…": "Читаем последний выпуск…",
   "Reading {value} °C": "Показывает {value} °C",

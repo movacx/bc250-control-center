@@ -571,6 +571,14 @@ def suggested_cores(physical_cores: int) -> str:
     return CORES[0] if physical_cores == 6 else ""
 
 
+def suggested_cus(active_cus: int | None) -> str:
+    if active_cus == 24:
+        return CUS[0]
+    if active_cus == 40:
+        return CUS[1]
+    return ""
+
+
 _HISTORY_DETAIL = 4000
 
 

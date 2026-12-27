@@ -453,6 +453,7 @@
    "_AllocationTimeline.paintEvent": "DASH-0056",
    "_mapping": "DASH-0057",
    "_DeckyScreenshotDialog.__init__": "DASH-0058",
+   "_DeckyScreenshotDialog.done": "DASH-0389",
    "DashboardScrollArea.__init__": "DASH-0059",
    "DashboardScrollArea.eventFilter": "DASH-0060",
    "_PreparationStack.__init__": "DASH-0061",
@@ -2032,6 +2033,7 @@
   },
   "apps/desktop/core/report_facts.py": {
    "read_report_facts": "UI-0648",
+   "_detected_active_cus": "UI-0962",
    "_attachments_or_none": "UI-0649"
   },
   "apps/desktop/core/sensor_log.py": {
@@ -4372,6 +4374,9 @@
    "_active_governor_conflicts": "GPU-0408",
    "build_gpu_dependency_plan": "GPU-0409"
   },
+  "bc250cc/application/preparation/memory_policy.py": {
+   "memory_policy_verdict": "MEM-0090"
+  },
   "bc250cc/application/preparation/service.py": {
    "plan_runtime_dependencies": "PREP-0020"
   },
@@ -4440,6 +4445,9 @@
    "collect_diagnostics": "CORE-0137",
    "system_rows": "CORE-0369",
    "collect_readonly_attachments": "CORE-0242"
+  },
+  "bc250cc/application/system/kernel_option_rows.py": {
+   "valid_mastag_value": "CORE-0687"
   },
   "bc250cc/application/system/process_termination_policy.py": {
    "authorize_process_termination": "PROC-0090"
@@ -5415,6 +5423,7 @@
    "known_combined_failure": "DIST-0327",
    "adapt_build_python": "DIST-0328",
    "adapt_audio_build_gitdir": "DIST-0425",
+   "adapt_whiptail_checklist": "DIST-0427",
    "launch_command": "DIST-0329",
    "action_for": "DIST-0330",
    "guarded_component": "DIST-0331",
@@ -6767,6 +6776,7 @@
    "area_section": "DIAG-0214",
    "suggested_area": "DIAG-0215",
    "suggested_cores": "DIAG-0216",
+   "suggested_cus": "DIAG-0269",
    "history_items": "DIAG-0217",
    "os_release_subset": "DIAG-0218",
    "condense_log": "DIAG-0219",

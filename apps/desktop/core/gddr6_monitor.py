@@ -387,6 +387,7 @@ class Gddr6Monitor(QObject):
         external = _dict(status.get("external"))
         external_state = str(external.get("state") or "")
         source = str(sample.get("source") or "")
+        kernel_driver = bool(status.get("kernel_driver") or sample.get("kernel_driver"))
         # A session's own samples win while they arrive; between sessions the
         # collector's published reading is what there is to show.
         if not sample.get("chips") and not self._live and external_state == "active":
@@ -394,6 +395,26 @@ class Gddr6Monitor(QObject):
             # Read by bc250_memory when the collector is not publishing: it is
             # the kernel's reading, not BC250-Telemetry's.
             source = KERNEL_SOURCE if str(external.get("status") or "") == "kernel" else EXTERNAL_SOURCE
+        elif (
+            not sample.get("chips")
+            and not self._live
+            and kernel_driver
+            and getattr(self, "_reading", None) is not None
+            and self._reading.chips
+        ):
+            # Keep the last kernel reading visible if one transient poll returned empty (e.g. SMU lock).
+            sample = {
+                "chips": [
+                    {"chip": c.index, "code": c.code, "temperature_c": c.temperature_c}
+                    for c in self._reading.chips
+                ],
+                "average_c": self._reading.average_c,
+                "hotspot_c": self._reading.hotspot_c,
+                "hotspot_chip": self._reading.hotspot_chip,
+                "patch_active": True,
+                "kernel_driver": True,
+            }
+            source = KERNEL_SOURCE
         chips = tuple(
             Gddr6Chip(
                 index=int(_number(entry.get("chip"), -1)),
