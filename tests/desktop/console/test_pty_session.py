@@ -25,6 +25,12 @@ pytestmark = pytest.mark.skipif(
 PYTHON = sys.executable
 
 
+def test_child_dimensions_are_not_fixed_by_inherited_environment():
+    env = PtySession._child_environment({"PATH": "/usr/bin", "LINES": "5", "COLUMNS": "30"}, 80, 24)
+    assert "LINES" not in env and "COLUMNS" not in env
+    assert env["TERM"] == "xterm-256color"
+
+
 def run(qtbot, argv, *, columns=80, rows=24, timeout=15000):
     """Start a command and return (collected output, exit code)."""
     session = PtySession()
@@ -162,6 +168,40 @@ def test_writing_to_a_finished_session_is_ignored(qtbot):
 
 
 # ------------------------------------------------------------------ resizing
+
+
+def test_real_curses_menu_redraws_at_the_new_pty_size(qtbot):
+    from apps.desktop.console.terminal_screen import TerminalScreen
+
+    script = '''\
+import curses
+def run(screen):
+    screen.keypad(True)
+    while True:
+        height, width = screen.getmaxyx()
+        screen.erase()
+        screen.border()
+        screen.addstr(2, 2, f"SIZE {height}x{width}")
+        screen.refresh()
+        key = screen.getch()
+        if key == ord("q"):
+            break
+curses.wrapper(run)
+'''
+    term = TerminalScreen(80, 24)
+    session = PtySession()
+    session.output.connect(term.feed)
+    try:
+        assert session.start([PYTHON, "-u", "-c", script], columns=80, rows=24)
+        qtbot.waitUntil(lambda: "SIZE 24x80" in term.visible_text(), timeout=10000)
+        assert "┌" in term.visible_text() and "┐" in term.visible_text()
+        term.resize(100, 30)
+        session.resize(100, 30)
+        qtbot.waitUntil(lambda: "SIZE 30x100" in term.visible_text(), timeout=10000)
+        with qtbot.waitSignal(session.finished, timeout=10000):
+            session.write("q")
+    finally:
+        session.shutdown()
 
 
 def test_a_resize_reaches_the_running_child(qtbot):

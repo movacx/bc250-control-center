@@ -80,6 +80,97 @@ def test_no_program_an_action_runs_can_offer_a_shell():
     assert all(entorno[name] == "/bin/false" for name in ("EDITOR", "VISUAL", "SUDO_EDITOR", "SYSTEMD_EDITOR"))
 
 
+@pytest.mark.parametrize('prompt', ['  → ', 'Press Enter to return to the menu...'])
+def test_web_terminal_recognizes_toolkit_line_prompts(prompt):
+    session = _log_session()
+    session._kind = 'extras.run'
+    session._sample, session._sample_at = {}, time.monotonic()
+    session._active = True
+    session.job_console._feed(prompt)
+    assert session.view()['interactive']
+
+
+@pytest.mark.parametrize(('answer', 'expected', 'cancelled'), [
+    ('2', 'RUN:GPU Telemetry+Cache', False),
+    ('cancel', '', True),
+])
+def test_real_web_pty_selects_or_cancels_the_toolkit_line_menu(tmp_path, monkeypatch, answer, expected, cancelled):
+    """Exercise the web input protocol and the adapted shell, with no system changes."""
+    from apps.tui.console import Console
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import adapt_whiptail_checklist
+
+    source = r'''pick_items() {
+    local title="$1"; local count=2 i ans tok
+    local -a items=("GPU Telemetry+Cache" "KFD Flush TLB") states=(ON ON) wt_args=() sel=(1 1)
+    if ! command -v whiptail >/dev/null 2>&1; then
+        echo "Toggle by number, or: all / none / done"
+        while true; do
+            read -rp "  → " ans
+            case "$ans" in
+                done|d|"") break ;;
+                *) local valid=0; for tok in $ans; do (( sel[tok-1] ^= 1 )); valid=1; done ;;
+            esac
+        done
+        PICK_SELECTED=()
+        for ((i=0; i<count; i++)); do [[ "${sel[$i]}" == 1 ]] && PICK_SELECTED+=("${items[$i]}"); done
+        return 0
+    fi
+    local menu_h=$(( count + 7 ))
+    (( menu_h > 20 )) && menu_h=20
+    local box_h=$(( count + 6 ))
+    (( box_h > 18 )) && box_h=18
+    local result rc
+    result=$(whiptail --title "$title" --checklist \
+        "Use ↑↓ to navigate, Space to toggle, Enter to confirm" \
+        "$box_h" 76 "$menu_h" "${wt_args[@]}" 3>&1 1>&2 2>&3)
+    rc=$?
+    if [[ $rc -ne 0 ]]; then
+        PICK_SELECTED=()
+        for ((i=0; i<count; i++)); do
+            [[ "${states[$i]}" == "ON" ]] && PICK_SELECTED+=("${items[$i]}")
+        done
+        return 0
+    fi
+    PICK_SELECTED=()
+    while IFS= read -r item; do [[ -n "$item" ]] && PICK_SELECTED+=("$item");
+    done < <(printf '%s\n' "$result" | tr -d '"' | tr ' ' '\n' | grep -v '^$')
+}
+action_one() {
+    pick_items "Select kernel patches to include:" "${checklist_items[@]}"
+    printf 'RUN:%s\n' "${PICK_SELECTED[@]}"
+}
+action_two() {
+    pick_items "Select patches to include:" "${checklist_items[@]}"
+    printf 'RUN:%s\n' "${PICK_SELECTED[@]}"
+}
+'''
+    child = tmp_path / 'checklist.sh'
+    child.write_text('set -euo pipefail\nexport BC250_TOOLKIT_LINE_INPUT=1\nchecklist_items=()\n'
+                     'whiptail() { echo WHIPTAIL_USED; return 1; }\n' + adapt_whiptail_checklist(source) + '\naction_one\n')
+    spawn = Console._spawn
+    script = f"{STANDIN}console_worker.run_action=lambda _a: subprocess.call(['/bin/bash', {str(child)!r}]); console_worker.main()"
+    monkeypatch.setattr(Console, '_spawn', lambda self, _argv: spawn(self, [sys.executable, '-u', '-c', script]))
+    session = ConsoleSession()
+    try:
+        assert wait_for(lambda: session.ready)
+        assert session.request('action', action='gpu.status', title='toolkit fixture')['ok']
+        assert wait_for(lambda: session.view().get('interactive') and 'Selection (' in session.view()['text'])
+        assert session.request('input', text=answer)['ok']
+        if not cancelled:
+            assert wait_for(lambda: session.view()['text'].count('Selection (') >= 2)
+            assert session.request('input', text='done')['ok']
+        assert wait_for(lambda: session.view().get('done'))
+        job = session.view()
+        assert job['cancelled'] is cancelled
+        assert 'WHIPTAIL_USED' not in job['text']
+        output = ' '.join(job['text'].split())
+        assert ((expected in output) if expected else ('RUN:' not in output)), repr(job)
+        if not cancelled:
+            assert 'RUN:KFD Flush TLB' not in job['text']
+    finally:
+        session.close()
+
+
 @pytest.mark.parametrize("stop_exit", [None, 42])
 def test_memory_helper_streams_samples_and_only_clean_interrupts_count_as_a_normal_stop(tmp_path, monkeypatch, stop_exit):
     from apps.tui.console import Console

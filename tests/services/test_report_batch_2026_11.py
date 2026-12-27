@@ -140,7 +140,10 @@ def test_a_failed_aur_clone_stops_before_makepkg(tmp_path):
 @pytest.mark.parametrize("policy", ["zswap-16", "zswap-32"])
 def test_the_bazzite_memory_script_resizes_its_own_swapfile(policy):
     script = bazzite_memory_tuning.build_bazzite_memory_tuning_command(policy, 12)
-    assert "different size" not in script
+    # A verified current unit may resize; a legacy unit must first be migrated
+    # with its existing file intact.
+    assert "legacy BC250 swapfile has a different size" in script
+    assert "Resizing the existing BC250 swapfile" in script
     assert 'sudo swapoff "$swap_path"' in script
     assert subprocess.run(["bash", "-n"], input=script, text=True, capture_output=True, check=False).returncode == 0
 
@@ -271,7 +274,7 @@ def test_an_unreadable_status_does_not_pretend_the_package_is_in_the_image(tmp_p
 def _swap_fragment(tmp_path: Path, existing: int, *, active: bool):
     """The real swapfile branch, run against stand-ins for the commands that need root."""
     script = bazzite_memory_tuning.build_bazzite_memory_tuning_command("zswap-16", 12).splitlines()
-    start = next(i for i, line in enumerate(script) if line == 'if sudo test -e "$swap_path"; then')
+    start = next(i for i, line in enumerate(script) if line == 'if sudo test -e "$swap_path" || sudo test -L "$swap_path"; then')
     end = next(i for i, line in enumerate(script) if line.startswith("legacy_swap_unit="))
     bin_dir, calls = tmp_path / "bin", tmp_path / "calls"
     bin_dir.mkdir()

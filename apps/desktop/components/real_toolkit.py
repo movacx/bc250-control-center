@@ -48,7 +48,7 @@ from bc250cc.application.preparation.toolkit_rows import (
     toolkit_presentation,
 )
 from PyQt6 import sip
-from PyQt6.QtCore import QObject, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, QTimer, Qt, pyqtSignal
 
 from ..i18n import tr, tr_format
 
@@ -118,6 +118,7 @@ class ToolRows(QObject):
                 button = card.add_action(label, {'action': namespace + ':' + key, 'governor': ''},
                                          danger=is_removal(key))
                 button.setAutoDefault(False)
+                button.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips, True)
                 self.buttons[key] = button
             card.add_action('Open upstream project', {
                 'action': 'steamos_graphics_upstream' if namespace == 'real_toolkit' else 'steamos_alternative_upstream',
@@ -185,7 +186,8 @@ class RealToolkitRows(ToolRows):
                 continue
             live_buttons += 1
             button.setEnabled(not self._running and key not in self._blocked)
-            button.setToolTip(tip)
+            note = self._notes.get(key)
+            button.setToolTip(tip or (_detail(note, ("Not available", "No disponible")) if key in self._blocked else ""))
         if self._running and live_buttons:
             self._watch.start()
         else:
@@ -252,6 +254,8 @@ class SteamOSAlternativeRows(ToolRows):
         self._blocked, self._notes = presented.blocked, dict(presented.notes)
         for key, button in self.buttons.items():
             button.setEnabled(key not in self._blocked)
+            note = self._notes.get(key)
+            button.setToolTip(_detail(note, ("Not available", "No disponible")) if key in self._blocked else "")
         for _category, _names, descriptions, keys in self._specifications:
             head = keys[0]
             card = self.cards[head]

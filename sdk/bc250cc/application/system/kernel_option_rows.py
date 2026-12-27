@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from bc250cc.infrastructure.ipc.system_setup import (
     CH7218_QUIRK_OPTION,
     CH7218_VRR_OPTION,
@@ -16,6 +18,19 @@ from bc250cc.infrastructure.ipc.system_setup import (
     RELINK_OFF_OPTION,
     SCHED_POLICY_OPTION,
 )
+
+MASTAG_VALUES = (
+    ("wgp-mask", "amdgpu.bc250_cc_wgp_mask", "Selective CU mask", "Four 5-bit hex values: SE0.SH0,SE0.SH1,SE1.SH0,SE1.SH1 (0x00 to 0x1f each)", "0x1f,0x1f,0x1f,0x1f"),
+    ("hdr10plus", "amdgpu.bc250_hdr10plus_vsif", "HDR10+ fixed payload (experimental)", "54 hexadecimal digits starting with 8b8490", "8b8490" + "0" * 48),
+)
+
+
+def valid_mastag_value(key: str, value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    if key == "wgp-mask":
+        return bool(re.fullmatch(r"0x[01]?[0-9a-f](?:,0x[01]?[0-9a-f]){3}", value, re.I)) and any(int(part, 16) for part in value.split(","))
+    return key == "hdr10plus" and bool(re.fullmatch(r"8b8490[0-9a-f]{48}", value, re.I))
 
 #: The two boot options, in the order the panel shows them.
 ROWS = (

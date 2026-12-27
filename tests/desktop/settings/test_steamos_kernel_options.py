@@ -33,9 +33,19 @@ def test_steamos_opens_the_helper_for_hiding_the_boot_messages():
 @pytest.mark.parametrize("option", ["amdgpu.bc250_cc_write_mode=3"])
 def test_steamos_refuses_the_cu_unlock(option):
     repository = _repository("steamos")
-    with pytest.raises(RuntimeError, match="Only mitigations=off, nosmt and loglevel=0"):
+    with pytest.raises(RuntimeError, match="Only mitigations=off, nosmt, loglevel=0"):
         repository.gestionar_opciones_kernel(["mitigations=off", option])
     assert repository.opened == []
+
+
+@pytest.mark.parametrize("option", ["modules-load=bc250_memory", "modprobe.blacklist=bc250_memory"])
+def test_steamos_accepts_reviewed_gddr6_options(option, monkeypatch):
+    from bc250cc.infrastructure import memory_autoload
+    monkeypatch.setattr(memory_autoload, "loads_by_alias", lambda: False)
+    monkeypatch.setattr(memory_autoload, "steps", lambda wanted: "")
+    repository = _repository("steamos")
+    repository.gestionar_opciones_kernel([option])
+    assert option in repository.opened[0][0]
 
 
 def test_bazzite_keeps_its_own_card():

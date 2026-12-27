@@ -1064,6 +1064,9 @@ class PreparationPagesMixin:
             "Install local kmod", {"action": "dynamic_uma_install_local", "governor": ""}
         )
         self.dynamic_uma_local_button.hide()
+        self.dynamic_uma_card.add_action(
+            "Open upstream project", {"action": "dynamic_uma_upstream", "governor": ""}
+        )
         self.dynamic_uma_card.action_requested.connect(self._forward_dependency_action)
         layout.addWidget(self.dynamic_uma_card)
         self._build_vaapi_card()

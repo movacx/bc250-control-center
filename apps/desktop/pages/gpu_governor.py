@@ -2967,6 +2967,7 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             "cyan_upstream": "https://github.com/filippor/cyan-skillfish-governor/tree/smu",
             "oberon_upstream": "https://gitlab.com/mothenjoyer69/oberon-governor",
             "cachyos_stack_upstream": "https://github.com/MastaG/linux-cachyos-bc250",
+            "dynamic_uma_upstream": "https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch",
         }
         opened, message = open_external_url(urls[action])
         if opened:

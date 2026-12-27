@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 
+from bc250cc.application.system.kernel_option_rows import valid_mastag_value
+
 from PyQt6.QtCore import QPoint, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QAbstractScrollArea,
@@ -390,7 +392,11 @@ class BootParameterDialog(QDialog):
             self.validation_label.setText(tr("Saving an empty value removes this parameter from the boot configuration."))
             self.validation_label.setProperty("invalid", False)
             self.save_btn.setEnabled(True)
-        elif self._pattern is None or self._pattern.fullmatch(raw):
+        elif self._state.get("external"):
+            self.validation_label.setText(tr("Set outside Control Center"))
+            self.validation_label.setProperty("invalid", True)
+            self.save_btn.setEnabled(False)
+        elif valid_mastag_value(self.option_key, raw):
             self.validation_label.setText(f"{self.param_name}={raw}")
             self.validation_label.setProperty("invalid", False)
             self.save_btn.setEnabled(True)

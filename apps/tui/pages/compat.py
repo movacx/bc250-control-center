@@ -281,10 +281,38 @@ def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | No
         actions = [] if item.get("external") or not offered else [Action(tr(restore if on else add), lambda w=wanted: service.gestionar_opciones_kernel(w),
                                                           question, not on and weight == "red", confirm=not on)]
         row = component(tr(title if option in TITLED or not offered else add), "" if status in ("Enabled", "Disabled") else tr(status), tone,
-                        f"{tr(title)} · {tr('Kernel argument')}: {option}\n\n{tr(text)}", actions, undo=tr(restore), on=bool(item.get("configured") or item.get("active")) if offered else None,
+                        f"{tr(title)} · {tr('Kernel argument')}: {option}\n\n{tr(text)}", actions, undo=tr(restore), on=bool(item.get("configured")) if offered else None,
                         blocked=tr("Set outside Control Center") if item.get("external") else
                         "" if offered else tr("Not available here"))
         (rows if offered else missing).append(row)
+    for key, argument, title, hint, placeholder in kernel_option_rows.MASTAG_VALUES:
+        if state.get("backend") == "steamos-grub":
+            continue
+        item = (state.get("values") or {}).get(argument) or {}
+        if not (item.get("supported") or item.get("managed")):
+            continue
+        external = bool(item.get("external") and not item.get("managed"))
+        configured, active = item.get("configured"), item.get("active")
+        status = "Set outside Control Center" if external else "Reboot required" if configured != active else str(active or "Default")
+        actions = []
+        if item.get("supported") and not item.get("external"):
+            def edit(ui, k=key, label=title, current=str(configured or placeholder)):
+                value = ui.ask_text(tr(label), current)
+                if value is None:
+                    return
+                value = value.strip()
+                if not kernel_option_rows.valid_mastag_value(k, value):
+                    ui.notify(tr("Invalid value"), "warn")
+                    return
+                if ui.confirm(tr("The change applies after reboot."), danger=True):
+                    guarded(ui, tr(label), lambda: service.gestionar_valor_kernel_mastag(k, value))
+            actions.append(Action(tr("Configure"), show=edit))
+        if item.get("managed"):
+            actions.append(Action(tr("Restore"), lambda k=key: service.gestionar_valor_kernel_mastag(k, ""), tr("Restore"), True))
+        value_row = component(tr(title), tr(status), "accent" if external else "warn" if configured != active else "dim",
+                              f"{argument}\n{tr(hint)}", actions, blocked=tr("Set outside Control Center") if external else "")
+        value_row.enabled = bool(actions)
+        rows.append(value_row)
     if missing:  # what this kernel or board cannot offer is there to look up, not to scroll past
         mine = {} if mine is None else mine
         shown = bool(mine.get("missing"))

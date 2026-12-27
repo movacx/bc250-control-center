@@ -182,11 +182,18 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
             # /var/swap is mode 0700. A Desktop Mode user cannot traverse it,
             # so an unprivileged test falsely reports an existing file as
             # missing and btrfs then fails with the misleading "File exists".
-            "if sudo test -e \"$swap_path\"; then",
+            "if sudo test -e \"$swap_path\" || sudo test -L \"$swap_path\"; then",
             "  sudo test ! -L \"$swap_path\" && sudo test -f \"$swap_path\" || { echo 'ERROR: refusing a symlink or non-regular swapfile'; exit 66; }",
             "  test \"$(sudo stat -c %u \"$swap_path\")\" -eq 0 || { echo 'ERROR: the existing swapfile is not root-owned'; exit 66; }",
             "  test \"$(sudo stat -c %a \"$swap_path\")\" = 600 || { echo 'ERROR: the existing swapfile permissions are not 0600'; exit 66; }",
-            "  sudo test -f \"$swap_unit_path\" && sudo grep -Fqx '# Managed by BC250 Control Center' \"$swap_unit_path\" || { echo 'ERROR: an unclaimed swapfile exists at the BC250 path and was preserved'; exit 66; }",
+            "  bc250_swap_owned=0; bc250_swap_legacy=0",
+            "  if sudo test ! -L \"$swap_unit_path\" && sudo test -f \"$swap_unit_path\" && test \"$(sudo stat -c %u \"$swap_unit_path\")\" -eq 0 && test -z \"$(sudo find \"$swap_unit_path\" -maxdepth 0 -perm /022 -print)\" && sudo grep -Fqx '# Managed by BC250 Control Center' \"$swap_unit_path\"; then bc250_swap_owned=1; fi",
+            # The original unit had an invalid name.  Only recognize the exact
+            # root-protected BC250 unit and its What= target, never just a name.
+            "  legacy_swap_unit=/etc/systemd/system/bc250-swapfile.swap",
+            "  if [ \"$bc250_swap_owned\" -eq 0 ] && ! sudo test -e \"$swap_unit_path\" && ! sudo test -L \"$swap_unit_path\" && sudo test ! -L \"$legacy_swap_unit\" && sudo test -f \"$legacy_swap_unit\" && test \"$(sudo stat -c %u \"$legacy_swap_unit\")\" -eq 0 && test -z \"$(sudo find \"$legacy_swap_unit\" -maxdepth 0 -perm /022 -print)\" && sudo grep -Fqx '# Managed by BC250 Control Center' \"$legacy_swap_unit\" && sudo grep -Fqx 'What=/var/swap/bc250-zswap.swap' \"$legacy_swap_unit\"; then bc250_swap_owned=1; bc250_swap_legacy=1; fi",
+            "  if [ \"$bc250_swap_owned\" -ne 1 ]; then echo 'ERROR: an unclaimed swapfile exists at the BC250 path and was preserved. Check its owner and swap unit; use the preserve-swap policy to change only TTM.'; exit 66; fi",
+            "  if [ \"$bc250_swap_legacy\" -eq 1 ]; then sudo blkid -p -s TYPE -o value \"$swap_path\" | grep -qx swap || { echo 'ERROR: the legacy file is not a recognizable swapfile; it was preserved'; exit 66; }; test \"$existing_bytes\" -eq \"$swap_bytes\" || { echo 'ERROR: legacy BC250 swapfile has a different size; select its existing size to recover it without deleting it'; exit 66; }; echo '[INFO] Recognized an earlier BC250 swap unit; the existing swapfile will be preserved and its unit migrated.'; fi",
             # Another size only means another policy was chosen before. The file
             # is ours (checked above) and holds nothing that must survive.
             "  if test \"$existing_bytes\" -eq \"$swap_bytes\"; then",
@@ -215,12 +222,10 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
             # made systemd reject the unit as malformed.
             "legacy_swap_unit=/etc/systemd/system/bc250-swapfile.swap",
             "if sudo test -e \"$legacy_swap_unit\"; then",
-            "  sudo grep -Fqx '# Managed by BC250 Control Center' \"$legacy_swap_unit\" || { echo 'ERROR: existing legacy swap unit is not managed by BC250; it was preserved'; exit 67; }",
-            "  echo '[INFO] Replacing the earlier invalid BC250 swap unit with the systemd path-based unit name'",
-            "  sudo systemctl disable --now bc250-swapfile.swap >/dev/null 2>&1 || true",
-            "  sudo rm -f \"$legacy_swap_unit\"",
+            "  sudo test ! -L \"$legacy_swap_unit\" && sudo test -f \"$legacy_swap_unit\" && test \"$(sudo stat -c %u \"$legacy_swap_unit\")\" -eq 0 && test -z \"$(sudo find \"$legacy_swap_unit\" -maxdepth 0 -perm /022 -print)\" && sudo grep -Fqx '# Managed by BC250 Control Center' \"$legacy_swap_unit\" && sudo grep -Fqx 'What=/var/swap/bc250-zswap.swap' \"$legacy_swap_unit\" || { echo 'ERROR: existing legacy swap unit is not a verified BC250 unit; it was preserved'; exit 67; }",
+            "  echo '[INFO] The earlier BC250 unit will be retired after the path-based unit is active.'",
             "fi",
-            "if sudo test -e \"$swap_unit_path\" && ! sudo grep -Fqx '# Managed by BC250 Control Center' \"$swap_unit_path\"; then echo 'ERROR: existing path-based swap unit is not managed by BC250; it was preserved'; exit 67; fi",
+            "if sudo test -e \"$swap_unit_path\" || sudo test -L \"$swap_unit_path\"; then sudo test ! -L \"$swap_unit_path\" && sudo test -f \"$swap_unit_path\" && test \"$(sudo stat -c %u \"$swap_unit_path\")\" -eq 0 && test -z \"$(sudo find \"$swap_unit_path\" -maxdepth 0 -perm /022 -print)\" && sudo grep -Fqx '# Managed by BC250 Control Center' \"$swap_unit_path\" || { echo 'ERROR: existing path-based swap unit is not a verified BC250 unit; it was preserved'; exit 67; }; fi",
             "sudo tee \"$swap_unit_path\" >/dev/null <<'BC250_SWAP_UNIT'",
             "# Managed by BC250 Control Center",
             "[Unit]",
@@ -237,6 +242,7 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
             "sudo systemctl daemon-reload",
             "sudo systemctl enable --now \"$swap_unit\"",
             "swapon --show --noheadings --output NAME | awk '{print $1}' | grep -Fx \"$swap_path\" >/dev/null || { echo 'ERROR: backing swapfile did not activate; zram and kernel arguments were left unchanged'; exit 67; }",
+            "if sudo test -f \"$legacy_swap_unit\" && sudo test ! -L \"$legacy_swap_unit\"; then sudo systemctl disable bc250-swapfile.swap >/dev/null 2>&1 || true; sudo rm -f \"$legacy_swap_unit\"; fi",
         ))
         if policy in ZSWAP_POLICIES:
             lines.extend((

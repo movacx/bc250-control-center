@@ -174,13 +174,18 @@ def test_live_language_change_preserves_routes_and_more_actions(qtbot):
         set_language(previous)
 
 
-def test_native_ownership_is_visible_before_selecting_a_toolkit_operation():
+def test_native_ownership_is_visible_before_selecting_a_toolkit_operation(qapp):
+    from apps.desktop.components.real_toolkit import tr
+    from sdk.bc250cc.application.preparation.toolkit_rows import NATIVE_OWNER_NOTE
+
     rows = RealToolkitRows()
     rows.set_provider_state({'native_ownership': {'acpi': ['/etc/native-acpi']}})
     assert not rows.buttons['acpi-install'].isEnabled()
     assert not rows.buttons['acpi-revert'].isEnabled()
     assert rows.buttons['recovery-status'].isEnabled()
     assert rows.cards['acpi-install'].status.text() == 'BC250 Control Center'
+    assert rows.cards['acpi-install'].detail.text() == tr(NATIVE_OWNER_NOTE)
+    assert rows.buttons['acpi-install'].toolTip() == tr(NATIVE_OWNER_NOTE)
     rows.retranslate_dynamic_copy()
     assert not rows.buttons['acpi-install'].isEnabled()
     rows.set_provider_state({'native_ownership': {}})
@@ -607,6 +612,22 @@ def test_while_an_action_runs_every_toolkit_button_is_off_and_names_it(monkeypat
     rows._look_again()
     assert rows.buttons['dual-install'].isEnabled() and rows.buttons['ac3-install'].isEnabled()
     assert not rows._watch.isActive()
+
+
+def test_visible_toolkit_button_recovers_when_the_running_action_finishes(qtbot, tmp_path, monkeypatch):
+    from bc250cc.infrastructure import steamos_root_guard
+
+    sidebar = _steamos_with(qtbot, tmp_path, steamos_real_toolkit={"graphics": {}})
+    rows = sidebar.real_toolkit_rows
+    card = rows.cards['combined-install']
+    visible_row = sidebar.compatibility_browser._rows[id(card)]
+    rows.set_running('combined-install')
+    qtbot.waitUntil(lambda: not visible_row.action.isEnabled(), timeout=3000)
+    assert rows.buttons['combined-install'].toolTip()
+    monkeypatch.setattr(steamos_root_guard, 'read_session', lambda _root: None)
+    rows._look_again()
+    qtbot.waitUntil(lambda: visible_row.action.isEnabled(), timeout=3000)
+    assert rows.buttons['combined-install'].isEnabled()
 
 
 def test_toolkit_timer_tolerates_a_destroyed_page_button(monkeypatch, qapp):

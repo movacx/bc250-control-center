@@ -28,6 +28,92 @@ def _fixture():
             '\nshow_menu() { echo WRONG_MENU; }\n' + toolkit._MAIN_LOOP + 'break\ndone\n').encode()
 
 
+def test_checklist_adapter_keeps_selections_inside_available_terminal():
+    source = '''\
+pick_items() {
+    local count=6
+    if ! command -v whiptail >/dev/null 2>&1; then
+        echo fallback; return
+    fi
+    local menu_h=$(( count + 7 ))
+    (( menu_h > 20 )) && menu_h=20
+    local box_h=$(( count + 6 ))
+    (( box_h > 18 )) && box_h=18
+    printf '%s %s\\n' "$box_h" "$menu_h"
+}
+pick_items
+'''
+    adapted = toolkit.adapt_whiptail_checklist(source)
+    for size, expected in (("45 140", "14 6"), ("13 80", "11 3"), ("8 80", "fallback")):
+        script = f"stty() {{ echo '{size}'; }}\nwhiptail() {{ :; }}\n" + adapted
+        result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+        assert result.stdout.strip() == expected
+    assert toolkit.adapt_whiptail_checklist("# already corrected upstream\n") == "# already corrected upstream\n"
+
+
+def test_web_launch_explicitly_requests_line_input_and_desktop_does_not():
+    for action in ("combined-install", "verify"):
+        assert "--line-input" not in toolkit.launch_command(action)
+        assert toolkit.launch_command(action, line_input=True).endswith(" --line-input")
+
+
+def test_checklist_adapter_preserves_names_with_spaces_and_cancel_stops_action():
+    source = r'''\
+pick_items() {
+    local title="$1"; local count=2 i
+    local -a items=("GFX1013 Compute+Mesa" "GPU Telemetry+Cache") states=(ON ON) wt_args=()
+    if ! command -v whiptail >/dev/null 2>&1; then
+            read -rp "  → " ans
+        case "$ans" in
+                done|d|"") break ;;
+        esac
+        return 1
+    fi
+    local menu_h=$(( count + 7 ))
+    (( menu_h > 20 )) && menu_h=20
+    local box_h=$(( count + 6 ))
+    (( box_h > 18 )) && box_h=18
+    local result rc
+    result=$(whiptail --title "$title" --checklist \
+        "Use ↑↓ to navigate, Space to toggle, Enter to confirm" \
+        "$box_h" 76 "$menu_h" "${wt_args[@]}" 3>&1 1>&2 2>&3)
+    rc=$?
+    if [[ $rc -ne 0 ]]; then
+        PICK_SELECTED=()
+        for ((i=0; i<count; i++)); do
+            [[ "${states[$i]}" == "ON" ]] && PICK_SELECTED+=("${items[$i]}")
+        done
+        return 0
+    fi
+    PICK_SELECTED=()
+    while IFS= read -r item; do
+        [[ -n "$item" ]] && PICK_SELECTED+=("$item")
+    done < <(printf '%s\n' "$result" | tr -d '"' | tr ' ' '\n' | grep -v '^$')
+}
+action_one() {
+    pick_items "Select kernel patches to include:" "${checklist_items[@]}"
+    printf 'RUN:%s\n' "${PICK_SELECTED[@]}"
+}
+action_two() {
+    pick_items "Select patches to include:" "${checklist_items[@]}"
+    printf 'RUN:%s\n' "${PICK_SELECTED[@]}"
+}
+'''
+    adapted = toolkit.adapt_whiptail_checklist(source)
+    assert subprocess.run(["bash", "-n"], input=adapted, text=True, capture_output=True).returncode == 0
+    prefix = '''set -euo pipefail
+stty() { echo '45 140'; }
+checklist_items=()
+whiptail() { if [[ "${CANCEL:-0}" == 1 ]]; then return 1; fi; printf '%s\\n' 'GFX1013 Compute+Mesa' 'GPU Telemetry+Cache' >&2; }
+'''
+    for action in ("action_one", "action_two"):
+        ok = subprocess.run(["bash", "-c", prefix + adapted + "\n" + action], capture_output=True, text=True, check=True)
+        assert ok.stdout.splitlines() == ["RUN:GFX1013 Compute+Mesa", "RUN:GPU Telemetry+Cache"]
+        cancelled = subprocess.run(["bash", "-c", prefix + adapted + "\n" + action],
+                                   env={**os.environ, "CANCEL": "1"}, capture_output=True, text=True, check=False)
+        assert cancelled.returncode == 130 and "Selection cancelled" in cancelled.stdout and "RUN:" not in cancelled.stdout
+
+
 @pytest.mark.parametrize("action", toolkit.ACTIONS, ids=lambda action: action.key)
 def test_each_action_dispatches_without_automatically_answering_prompts(action, tmp_path, monkeypatch):
     monkeypatch.setattr(toolkit, 'CONFLICT_CHECK_COMMAND', ('/usr/bin/true',))

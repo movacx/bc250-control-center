@@ -2258,7 +2258,7 @@ class Plugin:
         ):
             return _failure("QUICK_ACCESS_INVALID_REQUEST", "Invalid boot parameter.")
         action = "boot-option" if kind == "switch" else "boot-value"
-        result = await self._run_single_operation(action, option, value, timeout=200)
+        result = await self._run_single_operation(action, option, value, timeout=400)
         return self._record_action("boot-parameters", option, result)
 
     # ------------------------------------------------------------ per game

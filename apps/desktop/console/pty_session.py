@@ -216,8 +216,10 @@ class PtySession(QObject):
         # terminal would invite sequences the interpreter does not render.
         child["TERM"] = "xterm-256color"
         child["COLORTERM"] = "truecolor"
-        child["COLUMNS"] = str(columns)
-        child["LINES"] = str(rows)
+        # ncurses treats these as fixed overrides even after SIGWINCH. The pty
+        # already has the initial size and receives updates through ioctl.
+        child.pop("COLUMNS", None)
+        child.pop("LINES", None)
         # The workflows are read by people, so a pager that waits for a key
         # would look like the process hung inside a panel with no pager keys.
         child.setdefault("SYSTEMD_PAGER", "")

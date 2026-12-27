@@ -121,6 +121,9 @@ FOREIGN_GRAPHICS_NOTE = (
     "keyboardspecialist's kernel fix or Mesa / RADV is installed. Remove them first with its rows "
     "(Restore the stock module for the running kernel, then Remove Mesa / RADV), restart, and install this one."
 )
+NATIVE_OWNER_NOTE = (
+    "BC250 Control Center already manages this component. Use its own controls to avoid conflicting changes."
+)
 TOOLKIT_RADV_NOTE = (
     "Needs this toolkit's own patched Mesa / RADV, which is not set up: install Kernel and Mesa · GFX1013 "
     "first. keyboardspecialist's Mesa does not count."
@@ -208,7 +211,9 @@ def toolkit_presentation(state: Mapping) -> ToolkitState:
                | ({'combined-install'} if preview_73 else frozenset())
                | ({'proton-install'} if needs_radv else frozenset())
                | ({'ac3-install'} if needs_combined else frozenset()))
-    notes = {'combined-install': FOREIGN_GRAPHICS_NOTE} if foreign else {}
+    notes = {key: NATIVE_OWNER_NOTE for key in protected}
+    if foreign:
+        notes['combined-install'] = FOREIGN_GRAPHICS_NOTE
     if not foreign and preview_73:
         notes['combined-install'] = TOOLKIT_KERNEL_73_NOTE
     elif not foreign and state.get('old_glibc'):

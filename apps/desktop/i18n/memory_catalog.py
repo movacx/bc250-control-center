@@ -7,6 +7,13 @@ def _e(en: str, es: str, pt: str, ru: str, uk: str, de: str, pl: str):
 
 
 MEMORY_TRANSLATIONS = dict([
+    _e("The bundled UMA patch is not verified for the SteamOS kernel. Check its status and upstream project; installation is unavailable until the exact kernel source is supported.",
+       "El parche UMA incluido no está verificado para el kernel de SteamOS. Consulta el estado y el proyecto original; la instalación estará disponible cuando sea compatible con el código exacto del kernel.",
+       "O patch UMA incluído não foi verificado para o kernel do SteamOS. Consulte o estado e o projeto original; a instalação requer suporte ao código exato do kernel.",
+       "Включённый патч UMA не проверен для ядра SteamOS. Проверьте состояние и исходный проект; установка доступна только после поддержки точного исходного кода ядра.",
+       "Включений патч UMA не перевірено для ядра SteamOS. Перевірте стан і початковий проєкт; встановлення потребує підтримки точного коду ядра.",
+       "Der enthaltene UMA-Patch wurde für den SteamOS-Kernel nicht geprüft. Prüfe Status und Originalprojekt; die Installation erfordert Unterstützung für den genauen Kernelquellcode.",
+       "Dołączona poprawka UMA nie została sprawdzona dla jądra SteamOS. Sprawdź stan i projekt źródłowy; instalacja wymaga obsługi dokładnego kodu jądra."),
     _e("Memory & Swap", "Memoria y swap", "Memória e swap", "Память и swap", "Пам’ять і swap", "Arbeitsspeicher und Swap", "Pamięć i swap"),
     _e("Active now: ZRAM {zram} · disk swap {backing} · ZSWAP {zswap}", "Activo ahora: ZRAM {zram} · swap en disco {backing} · ZSWAP {zswap}", "Ativo agora: ZRAM {zram} · swap em disco {backing} · ZSWAP {zswap}", "Сейчас активно: ZRAM {zram} · swap на диске {backing} · ZSWAP {zswap}", "Зараз активно: ZRAM {zram} · swap на диску {backing} · ZSWAP {zswap}", "Jetzt aktiv: ZRAM {zram} · Swap auf Datenträger {backing} · ZSWAP {zswap}", "Aktywne teraz: ZRAM {zram} · swap na dysku {backing} · ZSWAP {zswap}"),
     _e("Bazzite only", "Solo Bazzite", "Somente Bazzite", "Только Bazzite", "Лише Bazzite", "Nur Bazzite", "Tylko Bazzite"),

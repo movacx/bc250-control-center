@@ -26,14 +26,14 @@ def board(tmp_path, monkeypatch):
     return tmp_path
 
 
-@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu"])
+@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu", "steamos"])
 def test_supported_bc250_distributions_can_install_it_on_any_bios(board, family):
     # No SMU patch here: unlike bc250-memory, the BIOS does not matter.
     assert vrm_sensor.inventory(family)["state"] == "not-installed"
     assert not vrm_sensor.DRIVER.bios
 
 
-@pytest.mark.parametrize("family", ["bazzite", "steamos", "alpine", "gentoo"])
+@pytest.mark.parametrize("family", ["bazzite", "alpine", "gentoo"])
 def test_other_distributions_cannot(board, family):
     assert vrm_sensor.inventory(family)["state"] == "unsupported"
 

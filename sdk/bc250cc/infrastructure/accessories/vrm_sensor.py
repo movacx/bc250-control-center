@@ -31,6 +31,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from bc250cc.infrastructure.telemetry import apu_telemetry_service as telemetry
+from bc250cc.infrastructure.distros.steamos.steamos_shell import wrap_steamos_writable_command
 
 from . import _dkms
 
@@ -144,8 +145,9 @@ def _header_preflight(family: str) -> list[str]:
     # can install packages. Repeat the driver's own check later immediately
     # before DKMS installation, in case the system changed in between.
     header_preflight = []
-    if str(family or "").strip().lower() in _dkms.ARCH_FAMILIES:
-        setup = _dkms._package_setup_lines(str(family).strip().lower())
+    normalized = str(family or "").strip().lower()
+    if normalized in _dkms.ARCH_FAMILIES or normalized == "steamos":
+        setup = _dkms._package_setup_lines(normalized)
         boundary = next(i for i, line in enumerate(setup) if line.startswith('echo "Installing'))
         header_preflight = [
             'bc250_kernel="$(uname -r)"',
@@ -174,7 +176,7 @@ def install_command(family: str) -> str:
         Path.home() / ".cache/bc250-control-center/bc250-telemetry", family, activate=False,
     )
     header_preflight = _header_preflight(family)
-    return "\n".join((
+    command = "\n".join((
         "set -Eeuo pipefail",
         "bc250_restore_telemetry=0",
         "bc250_restore_reader() {",
@@ -215,13 +217,15 @@ def install_command(family: str) -> str:
         driver_script,
         ")",
     ))
+    return wrap_steamos_writable_command(command, family=family)
 
 
 def remove_command(family: str) -> str:
-    return _dkms.remove_command(DRIVER, family, after=(
+    command = _dkms.remove_command(DRIVER, family, after=(
         "echo 'OK: the power delivery driver was removed. The Dashboard stops showing the rails until it is "
         "installed again.'",
     ))
+    return wrap_steamos_writable_command(command, family=family)
 
 
 def reload_command() -> str:

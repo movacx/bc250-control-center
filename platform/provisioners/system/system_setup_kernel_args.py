@@ -93,6 +93,9 @@ PARAMETER_DIRECTORY = "/sys/module/amdgpu/parameters/"
 #: offered off, and only where the running kernel ships the module.
 MEMORY_SENSOR = "modules-load=bc250_memory"
 MEMORY_MODULE = "bc250_memory"
+MEMORY_DENYLIST = "/etc/modprobe.d/bc250-control-center-memory.conf"
+_MEMORY_DENY_ENTRY = re.compile(r"^\s*(?:blacklist\s+bc250[_-]memory\s*|install\s+bc250[_-]memory\s+\S*/(?:true|false)\b.*)$", re.M)
+_MEMORY_MODPROBE_DIRS = ("/etc/modprobe.d", "/run/modprobe.d", "/usr/local/lib/modprobe.d", "/usr/lib/modprobe.d")
 MEMORY_SMU_GUARD = "modprobe.blacklist=bc250_memory"
 #: The options whose parameter only the BC-250 kernel has: without it the
 #: kernel ignores the argument, so it is neither offered nor written.
@@ -111,7 +114,7 @@ ARGUMENTS = (
     CH7218_QUIRK, CH7218_VRR, PCON_FORCE_DSC, RELINK_AT_BOOT, MEMORY_SENSOR, MEMORY_SMU_GUARD, DYNAMIC_UMA,
 )
 #: What SteamOS's boot menu takes among the switches.
-STEAMOS_ARGUMENTS = ("mitigations=off", "nosmt", HIDE_BOOT_MESSAGES)
+STEAMOS_ARGUMENTS = ("mitigations=off", "nosmt", HIDE_BOOT_MESSAGES, MEMORY_SENSOR, MEMORY_SMU_GUARD)
 #: Arguments that carry a value, and the only values each may have.
 WGP_MASK = "amdgpu.bc250_cc_wgp_mask"
 HDR10PLUS = "amdgpu.bc250_hdr10plus_vsif"
@@ -165,6 +168,21 @@ def _tokens(text: str) -> set[str]:
     """Words of the uncommented lines, with shell quotes treated as spaces."""
     lines = (line for line in str(text or "").splitlines() if not line.lstrip().startswith("#"))
     return set(" ".join(lines).replace('"', " ").replace("'", " ").split())
+
+
+def _memory_alias_loads(host: Host) -> bool:
+    aliases = host.read(f"/usr/lib/modules/{os.uname().release}/modules.alias")
+    return any("BC-250" in line and line.split()[-1:] == [MEMORY_MODULE]
+               for line in aliases.splitlines() if MEMORY_MODULE in line)
+
+
+def _memory_denylist(host: Host) -> str:
+    for directory in _MEMORY_MODPROBE_DIRS:
+        for item in sorted(host.path(directory).glob("*.conf")):
+            name = f"{directory}/{item.name}"
+            if _MEMORY_DENY_ENTRY.search(host.read(name)):
+                return name
+    return ""
 
 
 def _read_exact(host: Host, name: str) -> str:
@@ -475,6 +493,14 @@ def status(host: Host) -> dict:
         ):
             arguments[MEMORY_SMU_GUARD][field] = True
             arguments[MEMORY_SMU_GUARD]["external"] = not arguments[MEMORY_SMU_GUARD]["managed"]
+    if _memory_alias_loads(host):
+        blocked = _memory_denylist(host)
+        loads = not blocked
+        arguments[MEMORY_SENSOR] = {
+            **arguments[MEMORY_SENSOR], "configured": loads, "managed": loads,
+            "active": host.path(f"/sys/module/{MEMORY_MODULE}").exists(),
+            "external": bool(blocked and blocked != MEMORY_DENYLIST), "autoload_alias": True,
+        }
     value_items = {}
     for name in VALUE_ARGUMENTS:
         mine_token = f"{name}={values[name]}" if name in values else ""
@@ -898,7 +924,7 @@ def apply(host: Host, wanted: list[str] | tuple[str, ...]) -> dict:
         raise SetupError("Only mitigations=off, nosmt, loglevel=0, the BC-250 amdgpu switches and the GDDR6 memory driver can be managed here")
     current, backend, saved = _prepare(host)
     if backend == "steamos-grub" and wanted_set - set(STEAMOS_ARGUMENTS):
-        raise SetupError("On SteamOS only mitigations=off, nosmt, loglevel=0 and the GPU memory limit are set here")
+        raise SetupError("On SteamOS only mitigations=off, nosmt, loglevel=0, GDDR6 module options and the GPU memory limit are set here")
     for argument in wanted_set:
         if current["arguments"][argument]["external"]:
             raise SetupError(f"{argument} is already set outside Control Center and is left as it is")
@@ -941,6 +967,22 @@ def toggle(host: Host, argument: str, enabled: bool) -> dict:
     """Update one switch under the system setup lock, preserving other changes."""
     if argument not in ARGUMENTS:
         raise SetupError("This kernel argument is not supported")
+    if argument == MEMORY_SENSOR and _memory_alias_loads(host):
+        current, _backend_name, _saved = _prepare(host)
+        if argument not in current["allowed"] or not current["parameters"][argument]["supported"]:
+            raise SetupError("The GDDR6 module is not available on this system")
+        blocked = _memory_denylist(host)
+        if enabled:
+            if current["arguments"][MEMORY_SMU_GUARD]["configured"]:
+                raise SetupError("Disable the SMU protection first; the GDDR6 driver remains blocked")
+            if blocked and blocked != MEMORY_DENYLIST:
+                raise SetupError(f"The GDDR6 module is blocked by {blocked}, which was preserved")
+            if blocked:
+                host.remove_managed(MEMORY_DENYLIST)
+        elif not blocked:
+            host.managed(MEMORY_DENYLIST, f"blacklist {MEMORY_MODULE}\n")
+            host.run("modprobe", "-r", MEMORY_MODULE, check=False)
+        return status(host)
     wanted = set(host.state(_STATE_KEY).get("arguments") or ())
     if enabled:
         wanted.add(argument)

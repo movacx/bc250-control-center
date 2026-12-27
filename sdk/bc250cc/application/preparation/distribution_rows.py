@@ -8,6 +8,11 @@ from collections.abc import Mapping
 #: anyone who already has it installed, so it can still be updated or removed.
 SUPERSEDED_WHEN = frozenset({"", "not-installed", "unsupported", "managed-elsewhere", "hardware-vcn", "unknown"})
 
+STEAMOS_UMA_DETAIL = (
+    "The bundled UMA patch is not verified for the SteamOS kernel. Check its status and upstream project; "
+    "installation is unavailable until the exact kernel source is supported."
+)
+
 #: ACPI states that mean this application put something there.
 NATIVE_ACPI_PRESENT = frozenset({"active", "pending-reboot", "not-active", "incomplete",
                                  "outdated", "needs-repair", "needs-check"})

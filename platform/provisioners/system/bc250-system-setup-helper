@@ -55,6 +55,7 @@ def main():
                 )
     sys.path.insert(0, str(lib))
     import system_setup_acpi as acpi
+    import system_setup_bazzite_boot as bazzite_boot
     import system_setup_kernel_args as kernel_args
     import system_setup_mdns as mdns
     import system_setup_memory as memory
@@ -76,7 +77,7 @@ def main():
         return ttm.next_boot_ram(host, planned)
     try:
         if args.action == "kernel-options-status":
-            print(json.dumps(kernel_args.status(host)))
+            print(json.dumps(bazzite_boot.status(host) if host.os_release().get("ID") == "bazzite" else kernel_args.status(host)))
             return 0
         if args.action == "web-firewall-status":
             print(json.dumps(firewall.status(host, args.web_port)))
@@ -160,7 +161,9 @@ def main():
             elif args.action == "kernel-option-toggle":
                 if args.kernel_option_state is None:
                     raise SetupError("Choose whether to enable or restore the boot option")
-                result = kernel_args.toggle(host, args.kernel_option, args.kernel_option_state == "on")
+                result = (bazzite_boot.toggle(host, args.kernel_option, args.kernel_option_state == "on")
+                          if host.os_release().get("ID") == "bazzite" else
+                          kernel_args.toggle(host, args.kernel_option, args.kernel_option_state == "on"))
             elif args.action == "kernel-mastag-value":
                 if args.mastag_option not in kernel_args.MASTA_VALUE_ARGUMENTS:
                     raise SetupError("Select a MastaG kernel option")

@@ -24,7 +24,7 @@ from ._shared import command_output, shell_header
 ARCH_FAMILIES = frozenset({"arch", "cachyos", "manjaro", "endeavouros", "garuda"})
 DEBIAN_FAMILIES = frozenset({"debian", "ubuntu"})
 FEDORA_FAMILIES = frozenset({"fedora"})
-FAMILIES = ARCH_FAMILIES | DEBIAN_FAMILIES | FEDORA_FAMILIES
+FAMILIES = ARCH_FAMILIES | DEBIAN_FAMILIES | FEDORA_FAMILIES | {"steamos"}
 BOARD_NAME = "AMD BC-250"
 
 #: Left in the installed source: which Control Center build it is. A copy
@@ -186,7 +186,7 @@ def _write(path: str, content: str) -> str:
 def telemetry_build_deps_command(family: str) -> str:
     """Install git and C++ build tools needed to update the telemetry daemon."""
     normalized = str(family or "").strip().lower()
-    if normalized in ARCH_FAMILIES:
+    if normalized in ARCH_FAMILIES or normalized == "steamos":
         return "sudo pacman -S --needed --noconfirm git base-devel"
     if normalized in FEDORA_FAMILIES:
         return "sudo dnf install -y git gcc-c++"
@@ -198,6 +198,21 @@ def telemetry_build_deps_command(family: str) -> str:
 
 
 def _package_setup_lines(family: str) -> list[str]:
+    if family == "steamos":
+        return [
+            'bc250_build="/usr/lib/modules/$bc250_kernel/build"',
+            '[ -f "$bc250_build/Makefile" ] && '
+            '[ "$(cat "$bc250_build/include/config/kernel.release" 2>/dev/null || true)" = "$bc250_kernel" ] || { '
+            'echo "ERROR: SteamOS requires headers matching the running kernel ($bc250_kernel). '
+            'Prepare NCT sensors and PWM first to install the signed matching Neptune headers, then retry the sensors. '
+            'No sensor driver was installed."; exit 67; }',
+            'bc250_packages=(dkms git base-devel gcc make kmod pahole)',
+            'if grep -qs "^CONFIG_CC_IS_CLANG=y" "$bc250_build/.config"; then bc250_packages+=(clang llvm lld); fi',
+            'echo "Installing SteamOS build dependencies: ${bc250_packages[*]}..."',
+            'sudo pacman -S --needed --noconfirm "${bc250_packages[@]}"',
+            '[ "$(cat "$bc250_build/include/config/kernel.release" 2>/dev/null || true)" = "$bc250_kernel" ] || { '
+            'echo "ERROR: the SteamOS kernel headers changed during preparation; no sensor driver was installed."; exit 67; }',
+        ]
     if family in ARCH_FAMILIES:
         return [
             # The headers package is the running kernel's own, whatever its name
@@ -310,7 +325,7 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
     family = str(family or "").strip().lower()
     if family not in FAMILIES:
         raise RuntimeError(
-            f"{driver.title} is built with DKMS on Arch, CachyOS, Manjaro, Fedora, Debian, Ubuntu "
+            f"{driver.title} is built with DKMS on SteamOS, Arch, CachyOS, Manjaro, Fedora, Debian, Ubuntu "
             "and their derivatives only."
         )
     directory = driver.source_directory
@@ -347,7 +362,9 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         *(['  if $bc250_defer_load; then echo "OK: the kernel driver is available on demand."; exit 0; fi']
           if defer_load else []),
         f"  echo 'OK: this kernel already includes {driver.module}. Nothing to build; loading it.'",
-        f"  sudo modprobe {driver.module} || true",
+        (f"  sudo modprobe {driver.module} || "
+         f"{{ echo 'ERROR: the existing {driver.module} driver could not be loaded.'; exit 69; }}"
+         if family == "steamos" else f"  sudo modprobe {driver.module} || true"),
         "  exit 0",
         "fi",
         *_package_setup_lines(family),
@@ -399,7 +416,9 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         f'echo "== Loading {driver.module} and checking the first reading =="',
         # An older copy still in memory would keep running instead of this one.
         f"sudo modprobe -r {driver.module} 2>/dev/null || true",
-        f"sudo modprobe {driver.module} || true",
+        (f"sudo modprobe {driver.module} || "
+         f"{{ echo 'ERROR: {driver.module} was built but could not be loaded; inspect the kernel log.'; exit 69; }}"
+         if family == "steamos" else f"sudo modprobe {driver.module} || true"),
         "bc250_reading=''",
         "for _ in 1 2 3 4 5; do",
         f"  for bc250_hwmon in {hwmon_root}/hwmon*; do",
@@ -411,8 +430,10 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         "  sleep 1",
         "done",
         'if [ -n "$bc250_reading" ]; then',
-        f'  echo "OK: first reading $((bc250_reading / {divisor})) {unit}. The driver loads by itself at every boot '
-        'and is rebuilt with each kernel update."',
+        (f'  echo "OK: first reading $((bc250_reading / {divisor})) {unit}."'
+         if family == "steamos" else
+         f'  echo "OK: first reading $((bc250_reading / {divisor})) {unit}. The driver loads by itself at every boot '
+         'and is rebuilt with each kernel update."'),
         "else",
         "  echo '[WARN] The driver is installed but is not reading yet. Its kernel messages:'",
         f"  sudo dmesg | grep -i {driver.module} | tail -n 5 || true",
@@ -420,6 +441,8 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
     if driver.silent_hint:
         commands.append(f"  echo {shlex.quote('[WARN] ' + driver.silent_hint)}")
     commands.append("fi")
+    if family == "steamos":
+        commands.append("echo '[INFO] A SteamOS update can replace kernel modules or headers; prepare the sensors again after updating.'")
     return "\n".join(commands)
 
 

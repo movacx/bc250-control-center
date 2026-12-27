@@ -100,6 +100,36 @@ def test_native_dynamic_uma_uses_the_boot_tab_and_keeps_other_options(qtbot):
     assert all(not button.isHidden() for button in panel.dynamic_uma_module_buttons)
 
 
+def test_steamos_uma_status_keeps_upstream_link_and_explains_the_limit(qtbot):
+    from PyQt6.QtWidgets import QPushButton
+
+    panel = _panel(qtbot)
+    tools = _tools()
+    tools.update(os_family="steamos", os_immutable=True)
+    panel._update_dynamic_uma_card(tools)
+    card = panel.dynamic_uma_card
+    actions = {getattr(button, "request_payload", {}).get("action"): button
+               for button in card.findChildren(QPushButton)}
+    assert not actions["dynamic_uma_upstream"].isHidden()
+    assert all(button.isHidden() for button in panel.dynamic_uma_module_buttons)
+    assert "SteamOS kernel" in card.detail.text()
+    requests = []
+    panel.dependency_action_requested.connect(requests.append)
+    actions["dynamic_uma_upstream"].click()
+    assert requests[-1]["action"] == "dynamic_uma_upstream"
+
+
+def test_dynamic_uma_upstream_action_opens_its_project(monkeypatch):
+    from types import SimpleNamespace
+    from apps.desktop.pages import gpu_governor
+
+    seen = []
+    monkeypatch.setattr(gpu_governor, "open_external_url", lambda url: (seen.append(url) or True, ""))
+    owner = SimpleNamespace(current_state={})
+    gpu_governor.GpuGovernorPage._open_compatibility_upstream(owner, "dynamic_uma_upstream", dialog_parent=None)
+    assert seen == ["https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch"]
+
+
 def test_the_scheduler_row_is_always_offered_where_the_boot_menu_takes_it(qtbot):
     panel = _panel(qtbot)
     panel._update_kernel_options_control(_tools())

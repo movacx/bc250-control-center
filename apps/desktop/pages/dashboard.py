@@ -436,7 +436,8 @@ class DashboardPage(QWidget):
         self._reflow(1400)
         self.apply_state(self.state)
 
-        interval_ms = int(self.settings.value("settings/telemetry_interval_ms", 1000) or 1000)
+        prefs = preferences or UiPreferences()
+        interval_ms = int(prefs.settings.value("settings/telemetry_interval_ms", 1000) or 1000)
         if interval_ms not in (500, 1000, 2000):
             interval_ms = 1000
 

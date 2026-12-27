@@ -16,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from bc250cc.infrastructure.memory import memory_autoload
+from bc250cc.infrastructure.distros.steamos.steamos_shell import wrap_steamos_writable_command
 
 from . import _dkms
 
@@ -119,15 +120,17 @@ def inventory(family: str) -> dict:
 
 
 def install_command(family: str) -> str:
-    return _dkms.install_command(
+    command = _dkms.install_command(
         DRIVER, family, board_name_path=BOARD_NAME_PATH, bios_version_path=BIOS_VERSION_PATH,
         hwmon_root=HWMON_ROOT,
         defer_load=memory_autoload.SHELL_DEFER_LOAD,
     )
+    return wrap_steamos_writable_command(command, family=family)
 
 
 def remove_command(family: str) -> str:
-    return _dkms.remove_command(DRIVER, family, after=(
+    command = _dkms.remove_command(DRIVER, family, after=(
         "echo 'OK: the VRAM temperature driver was removed. The SMU patch it applied lasts until the next full "
         "power-off; nothing reads it meanwhile.'",
     ))
+    return wrap_steamos_writable_command(command, family=family)

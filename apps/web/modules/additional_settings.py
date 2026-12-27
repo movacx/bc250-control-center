@@ -216,6 +216,17 @@ class Selector:
             return self.choose(label, [(p, p) for p in self.carpetas])
         raise Invalid("text")
 
+    def ask_kernel_value(self, label, default, key, hint):
+        from bc250cc.application.system.kernel_option_rows import valid_mastag_value
+        if key not in {"wgp-mask", "hdr10plus"}:
+            raise Invalid("kernel value")
+        if not self.respuestas:
+            raise Pendiente({"kind": "kernel_value", "title": label, "value": default, "detail": hint})
+        valor = self.respuestas.pop(0)
+        if not isinstance(valor, str) or not valid_mastag_value(key, valor.strip()):
+            raise Invalid("kernel value")
+        return valor.strip()
+
     def confirm(self, message, *, danger=False):
         if self.respuestas:
             raise Invalid("answers")

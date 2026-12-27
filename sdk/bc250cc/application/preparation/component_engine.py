@@ -83,7 +83,8 @@ COMPONENT_SPECS: Mapping[str, ComponentSpec] = {
     "board_sensors": ComponentSpec(
         "board_sensors", False, "high",
         "Prepare power and VRAM temperature sensors where supported. "
-        "VRAM requires a supported BIOS; immutable systems use their kernel drivers.",
+        "VRAM requires a supported BIOS. SteamOS uses DKMS with matching headers; "
+        "Bazzite requires compatible kernel drivers.",
     ),
 }
 

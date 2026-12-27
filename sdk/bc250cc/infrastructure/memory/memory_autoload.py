@@ -67,6 +67,8 @@ def corrected(options: dict, option: str, root: Path = Path("/")) -> dict:
     arguments = options.get("arguments")
     if not isinstance(arguments, dict) or option not in arguments or not loads_by_alias(root):
         return options
+    if (arguments[option] or {}).get("autoload_alias"):
+        return options
     loads = not denied_by(root)
     row = {**dict(arguments[option] or {}), "configured": loads, "managed": loads, "external": False, "active": loaded(root)}
     return {**options, "arguments": {**arguments, option: row}}
@@ -83,10 +85,14 @@ def steps(wanted: bool, root: Path = Path("/")) -> str:
             return ""
         if blocked != DENYLIST:
             return f"echo 'ERROR: {MODULE} is blocked by {blocked}, which Control Center did not write. It was left as it is.' >&2; exit 65\n"
-        return f"sudo rm -f -- {path}\necho 'OK: {MODULE} loads again at the next boot.'\n"
+        return (f"sudo test ! -L {path} && sudo grep -Fxq {shlex.quote(MARKER)} {path} || "
+                f"{{ echo 'ERROR: unverified GDDR6 denylist was preserved.' >&2; exit 65; }}\n"
+                f"sudo rm -f -- {path}\necho 'OK: {MODULE} loads again at the next boot.'\n")
     if blocked:
         return ""
     return (
+        f"if sudo test -e {path} || sudo test -L {path}; then "
+        f"echo 'ERROR: existing GDDR6 denylist was preserved.' >&2; exit 65; fi\n"
         f"printf '%s\\n' {shlex.quote(MARKER)} 'blacklist {MODULE}' | sudo tee {path} >/dev/null\n"
         f"sudo chmod 0644 {path}\n"
         f"sudo modprobe -r {MODULE} 2>/dev/null || true\n"

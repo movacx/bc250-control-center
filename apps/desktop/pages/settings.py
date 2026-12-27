@@ -2724,12 +2724,14 @@ class SettingsPage(QWidget):
             self.daemon_status_label,
         ))
         daemon_interval = int(self.app_settings.value("settings/daemon_interval", 1) or 1)
+        if daemon_interval not in (1, 2):
+            daemon_interval = 1
         self.app_settings.setValue("settings/daemon_interval", daemon_interval)
         group.add_row(SettingRow(
             "Sampling interval",
             "How often the daemon reads the sensors.",
             self._coded_combo(
-                [("1 second", 1), ("2 seconds", 2), ("5 seconds", 5), ("10 seconds", 10)],
+                [("1 second", 1), ("2 seconds", 2)],
                 "settings/daemon_interval", daemon_interval, self._save_daemon_interval,
             ),
         ))

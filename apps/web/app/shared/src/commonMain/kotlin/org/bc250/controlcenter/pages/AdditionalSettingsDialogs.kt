@@ -4,11 +4,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.bc250.controlcenter.componentes.Boton
+import org.bc250.controlcenter.componentes.CampoTexto
 import org.bc250.controlcenter.componentes.ClaseBoton
 import org.bc250.controlcenter.componentes.Dialogo
 import org.bc250.controlcenter.componentes.Texto
@@ -65,6 +71,7 @@ private fun ParteDetalle(titulo: String, texto: String) {
 @Composable
 private fun PasoOperacion(estado: EstadoExtras, paso: JsonObject) {
     val paleta = ColoresActuales.current
+    var valor by remember(paso) { mutableStateOf(paso.texto("value")) }
     fun cerrar() {
         estado.dialogo = null
     }
@@ -78,11 +85,19 @@ private fun PasoOperacion(estado: EstadoExtras, paso: JsonObject) {
                     Boton(opcion.texto("label"), { if (valor != null) estado.elegir(valor) }, Modifier.fillMaxWidth(), alto = 38.dp)
                 }
             }
+            "kernel_value" -> {
+                Texto(paso.texto("detail"), tamano = 13, color = paleta.apagado)
+                CampoTexto(valor, { valor = it.take(54) }, Modifier.fillMaxWidth())
+            }
             "error" -> Texto(paso.texto("error"), tamano = 13, color = paleta.naranja)
             else -> Texto(paso.texto("detail"), tamano = 13, color = paleta.apagado)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End)) {
             Boton(t("Cancel"), ::cerrar)
+            if (paso.texto("kind") == "kernel_value") {
+                Boton(t("Continue"), { estado.elegir(JsonPrimitive(valor)) }, clase = ClaseBoton.PRINCIPAL,
+                    activo = valor.isNotBlank() && estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre)
+            }
             if (paso.texto("kind") == "confirm") {
                 val clase = if (paso.logico("danger")) ClaseBoton.PELIGRO else ClaseBoton.PRINCIPAL
                 Boton(t("Continue"), estado::ejecutarConfirmado, clase = clase,

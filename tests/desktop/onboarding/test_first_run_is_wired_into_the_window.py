@@ -19,6 +19,29 @@ def test_the_window_offers_the_two_entry_points():
         assert callable(getattr(ControlCenterWindow, name, None)), name
 
 
+def test_release_notice_waits_for_the_first_run_tour(monkeypatch):
+    from types import SimpleNamespace
+    from apps.desktop import app
+
+    calls = []
+    scheduled = []
+    monkeypatch.setattr(app.QTimer, "singleShot", lambda delay, fn: scheduled.append(fn))
+    owner = SimpleNamespace(
+        _release_welcome_pending=True,
+        _sync_current_page_layout=lambda: calls.append("layout"),
+        dashboard=SimpleNamespace(announce_pending_attention=lambda: calls.append("attention")),
+        open_release_welcome=lambda: calls.append("release"),
+    )
+    ControlCenterWindow._tour_finished(owner)
+    assert calls == ["layout", "attention"]
+    assert not owner._release_welcome_pending
+    assert len(scheduled) == 1
+    scheduled.pop()()
+    ControlCenterWindow._tour_finished(owner)
+    assert calls.count("release") == 1
+    assert not scheduled
+
+
 def test_the_update_bubble_waits_while_a_panel_covers_the_shell(qtbot):
     """It is a sibling of the panel, so nothing but this stops it landing on top."""
     from apps.desktop.pages.dashboard import DashboardPage

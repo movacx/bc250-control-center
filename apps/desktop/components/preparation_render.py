@@ -1397,6 +1397,8 @@ class PreparationRenderMixin:
         detail = (
             "MastaG's kernel includes the scanout fix. Changes apply after reboot."
             if native else
+            distribution_rows.STEAMOS_UMA_DETAIL
+            if route == "status" and str(tools.get("os_family") or "") == "steamos" else
             "Prepare the BC-250 scanout patch for your kernel. The workflow selects DKMS or rpm-ostree for this system."
         )
         card.detail.setProperty("i18nSourceText", detail)
@@ -1404,7 +1406,7 @@ class PreparationRenderMixin:
         card.set_scope("MastaG kernel" if native else "DKMS / rpm-ostree")
         active = bool(item.get("active"))
         if not native:
-            card.set_status("Optional", "gray")
+            card.set_status("Not available" if route == "status" else "Optional", "gray")
         elif item.get("external"):
             card.set_status("Set outside Control Center", "gray")
             card.detail.setText(f"{tr(detail)} {option.split('=', 1)[0]}: {tr('Enabled' if active else 'Disabled')}")
@@ -1432,7 +1434,7 @@ class PreparationRenderMixin:
         values = _mapping(kernel.get("values"))
         for key, button in self.mastag_value_buttons.items():
             item = _mapping(values.get(MASTAG_VALUE_OPTIONS[key]))
-            button.setVisible(bool(setup.get("helper_available") and kernel.get("available")
+            button.setVisible(bool(setup.get("helper_available") and kernel.get("available") and kernel.get("backend") != "steamos-grub"
                                    and (item.get("supported") or item.get("managed"))))
             is_external = bool(item.get("external") and not item.get("managed"))
             button.setEnabled(not is_external)

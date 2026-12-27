@@ -22,8 +22,12 @@ from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit_runtime import 
 )
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        raise SystemExit('Usage: run-steamos-real-toolkit.py ACTION')
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != '--line-input'):
+        raise SystemExit('Usage: run-steamos-real-toolkit.py ACTION [--line-input]')
+    if len(sys.argv) == 3:
+        os.environ['BC250_TOOLKIT_LINE_INPUT'] = '1'
+    else:
+        os.environ.pop('BC250_TOOLKIT_LINE_INPUT', None)
     try:
         raise SystemExit(run_action(sys.argv[1]))
     except (OSError, ValueError, RuntimeError) as error:

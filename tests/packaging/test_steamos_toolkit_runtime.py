@@ -71,6 +71,26 @@ def test_both_installed_entrypoints_import_only_the_standalone_runtime(tmp_path)
         assert 'ModuleNotFoundError' not in result.stderr
 
 
+def test_toolkit_entrypoint_accepts_only_the_explicit_line_input_flag(tmp_path):
+    helper = tmp_path / 'bc250-steamos-toolkit'
+    shutil.copyfile(ROOT / 'tools/system/run-steamos-real-toolkit.py', helper)
+    lib = tmp_path / 'lib'
+    lib.mkdir()
+    with zipfile.ZipFile(lib / 'bc250_steamos_toolkit_runtime.zip', 'w') as archive:
+        for package in ('bc250cc', 'bc250cc/infrastructure', 'bc250cc/infrastructure/distros',
+                        'bc250cc/infrastructure/distros/steamos'):
+            archive.writestr(package + '/__init__.py', '')
+        archive.writestr('bc250cc/infrastructure/distros/steamos/steamos_real_toolkit_runtime.py',
+                         'import os\ndef run_action(action):\n print(action, os.getenv("BC250_TOOLKIT_LINE_INPUT", "0")); return 0\n')
+    for flags, expected in (([], '0'), (['--line-input'], '1')):
+        result = subprocess.run([sys.executable, '-I', str(helper), 'combined-install', *flags],
+                                capture_output=True, text=True, check=True,
+                                env={**os.environ, 'BC250_TOOLKIT_LINE_INPUT': '1'})
+        assert result.stdout.strip() == 'combined-install ' + expected
+    bad = subprocess.run([sys.executable, '-I', str(helper), 'combined-install', '--other'], capture_output=True)
+    assert bad.returncode != 0
+
+
 def test_local_install_and_uninstall_use_the_same_protected_files_as_packages():
     local = (ROOT / 'tools/install/install-local.sh').read_text()
     package = (ROOT / 'packaging/stage-package-root.sh').read_text()

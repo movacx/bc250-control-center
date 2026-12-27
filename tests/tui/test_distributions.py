@@ -37,10 +37,10 @@ def test_our_acpi_correction_is_offered_where_the_desktop_offers_it(family, stat
 
 
 @pytest.mark.parametrize("family, flags, expected", [
-    ("fedora", {}, ["Check status", "Build UMA module", "Install UMA module", "Uninstall"]),
-    ("debian", {}, ["Check status", "Build UMA module", "Install UMA module", "Uninstall"]),
-    ("bazzite", {"os_rpm_ostree": True}, ["Check status", "Build UMA module", "Install UMA module", "Uninstall"]),
-    ("steamos", {"os_immutable": True}, ["Check status"]),
+    ("fedora", {}, ["Check status", "Open upstream project", "Build UMA module", "Install UMA module", "Uninstall"]),
+    ("debian", {}, ["Check status", "Open upstream project", "Build UMA module", "Install UMA module", "Uninstall"]),
+    ("bazzite", {"os_rpm_ostree": True}, ["Check status", "Open upstream project", "Build UMA module", "Install UMA module", "Uninstall"]),
+    ("steamos", {"os_immutable": True}, ["Check status", "Open upstream project"]),
 ])
 def test_uma_module_choices_follow_the_booted_distribution(family, flags, expected):
     layout, service, ui = page_for(family, **flags)
@@ -48,10 +48,7 @@ def test_uma_module_choices_follow_the_booted_distribution(family, flags, expect
     offered = []
     ui.choose = lambda _title, options: offered.extend(label for _, label in options)
     row.handler(ui)
-    if len(expected) == 1:
-        assert ("gestionar_dynamic_uma", ("status",), {}) in service.calls
-    else:
-        assert offered == expected
+    assert offered == expected
 
 
 @pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "bazzite", "ubuntu", "debian", "alpine", "gentoo"])

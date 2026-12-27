@@ -139,6 +139,7 @@ private fun DetalleAdicionalMovil(estado: EstadoExtras, pestana: String, id: Str
 private fun PasoAdicionalMovil(estado: EstadoExtras) {
     val telefono = movil()
     val paso = estado.dialogo ?: return
+    var valor by remember(paso) { mutableStateOf(paso.texto("value")) }
     TituloHoja(t(paso.texto("title", t("Additional settings"))))
     when (paso.texto("kind")) {
         "loading" -> TextoHoja(t("Loading"))
@@ -147,6 +148,10 @@ private fun PasoAdicionalMovil(estado: EstadoExtras) {
                 FilaAbrir(opcion.texto("label")) { opcion["value"]?.let(estado::elegir) }
             }
         }
+        "kernel_value" -> {
+            TextoHoja(paso.texto("detail"))
+            CampoMovil(valor, Modifier.fillMaxWidth()) { valor = it.take(54) }
+        }
         "error" -> NotaMovil(paso.texto("error"), ColoresActuales.current.naranja)
         else -> TextoHoja(paso.texto("detail"))
     }
@@ -154,6 +159,12 @@ private fun PasoAdicionalMovil(estado: EstadoExtras) {
         BotonMovil(t("Cancel"), Modifier.weight(1f)) {
             estado.dialogo = null
             telefono.cerrarHoja()
+        }
+        if (paso.texto("kind") == "kernel_value") {
+            BotonMovil(t("Continue"), Modifier.weight(1f), ClaseBoton.PRINCIPAL,
+                valor.isNotBlank() && estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre) {
+                estado.elegir(JsonPrimitive(valor))
+            }
         }
         if (paso.texto("kind") == "confirm") {
             BotonMovil(t("Continue"), Modifier.weight(1f),

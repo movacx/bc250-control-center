@@ -294,7 +294,7 @@ def _steamos_grub(sandbox, *, carry=True, twice=False):
             sandbox.calls.append(args)
             dropin = sandbox.host.read(kernel_args.GRUB_DROPIN)
             extra = " ".join(
-                word for word in dropin.split() if word.startswith(("ttm.", "mitigations=", "nosmt"))
+                word for word in dropin.split() if word.startswith(("ttm.", "mitigations=", "nosmt", "modules-load=", "modprobe.blacklist="))
             ).rstrip('"')
             if twice and extra:
                 extra = "ttm.pages_limit=1 " + extra
@@ -312,7 +312,7 @@ def test_steamos_gpu_memory_limit_goes_through_its_grub(sandbox):
     pages = 12 * memory.GIB // os.sysconf("SC_PAGE_SIZE")
     assert kernel_args.backend(host) == "steamos-grub"
     # SteamOS is offered mitigations=off, nosmt and loglevel=0, not the CU unlock.
-    assert kernel_args.status(host)["allowed"] == ["mitigations=off", "nosmt", "loglevel=0"]
+    assert kernel_args.status(host)["allowed"] == list(kernel_args.STEAMOS_ARGUMENTS)
     data = memory.apply(host, "preserve", 12)
     assert data["configured_ttm_pages"] == pages
     assert f"ttm.pages_limit={pages}" in host.read(kernel_args.GRUB_DROPIN)
@@ -1912,7 +1912,7 @@ def test_steamos_takes_mitigations_and_smt_but_not_the_cu_unlock(sandbox):
     sandbox.put("/etc/os-release", "ID=steamos\nID_LIKE=arch\n")
     sandbox.put(kernel_args.STEAMOS_GRUB_OUTPUT, _steamos_menu())
     status = kernel_args.status(sandbox.host)
-    assert status["allowed"] == ["mitigations=off", "nosmt", "loglevel=0"]
+    assert status["allowed"] == list(kernel_args.STEAMOS_ARGUMENTS)
     with pytest.raises(SetupError, match="only mitigations=off, nosmt"):
         kernel_args.apply(sandbox.host, [kernel_args.CU_UNLOCK])
 
@@ -1939,6 +1939,59 @@ def test_the_memory_driver_is_offered_only_where_the_kernel_ships_it(sandbox):
     assert kernel_args.status(sandbox.host)["parameters"][option]["supported"] is True
     kernel_args.apply(sandbox.host, [option])
     assert kernel_args.status(sandbox.host)["arguments"][option]["managed"] is True
+
+
+def test_steamos_gddr6_boot_options_require_driver_and_are_reversible(sandbox):
+    _steamos_grub(sandbox)
+    memory = kernel_args.MEMORY_SENSOR
+    guard = kernel_args.MEMORY_SMU_GUARD
+    with pytest.raises(SetupError, match="no bc250_memory driver"):
+        kernel_args.apply(sandbox.host, [memory])
+    sandbox.put(f"/usr/lib/modules/{os.uname().release}/modules.dep", "updates/dkms/bc250_memory.ko.zst:\n")
+    for option in (memory, guard):
+        state = kernel_args.apply(sandbox.host, [option])
+        assert state["arguments"][option]["managed"]
+        assert option in sandbox.host.read(kernel_args.STEAMOS_GRUB_OUTPUT)
+        kernel_args.apply(sandbox.host, [])
+        assert option not in sandbox.host.read(kernel_args.STEAMOS_GRUB_OUTPUT)
+
+
+def test_cachyos_handheld_uses_the_same_kernel_boot_helper(sandbox):
+    sandbox.grub()
+    sandbox.put("/etc/os-release", "ID=cachyos\nID_LIKE=arch\nVARIANT_ID=handheld\n")
+    state = kernel_args.status(sandbox.host)
+    assert state["available"] and state["backend"] == "grub"
+    assert "nosmt" in state["allowed"]
+    changed = kernel_args.toggle(sandbox.host, "nosmt", True)
+    assert changed["arguments"]["nosmt"]["managed"]
+
+
+def test_alias_loaded_memory_has_same_state_and_controls_in_decky(sandbox):
+    _steamos_grub(sandbox)
+    module_dir = f"/usr/lib/modules/{os.uname().release}"
+    sandbox.put(module_dir + "/modules.dep", "updates/dkms/bc250_memory.ko.zst:\n")
+    sandbox.put(module_dir + "/modules.alias", "alias dmi:*BC-250* bc250_memory\n")
+    option = kernel_args.MEMORY_SENSOR
+    assert kernel_args.status(sandbox.host)["arguments"][option]["configured"]
+    state = kernel_args.toggle(sandbox.host, option, False)
+    assert not state["arguments"][option]["configured"]
+    assert sandbox.host.owns(kernel_args.MEMORY_DENYLIST)
+    assert ("modprobe", "-r", "bc250_memory") in sandbox.calls
+    state = kernel_args.toggle(sandbox.host, option, True)
+    assert state["arguments"][option]["configured"]
+    assert not sandbox.host.path(kernel_args.MEMORY_DENYLIST).exists()
+
+
+def test_alias_loaded_memory_preserves_foreign_denylist(sandbox):
+    _steamos_grub(sandbox)
+    module_dir = f"/usr/lib/modules/{os.uname().release}"
+    sandbox.put(module_dir + "/modules.dep", "updates/dkms/bc250_memory.ko.zst:\n")
+    sandbox.put(module_dir + "/modules.alias", "alias dmi:*BC-250* bc250_memory\n")
+    foreign = sandbox.put("/etc/modprobe.d/foreign.conf", "blacklist bc250_memory\n")
+    assert kernel_args.status(sandbox.host)["arguments"][kernel_args.MEMORY_SENSOR]["external"]
+    with pytest.raises(SetupError, match="was preserved"):
+        kernel_args.toggle(sandbox.host, kernel_args.MEMORY_SENSOR, True)
+    assert foreign.read_text() == "blacklist bc250_memory\n"
 
 
 def test_opt_in_memory_guard_preserves_boot_choices_and_is_reversible(sandbox):
@@ -2644,7 +2697,7 @@ def test_unprivileged_steamos_boot_detection_keeps_ttm_and_options_available(san
     options = kernel_args.status(sandbox.host)
     assert options['available']
     assert options['backend'] == 'steamos-grub'
-    assert {'mitigations=off', 'nosmt', 'loglevel=0'} == set(options['allowed'])
+    assert set(kernel_args.STEAMOS_ARGUMENTS) == set(options['allowed'])
     assert ttm.summary(sandbox.host)['supported']
     # Inventory remains read-only; the privileged apply revalidates the menu.
     assert not sandbox.host.path(kernel_args.GRUB_DROPIN).exists()

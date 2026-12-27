@@ -239,7 +239,83 @@ def adapt_audio_build_gitdir(source: str) -> str:
     return source.replace(boundary, boundary.replace('\n', '\n    GITDIR=$PARKED\n', 1), 1)
 
 
-def launch_command(action: str) -> str:
+def adapt_whiptail_checklist(source: str) -> str:
+    """Fix the reviewed toolkit's overflowing checklist without preselecting answers."""
+    old = '''    local menu_h=$(( count + 7 ))
+    (( menu_h > 20 )) && menu_h=20
+    local box_h=$(( count + 6 ))
+    (( box_h > 18 )) && box_h=18'''
+    fallback = '    if ! command -v whiptail >/dev/null 2>&1; then'
+    if source.count(old) > 1 or source.count(fallback) > 1 or (old in source and source.count(fallback) != 1):
+        raise ValueError('Real Toolkit checklist layout contract is ambiguous')
+    size = '''    local bc250_rows bc250_cols
+    read -r bc250_rows bc250_cols < <(stty size 2>/dev/null || echo '24 80')
+    [[ "$bc250_rows" =~ ^[0-9]+$ ]] || bc250_rows=24
+    [[ "$bc250_cols" =~ ^[0-9]+$ ]] || bc250_cols=80
+    if [[ "${BC250_TOOLKIT_LINE_INPUT:-0}" == 1 ]] || ! command -v whiptail >/dev/null 2>&1 || (( bc250_rows < 11 || bc250_cols < 78 )); then'''
+    corrected = '''    local box_h=$(( count + 8 ))
+    (( box_h > 22 )) && box_h=22
+    (( box_h > bc250_rows - 2 )) && box_h=$(( bc250_rows - 2 ))
+    local menu_h=$(( box_h - 8 ))'''
+    if fallback in source:
+        source = source.replace(fallback, size, 1)
+    if old in source:
+        source = source.replace(old, corrected, 1)
+    prompt = '            read -rp "  → " ans'
+    # This substitution is limited to the checklist: the web terminal needs a
+    # clear line prompt and a way to cancel without accepting the defaults.
+    start = source.find('pick_items() {')
+    end = source.find('\n}', start) if start >= 0 else -1
+    has_checklist = 'result=$(whiptail --title "$title" --checklist' in source
+    if has_checklist and (start < 0 or end < 0 or prompt not in source[start:end]
+                          or '                done|d|"") break ;;' not in source[start:end]):
+        raise ValueError('Real Toolkit line-input checklist contract changed')
+    if start >= 0 and end >= 0:
+        part = source[start:end]
+        part = part.replace(prompt, '            read -rp "Selection (numbers, all, none, done, cancel): " ans', 1)
+        part = part.replace('                done|d|"") break ;;',
+                            '                done|d|"") break ;;\n                cancel|q) PICK_SELECTED=(); echo "Selection cancelled; the patch installation was not started."; return 1 ;;', 1)
+        # A comma is a separator, not part of the number ("1,2" is not 12).
+        part = part.replace('                    for tok in $ans; do',
+                            '                    ans="${ans//,/ }"\n                    for tok in $ans; do', 1)
+        source = source[:start] + part + source[end:]
+    toggle = '(( sel[tok-1] ^= 1 )); valid=1'
+    if toggle in source:
+        source = source.replace(toggle, 'sel[tok-1]=$(( 1 - sel[tok-1] )); valid=1', 1)
+    command = '''    result=$(whiptail --title "$title" --checklist \\
+        "Use ↑↓ to navigate, Space to toggle, Enter to confirm" \\
+        "$box_h" 76 "$menu_h" "${wt_args[@]}" 3>&1 1>&2 2>&3)
+    rc=$?'''
+    if not has_checklist:
+        return source
+    if 'BC250_TOOLKIT_LINE_INPUT' not in source:
+        raise ValueError('Real Toolkit checklist does not expose a line-input fallback')
+    cancelled = '''    if [[ $rc -ne 0 ]]; then
+        PICK_SELECTED=()
+        for ((i=0; i<count; i++)); do
+            [[ "${states[$i]}" == "ON" ]] && PICK_SELECTED+=("${items[$i]}")
+        done
+        return 0
+    fi'''
+    split = '''    done < <(printf '%s\\n' "$result" | tr -d '"' | tr ' ' '\\n' | grep -v '^$')'''
+    calls = (
+        '    pick_items "Select kernel patches to include:" "${checklist_items[@]}"',
+        '    pick_items "Select patches to include:" "${checklist_items[@]}"',
+    )
+    if any(source.count(part) != 1 for part in (command, cancelled, split, *calls)):
+        raise ValueError('Real Toolkit checklist selection contract changed')
+    fixed_command = command.replace('--checklist', '--separate-output --checklist', 1)
+    fixed_command = fixed_command.replace('    result=$(', '    rc=0\n    result=$(', 1)
+    fixed_command = fixed_command.replace(')\n    rc=$?', ') || rc=$?', 1)
+    source = source.replace(command, fixed_command, 1)
+    source = source.replace(cancelled, '    if [[ $rc -ne 0 ]]; then\n        echo "Selection cancelled; the patch installation was not started."\n        return 1\n    fi', 1)
+    source = source.replace(split, '    done <<< "$result"\n    return 0', 1)
+    for call in calls:
+        source = source.replace(call, call + ' || return 130', 1)
+    return source
+
+
+def launch_command(action: str, *, line_input: bool = False) -> str:
     """Use installed code under sudo, never import the desktop user's checkout."""
     action_for(action)
     # The deck account has no password until its owner sets one, and sudo then
@@ -255,6 +331,7 @@ def launch_command(action: str) -> str:
             'sys.exit(show_preflight(sys.argv[2]))')
     preflight = shlex.join(('/usr/bin/python3', '-I', '-c', code, str(archive), action))
     helper = 'sudo /usr/bin/python3 -I /usr/libexec/bc250-control-center/bc250-steamos-toolkit '
+    mode = ' --line-input' if line_input else ''
     command = f'bc250_preflight_status=0\n{preflight} || bc250_preflight_status=$?\n'
     password = STEAMOS_PASSWORD_GUARD + '\nbc250_require_password\n'
     if action in {'combined-install', PUT_BACK}:
@@ -262,9 +339,9 @@ def launch_command(action: str) -> str:
         return (command + 'case "$bc250_preflight_status" in\n'
                 f'  0) bc250_action={argument} ;;\n  {OVERRIDE_STATUS}) bc250_action={override} ;;\n'
                 '  *) exit "$bc250_preflight_status" ;;\nesac\n'
-                + password + helper + '"$bc250_action"')
+                + password + helper + '"$bc250_action"' + mode)
     return (command + '[[ "$bc250_preflight_status" == 0 ]] || exit "$bc250_preflight_status"\n'
-            + password + helper + argument)
+            + password + helper + argument + mode)
 
 
 def action_for(key: str) -> ToolkitAction:
@@ -342,6 +419,7 @@ def archive_url(revision: str) -> str:
 def prepare_entrypoint(source: bytes) -> bytes:
     """Check the structural contract, then add dispatch and component guards."""
     text = source.decode("utf-8")
+    text = adapt_whiptail_checklist(text)
     if text.count(_MAIN_LOOP) != 1:
         raise ValueError("Real Toolkit main-loop contract changed")
     if text.count(_GUARD_BOUNDARY) != 1:

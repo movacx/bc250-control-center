@@ -37,12 +37,12 @@ def _sensor(root, celsius):
     (device / "temp1_input").write_text(f"{int(celsius * 1000)}\n")
 
 
-@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu"])
+@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu", "steamos"])
 def test_supported_bc250_distributions_can_install_it(board, family):
     assert vram_sensor.inventory(family)["state"] == "not-installed"
 
 
-@pytest.mark.parametrize("family", ["bazzite", "steamos", "alpine", "gentoo"])
+@pytest.mark.parametrize("family", ["bazzite", "alpine", "gentoo"])
 def test_other_distributions_are_told_it_is_not_for_them(board, family):
     assert vram_sensor.inventory(family)["state"] == "unsupported"
 
@@ -118,7 +118,7 @@ def test_the_makefile_uses_the_compiler_the_kernel_was_built_with(tmp_path, clan
     assert chosen == ("LLVM=1" if flag else "")
 
 
-@pytest.mark.parametrize("family", ["bazzite", "steamos", "alpine"])
+@pytest.mark.parametrize("family", ["bazzite", "alpine"])
 def test_other_families_get_a_plain_answer(family):
     with pytest.raises(RuntimeError, match="Fedora, Debian, Ubuntu"):
         vram_sensor.install_command(family)

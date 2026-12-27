@@ -45,6 +45,7 @@ const valueOptions = [
 ] as const;
 
 const bootLoaderNames: Record<string, string> = {
+  "rpm-ostree": "rpm-ostree",
   grub: "GRUB", "steamos-grub": "GRUB (SteamOS)", grubby: "GRUB / grubby",
   limine: "Limine", "limine-conf": "Limine", refind: "rEFInd",
 };
@@ -106,6 +107,7 @@ export function BootParameters({ busy }: { busy: boolean }) {
 
   const switchRows = (mastag: boolean) => boot && boot.available ? switches.flatMap((spec) => {
     if (Boolean(spec.mastag) !== mastag) return [];
+    if (spec.argument === "modules-load=bc250_memory" && boot.arguments["modprobe.blacklist=bc250_memory"]?.configured) return [];
     const item = boot.arguments[spec.argument];
     if (!item || !boot.allowed.includes(spec.argument)) return [];
     const supported = boot.parameters[spec.argument]?.supported ?? true;
@@ -113,7 +115,7 @@ export function BootParameters({ busy }: { busy: boolean }) {
     const enable = !item.managed;
     return [<SwitchRow key={spec.argument}
       label={text[spec.label]} checked={item.configured}
-      description={!supported && item.managed ? text.bootIsUnsupported : item.configured !== item.active ? parameterStatus(item, item.configured ? text.enabled : text.disabled) : undefined}
+      description={!supported && item.managed ? text.bootIsUnsupported : item.external || item.configured !== item.active ? parameterStatus(item, item.configured ? text.enabled : text.disabled) : undefined}
       danger={item.configured !== item.active}
       disabled={blocked || (item.external && !item.managed) || (!supported && enable)}
       onChange={() => confirm("switch", spec.argument, enable ? "on" : "off", text[spec.label],
@@ -125,9 +127,9 @@ export function BootParameters({ busy }: { busy: boolean }) {
     const item = boot.values[spec.argument];
     if (!item || (!item.supported && !item.managed && item.configured === item.active)) return [];
     const value = draft.trim();
-    const valid = spec.pattern.test(value);
+    const valid = spec.pattern.test(value) && (spec.argument !== "amdgpu.bc250_cc_wgp_mask" || value.split(",").some((part) => parseInt(part, 16) !== 0));
     const open = editor === spec.argument;
-    const canEdit = item.supported && !(item.external && !item.managed);
+    const canEdit = item.supported && !item.external;
     return [<Focusable key={spec.argument} flow-children="down" onCancel={open ? (event) => {
       event.preventDefault();
       event.stopPropagation();

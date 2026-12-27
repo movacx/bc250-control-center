@@ -1,5 +1,6 @@
 """SteamOS compute-unit backend and compatibility commands of the dependency repository."""
 
+import os
 import shlex
 from pathlib import Path
 
@@ -85,7 +86,8 @@ class SteamosDependenciesMixin:
             raise RuntimeError('SteamOS Real Toolkit is available only on SteamOS.')
         require_bc250_hardware()
         self.estado_herramientas_cache = None
-        return self._abrir_terminal(launch_command(action), 'SteamOS Real Toolkit · ' + action)
+        return self._abrir_terminal(launch_command(action, line_input=os.environ.get('BC250_WEB_SUDO_AUTH') == '1'),
+                                    'SteamOS Real Toolkit · ' + action)
 
     def _es_steamos(self, os_info=None):
         if os_info is not None:

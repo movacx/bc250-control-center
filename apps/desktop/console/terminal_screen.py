@@ -4,8 +4,7 @@ This is not a general VT220 implementation and does not try to be one. It
 covers what the privileged workflows of this application actually produce:
 colour and text attributes, carriage-return progress redraws from package
 managers, line and screen erasing, absolute and relative cursor moves, scroll
-regions, the alternate screen buffer, and window titles. Full-screen curses
-programs are out of scope by design; no workflow in this repository starts one.
+regions, the alternate screen buffer, DEC line drawing, and window titles.
 
 The module is deliberately free of Qt so the behaviour can be tested as plain
 data, which is where terminal emulation bugs are cheapest to find.
@@ -30,6 +29,12 @@ DEFAULT_SCROLLBACK = 5000
 # sequence rather than through actual output.
 MAX_COLUMNS = 1000
 MAX_ROWS = 400
+
+# DEC Special Graphics, used by ncurses/dialog for borders and menus.
+DEC_GRAPHICS = dict(zip(
+    "`abcdefghijklmnopqrstuvwxyz{|}~",
+    "◆▒␉␌␍␊°±␤␋┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·",
+))
 
 
 @dataclass(frozen=True)
@@ -143,11 +148,16 @@ class TerminalScreen:
         self._intermediate = ""
         self._string = ""
         self._string_kind = ""
+        self._charsets = ["B", "B"]
+        self._charset_target = 0
+        self._active_charset = 0
         self.reset()
 
     # ------------------------------------------------------------------ setup
 
     def reset(self) -> None:
+        self._charsets = ["B", "B"]
+        self._active_charset = 0
         self._primary = _Buffer(
             lines=[self._blank_line() for _ in range(self.rows)],
             cursor=_Cursor(),
@@ -269,8 +279,8 @@ class TerminalScreen:
         elif state == "string":
             self._string_sequence(character)
         elif state == "charset":
-            # A designator such as ESC ( B. We render Unicode directly, so the
-            # selected character set is consumed and ignored.
+            if self._charset_target in (0, 1):
+                self._charsets[self._charset_target] = character
             self._state = "ground"
 
     # ----------------------------------------------------------------- ground
@@ -299,8 +309,13 @@ class TerminalScreen:
         if code == 0x07:
             self.bell_count += 1
             return
+        if code in (0x0E, 0x0F):
+            self._active_charset = 1 if code == 0x0E else 0
+            return
         if code < 0x20 or code == 0x7F:
             return
+        if self._charsets[self._active_charset] == "0":
+            character = DEC_GRAPHICS.get(character, character)
         self._write(character)
 
     def _tab(self) -> None:
@@ -410,6 +425,7 @@ class TerminalScreen:
             self._string_kind = character
             return
         if character in "()*+-./":
+            self._charset_target = 0 if character == "(" else 1 if character == ")" else -1
             self._state = "charset"
             return
         self._state = "ground"

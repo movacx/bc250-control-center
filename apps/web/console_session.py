@@ -38,7 +38,7 @@ _NUMBERS = itertools.count(1)
 
 class ConsoleSession:
     def __init__(self) -> None:
-        self.console = Console("Web")
+        self.console = Console("Web", 24, 100)
         self.job_console: Console | None = None
         self.ready = False
         self.closed = False
@@ -266,7 +266,8 @@ class ConsoleSession:
             text = self._text(grid[start:end])
         action_needed = console.done.is_set() and console.exit_status == OperationExit.ACTION_NEEDED
         waiting = self._active and bool(re.search(r"BC250 Linux password:\s*$", text))
-        interactive = self._active and (waiting or bool(re.search(r"[:?：？]\s*$|\[[yYnN/]+\]\s*$", text)))
+        interactive = self._active and (waiting or bool(re.search(
+            r"[:?：？→]\s*$|\[[yYnN/]+\]\s*$|\b(?:press|hit)\s+(?:the\s+)?enter\b[^\n]*$", text, re.I)))
         return {"id": self._job_id, "kind": getattr(self, "_kind", ""),
                 "sample": getattr(self, "_sample", {}), "sample_age": time.monotonic() - getattr(self, "_sample_at", 0.0),
                 "log_pages": pages, "log_epoch": epoch, "log_overlap": pages * LOG_ROWS - start,

@@ -1343,6 +1343,7 @@ class GpuGovernorStateMixin:
             "cyan_upstream",
             "oberon_upstream",
             "cachyos_stack_upstream",
+            "dynamic_uma_upstream",
         }:
             self._open_compatibility_upstream(action, dialog_parent=dialog_parent)
             return

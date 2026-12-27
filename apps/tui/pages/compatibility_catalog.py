@@ -11,6 +11,7 @@ from bc250cc.application.preparation.distribution_rows import (
     distribution_group,
     dynamic_uma_route,
     native_row_offered,
+    STEAMOS_UMA_DETAIL,
 )
 
 from ..content import Panel
@@ -38,11 +39,14 @@ def load_uma_packages(tools: dict, family: str) -> tuple[str, ...]:
     return tuple(sorted(paths)[:32])
 
 
-def _dynamic_uma(service, tools, data, family, compat):
+def _dynamic_uma(service, tools, data, family, compat, *, upstream_action=True):
     route = dynamic_uma_route(tools, family)
     if route == "native":
         return None  # The active kernel exposes it on the Boot parameters tab.
     actions = [compat.Action(tr("Check status"), lambda: service.gestionar_dynamic_uma("status"), confirm=False)]
+    if upstream_action:
+        actions.append(compat.Action(tr("Open upstream project"), show=lambda ui: ui.show_text(
+            tr(_UMA_TITLE), "https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch")))
     if route in {"dkms", "rpm-ostree"}:
         for verb, label, detail in (
             ("build", "Build UMA module",
@@ -66,8 +70,8 @@ def _dynamic_uma(service, tools, data, family, compat):
                     guarded(ui, label, lambda: service.gestionar_dynamic_uma("install_local", selected))
             actions.append(compat.Action(tr("Install local kmod"), show=install_local))
     return compat.component(
-        tr(_UMA_TITLE), tr("Optional"), "dim", tr(_UMA_DETAIL), actions,
-        blocked=tr("This deployment is read-only and has no rpm-ostree route.") if route == "status" else "",
+        tr(_UMA_TITLE), tr("Not available" if route == "status" else "Optional"), "dim", tr(STEAMOS_UMA_DETAIL if route == "status" and family == "steamos" else _UMA_DETAIL), actions,
+        blocked=tr(STEAMOS_UMA_DETAIL if family == "steamos" else "This deployment is read-only and has no rpm-ostree route.") if route == "status" else "",
         scope=tr({"dkms": "DKMS", "rpm-ostree": "rpm-ostree"}.get(route, "")),
     )
 
@@ -138,7 +142,7 @@ def compatibility_panels(service, tools, data, family, compat, graphics, *, acpi
     mesh = tools.get("directmesh") or {}
     rows = [graphics.mesa(service, tools), graphics.gfx1013(service, tools, family),
             _directmesh(service, mesh, compat) if directmesh_offered(group, mesh) else None,
-            _dynamic_uma(service, tools, data, family, compat),
+            _dynamic_uma(service, tools, data, family, compat, upstream_action=not web),
             *graphics_rows, *graphics.mastag(service, tools, family)]
     out = [
         Panel(tr("System"), [row for row in system if row is not None]),

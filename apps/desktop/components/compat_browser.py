@@ -115,6 +115,7 @@ class _ComponentRow(QFrame):
         self.state.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.action = WrappingButton("")
         self.action.setProperty("compatAction", True)
+        self.action.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips, True)
         self.action.setCursor(Qt.CursorShape.PointingHandCursor)
         self.action.clicked.connect(self._press)
         self.more = QToolButton()
@@ -307,6 +308,7 @@ class CompatibilityBrowser(QWidget):
         self._groups = [(title, list(cards)) for title, cards in groups]
         self._rows: dict[int, _ComponentRow] = {}
         self._captions: list[tuple[QWidget, list, QWidget]] = []
+        self._pending = False
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
@@ -328,6 +330,10 @@ class CompatibilityBrowser(QWidget):
                 layout.addWidget(row)
                 self._rows[id(card)] = row
                 card.installEventFilter(self)
+                for index in range(card.actions.count()):
+                    button = card.actions.itemAt(index).widget()
+                    if isinstance(button, QPushButton):
+                        button.installEventFilter(self)
                 # Every change of an action's label or state comes through here.
                 original = card._refresh_action_styles
 
@@ -344,7 +350,6 @@ class CompatibilityBrowser(QWidget):
                     self._schedule()
 
                 card.set_status = status_chained
-        self._pending = False
         self.refresh()
 
     def cards(self):
@@ -366,7 +371,8 @@ class CompatibilityBrowser(QWidget):
             self.refresh()
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API name
-        if event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent):
+        if event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent,
+                            QEvent.Type.EnabledChange, QEvent.Type.ToolTipChange):
             self._schedule()
         return super().eventFilter(watched, event)
 

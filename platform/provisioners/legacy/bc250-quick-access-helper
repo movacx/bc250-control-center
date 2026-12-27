@@ -753,7 +753,7 @@ def boot_parameters_action(action: str, option: str = "", value: str = "") -> in
     else:
         return fail("QUICK_ACCESS_BOOT: Invalid boot parameter action.", 2)
     try:
-        result = _system_setup_json(arguments, timeout=20 if action == "boot-status" else 180)
+        result = _system_setup_json(arguments, timeout=20 if action == "boot-status" else 350)
     except RuntimeError as error:
         return fail(str(error), 51)
     print(json.dumps({"ok": True, "boot": result}))
