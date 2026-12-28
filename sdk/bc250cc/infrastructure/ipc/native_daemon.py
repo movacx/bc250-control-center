@@ -218,6 +218,7 @@ class NativeDaemonClient:
         read_only = op in {"ping", "qam-sensors", "cpu-telemetry", "cu-status", "gddr6-sensors", "gpu-resets"}
         with self._lock:
             for attempt in range(2):
+                reused = self._sock is not None
                 if self._sock is None:
                     try:
                         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -230,6 +231,23 @@ class NativeDaemonClient:
                         return None
                 try:
                     self._sock.sendall(encoded)
+                except (BrokenPipeError, ConnectionResetError):
+                    self._reset_unlocked()
+                    if reused and attempt == 0:
+                        continue
+                    if not read_only:
+                        raise DaemonOutcomeUnknown(f"Connection lost during {op}; check its state before retrying.") from None
+                    if attempt == 1:
+                        return None
+                    continue
+                except OSError:
+                    self._reset_unlocked()
+                    if not read_only:
+                        raise DaemonOutcomeUnknown(f"Connection lost during {op}; check its state before retrying.") from None
+                    if attempt == 1:
+                        return None
+                    continue
+                try:
                     line = self._rfile.readline()
                     if not line:
                         self._reset_unlocked()

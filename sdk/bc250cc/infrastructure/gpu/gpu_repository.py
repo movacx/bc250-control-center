@@ -349,15 +349,42 @@ class GPURepository:
                 time.sleep(max(0.0, float(interval)))
         return tuple(observed)
 
+    def _active_governor_invocation(self, service):
+        """A new active systemd invocation proves that a lost restart reply took effect."""
+        run = getattr(self, "_ejecutar", None)
+        if not callable(run):
+            return None
+        rc, output, _ = run(
+            ["systemctl", "show", "--property=ActiveState,InvocationID", service], timeout=3
+        )
+        if rc:
+            return None
+        fields = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+        invocation = fields.get("InvocationID", "")
+        if fields.get("ActiveState") == "active" and re.fullmatch(r"[0-9a-f]{32}", invocation) and int(invocation, 16):
+            return invocation
+        return None
+
     def _restart_governor(self, service):
         """Restart one selected governor, including recovery from a failed start."""
         game_helper = getattr(self, "_usar_steamos_game_helper", lambda: False)
         if game_helper():
             self._ejecutar_steamos_game_helper("governor-restart", service, timeout=45)
             return
-        from bc250cc.infrastructure.ipc.native_daemon import get_daemon_client
+        from bc250cc.infrastructure.ipc.native_daemon import DaemonOutcomeUnknown, get_daemon_client
 
-        resp = get_daemon_client(timeout=15.0).request("service", action="restart", unit=str(service))
+        previous = self._active_governor_invocation(service)
+        try:
+            resp = get_daemon_client(timeout=45.0).request("service", action="restart", unit=str(service))
+        except DaemonOutcomeUnknown:
+            if previous:
+                for attempt in range(6):
+                    current = self._active_governor_invocation(service)
+                    if current and current != previous:
+                        return
+                    if attempt < 5:
+                        time.sleep(0.5)
+            raise
         if resp and resp.get("ok"):
             return
         helper = Path("/usr/libexec/bc250-control-center/bc250-service-helper")
@@ -540,9 +567,17 @@ class GPURepository:
         # gpu-usage.method = "process" pins a core and starves the D-Bus
         # thread, so every read times out. Rolling the user's choice back
         # because of that would discard a change that actually applied.
+        from bc250cc.infrastructure.ipc.native_daemon import DaemonOutcomeUnknown
+
         try:
             if not self._restart_governor_if_active(service):
                 raise RuntimeError("The active Cyan governor could not be restarted.")
+        except DaemonOutcomeUnknown as error:
+            self.estado_bc250_cache = None
+            raise ActionNeeded(
+                "The Cyan settings were saved, but the daemon lost the restart reply. "
+                "Check the service and GPU range before retrying. The restart may still be running."
+            ) from error
         except Exception as apply_error:
             try:
                 self._editar_governor_toml(
