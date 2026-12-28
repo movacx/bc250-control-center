@@ -467,6 +467,153 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
     return "\n".join(commands)
 
 
+def bazzite_install_command(
+    driver: Driver, *, board_name_path: Path, bios_version_path: Path,
+    hwmon_root: Path, defer_load: str = "", persist: bool = False,
+) -> str:
+    """Build and load one reviewed driver per kernel on immutable Bazzite.
+
+    ``persist`` also installs a boot service that loads the stored module of the
+    running kernel (an insmod is gone after a reboot, and modprobe cannot see
+    a file under /var).
+
+    Mirrors ``platform/distros/bazzite/prepare-fan-pwm.sh``: never touches
+    ``/usr/lib/modules`` or runs DKMS/depmod. The compiled ``.ko`` is placed
+    under ``/var/lib/bc250-control-center/kernel-modules/<kver>/``, labeled
+    with SELinux ``modules_object_t`` when available, and loaded via ``insmod``.
+    """
+    checks = "\n".join(
+        f"printf '%s  %s\\n' {digest} \"$bc250_src/{name}\" | sha256sum --check --status "
+        f"|| {{ echo 'ERROR: {name} is not the file Control Center reviewed. Nothing was installed.'; exit 29; }}"
+        for name, digest in driver.sources.items()
+    )
+    commands = shell_header(f"{driver.title} · {driver.package} {driver.version} (Bazzite per-kernel build)")
+    commands.append(
+        f"[ \"$(cat {board_name_path} 2>/dev/null)\" = {shlex.quote(BOARD_NAME)} ] "
+        "|| { echo 'ERROR: this is not an AMD BC-250 board; the driver only works there.'; exit 64; }"
+    )
+    if driver.bios:
+        allowed = "|".join(sorted(driver.bios))
+        commands += [
+            f"bc250_bios=\"$(cat {bios_version_path} 2>/dev/null)\"",
+            f"case \"${{bc250_bios,,}}\" in {allowed}) ;; *) "
+            "echo \"ERROR: BIOS ${bc250_bios:-unknown} is not supported. The driver patches the SMU firmware at "
+            "fixed addresses that were reviewed for BIOS P3.00 only; on another BIOS it could hang the board.\"; "
+            "exit 65 ;; esac",
+        ]
+    commands += list(driver.preflight)
+    commands += [
+        *([defer_load] if defer_load else []),
+        'export PATH="$PATH:/usr/sbin:/sbin"',
+        'bc250_kernel="$(uname -r)"',
+        'bc250_module_dir="/var/lib/bc250-control-center/kernel-modules/$bc250_kernel"',
+        f'bc250_module_dest="$bc250_module_dir/{driver.module}.ko"',
+        f'bc250_marker_dest="$bc250_module_dir/{driver.module}.build"',
+        f'bc250_current="$(modinfo -F filename {driver.module} 2>/dev/null || true)"',
+        'if [ -n "$bc250_current" ]; then',
+        *(['  if $bc250_defer_load; then echo "OK: the kernel driver is available on demand."; exit 0; fi']
+          if defer_load else []),
+        f"  echo 'OK: this kernel already includes {driver.module}. Nothing to build; loading it.'",
+        f"  sudo modprobe {driver.module} || "
+        f"{{ echo 'ERROR: the existing {driver.module} driver could not be loaded.'; exit 69; }}",
+        *_reading_check(driver, hwmon_root),
+        "  exit 0",
+        "fi",
+        f'if [ -f "$bc250_module_dest" ] && [ "$(cat "$bc250_marker_dest" 2>/dev/null || true)" = {shlex.quote(driver.build_id)} ]; then',
+        *(['  if $bc250_defer_load; then echo "OK: the driver is available on demand."; exit 0; fi']
+          if defer_load else []),
+        f'  for bc250_hwmon in {hwmon_root}/hwmon*; do',
+        f'    if [ "$(cat "$bc250_hwmon/name" 2>/dev/null)" = {driver.hwmon} ] && '
+        f'bc250_value="$(cat "$bc250_hwmon/{driver.reading[0]}" 2>/dev/null)" && '
+        '[[ "$bc250_value" =~ ^[0-9]{1,6}$ ]] && (( 10#$bc250_value >= 1000 && 10#$bc250_value <= 150000 )); then',
+        f'      echo "OK: {driver.module} is current and already reading."; exit 0',
+        '    fi',
+        '  done',
+        'fi',
+        'echo "== Checking matching kernel headers for Bazzite ($bc250_kernel) =="',
+        'bc250_build=""',
+        'for bc250_candidate in "/usr/lib/modules/$bc250_kernel/build" "/lib/modules/$bc250_kernel/build"; do',
+        '  [ -f "$bc250_candidate/Makefile" ] || continue',
+        '  bc250_declared="$(cat "$bc250_candidate/include/config/kernel.release" 2>/dev/null || true)"',
+        '  if [ -n "$bc250_declared" ] && [ "$bc250_declared" != "$bc250_kernel" ]; then',
+        '    echo "[INFO] Skipping headers at $bc250_candidate (release $bc250_declared != $bc250_kernel)"',
+        '    continue',
+        '  fi',
+        '  bc250_build="$bc250_candidate"',
+        '  break',
+        'done',
+        'if [ -z "$bc250_build" ]; then',
+        '  echo "ERROR: matching kernel-devel is unavailable for $bc250_kernel. Reboot into the staged deployment if one is pending, or boot a Bazzite kernel with matching kernel-devel."',
+        '  exit 67',
+        'fi',
+        'command -v make >/dev/null 2>&1 || { echo "ERROR: make is unavailable; reboot after layering build dependencies."; exit 67; }',
+        'command -v gcc >/dev/null 2>&1 || command -v clang >/dev/null 2>&1 || { echo "ERROR: no kernel compiler is available; reboot after layering build dependencies."; exit 67; }',
+        'command -v git >/dev/null 2>&1 || { echo "ERROR: git is unavailable; reboot after layering build dependencies."; exit 67; }',
+        'echo "== Downloading and verifying the driver source =="',
+        'bc250_stage="$(mktemp -d /tmp/bc250-driver.XXXXXX)"',
+        "trap 'rm -rf -- \"$bc250_stage\"' EXIT",
+        'bc250_src="$bc250_stage/src"',
+        f"git clone --quiet {driver.repository} \"$bc250_src\"",
+        f"git -C \"$bc250_src\" checkout --quiet --detach {driver.revision}",
+        f"[ \"$(git -C \"$bc250_src\" rev-parse HEAD)\" = {driver.revision} ] "
+        "|| { echo 'ERROR: the source is not at the reviewed revision. Nothing was installed.'; exit 29; }",
+        checks,
+        *(_patch_line(*patch) for patch in driver.patches),
+        _write('"$bc250_src/Kbuild"', driver.kbuild),
+        _write('"$bc250_src/Makefile"', MAKEFILE),
+        'bc250_flags=()',
+        'if grep -qs "^CONFIG_CC_IS_CLANG=y" "$bc250_build/.config"; then bc250_flags=(LLVM=1); fi',
+        f'echo "== Compiling {driver.module} for Bazzite kernel $bc250_kernel =="',
+        'make -C "$bc250_build" M="$bc250_src" "${bc250_flags[@]}" modules',
+        f'bc250_built_ko="$bc250_src/{driver.module}.ko"',
+        f'[ -f "$bc250_built_ko" ] || {{ echo "ERROR: build did not produce {driver.module}.ko for $bc250_kernel"; exit 22; }}',
+        'if command -v modinfo >/dev/null 2>&1; then',
+        '  bc250_vermagic="$(modinfo -F vermagic "$bc250_built_ko" 2>/dev/null || true)"',
+        '  bc250_mod_release="${bc250_vermagic%% *}"',
+        '  if [ -n "$bc250_mod_release" ] && [ "$bc250_mod_release" != "$bc250_kernel" ]; then',
+        '    echo "ERROR: built module vermagic ($bc250_mod_release) does not match running kernel ($bc250_kernel)."',
+        '    exit 22',
+        '  fi',
+        'fi',
+        'sudo install -d -m 0755 "$bc250_module_dir"',
+        'sudo install -m 0644 "$bc250_built_ko" "$bc250_module_dest"',
+        f"printf '%s\\n' {shlex.quote(driver.build_id)} | sudo tee \"$bc250_marker_dest\" >/dev/null",
+        'if command -v chcon >/dev/null 2>&1; then sudo chcon -t modules_object_t "$bc250_module_dest" || echo "[WARN] Could not apply SELinux modules_object_t label"; fi',
+        *(['if $bc250_defer_load; then echo "OK: the driver is built and stored for on-demand use."; exit 0; fi']
+          if defer_load else []),
+        f'echo "== Loading {driver.module} and checking the first reading =="',
+        f'if [ -d "/sys/module/{driver.module}" ]; then',
+        f"  sudo rmmod {driver.module} || sudo modprobe -r {driver.module} || "
+        f"{{ echo 'ERROR: {driver.module} is in use. Close its readers before reloading the driver.'; exit 69; }}",
+        'fi',
+        'sudo insmod "$bc250_module_dest" || '
+        f"{{ echo 'ERROR: {driver.module} was built but could not be loaded; inspect the kernel log.'; exit 69; }}",
+    ]
+    if persist:
+        unit = f"bc250-load-{driver.module.replace('_', '-')}.service"
+        commands += [
+            f"sudo tee /etc/systemd/system/{unit} >/dev/null <<'BC250_UNIT'",
+            "[Unit]",
+            f"Description=Load {driver.module} for the running Bazzite kernel",
+            "After=local-fs.target systemd-modules-load.service nct6687-load.service",
+            "[Service]",
+            "Type=oneshot",
+            "RemainAfterExit=yes",
+            "ExecStart=/bin/sh -c 'f=/var/lib/bc250-control-center/kernel-modules/$(uname -r)/"
+            f"{driver.module}.ko; [ -f \"$f\" ] || exit 0; grep -q \"^{driver.module} \" /proc/modules || insmod \"$f\"'",
+            "[Install]",
+            "WantedBy=multi-user.target",
+            "BC250_UNIT",
+            f"sudo systemctl daemon-reload && sudo systemctl enable {unit} >/dev/null 2>&1 || "
+            "echo '[WARN] Could not enable the boot loader service for this sensor driver.'",
+        ]
+    commands.extend(_reading_check(driver, hwmon_root))
+    commands.append(
+        "echo '[INFO] A Bazzite kernel update replaces the running kernel; re-run sensor preparation after updating.'"
+    )
+    return "\n".join(commands)
+
+
 def remove_command(driver: Driver, family: str, *, after: Iterable[str] = ()) -> str:
     family = str(family or "").strip().lower()
     if family not in FAMILIES:

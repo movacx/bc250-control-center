@@ -1237,6 +1237,10 @@ class GpuGovernorStateMixin:
                 dialog_parent=dialog_parent,
             )
             return
+        if action.startswith("bazzite_karg_"):
+            key, _, karg_action = action.removeprefix("bazzite_karg_").rpartition("_")
+            self._prepare_bazzite_karg(key, karg_action, dialog_parent=dialog_parent)
+            return
         if action.startswith("bazzite_boot_messages_"):
             self._prepare_bazzite_boot_messages(
                 action.removeprefix("bazzite_boot_messages_"),

@@ -2745,6 +2745,71 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         panel.hide()
         return panel
 
+    def _bazzite_extra_panels(self) -> tuple[QFrame, ...]:
+        """The BC-250 kernel options of the other distributions, through rpm-ostree."""
+        from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import EXTRAS
+
+        self._extra_boot = {}
+        panels = []
+        for item in EXTRAS:
+            panel = QFrame()
+            panel.setProperty("dashboardMemoryPanel", True)
+            panel.setProperty("dashboardBootPanel", True)
+            panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            root = QBoxLayout(QBoxLayout.Direction.LeftToRight, panel)
+            root.setContentsMargins(12, 10, 12, 10)
+            root.setSpacing(10)
+            copy = QVBoxLayout()
+            copy.setSpacing(4)
+            header = QHBoxLayout()
+            header.setSpacing(8)
+            header.addWidget(_label(item.title, "dashboardComponentTitle"))
+            status = PillLabel("Not detected", "gray")
+            header.addWidget(status)
+            header.addStretch(1)
+            copy.addLayout(header)
+            detail = _label(item.detail, "dashboardMemoryDetail")
+            detail.setWordWrap(True)
+            copy.addWidget(detail)
+            root.addLayout(copy, 1)
+            button = QPushButton(tr(item.enable_label))
+            button.setProperty("dashboardCardAction", True)
+            button.setToolTip(f"{tr(item.detail)}\n{item.spec.argument}")
+            button.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+            state = {"panel": panel, "status": status, "button": button, "action": "enable"}
+            button.clicked.connect(lambda _=False, k=item.key, s=state: self.dependency_action_requested.emit({
+                "action": f"bazzite_karg_{k}_{s['action']}", "governor": "",
+                "selected_components": self.selected_components}))
+            root.addWidget(button)
+            panel.hide()
+            self._extra_boot[item.key] = state
+            panels.append(panel)
+        return tuple(panels)
+
+    def _update_extra_boot_controls(self, tools: Mapping[str, object], *, actionable: bool) -> None:
+        from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import BY_KEY
+
+        data = _mapping(tools.get("bazzite_extra"))
+        smu_guarded = bool(_mapping(data.get("memory_smu_guard")).get("configured"))
+        for key, state in getattr(self, "_extra_boot", {}).items():
+            item = _mapping(data.get(key))
+            visible = bool(
+                actionable and item.get("available") and item.get("supported")
+                and not (key == "memory_sensor" and smu_guarded)
+            )
+            state["panel"].setVisible(visible)
+            if not visible:
+                continue
+            configured, managed = bool(item.get("configured")), bool(item.get("managed"))
+            external = configured and not managed
+            spec = BY_KEY[key]
+            state["status"].setVisible(bool(item.get("reboot_required")) or external)
+            state["status"].setText(tr("Set outside Control Center" if external else "Reboot required"))
+            state["status"].set_tone("gray" if external else "orange")
+            state["action"] = "restore" if managed else "enable"
+            state["button"].setText(tr(spec.restore_label if managed else spec.enable_label))
+            state["button"].setEnabled(not external)
+
     def _bazzite_boot_messages_panel(self) -> QFrame:
         """Hide the kernel's boot messages (the RDSEED warning) on Bazzite."""
         panel = QFrame()
@@ -3449,6 +3514,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         self._update_mitigation_control(tools, actionable=actionable)
         self._update_boot_messages_control(tools, actionable=actionable)
         self._update_smt_boot_control(tools, actionable=actionable)
+        self._update_extra_boot_controls(tools, actionable=actionable)
         self._update_kernel_options_control(tools)
         self._update_mastag_boot_controls(tools)
         self._refresh_boot_summary()

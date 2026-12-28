@@ -1424,8 +1424,82 @@ class PreparationRenderMixin:
         card.detail.setProperty("i18nSourceText", detail)
         card.detail.setText(tr(detail))
         card.set_scope("MastaG kernel" if native else uma_copy["scope"])
+        if hasattr(self, "dynamic_uma_reboot_step"):
+            self.dynamic_uma_reboot_step.setVisible(route == "rpm-ostree")
         active = bool(item.get("active"))
-        if not native:
+        uma_built = False
+        uma_installed = False
+        uma_active = False
+        if route == "rpm-ostree":
+            import json
+            import os
+            import subprocess
+            from pathlib import Path
+
+            kver = os.uname().release
+            data_home = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local/share"))
+            out_dir = data_home / "bc250-control-center" / "dynamic-uma" / kver / "out"
+            uma_built = out_dir.is_dir() and any(out_dir.glob("kmod-amdgpu-bc250-512mb-*.rpm"))
+            uma_active = Path("/sys/module/amdgpu/parameters/cyan_skillfish_dynamic_uma").exists()
+            try:
+                uma_installed = subprocess.run(
+                    ("rpm", "-q", "kmod-amdgpu-bc250-512mb"),
+                    check=False,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                ).returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                uma_installed = False
+            uma_staged = False
+            if not uma_active and not uma_installed:
+                try:
+                    ostree = subprocess.run(
+                        ("rpm-ostree", "status", "--json"),
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                        timeout=3,
+                        env={**os.environ, "LANG": "C", "LC_ALL": "C"},
+                    )
+                    if ostree.returncode == 0:
+                        deployments = (json.loads(ostree.stdout or "")).get("deployments") or []
+                        for dep in deployments:
+                            if dep.get("booted"):
+                                break
+                            names = set(dep.get("requested-local-packages") or ())
+                            names.update(dep.get("requested-packages") or ())
+                            names.update(dep.get("packages") or ())
+                            if any(str(n).startswith("kmod-amdgpu-bc250-512mb") for n in names):
+                                uma_staged = True
+                                break
+                except (OSError, subprocess.SubprocessError, ValueError):
+                    uma_staged = False
+            uma_queued = uma_installed or uma_staged
+            if uma_active:
+                card.set_status("Active", "green")
+            elif uma_queued:
+                card.set_status("Reboot required", "orange")
+            elif uma_built:
+                card.set_status(f"{tr('Ready')} · 2/3", "blue")
+            else:
+                card.set_status("Not installed", "gray")
+            if hasattr(self, "dynamic_uma_build_button"):
+                self.dynamic_uma_build_button.setText(
+                    f"1. {tr('Build UMA module')}" + (" ✓" if uma_built or uma_queued or uma_active else "")
+                )
+            if hasattr(self, "dynamic_uma_install_button"):
+                self.dynamic_uma_install_button.setText(
+                    f"2. {tr('Install UMA module')}" + (" ✓" if uma_queued or uma_active else "")
+                )
+            if hasattr(self, "dynamic_uma_reboot_step"):
+                self.dynamic_uma_reboot_step.setVisible(True)
+                self.dynamic_uma_reboot_step.setText(
+                    f"3. {tr('Reboot required')}" + (" ✓" if uma_active else "")
+                )
+            if hasattr(self, "dynamic_uma_remove_button"):
+                self.dynamic_uma_remove_button.setVisible(uma_queued or uma_active)
+        elif not native:
             card.set_status("Not available" if route == "status" else "Optional", "gray")
         elif item.get("external"):
             card.set_status("Set outside Control Center", "gray")

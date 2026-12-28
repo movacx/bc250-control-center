@@ -1123,6 +1123,42 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             error_parent=dialog_parent,
         )
 
+    def _prepare_bazzite_karg(
+        self, key: str, action: str, *, dialog_parent: QWidget | None
+    ) -> None:
+        from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import BY_KEY
+
+        item = BY_KEY.get(key)
+        action = str(action or "").strip().lower()
+        if item is None or action not in {"enable", "restore"}:
+            raise ValueError("Unsupported Bazzite kernel option action.")
+        if action == "enable":
+            confirmation = ConfirmDialog(
+                tr(item.enable_label),
+                tr(item.detail),
+                summary=(
+                    (tr("Platform"), "Bazzite"),
+                    (tr("Kernel argument"), item.spec.argument),
+                    (tr("Reboot"), tr("Required to activate the selected configuration")),
+                ),
+                confirm_text=tr(item.enable_label),
+                tone="orange",
+                parent=dialog_parent or self,
+            )
+            if confirmation.exec() != QDialog.DialogCode.Accepted:
+                return
+        self._run_backend_action(
+            lambda: self.controller.gestionar_karg_bazzite(key, action),
+            lambda _result: GpuGovernorPage._record_preparation_result(
+                self,
+                tr("Kernel boot options"),
+                tr("The change was staged. Reboot after the terminal reports success."),
+            ),
+            tr("Could not change the kernel boot options"),
+            controls=(),
+            error_parent=dialog_parent,
+        )
+
     def _prepare_bazzite_boot_messages(
         self, action: str, *, dialog_parent: QWidget | None
     ) -> None:

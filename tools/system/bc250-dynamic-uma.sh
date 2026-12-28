@@ -69,6 +69,27 @@ if [[ "$action" == status ]]; then
   requirements="$(build_requirements git make gcc modinfo flock)"
   if [[ -n "$requirements" ]]; then printf '%s\n' "$requirements"; fi
   if [[ "$route" == atomic ]]; then
+    shopt -s nullglob
+    built_rpms=("$state/out/$package"-*.rpm)
+    shopt -u nullglob
+    echo
+    echo "== Steps (rpm-ostree) =="
+    if [[ "${#built_rpms[@]}" -ge 1 ]]; then
+      echo "[DONE]    1. Build UMA module (${built_rpms[0]})"
+    else
+      echo "[PENDING] 1. Build UMA module"
+    fi
+    if rpm -q "$package" >/dev/null 2>&1; then
+      echo "[DONE]    2. Install UMA module ($package is installed)"
+    else
+      echo "[PENDING] 2. Install UMA module"
+    fi
+    if [[ -e "$parameter" ]]; then
+      echo "[DONE]    3. Reboot (patch active: cyan_skillfish_dynamic_uma=$(cat "$parameter" 2>/dev/null || echo '?'))"
+    else
+      echo "[PENDING] 3. Reboot to activate the patched amdgpu module"
+    fi
+    echo
     for tool in rpm rpm2cpio cpio; do
       command -v "$tool" >/dev/null || printf 'Missing local kmod tool: %s\n' "$tool"
     done
@@ -147,7 +168,20 @@ print("yes" if deployments[0].get("regenerate-initramfs") is True else "no")
 ')"
 
 if [[ "$action" == remove ]]; then
-  rpm -q "$package" >/dev/null || die "The kmod is not installed in the booted deployment."
+  staged_pkg="$(rpm-ostree status --json | python3 -c '
+import json, sys
+pkg = sys.argv[1]
+for dep in (json.load(sys.stdin).get("deployments") or []):
+    if dep.get("booted"):
+        break
+    names = set(dep.get("requested-local-packages") or ()) | set(dep.get("requested-packages") or ()) | set(dep.get("packages") or ())
+    if any(str(n).startswith(pkg) for n in names):
+        print("yes")
+        break
+' "$package")"
+  if ! rpm -q "$package" >/dev/null 2>&1 && [[ "$staged_pkg" != yes ]]; then
+    die "The kmod is not installed in the booted or pending deployment."
+  fi
   sudo rpm-ostree uninstall "$package"
   echo "Removal staged. Reboot to use the previous graphics driver."
   exit 0
@@ -190,14 +224,14 @@ modinfo -p "$stage/amdgpu.ko" | grep '^cyan_skillfish_dynamic_uma:' >/dev/null |
   die "The module is missing the dynamic UMA parameter."
 if [[ -d /sys/firmware/efi ]]; then
   command -v mokutil >/dev/null || die "mokutil is required to check Secure Boot before staging a boot module."
-  secure_boot="$(mokutil --sb-state)" || die "Could not determine the Secure Boot state."
+  secure_boot="$(mokutil --sb-state 2>&1 || true)"
   case "$secure_boot" in
     *"SecureBoot enabled"*)
       [[ -n "$(modinfo -F signer "$stage/amdgpu.ko")" ]] ||
         die "Secure Boot is enabled and the module is unsigned. Use a module signed with an enrolled key."
       ;;
-    *"SecureBoot disabled"*) ;;
-    *) die "Could not establish the Secure Boot state." ;;
+    *"SecureBoot disabled"*|*"doesn't support Secure Boot"*|*"does not support Secure Boot"*) ;;
+    *) die "Could not establish the Secure Boot state: ${secure_boot:-empty output}" ;;
   esac
 fi
 

@@ -99,6 +99,7 @@ class PreparationPagesMixin:
             self._bazzite_mitigations_panel(),
             self._bazzite_smt_panel(),
             self._bazzite_boot_messages_panel(),
+            *self._bazzite_extra_panels(),
             self._kernel_options_panel(),
             self.mastag_boot_card,
         )
@@ -1060,6 +1061,17 @@ class PreparationPagesMixin:
                 button.setProperty("pointsToMore", True)
             else:
                 self.dynamic_uma_module_buttons.append(button)
+                if action == "build":
+                    self.dynamic_uma_build_button = button
+                elif action == "install":
+                    self.dynamic_uma_install_button = button
+                    self.dynamic_uma_reboot_step = self.dynamic_uma_card.add_action(
+                        "Reboot required", {"action": "", "governor": ""}
+                    )
+                    self.dynamic_uma_reboot_step.setEnabled(False)
+                    self.dynamic_uma_reboot_step.hide()
+                elif action == "remove":
+                    self.dynamic_uma_remove_button = button
         self.dynamic_uma_local_button = self.dynamic_uma_card.add_action(
             "Install local kmod", {"action": "dynamic_uma_install_local", "governor": ""}
         )

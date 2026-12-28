@@ -568,6 +568,8 @@
    "PreparationSidebar._show_memory_status_report": "DASH-0168",
    "PreparationSidebar._bazzite_mitigations_panel": "DASH-0169",
    "PreparationSidebar._bazzite_smt_panel": "DASH-0313",
+   "PreparationSidebar._bazzite_extra_panels": "DASH-0391",
+   "PreparationSidebar._update_extra_boot_controls": "DASH-0392",
    "PreparationSidebar._bazzite_boot_messages_panel": "DASH-0310",
    "PreparationSidebar._steamos_readonly_panel": "DASH-0170",
    "PreparationSidebar._request_smt_live": "DASH-0171",
@@ -3220,6 +3222,7 @@
    "GpuGovernorPage._prepare_vram": "GPU-0068",
    "GpuGovernorPage._prepare_bazzite_mitigations": "GPU-0069",
    "GpuGovernorPage._prepare_bazzite_smt": "GPU-0637",
+   "GpuGovernorPage._prepare_bazzite_karg": "GPU-1054",
    "GpuGovernorPage._prepare_bazzite_boot_messages": "GPU-0636",
    "GpuGovernorPage._manage_kernel_options": "GPU-0070",
    "GpuGovernorPage._manage_smt_live": "GPU-0071",
@@ -4739,6 +4742,7 @@
    "_package_setup_lines": "DRV-0204",
    "_reading_check": "DRV-0225",
    "install_command": "DRV-0170",
+   "bazzite_install_command": "DRV-0226",
    "remove_command": "DRV-0171"
   },
   "bc250cc/infrastructure/accessories/_shared.py": {
@@ -5093,6 +5097,16 @@
    "pending_prepared_packages": "DIST-0263",
    "probe_bazzite_reboot_pending": "DIST-0264"
   },
+  "bc250cc/infrastructure/distros/bazzite/bazzite_extra_kargs.py": {
+   "_spec": "DIST-0429",
+   "_extra": "DIST-0430",
+   "_memory_alias_loads": "DIST-0434",
+   "_memory_denylist": "DIST-0435",
+   "_memory_sensor_command": "DIST-0436",
+   "build_extra_command": "DIST-0431",
+   "_module_available": "DIST-0433",
+   "probe_bazzite_extra": "DIST-0432"
+  },
   "bc250cc/infrastructure/distros/bazzite/bazzite_kargs.py": {
    "KargSpec.actions": "DIST-0265",
    "_tokens": "DIST-0266",
@@ -5167,6 +5181,7 @@
    "DependenciasRepository.gestionar_mitigaciones_bazzite": "CORE-0387",
    "DependenciasRepository.gestionar_mensajes_arranque_bazzite": "CORE-0388",
    "DependenciasRepository.gestionar_smt_bazzite": "CORE-0389",
+   "DependenciasRepository.gestionar_karg_bazzite": "CORE-0688",
    "DependenciasRepository.gestionar_solo_lectura_steamos": "CORE-0390",
    "DependenciasRepository.gestionar_valor_kernel_mastag": "CORE-0633",
    "DependenciasRepository.gestionar_opciones_kernel": "CORE-0391",
@@ -6406,6 +6421,7 @@
    "SistemaService.blackbox_detener": "SYS-0433",
    "SistemaService.blackbox_con_la_sesion": "SYS-0434",
    "SistemaService.gestionar_smt_bazzite": "SYS-0435",
+   "SistemaService.gestionar_karg_bazzite": "SYS-0645",
    "SistemaService.gestionar_solo_lectura_steamos": "SYS-0436",
    "SistemaService.gestionar_valor_kernel_mastag": "SYS-0642",
    "SistemaService.gestionar_opciones_kernel": "SYS-0437",

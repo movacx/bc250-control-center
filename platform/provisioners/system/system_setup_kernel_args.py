@@ -362,6 +362,31 @@ def _configured_tokens(host: Host, backend: str) -> set[str]:
     return _tokens(text)
 
 
+def _owned_tokens(host: Host, backend: str) -> set[str]:
+    """Words inside Control Center's own marked block or drop-in.
+
+    The saved state can be lost (reinstall, cleared /var, another install of
+    the app) while the block it wrote stays in the boot configuration. Those
+    words are ours, not "set outside Control Center", and must stay switchable.
+    """
+    texts = []
+    if backend in ("limine", "limine-conf"):
+        name = LIMINE_CONFIG if backend == "limine" else limine_conf(host)
+        texts.append(host.read(name) if name else "")
+    elif backend in ("grub", "steamos-grub"):
+        texts.append(host.read(GRUB_CONFIG))
+    owned: set[str] = set()
+    pattern = re.compile(
+        rf"{re.escape(LIMINE_BEGIN)}\n(?P<line>[^\n]*)\n{re.escape(LIMINE_END)}"
+    )
+    for text in texts:
+        for match in pattern.finditer(text or ""):
+            owned |= _tokens(match["line"])
+    if backend in ("grub", "steamos-grub"):
+        owned |= _tokens(host.read(GRUB_DROPIN))
+    return owned
+
+
 def _other_cu_mode(tokens: set[str]) -> bool:
     """The write mode set to something other than 3, by somebody else."""
     return any(token.startswith(CU_UNLOCK_PREFIX) and token != CU_UNLOCK for token in tokens)
@@ -460,6 +485,8 @@ def status(host: Host) -> dict:
     if host.read(SMT_CONTROL).strip() in {"off", "forceoff"}:
         active.add("nosmt")
     configured_tokens = _configured_tokens(host, backend)
+    # Our own block survives a lost saved state: adopt it.
+    managed |= {argument for argument in ARGUMENTS if argument in _owned_tokens(host, backend)}
     configured = {argument for argument in ARGUMENTS if argument in configured_tokens}
     stale = _stale(host, backend, saved, configured_tokens)
     # A different write mode, set by hand, would fight this one on the same
@@ -984,6 +1011,7 @@ def toggle(host: Host, argument: str, enabled: bool) -> dict:
             host.run("modprobe", "-r", MEMORY_MODULE, check=False)
         return status(host)
     wanted = set(host.state(_STATE_KEY).get("arguments") or ())
+    wanted |= {a for a in ARGUMENTS if a in _owned_tokens(host, _backend(host))}
     if enabled:
         wanted.add(argument)
     else:

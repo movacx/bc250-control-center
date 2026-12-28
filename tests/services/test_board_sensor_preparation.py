@@ -47,15 +47,16 @@ def test_sensor_preparation_is_valid_shell_and_respects_host(family):
     assert result.returncode == 0, result.stderr
     assert "then;" not in script
     if family == "bazzite":
-        assert "No kernel driver was installed" in script
         assert "dkms install" not in script
-        assert 'bc250_sensors_missing=1' in script and 'exit 67' in script
-        assert 'sudo modprobe "$bc250_sensor"' in script
+        assert "Bazzite per-kernel build" in script
+        assert "/var/lib/bc250-control-center/kernel-modules/$bc250_kernel" in script
+        assert "include/config/kernel.release" in script
+        assert "vermagic" in script
+        assert "chcon -t modules_object_t" in script
+        assert 'sudo insmod "$bc250_module_dest"' in script
         assert 'bc250-memory.service' in script and 'apu-telemetry.service' in script
-        assert 'bc250_sensors=(bc250_vrm)' in script
-        assert 'bc250_sensors+=(bc250_memory)' in script
-        assert "SKIPPED: power readings can be prepared" in script
-        assert script.index("bc250-memory.service") < script.index('for bc250_sensor in "${bc250_sensors[@]}"')
+        assert '"$bc250_sensor_bios" = p3.00' in script
+        assert "SKIPPED: power readings are prepared" in script
     elif family == "steamos":
         from bc250cc.infrastructure.accessories import vram_sensor, vrm_sensor
         import shlex
@@ -120,3 +121,68 @@ def test_power_preparation_requires_a_plausible_reading(tmp_path, value, expecte
     result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
     assert result.returncode == expected
     assert ("OK: first reading" in result.stdout) == (expected == 0)
+
+
+def test_bazzite_multi_component_preparation_does_not_abort_on_missing_sensors(tmp_path):
+    from types import SimpleNamespace
+    from bc250cc.infrastructure.distros.common.preparation_workflow import (
+        PreparationContext,
+        build_preparation_command,
+    )
+
+    repo = object.__new__(DependenciasRepository)
+    repo._accept_reboot_required = lambda cmd, msg: "true"
+    repo._clone_or_update_commit_with_archive_command = lambda *a: "true"
+    repo._hardware_source_checkout_command = lambda *a: "true"
+    repo._generic_cu_privileged_backend_stage_command = lambda *a: "true"
+    repo._cyan_upstream_runtime_command = lambda *a: "true"
+    repo._cyan_runtime_verification_command = lambda *a: "true"
+    repo._comando_preparar_nct6687_control_pwm = lambda: "true"
+
+    os_repo = SimpleNamespace(
+        info=SimpleNamespace(label="Bazzite", family="bazzite"),
+        prepare_dependencies_command=lambda *a, **k: "true",
+        install_umr_command=lambda *a: "true",
+    )
+
+    def build(selected):
+        return build_preparation_command(
+            PreparationContext(
+                repository=repo,
+                os_repository=os_repo,
+                selected_components=frozenset(selected),
+                selected_governor="cyan-skillfish-governor-smu",
+                conflicts=(),
+                disable_conflicts=False,
+                include_pwm="fan_pwm" in selected,
+                paths={},
+                tool_dir=tmp_path / "tools",
+                cpu_destination=tmp_path / "cpu",
+                core_repository="https://example.invalid/core",
+                core_destination=tmp_path / "core",
+                core_script=tmp_path / "core/unlock.py",
+                cu_spec={
+                    "repository": "https://example.invalid/cu",
+                    "destination": tmp_path / "cu",
+                    "reviewed_commit": "0",
+                    "upstream_script": tmp_path / "cu/u",
+                    "script": tmp_path / "cu/s",
+                },
+                prepare_cu_backend="",
+                cpu_repository="https://example.invalid/cpu",
+                cpu_reviewed_revision="0",
+                cyan_directory="cyan",
+                steamos_fix_directory="steamos",
+            )
+        )
+
+    multi = build(["runtime", "governor", "cpu_oc", "board_sensors", "fan_pwm"])
+    assert subprocess.run(["bash", "-n"], input=multi, text=True, capture_output=True).returncode == 0
+    assert "PENDING: power and VRAM kernel sensors will be built after the Bazzite reboot activates kernel-devel." in multi
+    assert "SKIPPED: matching kernel-devel is not active on this Bazzite kernel yet" in multi
+
+    solo = build(["runtime", "board_sensors"])
+    assert subprocess.run(["bash", "-n"], input=solo, text=True, capture_output=True).returncode == 0
+    assert "PENDING: power and VRAM kernel sensors will be built after the Bazzite reboot activates kernel-devel." not in solo
+    assert "Bazzite per-kernel build" in solo
+    assert "exit 67" in solo

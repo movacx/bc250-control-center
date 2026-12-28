@@ -168,6 +168,28 @@ class AdditionalSettingsPage(Page):
             actions = [] if external else [Action(tr(label), lambda m=method, a=action: getattr(service, m)(a), "", action != "restore")]
             reboot.append(compat.component(tr(title), tr(status), tone, tr(detail), actions,
                 undo=tr(restore[1]), on=configured, blocked=tr("Set outside Control Center") if external else ""))
+        from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import EXTRAS
+
+        extra = tools.get("bazzite_extra") or {}
+        smu_guarded = bool((extra.get("memory_smu_guard") or {}).get("configured"))
+        for item in EXTRAS:
+            if item.key == "memory_sensor" and smu_guarded:
+                continue
+            option = extra.get(item.key) or {}
+            if not (option.get("available") and option.get("supported")):
+                continue
+            configured, managed = bool(option.get("configured")), bool(option.get("managed"))
+            external = configured and not managed
+            status, tone = ("Set outside Control Center", "accent") if external else \
+                ("Reboot required", "warn") if option.get("reboot_required") else \
+                ("Active", "ok") if option.get("active") else ("Disabled", "dim")
+            action, label = ("restore", item.restore_label) if managed else ("enable", item.enable_label)
+            actions = [] if external else [Action(
+                tr(label), lambda k=item.key, a=action: service.gestionar_karg_bazzite(k, a), "", action != "restore")]
+            reboot.append(compat.component(
+                tr(item.title), tr(status), tone, f"{tr(item.detail)}\n\n{tr('Kernel argument')}: {item.spec.argument}",
+                actions, undo=tr(item.restore_label), on=configured,
+                blocked=tr("Set outside Control Center") if external else ""))
         if reboot:
             out.append(Panel(tr("Kernel boot options"), reboot, badge=family))
         if not out:

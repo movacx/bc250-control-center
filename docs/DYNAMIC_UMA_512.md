@@ -7,7 +7,7 @@ through GTT, but the display still needs contiguous scanout buffers in the
 static allocation.
 
 The original patch is stored under `platform/kernel-patches/dynamic-uma/`.
-It comes from [upstream revision d087f06](https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch/tree/d087f068baf80fddea9e7a7041b41f1556966b0a).
+It comes from [upstream revision c742d26](https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch/tree/c742d260f0f916ed3be31879f93371f78a52c13a).
 The patch is GPL-2.0-only. The upstream scripts and documentation are MIT.
 
 The patch redirects some userspace allocations to GTT, keeps local scanout
@@ -19,7 +19,7 @@ or deployment is the rollback for the complete patch.
 
 ## Source verification
 
-The patch applies cleanly against Linux stable `v7.3.6` and
+The patch (upstream v3) applies cleanly against Linux stable `v7.3.6` and
 OpenGamingCollective `v7.3.6-ogc4`. To check a local checkout of either exact
 revision without changing it:
 

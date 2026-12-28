@@ -481,6 +481,16 @@ class DependenciasRepository(SteamosDependenciesMixin):
             'Configure SMT on Bazzite',
         )
 
+    def gestionar_karg_bazzite(self, key: str, action: str):
+        if self._os_repository().family != 'bazzite':
+            raise RuntimeError('This boot option is managed here only on Bazzite.')
+        from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import build_extra_command
+
+        return self._abrir_terminal(
+            build_extra_command(key, action),
+            'Configure kernel boot options on Bazzite',
+        )
+
     def gestionar_solo_lectura_steamos(self, action: str):
         if self._os_repository().family != 'steamos':
             raise RuntimeError('The read-only switch is available only on SteamOS.')
@@ -1444,6 +1454,15 @@ class DependenciasRepository(SteamosDependenciesMixin):
             else {'available': False, 'active': False, 'configured': False,
                   'managed': False, 'reboot_required': False, 'state': 'unsupported'}
         )
+        bazzite_extra = (
+            self._optional_inventory_probe(
+                lambda: __import__(
+                    'bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs', fromlist=['x']
+                ).probe_bazzite_extra(),
+                {},
+            )
+            if os_info.family == 'bazzite' else {}
+        )
         # Packages Prepare dependencies layered that wait for the next boot.
         bazzite_reboot_pending = (
             self._optional_inventory_probe(
@@ -1655,6 +1674,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
             'bazzite_mitigations': bazzite_mitigations,
             'bazzite_boot_messages': bazzite_boot_messages,
             'bazzite_smt': bazzite_smt,
+            'bazzite_extra': bazzite_extra,
             'bazzite_reboot_pending': bazzite_reboot_pending,
             'gpu_driver': self._optional_inventory_probe(
                 gpu_driver_state, {'present': False, 'bound': False, 'driver': ''},

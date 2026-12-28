@@ -611,6 +611,9 @@ class SistemaService:
     def gestionar_smt_bazzite(self, action: str):
         return self.repo.gestionar_smt_bazzite(action)
 
+    def gestionar_karg_bazzite(self, key: str, action: str):
+        return self.repo.gestionar_karg_bazzite(key, action)
+
     def gestionar_solo_lectura_steamos(self, action: str):
         return self.repo.gestionar_solo_lectura_steamos(action)
 

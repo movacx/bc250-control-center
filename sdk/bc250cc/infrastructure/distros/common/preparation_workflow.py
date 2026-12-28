@@ -420,6 +420,42 @@ def _board_sensor_commands(family: str) -> list[str]:
     """Use the reviewed installers; never build DKMS into immutable hosts."""
     from bc250cc.infrastructure.accessories import _dkms, vram_sensor, vrm_sensor
 
+    if family == 'bazzite':
+        # Immutable Bazzite never runs DKMS or modifies /usr/lib/modules; build
+        # reviewed drivers per kernel under /var/lib/bc250-control-center just
+        # like platform/distros/bazzite/prepare-fan-pwm.sh.
+        from bc250cc.infrastructure.memory import memory_autoload
+
+        vrm_cmd = _dkms.bazzite_install_command(
+            vrm_sensor.DRIVER,
+            board_name_path=vrm_sensor.BOARD_NAME_PATH,
+            bios_version_path=vrm_sensor.BIOS_VERSION_PATH,
+            hwmon_root=vrm_sensor.HWMON_ROOT,
+            persist=True,
+        )
+        vram_cmd = _dkms.bazzite_install_command(
+            vram_sensor.DRIVER,
+            board_name_path=vram_sensor.BOARD_NAME_PATH,
+            bios_version_path=vram_sensor.BIOS_VERSION_PATH,
+            hwmon_root=vram_sensor.HWMON_ROOT,
+            defer_load=memory_autoload.SHELL_DEFER_LOAD,
+        )
+        return [
+            'echo "== Preparing the power sensor (Bazzite per-kernel build) =="',
+            '(\n' + vrm_cmd + '\n)',
+            'echo "== Power sensor preparation finished. Checking VRAM support =="',
+            'bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
+            (
+                'if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'
+                '  echo "== Preparing the VRAM temperature sensor (Bazzite per-kernel build) =="\n'
+                '  (\n'
+                + vram_cmd
+                + '\n  )\n'
+                'else\n'
+                '  echo "SKIPPED: power readings are prepared; GDDR6 temperature needs the reviewed P3.00 BIOS."\n'
+                'fi'
+            ),
+        ]
     if family not in _dkms.FAMILIES:
         # Immutable hosts may already ship the drivers with their kernel.
         # Loading an existing module is supported without replacing the kernel
@@ -565,7 +601,26 @@ def build_preparation_command(context: PreparationContext) -> str:
                 pwm_command,
             ])
     if 'board_sensors' in selected:
-        commands.extend(_board_sensor_commands(os_repo.info.family))
+        sensor_commands = _board_sensor_commands(os_repo.info.family)
+        if os_repo.info.family == 'bazzite' and selected != {'runtime', 'board_sensors'}:
+            # Kernel headers and compiler tools are layered into the pending
+            # rpm-ostree deployment above, so wait for the reboot before
+            # compiling bc250_vrm and bc250_memory.
+            sensor_subshell = repo._join_shell_commands(sensor_commands)
+            commands.append(
+                'if [ "$BC250_REBOOT_REQUIRED" = "1" ]; then '
+                'echo "PENDING: power and VRAM kernel sensors will be built after the Bazzite reboot activates kernel-devel."; '
+                'else bc250_sensor_status=0; set +e; (\n'
+                + sensor_subshell
+                + '\n); bc250_sensor_status=$?; set -e; '
+                'if [ "$bc250_sensor_status" -eq 67 ]; then '
+                'echo "SKIPPED: matching kernel-devel is not active on this Bazzite kernel yet; re-run sensor preparation after updating or rebooting."; '
+                'elif [ "$bc250_sensor_status" -ne 0 ]; then '
+                'echo "WARNING: the optional power/VRAM sensors were not prepared (code $bc250_sensor_status); '
+                'everything else finished. Fix the message above and press Prepare again for the sensors only."; fi; fi'
+            )
+        else:
+            commands.extend(sensor_commands)
     verification = verification_shell(
         selected,
         governor_binary=str(GOVERNOR_SPECS[context.selected_governor]['binary']),

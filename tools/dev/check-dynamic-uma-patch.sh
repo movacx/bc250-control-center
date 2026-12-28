@@ -19,7 +19,7 @@ case "$revision" in
     ;;
 esac
 
-printf '%s  %s\n' ca51f46a6876ed642fdf6f7d327356e83fa607eacf5628aa550de625b02289f8 "$patch" |
+printf '%s  %s\n' cc0b7704217552949d4fdb01059ab2fc58c8f7393504a3e77c5853d81fe275a3 "$patch" |
   sha256sum --check --status || { echo "ERROR: the upstream patch does not match the recorded SHA-256." >&2; exit 66; }
 
 git -C "$kernel" diff --quiet HEAD -- drivers/gpu/drm/amd || {
