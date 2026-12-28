@@ -718,6 +718,8 @@ def _btrfs_swapfile(host: Host, swap_file: str, path: Path, size: int) -> None:
     """
     try:
         host.run("btrfs", "filesystem", "mkswapfile", "--size", str(size), swap_file)
+        if host.command("btrfs"):
+            host.run("btrfs", "property", "set", swap_file, "compression", "", check=False)
         return
     except SetupError:
         if path.exists():
@@ -727,6 +729,8 @@ def _btrfs_swapfile(host: Host, swap_file: str, path: Path, size: int) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     os.close(fd)
     host.run("chattr", "+C", swap_file)
+    if host.command("btrfs"):
+        host.run("btrfs", "property", "set", swap_file, "compression", "", check=False)
     fd = os.open(path, os.O_WRONLY | os.O_NOFOLLOW)
     try:
         os.posix_fallocate(fd, 0, size)
@@ -832,6 +836,15 @@ def create_swap(host: Host, size: int, state: dict, target_mount: str | None = N
         host.save("memory", state)
         created_here = True
         try:
+            if filesystem == "btrfs" and directory.exists() and not directory.is_symlink():
+                # An empty plain directory inside a snapshotted parent subvolume (@)
+                # makes Btrfs reject swapon with EINVAL. Upgrade it to a subvolume.
+                try:
+                    subvol_ok = bool(host.run("btrfs", "subvolume", "show", requested, check=False).strip())
+                except Exception:
+                    subvol_ok = True
+                if not subvol_ok and not any(directory.iterdir()):
+                    directory.rmdir()
             if not directory.exists():
                 created_directory = True
                 if filesystem == "btrfs":

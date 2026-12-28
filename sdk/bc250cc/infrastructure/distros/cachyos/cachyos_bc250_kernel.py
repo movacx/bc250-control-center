@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -189,13 +190,29 @@ def masta_bc250_stack_state(*, distro_id: str, family: str) -> dict:
     return dict(state)
 
 
+_CACHYOS_ANCHOR_RE = re.compile(
+    r"^\s*\[(cachyos(?:-((?:extra|core)-)?(?:v[34]|znver[1-5])|-(?:extra|core))?|core)\]\s*$"
+)
+
+
+def _detect_cachyos_anchor(pacman_conf: Path = Path("/etc/pacman.conf")) -> str:
+    try:
+        for raw_line in pacman_conf.read_text(encoding="utf-8", errors="replace").splitlines():
+            match = _CACHYOS_ANCHOR_RE.match(raw_line)
+            if match:
+                return match.group(1)
+    except OSError:
+        pass
+    return "cachyos-v3"
+
+
 def _masta_bc250_stack_state(*, distro_id: str, family: str) -> dict:
 
     supported = masta_bc250_stack_supported(
         distro_id=distro_id,
         family=family,
     )
-    anchor = "core" if str(distro_id).strip().lower() == "arch" else "cachyos-v3"
+    anchor = "core" if str(distro_id).strip().lower() == "arch" else _detect_cachyos_anchor()
     repository_configured = bool(
         Path(CACHYOS_BC250_INCLUDE).is_file()
         or (supported and _resolved_repository_valid(anchor))
@@ -470,11 +487,11 @@ trap 'rm -f -- "$bc250_repo_file" "$bc250_pacman_conf" "$bc250_plan"' EXIT
 bc250_pacman_conf="$(mktemp)"
 awk '$0 != "Include = {include}"' /etc/pacman.conf > "$bc250_pacman_conf"
 if [ "$bc250_anchor" = cachyos-v3 ] && ! grep -Eq '^[[:space:]]*\\[cachyos-v3\\][[:space:]]*$' "$bc250_pacman_conf"; then
-  # CachyOS installations can use generic or v4 repository layouts. Use the
-  # first explicitly configured official repository, preserving its priority.
+  # CachyOS installations can use generic, v3/v4 or znver* repository layouts.
+  # Use the first explicitly configured official repository, preserving priority.
   bc250_fallback_anchor="$(awk '
     {{ line=$0; sub(/^[[:space:]]*/, "", line); sub(/[[:space:]]*$/, "", line) }}
-    line ~ /^\\[cachyos(-((extra|core)-)?v[34]|-(extra|core))?\\]$/ || line == "[core]" {{
+    line ~ /^\\[cachyos(-((extra|core)-)?(v[34]|znver[1-5])|-(extra|core))?\\]$/ || line == "[core]" {{
       gsub(/[][]/, "", line); print line; exit
     }}' "$bc250_pacman_conf")"
   if [ -n "$bc250_fallback_anchor" ]; then bc250_anchor="$bc250_fallback_anchor"; fi

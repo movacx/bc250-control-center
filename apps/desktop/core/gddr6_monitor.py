@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import weakref
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -38,6 +39,7 @@ from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
 from ..components.async_tools import BackgroundExecutor
 from ..i18n import tr, tr_format
+from .dashboard_presenter import SENSOR_DISPLAY_GRACE_SECONDS
 
 #: How long one authenticated live session lasts, in seconds. Enforced by the
 #: helper itself; this copy is only so the interface can say so. When it ends
@@ -211,8 +213,8 @@ class Gddr6Reading:
 
     @property
     def external_owns_smu(self) -> bool:
-        """BC250-Telemetry's collector is running and owns the SMU mailbox."""
-        return self.external_state in {"active", "waiting", "stale", "interrupted"}
+        """BC250-Telemetry's collector or the kernel's bc250_memory driver owns the SMU mailbox."""
+        return self.kernel_driver or self.external_state in {"active", "waiting", "stale", "interrupted"}
 
     @property
     def can_apply(self) -> bool:
@@ -366,6 +368,7 @@ class Gddr6Monitor(QObject):
         self.controller = controller
         self._state = _RawState()
         self._reading = Gddr6Reading()
+        self._last_kernel_sample_at = 0.0
         self._background = BackgroundExecutor(self)
         self._live = False
         self._session: QProcess | None = None
@@ -388,6 +391,8 @@ class Gddr6Monitor(QObject):
         external_state = str(external.get("state") or "")
         source = str(sample.get("source") or "")
         kernel_driver = bool(status.get("kernel_driver") or sample.get("kernel_driver"))
+        if not self._live and kernel_driver and (sample.get("chips") or external.get("chips")):
+            self._last_kernel_sample_at = time.monotonic()
         # A session's own samples win while they arrive; between sessions the
         # collector's published reading is what there is to show.
         if not sample.get("chips") and not self._live and external_state == "active":
@@ -401,6 +406,8 @@ class Gddr6Monitor(QObject):
             and kernel_driver
             and getattr(self, "_reading", None) is not None
             and self._reading.chips
+            and self._reading.kernel_driver
+            and time.monotonic() - self._last_kernel_sample_at <= SENSOR_DISPLAY_GRACE_SECONDS
         ):
             # Keep the last kernel reading visible if one transient poll returned empty (e.g. SMU lock).
             sample = {

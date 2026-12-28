@@ -470,9 +470,25 @@ def build_steamos_compatibility_command(
             'echo "An updated, reviewed backend is required for this kernel. No system changes were made."; exit 38 ;; esac',
             'case "$running_release" in 7.3.*) echo "[INFO] Kernel 7.3 (SteamOS 3.10 Preview) detected: building against exact Valve Kbuild headers. SteamOS 3.9 systems using kernel 7.2 follow a separate compatibility path." ;; esac',
         ])
+    if install:
+        backend_check = (
+            f'{backend_ready} || {{ echo "ERROR: protected SteamOS AMDGPU backend is unavailable or untrusted; '
+            'use Prepare SteamOS compatibility from Desktop Mode."; exit 38; }'
+        )
+    else:
+        backend_check = (
+            f'if ! {{ {backend_ready}; }}; then '
+            'echo "== SteamOS compatibility: read-only preflight =="; '
+            'echo "[INFO] No system setting will be changed by this check."; '
+            'running_release="$(uname -r)"; printf "Kernel: %s\\n" "$running_release"; '
+            'echo "== Decision =="; '
+            'echo "INSTALL AVAILABLE: compatibility is not installed for this running kernel."; '
+            'echo "[INFO] Use Install AMDGPU or Prepare SteamOS compatibility when ready."; '
+            'exit 0; fi'
+        )
     commands.extend([
         checkout_command,
-        f'{backend_ready} || {{ echo "ERROR: protected SteamOS AMDGPU backend is unavailable or untrusted; use Prepare SteamOS compatibility from Desktop Mode."; exit 38; }}',
+        backend_check,
         f'test -r {qcmdline} || {{ echo "ERROR: the live kernel command line is not readable"; exit 38; }}',
         'status_file="$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/bc250-amdgpu-status.XXXXXX")"',
         'chmod 0600 "$status_file"',
