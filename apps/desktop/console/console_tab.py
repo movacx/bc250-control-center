@@ -191,6 +191,7 @@ class ConsoleTab(QWidget):
         self.set_active(self._active)
 
     def set_title(self, title: str) -> None:
+        self._toolkit_workflow = title.startswith("SteamOS Real Toolkit · ")
         self.title = translate_workflow_title(title)
         self.title_label.setText(self.title)
 
@@ -373,13 +374,22 @@ class ConsoleTab(QWidget):
         self._resize_session(self.view.columns, self.view.rows)
 
     def stop(self) -> None:
-        if self._session is None or not self._session.running:
+        if self._session is None or not self._session.running or self.stop_requested:
             return
         # A run the user stopped is not a problem to report (R-71fa038c,
         # R-cfed2e1d and R-f45191f6 were Stops at a password prompt).
         self.stop_requested = True
-        self.set_state(tr("Stop"), "warning")
-        self._session.terminate()
+        self.set_state(tr("Stopping"), "warning")
+        if self._toolkit_workflow:
+            # Let the privileged launcher finish active writes and restore read-only mode.
+            screen = self.view.screen
+            line = "".join(cell.text for cell in screen.lines[screen.cursor.y]).rstrip()
+            if line.endswith("Selection (numbers, all, none, done, cancel):"):
+                self.send_input(b"\x15cancel\r")
+            else:
+                self._session.interrupt()
+        else:
+            self._session.terminate()
 
     def send_input(self, payload: bytes) -> None:
         if self._session is not None:
@@ -435,7 +445,7 @@ class ConsoleTab(QWidget):
         if code == 0:
             self.set_state(tr("Completed"), "ok")
             self.view.feed(b"\r\n")
-        elif code == OperationExit.CANCELLED:
+        elif code == OperationExit.CANCELLED or (self.stop_requested and code in (-2, -15, 143)):
             self.set_state(tr(CANCELLED_MESSAGE), "plain")
         else:
             # A failed workflow is exactly the one whose output matters, so

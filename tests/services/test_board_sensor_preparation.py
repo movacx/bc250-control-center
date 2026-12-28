@@ -38,7 +38,7 @@ def test_sensor_component_readiness_tracks_only_bios_supported_drivers(
     ) is expected
 
 
-@pytest.mark.parametrize("family", ["fedora", "debian", "ubuntu", "arch", "bazzite", "steamos"])
+@pytest.mark.parametrize("family", ["fedora", "debian", "ubuntu", "arch", "cachyos", "manjaro", "bazzite", "steamos"])
 def test_sensor_preparation_is_valid_shell_and_respects_host(family):
     script = object.__new__(DependenciasRepository)._join_shell_commands(
         _board_sensor_commands(family)
@@ -106,3 +106,17 @@ def test_steamos_sensor_dependencies_require_exact_headers_before_pacman(tmp_pat
     assert marker.exists() == (header_release == "test-kernel")
     if header_release != "test-kernel":
         assert "matching the running kernel" in result.stdout
+
+
+@pytest.mark.parametrize("value, expected", [("53000", 0), ("", 69), ("0", 69), ("65535000", 69)])
+def test_power_preparation_requires_a_plausible_reading(tmp_path, value, expected):
+    from bc250cc.infrastructure.accessories import _dkms, vrm_sensor
+
+    hwmon = tmp_path / "hwmon0"
+    hwmon.mkdir()
+    (hwmon / "name").write_text("bc250_vrm")
+    (hwmon / "temp1_input").write_text(value)
+    script = "sleep() { :; }; sudo() { :; };\n" + "\n".join(_dkms._reading_check(vrm_sensor.DRIVER, tmp_path))
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+    assert result.returncode == expected
+    assert ("OK: first reading" in result.stdout) == (expected == 0)

@@ -6,6 +6,7 @@ DKMS hook then dropped every module built for the running kernel (fans too).
 
 from __future__ import annotations
 
+import os
 import subprocess
 
 import pytest
@@ -30,6 +31,7 @@ def _release(tmp_path, text):
     ('ID=linuxmint\nID_LIKE="ubuntu debian"\n', "apt"),
     ("ID=debian\n", "apt"),
     ("ID=steamos\nID_LIKE=arch\n", ""),
+    ("ID=bazzite\nID_LIKE=fedora\n", ""),
     ("ID=opensuse-tumbleweed\n", ""),
 ])
 def test_the_package_manager_follows_the_distribution(tmp_path, text, manager):
@@ -102,6 +104,23 @@ def test_arch_repair_never_installs_newer_headers_alone():
 def test_fedora_and_debian_install_the_running_kernels_own_headers():
     assert 'kernel-devel-$bc250_kernel' in headers.repair_command("dnf")
     assert 'linux-headers-$bc250_kernel' in headers.repair_command("apt")
+
+
+def test_fedora_denial_does_not_start_a_kernel_upgrade(tmp_path):
+    rpm = tmp_path / "rpm"
+    rpm.write_text("#!/bin/bash\nexit 1\n")
+    rpm.chmod(0o755)
+    sudo = tmp_path / "sudo"
+    sudo.write_text('#!/bin/bash\necho "$*"\necho "sudo: authentication failed" >&2\nexit 1\n')
+    sudo.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-c", headers.repair_command("dnf")],
+        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 1
+    assert "authentication failed" in result.stdout
+    assert "dnf upgrade" not in result.stdout
 
 
 def test_no_repair_where_it_does_not_apply():

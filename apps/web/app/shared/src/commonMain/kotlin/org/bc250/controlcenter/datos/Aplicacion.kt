@@ -41,6 +41,8 @@ data class Trabajo(
     val cancelado: Boolean = false,
     val requiereAccion: Boolean = false,
     val accion: String = "",
+    val deteniendo: Boolean = false,
+    val selectorParches: Boolean = false,
     val esperaClave: Boolean = false,
     val esperaRespuesta: Boolean = false,
     val hora: String = "",
@@ -680,6 +682,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
         } else if (!enTelefono && (nuevo.esperaRespuesta || nuevo.fallo)) {
             consolaVisible = true
             anotarTrabajo(nuevo)
+            if (nuevo.esperaRespuesta && !anterior.esperaRespuesta) trabajoElegido = nuevo.id
         } else if (!nuevo.enSegundoPlano && (consolaVisible || trabajos.any { it.id == nuevo.id })) {
             anotarTrabajo(nuevo)
         }
@@ -707,6 +710,8 @@ class Aplicacion(private val tareas: CoroutineScope) {
             cancelado = datos.logico("cancelled"),
             requiereAccion = datos.logico("action_needed"),
             accion = datos.texto("kind"),
+            deteniendo = datos.logico("stopping"),
+            selectorParches = datos.logico("patch_selector"),
             esperaClave = datos.logico("waiting"),
             esperaRespuesta = datos.logico("interactive"),
             tieneMuestra = datos.objeto("sample").objetos("chips").isNotEmpty(),
@@ -777,8 +782,12 @@ class Aplicacion(private val tareas: CoroutineScope) {
 
     /** Lo que se escribe en la consola; si no llegó, avisa para poder intentarlo otra vez. */
     fun responderTrabajo(texto: String, siFalla: () -> Unit = {}) {
+        val id = trabajo.id
         tareas.launch {
-            val respuesta = conexion.enviar("/api/job/input", buildJsonObject { put("text", JsonPrimitive(texto)) })
+            val respuesta = conexion.enviar("/api/job/input", buildJsonObject {
+                put("id", JsonPrimitive(id))
+                put("text", JsonPrimitive(texto))
+            })
             if (!respuesta.correcta || !respuesta.datos.logico("ok", defecto = true)) {
                 siFalla()
                 avisar(respuesta.error.ifEmpty { t("Not connected") }, error = true)
@@ -787,7 +796,18 @@ class Aplicacion(private val tareas: CoroutineScope) {
     }
 
     fun interrumpirTrabajo() {
-        tareas.launch { conexion.enviar("/api/job/interrupt") }
+        val id = trabajo.id
+        if (trabajo.deteniendo || trabajo.terminado) return
+        trabajo = trabajo.copy(deteniendo = true)
+        anotarTrabajo(trabajo)
+        tareas.launch {
+            val respuesta = conexion.enviar("/api/job/interrupt", buildJsonObject { put("id", JsonPrimitive(id)) })
+            if (!respuesta.correcta && trabajo.id == id && !trabajo.terminado) {
+                trabajo = trabajo.copy(deteniendo = false)
+                anotarTrabajo(trabajo)
+                avisar(respuesta.error.ifEmpty { t("Not connected") }, error = true)
+            }
+        }
     }
 
     /** Cierra lo que esté encima, de lo más reciente a lo más viejo. */

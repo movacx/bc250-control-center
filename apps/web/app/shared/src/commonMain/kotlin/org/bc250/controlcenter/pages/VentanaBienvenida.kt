@@ -42,6 +42,7 @@ import org.bc250.controlcenter.componentes.LineaDivisoria
 import org.bc250.controlcenter.componentes.Ordenes
 import org.bc250.controlcenter.componentes.RejillaGpuCu
 import org.bc250.controlcenter.componentes.Texto
+import org.bc250.controlcenter.componentes.RespuestaConsola
 import org.bc250.controlcenter.componentes.TextoConsola
 import org.bc250.controlcenter.componentes.marco
 import org.bc250.controlcenter.componentes.pulsable
@@ -68,6 +69,12 @@ fun VentanaBienvenida(aplicacion: Aplicacion) {
     var datos by remember { mutableStateOf(ObjetoVacio) }
     LaunchedEffect(revision, aplicacion.revisionDeTextos) {
         datos = aplicacion.consultar("settings.welcome")
+    }
+    val trabajo = aplicacion.trabajo
+    LaunchedEffect(trabajo.id, trabajo.esperaRespuesta, trabajo.esperaClave) {
+        if (trabajo.accion == "panel.prepare" && (trabajo.esperaRespuesta || trabajo.esperaClave)) {
+            paso = PASO_DEPENDENCIAS
+        }
     }
     LaunchedEffect(paso) {
         if (paso == PASO_DEPENDENCIAS) {
@@ -109,6 +116,13 @@ fun VentanaBienvenida(aplicacion: Aplicacion) {
                     EncabezadoPaso(paso)
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         ContenidoPaso(aplicacion, paso, datos, ordenes)
+                    }
+                    if (paso == PASO_DEPENDENCIAS && trabajo.accion == "panel.prepare" && !trabajo.terminado) {
+                        if (trabajo.esperaClave || trabajo.esperaRespuesta) {
+                            RespuestaConsola(aplicacion, trabajo)
+                        }
+                        Boton(t(if (trabajo.deteniendo) "Stopping" else "Stop"), aplicacion::interrumpirTrabajo,
+                            clase = ClaseBoton.CONTORNO, activo = !trabajo.deteniendo, alto = 32.dp)
                     }
                     Spacer(Modifier.height(12.dp))
                     LineaDivisoria(color = paleta.borde)
@@ -383,6 +397,14 @@ private fun PasoDependencias(aplicacion: Aplicacion) {
     val trabajo = aplicacion.trabajo
     if (trabajo.id > 0 && trabajo.accion == "panel.prepare") {
         TextoConsola(trabajo.texto, Modifier.fillMaxWidth().height(200.dp))
+        if (trabajo.terminado) {
+            val estado = when {
+                trabajo.cancelado -> "Cancelled"
+                trabajo.correcto -> "Completed"
+                else -> "Failed"
+            }
+            Texto(t(estado), tamano = 13, peso = 700)
+        }
     }
 }
 

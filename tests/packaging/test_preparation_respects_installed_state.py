@@ -42,7 +42,7 @@ def _fake_bin(tmp_path: Path, *, missing: str = "", sync_fails: bool = False) ->
 echo "pacman $*" >> {calls}
 case "$1" in
   -T) [ -n "{missing}" ] && {{ printf '%s\\n' {missing}; exit 127; }}; exit 0 ;;
-  -S) [ "{int(sync_fails)}" = 1 ] && exit 1; exit 0 ;;
+  -S) [ "{int(sync_fails)}" = 1 ] && {{ echo "error: target not found: jq" >&2; exit 1; }}; exit 0 ;;
   *) exit 0 ;;
 esac""")
     for name in ("makepkg", "fakeroot", "jq", "lspci", "pkexec"):
@@ -88,6 +88,19 @@ def test_only_the_missing_package_is_installed(tmp_path):
     assert result.returncode == 0, result.stderr
     installs = [call for call in calls if not call.startswith("pacman -T")]
     assert installs == ["pacman -S --needed --noconfirm jq"]
+
+
+def test_a_denied_password_does_not_trigger_a_full_update(tmp_path):
+    bin_dir, calls = _fake_bin(tmp_path, missing="jq")
+    _tool(bin_dir, "sudo", 'echo "sudo: authentication failed" >&2; exit 1')
+    result = subprocess.run(
+        ["bash", str(SCRIPTS / "arch" / "prepare-dependencies.sh"), "--component", "runtime"],
+        env=_env(bin_dir, tmp_path), capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 1
+    assert "authentication failed" in result.stdout
+    assert "pacman -Syu" not in result.stdout
+    assert all(call.startswith("pacman -T") for call in calls.read_text().splitlines())
 
 
 def test_a_stale_database_falls_back_to_a_full_update_for_the_missing_package(tmp_path):

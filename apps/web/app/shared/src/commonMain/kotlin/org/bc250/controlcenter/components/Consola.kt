@@ -58,8 +58,15 @@ private val AltoMayor = 500.dp
 fun TextoConsola(texto: String, modifier: Modifier = Modifier, color: Color? = null) {
     val paleta = ColoresActuales.current
     val desplazador = rememberScrollState()
-    LaunchedEffect(texto) {
-        desplazador.scrollTo(desplazador.maxValue)
+    var limiteAnterior by remember { mutableStateOf(0) }
+    LaunchedEffect(texto, desplazador.maxValue) {
+        val limite = desplazador.maxValue
+        if (limite != Int.MAX_VALUE) {
+            if (desplazador.value >= limiteAnterior || desplazador.value >= limite) {
+                desplazador.scrollTo(limite)
+            }
+            limiteAnterior = limite
+        }
     }
     BoxWithConstraints(
         modifier = modifier
@@ -94,7 +101,9 @@ fun PanelConsola(aplicacion: Aplicacion, modifier: Modifier = Modifier) {
         LineaDivisoria(color = paleta.bordeFuerte)
         CabeceraConsola(aplicacion, trabajo, arrastre)
         LineaDivisoria(color = paleta.color("console_border"))
-        TextoConsola(trabajo.texto, Modifier.fillMaxWidth().weight(1f))
+        androidx.compose.runtime.key(trabajo.id) {
+            TextoConsola(trabajo.texto, Modifier.fillMaxWidth().weight(1f))
+        }
         if (trabajo.esperaClave || trabajo.esperaRespuesta) {
             RespuestaConsola(aplicacion, trabajo)
         }
@@ -202,7 +211,9 @@ private fun AccionesConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!trabajo.terminado) {
+        if (!trabajo.terminado && trabajo.deteniendo) {
+            Texto(t("Stopping"), tamano = 13, color = paleta.naranja)
+        } else if (!trabajo.terminado) {
             AccionConsola(Res.drawable.stop_red, t("Stop"), aplicacion::interrumpirTrabajo)
         }
         if (hayTerminados) {
@@ -233,7 +244,7 @@ private fun AccionConsola(icono: DrawableResource, nombre: String, alPulsar: () 
 // -- respuesta -----------------------------------------------------------------------------------------
 
 @Composable
-private fun RespuestaConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
+internal fun RespuestaConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
     val paleta = ColoresActuales.current
     var respuesta by remember(trabajo.id, trabajo.esperaClave) { mutableStateOf("") }
     val foco = remember(trabajo.id, trabajo.esperaClave) { FocusRequester() }
@@ -248,6 +259,14 @@ private fun RespuestaConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
         respuesta = ""
     }
     LineaDivisoria(color = paleta.color("console_border"))
+    if (trabajo.selectorParches) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(6.dp)) {
+            for ((etiqueta, orden) in listOf("All" to "all", "None" to "none", "Cancel" to "cancel", "Continue" to "done")) {
+                Boton(t(etiqueta), { aplicacion.responderTrabajo(orden) }, Modifier.weight(1f),
+                    clase = ClaseBoton.CONTORNO, alto = 32.dp, tamano = 12)
+            }
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp, end = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

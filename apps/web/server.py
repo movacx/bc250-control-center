@@ -669,14 +669,16 @@ class Handler:
     def job_input(self, body: dict) -> None:
         if not self.can_type_password():
             return self.fail("The password is only accepted on this computer, or after turning that option on.", 403)
-        if self.web.job_owner and self.web.job_owner != self.token():
-            return self.fail("This operation belongs to another session.", 403)
         text = str(body.get("text", ""))
         if len(text) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in text):
             return self.fail("Invalid parameter: terminal input", 400)
-        if self.web.job_backend is not None:
-            return self.json(self.web.job_backend.request("input", text=text))
-        self.json({"ok": False})
+        with self.web.job_lock:
+            if self.web.job_owner and self.web.job_owner != self.token():
+                return self.fail("This operation belongs to another session.", 403)
+            terminal = self.web.job_backend
+            if "id" in body and self.web.job().get("id") != body["id"]:
+                return self.fail("This operation has ended.", 409)
+        self.json(terminal.request("input", text=text) if terminal is not None else {"ok": False})
 
     def job(self, query: dict) -> None:
         owner = self.token()
@@ -706,12 +708,14 @@ class Handler:
             return self.fail("Not found", 404)
         self.json({"text": part})
 
-    def job_interrupt(self, _body: dict) -> None:
-        if self.web.job_owner != self.token():
-            return self.fail("This operation belongs to another session.", 403)
-        if self.web.job_backend is not None:
-            return self.json(self.web.job_backend.request("interrupt"))
-        self.json({"ok": False})
+    def job_interrupt(self, body: dict) -> None:
+        with self.web.job_lock:
+            if self.web.job_owner != self.token():
+                return self.fail("This operation belongs to another session.", 403)
+            terminal = self.web.job_backend
+            if "id" in body and self.web.job().get("id") != body["id"]:
+                return self.fail("This operation has ended.", 409)
+        self.json(terminal.request("interrupt") if terminal is not None else {"ok": False})
 
     def static(self, path: str) -> None:
         target = (DIST / path.lstrip("/")).resolve()

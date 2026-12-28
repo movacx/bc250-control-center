@@ -123,6 +123,20 @@ def test_a_stopping_workflow_is_not_relabelled_as_running(qtbot, panel):
     assert panel.state_label.text() == stopping
 
 
+def test_stop_toolkit_allows_cleanup_before_reporting_cancel(qtbot, panel):
+    script = "trap 'echo restored; exit 130' INT; echo ready; while :; do sleep 1; done"
+    assert panel.run(["/bin/bash", "-c", script], title="SteamOS Real Toolkit · combined-install")
+    tab = panel.active_tab
+    output = []
+    tab.session.output.connect(output.append)
+    qtbot.waitUntil(lambda: b"ready" in b"".join(output), timeout=5000)
+    panel._stop_workflow()
+    tab.stop()
+    qtbot.waitUntil(lambda: not tab.running, timeout=5000)
+    assert tab.exit_code == 130
+    assert b"".join(output).count(b"restored") == 1
+
+
 def test_the_grid_holds_the_keyboard_during_a_secret(qtbot, panel):
     assert panel.run(["/bin/sleep", "300"], title="Prueba")
     qtbot.waitUntil(lambda: panel.maximumHeight() == panel.panel_height(), timeout=4000)

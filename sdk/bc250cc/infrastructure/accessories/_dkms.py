@@ -320,6 +320,32 @@ def _package_setup_lines(family: str) -> list[str]:
     ]
 
 
+def _reading_check(driver: Driver, hwmon_root: Path) -> list[str]:
+    attribute, divisor, unit = driver.reading
+    commands = [
+        "bc250_reading=''",
+        "for _ in 1 2 3 4 5; do",
+        f"  for bc250_hwmon in {hwmon_root}/hwmon*; do",
+        f"    if [ \"$(cat \"$bc250_hwmon/name\" 2>/dev/null)\" = {driver.hwmon} ]; then",
+        f'      bc250_reading="$(cat "$bc250_hwmon/{attribute}" 2>/dev/null || true)"',
+        "    fi",
+        "  done",
+        '  [[ "$bc250_reading" =~ ^[0-9]{1,6}$ ]] && (( 10#$bc250_reading >= 1000 && 10#$bc250_reading <= 150000 )) && break',
+        '  bc250_reading=""',
+        "  sleep 1",
+        "done",
+        'if [ -n "$bc250_reading" ]; then',
+        f'  echo "OK: first reading $((10#$bc250_reading / {divisor})) {unit}."',
+        "else",
+        "  echo 'ERROR: The driver is installed but is not reading yet. Its kernel messages:'",
+        f"  sudo dmesg | grep -i {driver.module} | tail -n 5 || true",
+    ]
+    if driver.silent_hint:
+        commands.append(f"  echo {shlex.quote('[WARN] ' + driver.silent_hint)}")
+    commands.extend(["  exit 69", "fi"])
+    return commands
+
+
 def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_version_path: Path,
                     hwmon_root: Path, defer_load: str = "") -> str:
     family = str(family or "").strip().lower()
@@ -329,7 +355,6 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
             "and their derivatives only."
         )
     directory = driver.source_directory
-    attribute, divisor, unit = driver.reading
     checks = "\n".join(
         f"printf '%s  %s\\n' {digest} \"$bc250_src/{name}\" | sha256sum --check --status "
         f"|| {{ echo 'ERROR: {name} is not the file Control Center reviewed. Nothing was installed.'; exit 29; }}"
@@ -362,11 +387,24 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         *(['  if $bc250_defer_load; then echo "OK: the kernel driver is available on demand."; exit 0; fi']
           if defer_load else []),
         f"  echo 'OK: this kernel already includes {driver.module}. Nothing to build; loading it.'",
-        (f"  sudo modprobe {driver.module} || "
-         f"{{ echo 'ERROR: the existing {driver.module} driver could not be loaded.'; exit 69; }}"
-         if family == "steamos" else f"  sudo modprobe {driver.module} || true"),
+        f"  sudo modprobe {driver.module} || "
+        f"{{ echo 'ERROR: the existing {driver.module} driver could not be loaded.'; exit 69; }}",
+        *_reading_check(driver, hwmon_root),
         "  exit 0",
         "fi",
+        f'if [[ "$bc250_current" == */updates/* || "$bc250_current" == */extra/* ]] && '
+        f'[ "$(cat {directory}/{BUILD_MARKER} 2>/dev/null || true)" = {shlex.quote(driver.build_id)} ]; then',
+        *(['  if $bc250_defer_load; then echo "OK: the driver is available on demand."; exit 0; fi']
+          if defer_load else []),
+        f'  for bc250_hwmon in {hwmon_root}/hwmon*; do',
+        f'    if [ "$(cat "$bc250_hwmon/name" 2>/dev/null)" = {driver.hwmon} ] && '
+        f'bc250_value="$(cat "$bc250_hwmon/{driver.reading[0]}" 2>/dev/null)" && '
+        '[[ "$bc250_value" =~ ^[0-9]{1,6}$ ]] && (( 10#$bc250_value >= 1000 && 10#$bc250_value <= 150000 )); then',
+        f'      echo "OK: {driver.module} is current and already reading."; exit 0',
+        '    fi',
+        '  done',
+        'fi',
+        'echo "== Checking build dependencies and matching kernel headers =="',
         *_package_setup_lines(family),
         'echo "== Build dependencies ready. Downloading and verifying the driver source =="',
         'bc250_stage="$(mktemp -d /tmp/bc250-driver.XXXXXX)"',
@@ -385,7 +423,8 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         f'if [ -n "$bc250_registered" ] || sudo test -e "/var/lib/dkms/{driver.package}/{driver.version}"; then',
         f'  echo "== Removing the previous {driver.module} DKMS registration before compilation =="',
         '  echo "DKMS may regenerate the initramfs during removal. Wait for its post-transaction command to finish."',
-        f'  sudo dkms remove {driver.package}/{driver.version} --all || sudo rm -rf -- "/var/lib/dkms/{driver.package}/{driver.version}"',
+        f'  sudo dkms remove {driver.package}/{driver.version} --all || '
+        f'{{ echo "ERROR: DKMS could not remove the previous {driver.module} registration. Check dkms status."; exit 67; }}',
         'fi',
         f'echo "== Registering the reviewed {driver.module} source with DKMS =="',
         f"sudo rm -rf -- {directory}",
@@ -415,32 +454,14 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
           if defer_load else []),
         f'echo "== Loading {driver.module} and checking the first reading =="',
         # An older copy still in memory would keep running instead of this one.
-        f"sudo modprobe -r {driver.module} 2>/dev/null || true",
-        (f"sudo modprobe {driver.module} || "
-         f"{{ echo 'ERROR: {driver.module} was built but could not be loaded; inspect the kernel log.'; exit 69; }}"
-         if family == "steamos" else f"sudo modprobe {driver.module} || true"),
-        "bc250_reading=''",
-        "for _ in 1 2 3 4 5; do",
-        f"  for bc250_hwmon in {hwmon_root}/hwmon*; do",
-        f"    if [ \"$(cat \"$bc250_hwmon/name\" 2>/dev/null)\" = {driver.hwmon} ]; then",
-        f'      bc250_reading="$(cat "$bc250_hwmon/{attribute}" 2>/dev/null || true)"',
-        "    fi",
-        "  done",
-        '  [ -n "$bc250_reading" ] && break',
-        "  sleep 1",
-        "done",
-        'if [ -n "$bc250_reading" ]; then',
-        (f'  echo "OK: first reading $((bc250_reading / {divisor})) {unit}."'
-         if family == "steamos" else
-         f'  echo "OK: first reading $((bc250_reading / {divisor})) {unit}. The driver loads by itself at every boot '
-         'and is rebuilt with each kernel update."'),
-        "else",
-        "  echo '[WARN] The driver is installed but is not reading yet. Its kernel messages:'",
-        f"  sudo dmesg | grep -i {driver.module} | tail -n 5 || true",
+        f'if [ -d "/sys/module/{driver.module}" ]; then',
+        f"  sudo modprobe -r {driver.module} || "
+        f"{{ echo 'ERROR: {driver.module} is in use. Close its readers before reloading the driver.'; exit 69; }}",
+        'fi',
+        f"sudo modprobe {driver.module} || "
+        f"{{ echo 'ERROR: {driver.module} was built but could not be loaded; inspect the kernel log.'; exit 69; }}",
     ]
-    if driver.silent_hint:
-        commands.append(f"  echo {shlex.quote('[WARN] ' + driver.silent_hint)}")
-    commands.append("fi")
+    commands.extend(_reading_check(driver, hwmon_root))
     if family == "steamos":
         commands.append("echo '[INFO] A SteamOS update can replace kernel modules or headers; prepare the sensors again after updating.'")
     return "\n".join(commands)

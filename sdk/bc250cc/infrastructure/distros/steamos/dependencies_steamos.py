@@ -86,7 +86,10 @@ class SteamosDependenciesMixin:
             raise RuntimeError('SteamOS Real Toolkit is available only on SteamOS.')
         require_bc250_hardware()
         self.estado_herramientas_cache = None
-        return self._abrir_terminal(launch_command(action, line_input=os.environ.get('BC250_WEB_SUDO_AUTH') == '1'),
+        from bc250cc.infrastructure.terminal.terminal_repository import embedded_terminal_launcher
+
+        integrated = embedded_terminal_launcher() is not None or os.environ.get("BC250_WEB_SUDO_AUTH") == "1"
+        return self._abrir_terminal(launch_command(action, line_input=integrated),
                                     'SteamOS Real Toolkit · ' + action)
 
     def _es_steamos(self, os_info=None):

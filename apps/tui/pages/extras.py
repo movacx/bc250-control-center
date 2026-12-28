@@ -468,6 +468,8 @@ class AdditionalSettingsPage(Page):
         panels = [Panel(tr("Audio and TV"), television)] if television else []
         if case:
             panels.append(Panel(tr("Case accessories"), list(case.values())))
+        if group == "steamos":
+            compatibility_catalog.steamos_driver_panels(service, data.get("tools") or {}, compat, panels)
         # SteamOS has no route behind these two: it ships the firmware and BlueZ, and a package
         # added to its read-only root is gone with the next update.
         return [*([] if group == "steamos" else [

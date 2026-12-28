@@ -362,7 +362,8 @@ _RULES = (
     _Rule(
         "BC250-GPU-007",
         (r"cyan is not installed", r"cyan-skillfish-governor-smu/config\.toml.*no such file",
-         r"no such file.*cyan-skillfish-governor-smu/config\.toml", r"governor configuration is unavailable.*no such file"),
+         r"no such file.*cyan-skillfish-governor-smu/config\.toml", r"governor configuration is unavailable.*no such file",
+         r"\[errno 2\].*cyan-skillfish-governor-smu/config\.toml"),
         "Cyan is not installed or its configuration is missing.",
         "The Cyan governor or its configuration file is not on this system: dependencies were not prepared, or Cyan was removed.",
         "Press Prepare dependencies on the Dashboard, then start Cyan from the governor card.",

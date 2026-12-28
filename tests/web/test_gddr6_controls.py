@@ -62,10 +62,12 @@ def test_streaming_parser_keeps_partial_samples_and_never_parses_other_actions()
     session._active, session._kind = True, "gddr6.monitor"
     session.job_console = SimpleNamespace(_feed=received.append)
     session._sample_buffer, session._sample, session._sample_at = b"", {}, 0
+    session._sample_prompt_fed = 0
     sample = {"chips": [{"chip": 0, "temperature_c": 52.5}], "average_c": 52.5}
     data = json.dumps(sample).encode() + b"\r\n"
     session._feed(b"BC250 Linux password: " + data[:12])
     assert not session._sample
+    assert b"".join(received) == b"BC250 Linux password: "
     session._feed(data[12:])
     assert session._sample == sample and time.monotonic() - session._sample_at < 1
     session._kind = "gpu.status"

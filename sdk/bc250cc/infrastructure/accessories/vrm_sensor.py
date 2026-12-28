@@ -202,7 +202,10 @@ def install_command(family: str) -> str:
         f"  if ! {{ grep -qxF {marker} {unit} && grep -qxF {revision} {unit} && grep -qxF {start} {unit}; }}; then",
         "    bc250_restore_telemetry=0; exit 68",
         "  fi",
-        "elif [ \"$bc250_restore_telemetry\" = 1 ] || systemctl cat apu-telemetry.service >/dev/null 2>&1; then",
+        # A system-wide service.d drop-in makes "systemctl cat" succeed even
+        # when the unit is absent. Only a real unit or effective command counts.
+        f"elif [ \"$bc250_restore_telemetry\" = 1 ] || [ -e {unit} ] || "
+        "systemctl cat apu-telemetry.service 2>/dev/null | grep -E '^ExecStart=.' >/dev/null; then",
         "  bc250_restore_telemetry=0",
         "  echo 'ERROR: Remove the external telemetry service before installing the driver.'; exit 68",
         "fi",

@@ -57,7 +57,7 @@ def package_manager(os_release: Path = OS_RELEASE, ostree_booted: Path = OSTREE_
     release = _os_release(os_release)
     distro = release.get("ID", "").lower()
     family = {distro, *release.get("ID_LIKE", "").lower().split()}
-    if distro == "steamos" or ostree_booted.exists():
+    if distro in {"steamos", "bazzite"} or ostree_booted.exists():
         return ""
     if family & {"arch", "archlinux"}:
         return ARCH
@@ -174,12 +174,20 @@ def _fedora_steps() -> list[str]:
     return [
         'if rpm -q "kernel-devel-$bc250_kernel" >/dev/null 2>&1 && bc250_build_ok; then',
         '  echo "kernel-devel-$bc250_kernel is installed."',
-        'elif sudo dnf install -y "kernel-devel-$bc250_kernel"; then',
-        '  echo "Installed the headers of the running kernel."',
         'else',
-        '  echo "kernel-devel-$bc250_kernel is no longer in the repositories. Updating the kernel and its headers together..."',
-        '  sudo dnf upgrade -y --refresh kernel kernel-core kernel-modules kernel-devel || exit 1',
-        '  bc250_newer=1',
+        '  bc250_dnf_log="$(mktemp)" || exit 1',
+        '  trap "rm -f -- \\"$bc250_dnf_log\\"" EXIT',
+        '  LC_ALL=C LANGUAGE=C sudo dnf install -y "kernel-devel-$bc250_kernel" 2>&1 | tee "$bc250_dnf_log"',
+        '  bc250_status=${PIPESTATUS[0]}',
+        '  if [ "$bc250_status" -eq 0 ]; then',
+        '    echo "Installed the headers of the running kernel."',
+        '  elif ! grep -Eqi "No match for argument: kernel-devel-|No matching packages|Unable to find a match: kernel-devel-" "$bc250_dnf_log"; then',
+        '    exit "$bc250_status"',
+        '  else',
+        '    echo "kernel-devel-$bc250_kernel is no longer in the repositories. Updating the kernel and its headers together..."',
+        '    sudo dnf upgrade -y --refresh kernel kernel-core kernel-modules kernel-devel || exit 1',
+        '    bc250_newer=1',
+        '  fi',
         'fi',
     ]
 
@@ -223,15 +231,15 @@ def repair_command(manager: str | None = None, *, os_release: Path = OS_RELEASE)
         'if bc250_build_ok; then',
         '  if command -v dkms >/dev/null 2>&1; then',
         '    echo "Building the DKMS modules for $bc250_kernel..."',
-        '    sudo dkms autoinstall -k "$bc250_kernel" || echo "WARNING: some DKMS modules did not build for '
-        '$bc250_kernel; dkms status lists them."',
+        '    sudo dkms autoinstall -k "$bc250_kernel" || { bc250_status=$?; '
+        'echo "ERROR: DKMS did not finish for $bc250_kernel. Check dkms status and the build log."; exit "$bc250_status"; }',
+        '    echo "OK: DKMS completed for $bc250_kernel."',
         '  fi',
-        '  echo "OK: the running kernel has its headers and its DKMS modules."',
+        '  echo "OK: the running kernel has its headers."',
         '  exit 0',
         'fi',
         'if [ "$bc250_newer" = 1 ]; then',
-        '  echo "OK: the kernel and its headers were updated together, and the DKMS modules were built for the '
-        'new kernel. Restart the computer to finish."',
+        '  echo "The kernel and its headers were updated together. Restart and check the DKMS modules for the new kernel."',
         '  exit 0',
         'fi',
         'echo "ERROR: the headers of $bc250_kernel are still missing. Update the system, restart and check again."',

@@ -19,6 +19,7 @@ import time
 from subprocess import TimeoutExpired
 
 from bc250cc.application.system.privacy import redact_machine
+from bc250cc.infrastructure.security.polkit_session import WEB_SUDO_PROMPT
 from bc250cc.shared.operation_contract import OperationExit
 
 from apps.tui.console import Console
@@ -50,6 +51,7 @@ class ConsoleSession:
         self._token = ""
         self._job_id = 0
         self._active = False
+        self._answered_prompt = ""
         self._kind = ""
         self._sample = {}
         self._sample_at = 0.0
@@ -100,15 +102,13 @@ class ConsoleSession:
                 self._sample_prompt_fed = 0
             # Stream password prompts immediately even before a newline arrives,
             # while holding back partial JSON sample lines that begin with '{'.
-            stripped = self._sample_buffer.lstrip()
+            prompt = self._sample_buffer.partition(b"{")[0]
             if (
                 target is not None
-                and self._sample_buffer
-                and not stripped.startswith(b"{")
-                and len(self._sample_buffer) > self._sample_prompt_fed
+                and len(prompt) > self._sample_prompt_fed
             ):
-                target._feed(self._sample_buffer[self._sample_prompt_fed:])
-                self._sample_prompt_fed = len(self._sample_buffer)
+                target._feed(prompt[self._sample_prompt_fed:])
+                self._sample_prompt_fed = len(prompt)
             return
         if target is not None:
             target._feed(data)
@@ -188,7 +188,7 @@ class ConsoleSession:
                     result = answer["result"]
                     with self._state_lock:
                         status = result.get("exit_code")
-                        if self.job_console.interrupted and status == -2:
+                        if self.job_console.interrupted and status in (-2, -15, 143):
                             status = OperationExit.CANCELLED
                         stopped_monitor = self._monitor_stopped and status in (0, 1, -2, -15, 130, 143, OperationExit.CANCELLED)
                         self.job_console.exit_status = 0 if stopped_monitor else status
@@ -204,15 +204,23 @@ class ConsoleSession:
         if op == "input":
             text = str(values.get("text", ""))
             with self._state_lock:
-                allowed = (self._active and self.view().get("interactive") and len(text) <= 256
+                job = self.view()
+                allowed = (self._active and job.get("interactive") and len(text) <= 256
                            and not any(ord(c) < 32 or ord(c) == 127 for c in text))
-                return {"ok": bool(allowed and self.console.send(text.encode() + b"\n"))}
+                if not allowed or not self.console.send(text.encode() + b"\n"):
+                    return {"ok": False}
+                self._answered_prompt = job["text"]
+                return {"ok": True}
         if op == "interrupt":
             with self._state_lock:
-                if self._active:
+                if self._active and not self.job_console.interrupted:
                     self._monitor_stopped = self._kind == "gddr6.monitor"
+                    # The line selector has its own cancellation path. Let the
+                    # upstream script unwind without signalling sudo mid-cleanup.
+                    selection = self.view().get("patch_selector")
                     self.job_console.interrupted = True
-                    self.console.interrupt()
+                    if not selection or not self.console.send(b"cancel\n"):
+                        self.console.interrupt()
             return {"ok": True}
         if op != "action" or values.get("action") not in all_actions():
             return {"ok": False, "error": "Invalid operation"}
@@ -224,6 +232,7 @@ class ConsoleSession:
             self._log_head = None
             self._log_epoch = 0
             self._kind = values["action"]
+            self._answered_prompt = ""
             self._sample, self._sample_at, self._sample_buffer = {}, 0.0, b""
             self._sample_prompt_fed = 0
             self._monitor_stopped = False
@@ -265,8 +274,11 @@ class ConsoleSession:
             epoch = self._log_epoch
             text = self._text(grid[start:end])
         action_needed = console.done.is_set() and console.exit_status == OperationExit.ACTION_NEEDED
-        waiting = self._active and bool(re.search(r"BC250 Linux password:\s*$", text))
-        interactive = self._active and (waiting or bool(re.search(
+        visible = redact_machine(text)
+        stopping = self._active and console.interrupted
+        pending = self._active and not stopping and visible != getattr(self, "_answered_prompt", "")
+        waiting = pending and text.rstrip().endswith(WEB_SUDO_PROMPT.rstrip())
+        interactive = pending and (waiting or bool(re.search(
             r"[:?：？→]\s*$|\[[yYnN/]+\]\s*$|\b(?:press|hit)\s+(?:the\s+)?enter\b[^\n]*$", text, re.I)))
         return {"id": self._job_id, "kind": getattr(self, "_kind", ""),
                 "sample": getattr(self, "_sample", {}), "sample_age": time.monotonic() - getattr(self, "_sample_at", 0.0),
@@ -275,8 +287,9 @@ class ConsoleSession:
                 "ok": console.succeeded if console.done.is_set() else None,
                 "message": redact_machine(text.strip()) if action_needed else "",
                 "cancelled": console.done.is_set() and not console.succeeded and console.exit_status == OperationExit.CANCELLED,
-                "action_needed": action_needed,
-                "text": redact_machine(text), "waiting": waiting, "interactive": interactive}
+                "action_needed": action_needed, "stopping": stopping,
+                "patch_selector": interactive and text.rstrip().endswith("Selection (numbers, all, none, done, cancel):"),
+                "text": visible, "waiting": waiting, "interactive": interactive}
 
     def close(self) -> None:
         if self.closed:

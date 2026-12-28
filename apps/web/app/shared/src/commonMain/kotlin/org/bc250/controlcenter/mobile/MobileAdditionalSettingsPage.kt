@@ -23,7 +23,7 @@ import org.bc250.controlcenter.paginas.guardarHelix
 import org.bc250.controlcenter.tema.ColoresActuales
 
 private val PestanasAdicionales = listOf(
-    "compatibility" to "Compatibility", "boot" to "Kernel boot options", "upscaling" to "Upscaling", "memory" to "Memory & Swap", "drivers" to "Drivers",
+    "compatibility" to "Compatibility", "boot" to "Kernel boot options", "upscaling" to "Upscaling", "drivers" to "Drivers",
 )
 
 @Composable

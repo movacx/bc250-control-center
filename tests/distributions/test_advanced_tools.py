@@ -59,6 +59,8 @@ def test_local_rocm_and_hdr_show_their_checks_without_package_actions():
     from bc250cc.application.preparation.advanced_tools import run_tool
 
     tools = {"rocm_external_check": True, "hdr10_dynamic": {"kernel": False}}
+    assert "hdr_dynamic" not in {key for key, *_ in tool_rows(tools)}
+    tools["hdr10_dynamic"]["kernel"] = True
     rows = {key: actions for key, _, _, actions in tool_rows(tools)}
     assert rows == {"rocm_check": ("check", "prepare", *AI_HELP_ACTIONS), "hdr_dynamic": ("check", *AI_HELP_ACTIONS)}
     calls = []

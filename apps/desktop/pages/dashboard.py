@@ -1225,6 +1225,8 @@ class DashboardPage(QWidget):
         now = time.monotonic()
         last = self._last_memory_sample
         reader_available = reading.live or reading.kernel_driver or reading.external_owns_smu
+        if not reader_available and last and not reading.chips and reading.hardware_detected:
+            reader_available = last[1].kernel_driver and now - last[0] <= self.SENSOR_DISPLAY_GRACE_SECONDS
         if reading.chips:
             if last is None or last[1] is not reading:
                 self._last_memory_sample = (now, reading)
@@ -1248,7 +1250,8 @@ class DashboardPage(QWidget):
         # collector is idle, so the button has to stay on the row then.
         overridden = reading.manual_override and reading.external_state in {"waiting", "stale"}
         external = reading.external_owns_smu or (waiting and last[1].external_owns_smu)
-        summary.set_external(external and not overridden and not reading.live)
+        kernel_sample = bool(reading.kernel_driver or (waiting and last[1].kernel_driver))
+        summary.set_external((kernel_sample or (external and not overridden)) and not reading.live)
         if chips:
             summary.set_value(self._format_temperature(_number(sample.average_c)))
             hotspot = tr_format(
@@ -1268,7 +1271,7 @@ class DashboardPage(QWidget):
         # and an empty line beside it.
         notice = reading.notice()
         summary.detail.setToolTip(notice if waiting else "")
-        summary.set_blocker("" if waiting else notice)
+        summary.set_blocker("" if waiting or (kernel_sample and chips) else notice)
 
     def _apply_cpu_card(self, state: DashboardState) -> None:
         self.cpu_card.set_status(
@@ -1511,12 +1514,12 @@ class DashboardPage(QWidget):
         detected = available or bool(getattr(state, "vrm_driver_present", False))
         self._vrm_seen |= detected
         last = self._last_vrm_sample
-        retained = not available and not self._vrm_manual and last is not None and (
+        retained = not available and last is not None and (
             now - last[0] <= self.SENSOR_DISPLAY_GRACE_SECONDS
         )
         stuck = not (available or retained) and self._vrm_stuck(state.vrm_probe)
         self.vrm_repair_button.setVisible(stuck)
-        if not available and self._vrm_manual:
+        if not available and self._vrm_manual and not retained and not self._vrm_seen:
             self.vrm_help_button.setVisible(not stuck)
             self._show_vrm_probe(state.vrm_probe)
             return

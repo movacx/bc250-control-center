@@ -93,6 +93,7 @@ def test_web_terminal_recognizes_toolkit_line_prompts(prompt):
 @pytest.mark.parametrize(('answer', 'expected', 'cancelled'), [
     ('2', 'RUN:GPU Telemetry+Cache', False),
     ('cancel', '', True),
+    ('cancelar', '', True),
 ])
 def test_real_web_pty_selects_or_cancels_the_toolkit_line_menu(tmp_path, monkeypatch, answer, expected, cancelled):
     """Exercise the web input protocol and the adapted shell, with no system changes."""
@@ -155,6 +156,7 @@ action_two() {
         assert wait_for(lambda: session.ready)
         assert session.request('action', action='gpu.status', title='toolkit fixture')['ok']
         assert wait_for(lambda: session.view().get('interactive') and 'Selection (' in session.view()['text'])
+        assert session.view()['patch_selector']
         assert session.request('input', text=answer)['ok']
         if not cancelled:
             assert wait_for(lambda: session.view()['text'].count('Selection (') >= 2)

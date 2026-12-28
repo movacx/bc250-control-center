@@ -28,6 +28,7 @@ AUTH_AGENT_MESSAGE = (
 #: Set by the terminal interface: sudo asks on its console; polkit is never involved.
 TERMINAL_AUTH_ENV = "BC250_TERMINAL_AUTH"
 WEB_SUDO_AUTH_ENV = "BC250_WEB_SUDO_AUTH"
+WEB_SUDO_PROMPT = "BC250 Linux password: "
 TERMINAL_AGENT_READY: ContextVar[bool] = ContextVar("bc250_terminal_agent_ready", default=False)
 
 _AGENT_MARKERS = (
@@ -272,7 +273,7 @@ def pkexec_prefix(executor: str, *, prepare_agent: bool = True) -> list[str]:
         sudo = shutil.which("sudo")
         if not sudo:
             raise RuntimeError("sudo is required for web hardware authorization.")
-        return [sudo, "-p", "BC250 Linux password: ", "--"]
+        return [sudo, "-p", WEB_SUDO_PROMPT, "--"]
     if os.environ.get(TERMINAL_AUTH_ENV) == "1":
         if not TERMINAL_AGENT_READY.get():  # a background reading: it must never ask
             from bc250cc.shared.errors import ActionNeeded

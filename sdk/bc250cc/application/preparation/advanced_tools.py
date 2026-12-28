@@ -112,8 +112,8 @@ def _tool_rows(tools):
         prepared = tools.get("rocm_external_prepared")
         yield "rocm_check", "Installed" if prepared else "Optional", "", ("check",) if prepared else ("check", "prepare")
     hdr = tools.get("hdr10_dynamic")
-    if isinstance(hdr, dict):
-        yield "hdr_dynamic", "Experimental" if hdr.get("kernel") else "Unavailable", "", ("check",)
+    if isinstance(hdr, dict) and hdr.get("kernel"):
+        yield "hdr_dynamic", "Experimental", "", ("check",)
     runtimes = tools.get("ai_runtimes") or {}
     for key, actions in VULKAN_TOOLS.items():
         runtime = runtimes.get(key) or {}

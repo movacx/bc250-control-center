@@ -23,13 +23,24 @@ bc250_fit_packages_to_interface runtime_packages
 # missing package, because refreshing without upgrading is a partial upgrade.
 install_runtime() {
   bold "${BC250_OS_LABEL:-Arch family}: installing BC250 runtime dependencies"
-  local missing=() running_kernel
+  local missing=() running_kernel install_log status
   mapfile -t missing < <(pacman -T "${runtime_packages[@]}" 2>/dev/null || true)
   if ((${#missing[@]} == 0)); then
     info "Every runtime package is already installed; the system was not updated."
   else
     info "Installing only what is missing (no system update): ${missing[*]}"
-    if ! as_root pacman -S --needed --noconfirm "${missing[@]}"; then
+    install_log="$(mktemp)"
+    if as_root pacman -S --needed --noconfirm "${missing[@]}" 2>&1 | tee "$install_log"; then
+      rm -f "$install_log"
+    else
+      status=$?
+      # A rejected password, a lock or a failed signature is not a stale mirror.
+      # Never turn those failures into an unattended full system upgrade.
+      if ! grep -Eqi 'target not found:|failed retrieving file .*404|requested URL returned error: 404' "$install_log"; then
+        rm -f "$install_log"
+        return "$status"
+      fi
+      rm -f "$install_log"
       warn "The local package database could not provide: ${missing[*]}"
       warn "Arch installs only from an up-to-date database, so this needs a full system update."
       running_kernel="$(bc250_running_kernel_release)"

@@ -175,7 +175,7 @@ fun PaginaAjustesAdicionales(aplicacion: Aplicacion, soloMemoria: Boolean = fals
 private fun PestanasExtras(elegida: String, alElegir: (String) -> Unit) {
     val nombres = listOf(
         "compatibility" to "Compatibility", "boot" to "Kernel boot options", "upscaling" to "Upscaling",
-        "memory" to "Memory & Swap", "drivers" to "Drivers",
+        "drivers" to "Drivers",
     )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val estrecha = maxWidth < 700.dp

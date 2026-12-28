@@ -457,6 +457,7 @@ def _board_sensor_commands(family: str) -> list[str]:
     return [
         'echo "== Preparing the power sensor =="',
         '(\n' + vrm_sensor.install_command(family) + '\n)',
+        'echo "== Power sensor preparation finished. Checking VRAM support =="',
         'bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
         (
             'if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'

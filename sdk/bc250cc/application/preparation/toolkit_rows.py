@@ -298,6 +298,31 @@ def _alternative_has_foreign_graphics(alternative: Mapping, toolkit: Mapping | N
     )
 
 
+def toolkit_row_offered(head: str, state: Mapping, presented: ToolkitState) -> bool:
+    if head not in presented.blocked:
+        return True
+    status = installed_status(head, state)
+    return bool(status and status[0] != "Not installed")
+
+
+def alternative_row_offered(head: str, alternative: Mapping, toolkit: Mapping, presented: AlternativeState) -> bool:
+    """Keep existing installations manageable during a provider conflict."""
+    status = alternative_installed_status(head, alternative, toolkit)
+    if status and status[0] not in {"Not installed", "Unknown"}:
+        return True
+    if head == "graphics-install" and (alternative.get("fsr4") or {}).get("present"):
+        return True
+    if presented.foreign:
+        return False
+    if head == "kernel-install":
+        return toolkit.get("alternative_kernel") is not False
+    if head == "graphics-install":
+        return bool((alternative.get("kernel") or {}).get("ready"))
+    if head == "proton-install":
+        return bool((alternative.get("radv") or {}).get("state") == "ready")
+    return True
+
+
 def alternative_presentation(
     alternative: Mapping, toolkit: Mapping | None = None
 ) -> AlternativeState:

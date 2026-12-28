@@ -272,12 +272,22 @@ def adapt_whiptail_checklist(source: str) -> str:
         raise ValueError('Real Toolkit line-input checklist contract changed')
     if start >= 0 and end >= 0:
         part = source[start:end]
-        part = part.replace(prompt, '            read -rp "Selection (numbers, all, none, done, cancel): " ans', 1)
+        part = part.replace(prompt, (
+            '            echo "Numbers toggle patches (e.g. 1,2). all / none · done to continue · cancel to stop."\n'
+            '            read -rp "Selection (numbers, all, none, done, cancel): " ans || return 1'
+        ), 1)
         part = part.replace('                done|d|"") break ;;',
-                            '                done|d|"") break ;;\n                cancel|q) PICK_SELECTED=(); echo "Selection cancelled; the patch installation was not started."; return 1 ;;', 1)
+                            '                done|d|"") break ;;\n                cancel|cancelar|q|salir) PICK_SELECTED=(); echo "Selection cancelled; the patch installation was not started."; return 1 ;;', 1)
+        part = part.replace('                done|d|"") break ;;',
+                            '                done|d|listo|"") break ;;', 1)
+        part = part.replace('                all) ', '                all|todos) ', 1)
+        part = part.replace('                none) ', '                none|ninguno) ', 1)
         # A comma is a separator, not part of the number ("1,2" is not 12).
         part = part.replace('                    for tok in $ans; do',
                             '                    ans="${ans//,/ }"\n                    for tok in $ans; do', 1)
+        part = part.replace('                        tok="${tok//,/}"',
+                            '                        [[ "$tok" =~ ^[0-9]+$ ]] || continue\n'
+                            '                        tok=$((10#$tok))', 1)
         source = source[:start] + part + source[end:]
     toggle = '(( sel[tok-1] ^= 1 )); valid=1'
     if toggle in source:

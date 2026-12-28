@@ -456,7 +456,7 @@ fun EstadoMovil.abrirConsola(aplicacion: Aplicacion) {
                     RegistroMovil(actual, aplicacion)
                     if (actual.esperaClave || actual.esperaRespuesta) RespuestaMovil(aplicacion, actual)
                     if (actual.esperaClave) NotaMovil(t("The password goes straight to the board and is not saved."))
-                    if (!actual.terminado) {
+                    if (!actual.terminado && !actual.deteniendo) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             AccionRegistro(t("Stop")) { aplicacion.interrumpirTrabajo() }
                         }
@@ -477,6 +477,7 @@ private fun detalleRegistro(trabajo: Trabajo): String =
 
 private fun estadoDe(trabajo: Trabajo): String {
     return when {
+        !trabajo.terminado && trabajo.deteniendo -> t("Stopping")
         !trabajo.terminado -> t("Running")
         trabajo.correcto -> t("Completed")
         trabajo.cancelado -> t("Cancelled")
@@ -488,6 +489,12 @@ private fun estadoDe(trabajo: Trabajo): String {
 private fun RespuestaMovil(aplicacion: Aplicacion, trabajo: Trabajo) {
     var respuesta by remember(trabajo.id, trabajo.esperaClave) { mutableStateOf("") }
     val ayuda = t(if (trabajo.esperaClave) "Linux password" else "Input")
+    if (trabajo.selectorParches) {
+        FilaLibre(altoMinimo = 48.dp) {
+            AccionRegistro(t("Cancel")) { aplicacion.responderTrabajo("cancel") }
+            AccionRegistro(t("Continue")) { aplicacion.responderTrabajo("done") }
+        }
+    }
     FilaLibre(altoMinimo = 62.dp) {
         CampoMovil(respuesta, Modifier.weight(1f), ayuda, secreto = trabajo.esperaClave) { nuevo -> respuesta = nuevo }
         AccionRegistro(t("Send")) {

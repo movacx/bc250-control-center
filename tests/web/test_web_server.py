@@ -378,6 +378,17 @@ def test_another_browser_cannot_read_or_interrupt_a_job(client):
     assert other.post("/api/job/interrupt", {})[0].status == 403
 
 
+def test_delayed_console_input_cannot_reach_a_new_job(client):
+    client.login()
+    assert client.action("gpu.status") == 200
+    client.wait_idle()
+    job_id = client.call("GET", "/api/job")[1]["id"]
+    assert client.action("gpu.status") == 200
+    assert client.post("/api/job/input", {"id": job_id, "text": "old answer"})[0].status == 409
+    assert client.post("/api/job/interrupt", {"id": job_id})[0].status == 409
+    client.wait_idle()
+
+
 def test_no_endpoint_opens_a_terminal(client):
     client.login()
     for path in ("ssh", "ssh/start", "ssh/input", "ssh/close", "shell", "terminal"):
@@ -467,6 +478,10 @@ def test_job_panel_masks_native_sudo_password_and_rejects_control_input():
     session.job_console.write("\nBC250 Linux password: ")
     assert session.view()["waiting"] is True
     assert session.request("input", text="dummy-password")["ok"] is True
+    assert not session.view()["interactive"]
+    assert not session.request("input", text="duplicate")["ok"]
+    session.job_console.write("\nSelection: ")
+    assert session.view()["interactive"] and not session.view()["waiting"]
     assert session.request("input", text="bad\ninput")["ok"] is False
     session._active = False
     assert session.request("input", text="dummy-password")["ok"] is False

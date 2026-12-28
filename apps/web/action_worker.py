@@ -25,6 +25,8 @@ from bc250cc.shared.operation_contract import (
     OperationExit,
 )
 
+from bc250cc.infrastructure.security.polkit_session import WEB_SUDO_PROMPT
+
 from apps.desktop.i18n import set_language, tr
 from apps.tui.runtime import Context, describe_error, describe_result
 from apps.web.actions import Invalid, all_actions
@@ -78,6 +80,7 @@ def run(raw: str) -> int:
         return 1
     os.environ[TERMINAL_AUTH_ENV] = "1"
     os.environ[WEB_SUDO_AUTH_ENV] = "1"
+    os.environ["SUDO_PROMPT"] = WEB_SUDO_PROMPT
     os.environ.update(SIN_PROGRAMAS_INTERACTIVOS)
     terminal = InheritedTerminal()
     set_embedded_terminal_launcher(terminal)

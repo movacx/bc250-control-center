@@ -40,11 +40,15 @@ def test_our_acpi_correction_is_offered_where_the_desktop_offers_it(family, stat
     ("fedora", {}, ["Check status", "Open upstream project", "Build UMA module", "Install UMA module", "Uninstall"]),
     ("debian", {}, ["Check status", "Open upstream project", "Build UMA module", "Install UMA module", "Uninstall"]),
     ("bazzite", {"os_rpm_ostree": True}, ["Check status", "Open upstream project", "Build UMA module", "Install UMA module", "Uninstall"]),
-    ("steamos", {"os_immutable": True}, ["Check status", "Open upstream project"]),
+    ("steamos", {"os_immutable": True}, []),
 ])
 def test_uma_module_choices_follow_the_booted_distribution(family, flags, expected):
     layout, service, ui = page_for(family, **flags)
-    row = next(choice for choice in layout.choices if choice.label.startswith("Dynamic UMA (512 MiB)"))
+    row = next((choice for choice in layout.choices if choice.label.startswith("Dynamic UMA (512 MiB)")), None)
+    if not expected:
+        assert row is None
+        return
+    assert row is not None
     offered = []
     ui.choose = lambda _title, options: offered.extend(label for _, label in options)
     row.handler(ui)
@@ -68,7 +72,9 @@ def test_steamos_gets_its_toolkit_and_not_our_copies_of_it():
     assert "rpf16rj" in text and "BC250 SteamOS diagnostics" in text
     assert "GFX1013 async compute" not in text and "MastaG" not in text
     drivers = names_in(page_for("steamos", "drivers", **tools)[0])
-    assert "Printing" not in drivers and "Dolby" not in drivers and "HDMI-CEC" not in drivers and "Thermalright" in drivers
+    assert "Printing" not in drivers and "Thermalright" in drivers
+    assert "Dolby Digital · AC-3" in drivers and "Television control · HDMI-CEC" in drivers
+    assert "Dolby" not in text and "HDMI-CEC" not in text
     # One of ours that is already installed stays manageable.
     tools["accessories"] = {"hdmi_ac3": {"state": "installed"}}
     assert "Dolby" in names_in(page_for("steamos", "drivers", **tools)[0])

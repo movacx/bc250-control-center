@@ -333,7 +333,14 @@ class PtySession(QObject):
     # -------------------------------------------------------------- finishing
 
     def interrupt(self) -> None:
-        """Deliver Ctrl+C to the whole foreground group, as a terminal would."""
+        """Use the controlling tty so sudo can relay Ctrl+C to its own child."""
+        if self._master is not None and self.running:
+            try:
+                if termios.tcgetattr(self._master)[3] & termios.ISIG:
+                    self.write(b"\x03")
+                    return
+            except OSError:
+                pass
         self._signal_group(signal.SIGINT)
 
     def terminate(self) -> None:

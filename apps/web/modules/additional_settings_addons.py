@@ -41,7 +41,11 @@ PROYECTOS = {
 }
 
 
-def enlaces(titulo):
+def enlaces(titulo, scope=""):
+    if scope == "SteamOS · rpf16rj":
+        return [{"label": "Open upstream project", "url": "https://github.com/rpf16rj/bc250-steamos-real-toolkit"}]
+    if scope == "SteamOS · keyboardspecialist":
+        return [{"label": "Open upstream project", "url": "https://github.com/keyboardspecialist/bc250-steamos"}]
     for clave, url in PROYECTOS.items():
         if titulo == tr(clave) or titulo.startswith(tr(clave) + " "):
             return [{"label": "Open upstream project", "url": url}]
