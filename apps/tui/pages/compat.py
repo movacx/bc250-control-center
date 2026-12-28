@@ -29,10 +29,10 @@ SENSORS = (
      "needs the I2C wires soldered to the board. It also writes the readings to /run/bc250 for CoolerControl and MangoHud."),
     ("vrm_sensor", "Power delivery readings (kernel driver)",
      "Author: Liam McLoughlin (Hexxeh), bc250-vrm-dkms. Reads the voltage regulator through the fan chip, without the "
-     "I2C wires: input voltage, CPU and GPU rails and VRM temperatures. Builds with DKMS on Arch, CachyOS and Manjaro."),
+     "I2C wires: input voltage, CPU and GPU rails and VRM temperatures. Builds with DKMS for the running kernel."),
     ("vram_sensor", "VRAM temperature (kernel driver)",
      "Author: Liam McLoughlin (Hexxeh), bc250-memory-dkms. Reads the eight GDDR6 chips through the SMU and shows them "
-     "as a normal sensor in Control Center, sensors and MangoHud. Builds with DKMS on Arch, CachyOS and Manjaro, and "
+     "as a normal sensor in Control Center, sensors and MangoHud. Builds with DKMS for the running kernel and "
      "follows kernel updates."),
 )
 ACCESSORIES = (
@@ -195,6 +195,8 @@ def real_sleep(service, info: dict) -> Choice | None:
                               manage("poweroff-default" if wake else "poweroff-wake")))
     if state in ("installed", "broken"):
         actions.append(Action(tr("Remove"), manage("remove"), tr(accessory_rows.REAL_SLEEP_REMOVE), True))
+    if not actions:
+        return None
     status, tone = words[state]
     return component(f"Sleep · bc250-native-sleep · {tr(accessory_rows.REAL_SLEEP_TAG)}", tr(status), tone, " ".join(filter(None, (tr(SLEEP_DETAIL), tr(note)))),
                      actions, risk=tr(accessory_rows.REAL_SLEEP_INSTALL), undo=tr(accessory_rows.REAL_SLEEP_REMOVE),
@@ -203,7 +205,7 @@ def real_sleep(service, info: dict) -> Choice | None:
 
 def accessory(service, key: str, title: str, detail: str, info: dict) -> Choice | None:
     state = str(info.get("state") or "")
-    if state not in accessory_rows.STATES:
+    if state == "unsupported" or state not in accessory_rows.STATES:
         return None
     status, tone, install = accessory_rows.STATES[state]
     note = accessory_rows.NOTES.get((key, state), "")
@@ -360,7 +362,8 @@ def vaapi(service, state: dict) -> Choice:
         actions.append(Action(tr("Allow Flatpak apps"), manage("flatpak"), tr(dialogs.VAAPI["flatpak"][1])))
     driver32 = str((state.get("driver32") or {}).get("state") or "unsupported")
     if installed and kind not in ("invalid", "managed-elsewhere") and kind != "outdated" and driver32 in ("not-installed", "needs-libs", "outdated"):
-        actions.append(Action(tr("Update 32-bit driver" if driver32 == "outdated" else "Repair 32-bit driver" if driver32 == "needs-libs" else "Add 32-bit driver"), manage("install32"), tr(dialogs.VAAPI["install32"][1]), True))
+        is_steamos = str(state.get("family") or "").strip().lower() == "steamos" or driver32 == "needs-libs"
+        actions.append(Action(tr("Update 32-bit driver" if driver32 == "outdated" else "Repair 32-bit driver" if driver32 == "needs-libs" else "Add 32-bit driver"), manage("install32"), tr(dialogs.vaapi_copy("install32", steamos=is_steamos)[1]), True))
     if installed:
         actions.append(Action(tr("Remove"), manage("uninstall"), tr(dialogs.VAAPI["uninstall"][1]), True))
     return component(title, tr(status), tone, tr(sentence), actions,
@@ -395,6 +398,8 @@ def real_toolkit(service, tools: dict, session: dict) -> list[Panel]:
     running = str(session.get("action") or "toolkit") if session.get("running") else ""
     groups: dict[str, list[Choice]] = {}
     for category, names, descriptions, keys in toolkit_rows.TOOLS:
+        if not toolkit_rows.toolkit_row_offered(keys[0], state, presented):
+            continue
         note = presented.notes.get(keys[0])
         detail = " ".join(tr(part) for part in ((note,) if isinstance(note, str) else note or (descriptions[0],)))
         status = toolkit_rows.installed_status(keys[0], state)
@@ -417,7 +422,9 @@ def real_toolkit(service, tools: dict, session: dict) -> list[Panel]:
             blocked, actions = tr_format("Another toolkit action is running: {name}", name=tr(shown[0]) if shown else running), []
         elif not actions and owned:
             blocked = "BC250 Control Center"
-        groups.setdefault(category, []).append(component(tr(names[0]), *status, detail, actions, blocked=blocked))
+        groups.setdefault(category, []).append(component(
+            tr(names[0]), *status, detail, actions, blocked=blocked, scope="SteamOS · rpf16rj",
+        ))
     titles = {"toolkit": "SteamOS toolkit", "system": "System", "graphics": "Kernel and graphics", "video": "Video",
               "audio": "Audio and TV", "drivers": "Controllers and wireless"}
     return [Panel(tr(titles[key]), rows, badge="rpf16rj") for key, rows in groups.items()]
@@ -430,6 +437,8 @@ def alternative(service, tools: dict) -> Panel:
     rows = []
     for _category, names, descriptions, keys in toolkit_rows.ALTERNATIVE_TOOLS:
         head = keys[0]
+        if not toolkit_rows.alternative_row_offered(head, alt_state, toolkit, presented):
+            continue
         note = presented.notes.get(head)
         detail = " ".join(tr(part) for part in ((note,) if isinstance(note, str) else note or (descriptions[0],)))
         if presented.foreign and head in {"kernel-install", "graphics-install"}:
@@ -443,5 +452,5 @@ def alternative(service, tools: dict) -> Panel:
             for key in keys if key not in presented.blocked
         ]
         rows.append(component(tr(names[0]), *status, detail, actions,
-                              blocked="rpf16rj" if presented.foreign and not actions else ""))
+                              scope="SteamOS · keyboardspecialist", blocked="rpf16rj" if presented.foreign and not actions else ""))
     return Panel(tr("Kernel and graphics"), rows, badge="keyboardspecialist")

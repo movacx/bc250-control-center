@@ -1040,8 +1040,8 @@ class PreparationPagesMixin:
         layout.addWidget(self.mesa_card)
         self.dynamic_uma_card = PreparationInfoCard(
             "Dynamic UMA (512 MiB)",
-            "Prepare the BC-250 scanout patch for your kernel. The workflow selects DKMS or rpm-ostree for this system.",
-            scope_text="DKMS / rpm-ostree",
+            "Prepare the BC-250 scanout patch for your kernel with DKMS.",
+            scope_text="DKMS",
             status_text="Optional",
         )
         self.dynamic_uma_native_button = self.dynamic_uma_card.add_action("Enable Dynamic UMA", {})
@@ -1130,7 +1130,7 @@ class PreparationPagesMixin:
             "Power delivery readings (kernel driver)",
             "Author: Liam McLoughlin (Hexxeh), bc250-vrm-dkms. Reads the voltage regulator through "
             "the fan chip, without the I2C wires: input voltage, CPU and GPU rails and VRM "
-            "temperatures. Builds with DKMS on Arch, CachyOS and Manjaro.",
+            "temperatures. Builds with DKMS for the running kernel.",
             scope_text="Board sensor",
             status_text="Checking",
         )
@@ -1138,7 +1138,7 @@ class PreparationPagesMixin:
             "VRAM temperature (kernel driver)",
             "Author: Liam McLoughlin (Hexxeh), bc250-memory-dkms. Reads the eight GDDR6 chips "
             "through the SMU and shows them as a normal sensor in Control Center, sensors and "
-            "MangoHud. Builds with DKMS on Arch, CachyOS and Manjaro, and follows kernel updates.",
+            "MangoHud. Builds with DKMS for the running kernel and follows kernel updates.",
             scope_text="Board sensor",
             status_text="Checking",
         )

@@ -44,6 +44,12 @@ VAAPI = {
     ),
     "install32": (
         "Add the 32-bit video driver",
+        "Steam Remote Play and Steam Link are 32-bit programs and use software video without a 32-bit driver. This installs the distribution's 32-bit libraries, builds the 32-bit driver in a container from the same reviewed source, checks it starts on this GPU, and only then adds it beside the 64-bit one. Log out and back in afterwards.",
+        "Add",
+        "orange",
+    ),
+    "install32_steamos": (
+        "Add the 32-bit video driver",
         "Steam Remote Play and Steam Link are 32-bit programs and use software video without a 32-bit driver. This installs the signed 32-bit libraries (on SteamOS it turns the read-only protection off for the install and back on), builds the 32-bit driver in a container from the same reviewed source, checks it starts on this GPU, and only then adds it beside the 64-bit one. A SteamOS update removes the 32-bit libraries; this button then reads Repair 32-bit driver and brings them back without rebuilding. Log out and back in afterwards.",
         "Add",
         "orange",
@@ -65,7 +71,7 @@ VAAPI = {
 RADV_ASYNC = {
     "install": (
         "Build and install async compute",
-        "This builds RADV with the GFX1013 compute-queue patch from tri3gubki-ops' Bazzite release and installs it as a second Vulkan driver beside the system Mesa, which stays untouched. Kernel 7.2 or newer needs no patched amdgpu for it: its amdgpu is the one that release runs on. New sessions use it: log out and back in, and games need no launch options. If the desktop does not come back, press e in the boot menu and add bc250.async=0. Building needs your password, an internet connection and 10-20 minutes.",
+        "This builds RADV with tri3gubki-ops' GFX1013 compute-queue patch and installs it as a second Vulkan driver beside the system Mesa, which stays untouched. Kernel 7.2 or newer already supports the compute queue without patching amdgpu. New sessions use it: log out and back in, and games need no launch options. If the desktop does not come back, press e in the boot menu and add bc250.async=0. Building needs your password, an internet connection and 10-20 minutes.",
         "Build and install",
         "orange",
     ),
@@ -95,3 +101,31 @@ MESA_PPA = "This adds the kisak-mesa PPA (ppa:kisak/kisak-mesa), a third-party s
 DEBIAN_KERNEL = "Debian 13 ships a kernel and a Mesa that do not know the BC-250 GPU, so the desktop is drawn by the CPU. This adds the Debian backports suite in its own source file and installs from it a newer Mesa, a newer kernel with its headers and the GPU firmware. The current kernel stays installed and in the boot menu under Advanced options. Restart afterwards, then build the GFX1013 fix from this same card. Needs your password and an internet connection."
 DEBIAN_MESA = "Debian 13 ships a Mesa that does not know the BC-250 GPU, so the desktop is drawn by the CPU. This adds the Debian backports suite in its own source file and installs the newer Mesa from it. Restart afterwards. Needs your password and an internet connection."
 DECKY_BOOTSTRAP = "Decky Loader is an external third-party root-plugin service. This Beta workflow downloads its official stable installer to a temporary file and displays its SHA-256 in the terminal before it runs. Your confirmation in this dialog authorizes that explicit action. BC250 then installs only its local Quick Access panel. Continue?"
+
+DYNAMIC_UMA_DKMS = {
+    "detail": "Prepare the BC-250 scanout patch for your kernel with DKMS.",
+    "scope": "DKMS",
+    "build": "Build the UMA module with DKMS for the running kernel.",
+    "install": "Install the UMA module with DKMS for the running kernel. Follow the terminal instructions for initramfs and reboot.",
+    "install_local": "Stage a local UMA kmod built for the running kernel on an rpm-ostree deployment.",
+    "remove": "Remove the UMA module installed with DKMS. Follow the terminal instructions to return to the distribution driver.",
+}
+
+DYNAMIC_UMA_OSTREE = {
+    "detail": "Prepare the BC-250 scanout patch for this rpm-ostree system.",
+    "scope": "rpm-ostree",
+    "build": "Build a local UMA kmod RPM for the running kernel on this rpm-ostree system.",
+    "install": "Install the local UMA kmod previously built on this rpm-ostree system. Follow the terminal instructions for initramfs and reboot.",
+    "install_local": "Stage a local UMA kmod built for the running kernel on an rpm-ostree deployment.",
+    "remove": "Remove the UMA module installed with rpm-ostree. Follow the terminal instructions to return to the distribution driver.",
+}
+
+
+def dynamic_uma_copy(route: str) -> dict[str, str]:
+    return DYNAMIC_UMA_OSTREE if route == "rpm-ostree" else DYNAMIC_UMA_DKMS
+
+
+def vaapi_copy(action: str, *, steamos: bool = False):
+    if action == "install32" and steamos:
+        return VAAPI["install32_steamos"]
+    return VAAPI.get(action)

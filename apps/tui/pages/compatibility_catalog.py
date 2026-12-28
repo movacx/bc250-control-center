@@ -11,7 +11,6 @@ from bc250cc.application.preparation.distribution_rows import (
     distribution_group,
     dynamic_uma_route,
     native_row_offered,
-    STEAMOS_UMA_DETAIL,
 )
 
 from ..content import Panel
@@ -20,7 +19,6 @@ from . import advanced_tools
 from .base import guarded
 
 _UMA_TITLE = "Dynamic UMA (512 MiB)"
-_UMA_DETAIL = "Prepare the BC-250 scanout patch for your kernel. The workflow selects DKMS or rpm-ostree for this system."
 
 
 def load_uma_packages(tools: dict, family: str) -> tuple[str, ...]:
@@ -40,24 +38,24 @@ def load_uma_packages(tools: dict, family: str) -> tuple[str, ...]:
 
 
 def _dynamic_uma(service, tools, data, family, compat, *, upstream_action=True):
+    from apps.desktop.core.compatibility_dialogs import dynamic_uma_copy
+
     route = dynamic_uma_route(tools, family)
-    if route == "native":
-        return None  # The active kernel exposes it on the Boot parameters tab.
+    if route in {"status", "native"}:
+        return None
+    uma_copy = dynamic_uma_copy(route)
     actions = [compat.Action(tr("Check status"), lambda: service.gestionar_dynamic_uma("status"), confirm=False)]
     if upstream_action:
         actions.append(compat.Action(tr("Open upstream project"), show=lambda ui: ui.show_text(
             tr(_UMA_TITLE), "https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch")))
     if route in {"dkms", "rpm-ostree"}:
-        for verb, label, detail in (
-            ("build", "Build UMA module",
-             "Use the original UMA build script for the running kernel. On rpm-ostree systems it creates a local kmod RPM."),
-            ("install", "Install UMA module",
-             "Install the UMA module using DKMS or the local kmod previously built on this rpm-ostree system. Follow the terminal instructions for initramfs and reboot."),
-            ("remove", "Uninstall",
-             "Remove the UMA module installed with DKMS or rpm-ostree. Follow the terminal instructions to return to the distribution driver."),
+        for verb, label in (
+            ("build", "Build UMA module"),
+            ("install", "Install UMA module"),
+            ("remove", "Uninstall"),
         ):
             actions.append(compat.Action(tr(label), lambda action=verb: service.gestionar_dynamic_uma(action),
-                                         tr(detail), danger=verb == "remove"))
+                                         tr(uma_copy[verb]), danger=verb == "remove"))
     if route == "rpm-ostree":
         packages = tuple(data.get("uma_packages") or ())
         if packages:
@@ -65,14 +63,13 @@ def _dynamic_uma(service, tools, data, family, compat, *, upstream_action=True):
                 label = tr("Install local kmod")
                 selected = ui.choose(label, [(path, Path(path).name) for path in packages])
                 if selected is not None and ui.confirm(
-                    tr("Stage a local UMA kmod built for the running kernel on an rpm-ostree deployment."), danger=True,
+                    tr(uma_copy["install_local"]), danger=True,
                 ):
                     guarded(ui, label, lambda: service.gestionar_dynamic_uma("install_local", selected))
             actions.append(compat.Action(tr("Install local kmod"), show=install_local))
     return compat.component(
-        tr(_UMA_TITLE), tr("Not available" if route == "status" else "Optional"), "dim", tr(STEAMOS_UMA_DETAIL if route == "status" and family == "steamos" else _UMA_DETAIL), actions,
-        blocked=tr(STEAMOS_UMA_DETAIL if family == "steamos" else "This deployment is read-only and has no rpm-ostree route.") if route == "status" else "",
-        scope=tr({"dkms": "DKMS", "rpm-ostree": "rpm-ostree"}.get(route, "")),
+        tr(_UMA_TITLE), tr("Optional"), "dim", tr(uma_copy["detail"]), actions,
+        scope=tr(uma_copy["scope"]),
     )
 
 
@@ -80,7 +77,7 @@ _DIRECTMESH_DETAIL = "Mesh shaders for DX12 Ultimate games on the BC-250. Develo
 
 
 def _directmesh(service, state, compat):
-    if not state:
+    if not state or not (state.get("supported") or state.get("installed")):
         return None
     supported, installed = bool(state.get("supported")), bool(state.get("installed"))
     newer = state.get("newer") or {}
@@ -117,6 +114,25 @@ def _directmesh(service, state, compat):
                      launch_option=str(state.get("launch_option") or "") if installed else "")
 
 
+def _provider_inventory(tools):
+    gfx = tools.get("gfx1013_compute") or {}
+    return {**tools, "steamos_real_toolkit": gfx.get("steamos_real_toolkit") or tools.get("steamos_real_toolkit") or {}}
+
+
+def steamos_driver_panels(service, tools, compat, panels):
+    if not (tools.get("steamos_real_toolkit") or tools.get("gfx1013_compute")):
+        return
+    session = (tools.get("steamos_readonly") or {}).get("toolkit_session") or {}
+    for panel in compat.real_toolkit(service, _provider_inventory(tools), session):
+        if panel.title not in {tr("Audio and TV"), tr("Controllers and wireless")}:
+            continue
+        existing = next((item for item in panels if item.title == panel.title), None)
+        if existing:
+            existing.blocks.extend(panel.blocks)
+        else:
+            panels.append(panel)
+
+
 def compatibility_panels(service, tools, data, family, compat, graphics, *, acpi, governors, web=False):
     family = str(tools.get("os_family") or family)
     group = distribution_group(family)
@@ -150,18 +166,36 @@ def compatibility_panels(service, tools, data, family, compat, graphics, *, acpi
         Panel(tr("Kernel and graphics"), [row for row in rows if row is not None]),
     ]
     video = tools.get("vaapi_video") or {}
-    if video and native_row_offered(group, str(video.get("state") or "")):
+    video_state = str(video.get("state") or "")
+    if video and native_row_offered(group, video_state) and (
+        video.get("installed") or (video.get("supported", True) and video_state != "unsupported")
+    ):
         out.append(Panel(tr("Video"), [compat.vaapi(service, video)]))
     sensors = [
         compat.accessory(service, key, title, detail, accessories.get(key) or {})
         or compat.component(tr(title), tr("Checking"), "dim", tr(detail), [])
         for key, title, detail in compat.SENSORS
+        if (accessories.get(key) or {}).get("state") != "unsupported"
     ]
     out.append(Panel(tr("Board sensors"), sensors))
     if group == "steamos" and (tools.get("steamos_real_toolkit") or tools.get("gfx1013_compute")):
+        tools = _provider_inventory(tools)
         session = (tools.get("steamos_readonly") or {}).get("toolkit_session") or {}
-        out += compat.real_toolkit(service, tools, session)
-        out.append(compat.alternative(service, tools))
+        providers = compat.real_toolkit(service, tools, session)
+        providers.append(compat.alternative(service, tools))
+        categories = {panel.title: panel for panel in out}
+        for panel in providers:
+            if not panel.blocks or panel.title in {tr("Audio and TV"), tr("Controllers and wireless")}:
+                continue
+            if panel.title not in categories:
+                categories[panel.title] = Panel(panel.title, [])
+                if panel.title == tr("Video"):
+                    out.insert(out.index(categories[tr("Board sensors")]), categories[panel.title])
+                else:
+                    out.append(categories[panel.title])
+                    if not web:
+                        categories[panel.title].badge = panel.badge
+            categories[panel.title].blocks.extend(panel.blocks)
     if ai_rows:
         out.append(Panel(tr(advanced_tools.AI_CATEGORY), ai_rows))
-    return out
+    return [panel for panel in out if panel.blocks]

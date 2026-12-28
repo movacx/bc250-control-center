@@ -26,8 +26,8 @@ RADV_ROUTE_COPY: dict[str, tuple[str, str, str]] = {
     "not-installed": (
         "Available", "blue",
         "Builds RADV {version} with the GFX1013 compute-queue patch and installs it beside "
-        "the system Mesa. Kernel {kernel} needs no patched amdgpu: its amdgpu is the same "
-        "one Bazzite's async-compute release runs on. Building takes 10-20 minutes.",
+        "the system Mesa. Kernel {kernel} already supports the compute queue without "
+        "patching amdgpu. Building takes 10-20 minutes.",
     ),
     "active": (
         "Active", "green",

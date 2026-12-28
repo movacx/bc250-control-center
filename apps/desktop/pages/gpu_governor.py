@@ -2733,14 +2733,13 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
             if not package:
                 return
         if action != "status":
-            descriptions = {
-                "build": "Use the original UMA build script for the running kernel. On rpm-ostree systems it creates a local kmod RPM.",
-                "install": "Install the UMA module using DKMS or the local kmod previously built on this rpm-ostree system. Follow the terminal instructions for initramfs and reboot.",
-                "install_local": "Stage a local UMA kmod built for the running kernel on an rpm-ostree deployment.",
-                "remove": "Remove the UMA module installed with DKMS or rpm-ostree. Follow the terminal instructions to return to the distribution driver.",
-            }
+            from bc250cc.application.preparation import distribution_rows
+
+            tools = _dict(self.current_state.get("tools"))
+            route = distribution_rows.dynamic_uma_route(tools, str(tools.get("os_family") or ""))
+            uma_copy = compatibility_dialogs.dynamic_uma_copy(route)
             confirmation = ConfirmDialog(
-                "Dynamic UMA (512 MiB)", tr(descriptions[action]),
+                "Dynamic UMA (512 MiB)", tr(uma_copy[action]),
                 confirm_text="Continue", tone="orange", parent=parent,
             )
             if confirmation.exec() != QDialog.DialogCode.Accepted:
@@ -2858,7 +2857,9 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
 
     def _manage_vaapi(self, action: str, *, dialog_parent: QWidget | None) -> None:
         """The BC-250 VA-API driver: confirm what changes, then run it in the terminal."""
-        copy = compatibility_dialogs.VAAPI.get(action)
+        tools = _dict(self.current_state.get("tools"))
+        steamos = str(tools.get("os_family") or "").strip().lower() == "steamos"
+        copy = compatibility_dialogs.vaapi_copy(action, steamos=steamos)
         if action == "test":
             copy = None
         elif copy is None:

@@ -1585,6 +1585,10 @@
    "_jpeg": "FW-0004",
    "encode_logo": "FW-0005"
   },
+  "apps/desktop/core/compatibility_dialogs.py": {
+   "dynamic_uma_copy": "UI-0963",
+   "vaapi_copy": "UI-0964"
+  },
   "apps/desktop/core/compute_units_presenter.py": {
    "_masks": "CU-0001",
    "_bounded_integer": "CU-0002",

@@ -149,6 +149,7 @@ class PreparationRenderMixin:
                              "The kernel's experimental hardware video block is on (amdgpu.bc250_vcn=1), and radeonsi drives it."),
         }.get(state, ("Not installed" if supported else "Not compatible", "gray", ""))
         installed = bool(vaapi.get("installed"))
+        self.vaapi_card.setVisible(installed or (supported and state != "unsupported"))
         self.vaapi_card.set_status(status, tone)
         reason = str(vaapi.get("blocked_reason") or "")
         if detail:
@@ -214,6 +215,10 @@ class PreparationRenderMixin:
             info = _mapping(accessories.get(key))
             state = str(info.get("state") or "")
             buttons = self.accessory_buttons[key]
+            card.setVisible(state != "unsupported" and not (
+                key == "real_sleep" and state == "not-installed"
+                and (info.get("installable") is False or info.get("reason"))
+            ))
             if key == "real_sleep":
                 self._render_real_sleep(info)
                 continue
@@ -1195,7 +1200,7 @@ class PreparationRenderMixin:
         self.printing_driver_card.setVisible(False)
         # DirectMesh's own installer has no SteamOS path; there it comes inside the
         # Mesa / RADV row (keyboardspecialist v0.40 builds DirectMesh 1.4 in).
-        self.directmesh_card.setVisible(False)
+        self.directmesh_card.setVisible(bool(_mapping(tools.get("directmesh")).get("installed")))
 
     def _label_steamos_origins(self) -> None:
         """Under every SteamOS row, say whose it is: this application's or a provider's."""
@@ -1260,12 +1265,14 @@ class PreparationRenderMixin:
             # Debian family on a kernel too old for any route: nothing to offer.
             and not (selected == actual and bool(getattr(self, "_gfx_hidden_old_kernel", False)))
         )
-        self.cachyos_stack_card.setVisible(show_all or selected == "arch")
+        stack = _mapping(self._tools.get("masta_bc250_stack"))
+        self.cachyos_stack_card.setVisible(show_all or (selected == "arch" and (
+            preview or bool(stack.get("supported", self._tools.get("masta_bc250_stack_supported")))
+        )))
+        mesh = _mapping(self._tools.get("directmesh"))
         self.directmesh_card.setVisible(
-            show_all or selected in {"arch", "bazzite", "fedora", "debian"}
-            or (selected == actual and selected != "steamos" and (
-                _mapping(self._tools.get("directmesh")).get("supported") or self.directmesh_remove_button.isEnabled()
-            ))
+            show_all or (preview and selected in {"arch", "bazzite", "fedora", "debian"})
+            or (selected == actual and bool(mesh.get("supported") or mesh.get("installed")))
         )
         self.steamos_proton_card.setVisible(show_all or selected == "steamos")
         self.steamos_proton_card.setEnabled(actual == "steamos" and not preview)
@@ -1277,6 +1284,16 @@ class PreparationRenderMixin:
         if selected == "steamos":
             self._label_steamos_origins()
             if actual == "steamos":
+                from bc250cc.application.preparation import toolkit_rows
+                gfx = _mapping(self._tools.get("gfx1013_compute"))
+                toolkit = _mapping(gfx.get("steamos_real_toolkit")) or _mapping(self._tools.get("steamos_real_toolkit"))
+                alternative = alternative_state_from_gfx(gfx)
+                presented = toolkit_rows.alternative_presentation(alternative, toolkit)
+                real = toolkit_rows.toolkit_presentation(toolkit)
+                for head, card in self.real_toolkit_rows.cards.items():
+                    card.setVisible(toolkit_rows.toolkit_row_offered(head, toolkit, real))
+                for head, card in self.steamos_alternative_rows.cards.items():
+                    card.setVisible(toolkit_rows.alternative_row_offered(head, alternative, toolkit, presented))
                 self._hide_superseded_native_rows()
         self._refresh_compatibility_summary()
 
@@ -1389,21 +1406,24 @@ class PreparationRenderMixin:
         )
         card = self.dynamic_uma_card
         if self._standalone:
-            card.setVisible(not native)
+            card.setVisible(route in {"dkms", "rpm-ostree"})
         for button in self.dynamic_uma_module_buttons:
             button.setVisible(route in {"dkms", "rpm-ostree"})
         self.dynamic_uma_local_button.setVisible(route == "rpm-ostree")
 
+        from ..core import compatibility_dialogs
+
+        uma_copy = compatibility_dialogs.dynamic_uma_copy(route)
         detail = (
             "MastaG's kernel includes the scanout fix. Changes apply after reboot."
             if native else
             distribution_rows.STEAMOS_UMA_DETAIL
             if route == "status" and str(tools.get("os_family") or "") == "steamos" else
-            "Prepare the BC-250 scanout patch for your kernel. The workflow selects DKMS or rpm-ostree for this system."
+            uma_copy["detail"]
         )
         card.detail.setProperty("i18nSourceText", detail)
         card.detail.setText(tr(detail))
-        card.set_scope("MastaG kernel" if native else "DKMS / rpm-ostree")
+        card.set_scope("MastaG kernel" if native else uma_copy["scope"])
         active = bool(item.get("active"))
         if not native:
             card.set_status("Not available" if route == "status" else "Optional", "gray")
@@ -1805,7 +1825,7 @@ class PreparationRenderMixin:
         self.bazzite_enable_row.hide()
         self.bazzite_launch_row.hide()
         self.radv_launch_row.hide()
-        real_toolkit = _mapping(gfx_state.get("steamos_real_toolkit"))
+        real_toolkit = _mapping(gfx_state.get("steamos_real_toolkit")) or _mapping(tools.get("steamos_real_toolkit"))
         self.real_toolkit_rows.set_provider_state(real_toolkit)
         # Someone who installed with an earlier version has keyboardspecialist's kernel
         # fix and Mesa/RADV: show that on its own rows so it stays manageable.

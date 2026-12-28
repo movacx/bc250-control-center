@@ -2615,7 +2615,7 @@ class SettingsPage(QWidget):
             group.add_row(SettingRow(
                 tr_format("{driver} · by Hexxeh", driver=title), tr(description), control,
             ))
-        hint = QLabel(tr("The kernel drivers are built with DKMS on Arch, CachyOS and Manjaro."))
+        hint = QLabel(tr("The kernel drivers are built with DKMS for the running kernel on supported distributions."))
         hint.setProperty("fieldHint", True)
         hint.setWordWrap(True)
         group.layout_root.addWidget(hint)
