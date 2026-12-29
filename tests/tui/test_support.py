@@ -3,9 +3,10 @@
 from types import SimpleNamespace
 
 from bc250cc.domain.updates import UpdateStatus
-from frontends.tui import support
-from frontends.tui.pages import build_pages
-from frontends.tui.screen import Screen
+
+from apps.tui import support
+from apps.tui.pages import build_pages
+from apps.tui.screen import Screen
 
 from .fakes import FakeUI, make_context
 from .test_pages import render
@@ -34,7 +35,7 @@ def test_a_newer_release_shows_in_the_title_and_about_offers_the_update(monkeypa
     assert update.enabled
     installed = []
     monkeypatch.setattr(support, "install_update", lambda ctx, family: installed.append(family) or "ok")
-    monkeypatch.setattr("frontends.tui.pages.about.install_update", support.install_update)
+    monkeypatch.setattr("apps.tui.pages.about.install_update", support.install_update)
     ui = FakeUI()
     update.handler(ui)
     assert installed and ui.ran == ["Update now"]
@@ -77,9 +78,9 @@ def report_page(monkeypatch, facts=None):
 
     sent = []
     monkeypatch.setattr(form, "submit", lambda report: sent.append(report) or report.id)
-    monkeypatch.setattr("frontends.desktop.core.report_facts.read_report_facts",
+    monkeypatch.setattr("apps.desktop.core.report_facts.read_report_facts",
                         lambda attachments=True: dict(facts or {}, **({"attachments": [("kernel", "log")]} if attachments else {})))
-    monkeypatch.setattr("frontends.tui.report_form.read_light_facts", lambda draft: None)
+    monkeypatch.setattr("apps.tui.report_form.read_light_facts", lambda draft: None)
     return build_pages()["report"], sent
 
 
@@ -108,7 +109,7 @@ def test_the_automatic_report_can_be_left_out_and_an_idea_never_carries_it(monke
     row(page, ui, "Send the automatic report", ctx).handler(ui)
     row(page, ui, "Send", ctx).handler(ui)
     assert sent[0].attachments == [] and sent[0].system == {} and sent[0].history == []
-    page.open(__import__("frontends.tui.report_form", fromlist=["x"]).new_draft())
+    page.open(__import__("apps.tui.report_form", fromlist=["x"]).new_draft())
     row(page, ui, "Type", ctx).handler(ui)
     ui.answers = ["A darker theme"]
     row(page, ui, "Suggestions and ideas", ctx).handler(ui)
@@ -138,7 +139,7 @@ def test_a_failed_action_asks_first_and_opens_the_form_with_its_log(monkeypatch)
     for answer, opens in (("esc", False), ("r", True)):
         _window, screen = make_screen()
         screen._foreground = None
-        monkeypatch.setattr("frontends.tui.report_form.read_light_facts", lambda draft: None)
+        monkeypatch.setattr("apps.tui.report_form.read_light_facts", lambda draft: None)
         monkeypatch.setattr(screen, "_getch", lambda: 27)
         monkeypatch.setattr(screen, "_modal_key", lambda answer=answer: answer)
 
@@ -159,6 +160,51 @@ def test_a_failed_action_asks_first_and_opens_the_form_with_its_log(monkeypatch)
             assert draft.title == "Prepare dependencies" and "broken package" in draft.get("terminal")
             assert "the package manager failed" in draft.raw and draft.details["page"] == "dashboard"
             assert any(c.label == "Send" for c in screen.build().choices)
+
+
+def test_workflow_report_uses_unwrapped_transcript_and_the_final_diagnostic(tmp_path):
+    from apps.tui.console import Console
+    from apps.tui.report_form import new_draft, report_of
+
+    console = Console("llama.cpp · Vulkan", columns=28)
+    console.write("partial screen only")
+    log = tmp_path / "workflow.log"
+    log.write_text(
+        "BC250_TOOL_LLAMA_RUNTIME\nCódigo de diagnóstico: BC250-AI-006\n"
+        "Model or input file not found.\nCódigo de diagnóstico: BC250-AI-005\n"
+        "BC250_WORKFLOW exit_status=66 duration_seconds=2\n", encoding="utf-8",
+    )
+    console.log_file = str(log)
+    draft = new_draft(title=console.label, log=console.report_log(), page="extras")
+    report = report_of(draft)
+    assert report.error.code == "BC250-AI-005"
+    assert report.area == "AI tools"
+    assert report.workflow_log == log.read_text(encoding="utf-8")
+    log.unlink()
+    assert console.report_log() == "partial screen only"
+
+
+def test_activity_can_report_the_selected_failure_after_its_console_was_closed(monkeypatch):
+    from apps.tui.console import Console
+    from apps.tui.screen import Job
+
+    from .test_screen import make_screen
+
+    _window, screen = make_screen()
+    console = Console("First failure")
+    console.write("Diagnostic code: BC250-AI-005")
+    console.finish(False, "wrong model")
+    newer = Console("Second failure")
+    newer.finish(False, "unrelated")
+    screen.activity = [Job(console.label, "extras", 0, console, "failed"),
+                       Job(newer.label, "extras", 1, newer, "failed")]
+    monkeypatch.setattr(screen, "choose", lambda *_args: 0)
+    monkeypatch.setattr(screen, "_read", lambda: "r")
+    monkeypatch.setattr("apps.tui.report_form.read_light_facts", lambda draft: None)
+    screen.show_activity()
+    draft = screen.pages["report"].draft()
+    assert draft.title == "First failure"
+    assert draft.get("code") == "BC250-AI-005"
 
 
 def test_a_refusal_never_asks_to_report(monkeypatch):

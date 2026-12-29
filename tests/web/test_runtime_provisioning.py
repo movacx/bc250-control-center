@@ -2,7 +2,6 @@
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import web_runtime
 from bc250cc.shared.errors import ActionNeeded
 
@@ -18,9 +17,12 @@ def test_supported_server_version_is_checked_before_listening(monkeypatch, versi
             web_runtime.require_supported_version()
 
 
-def test_preparation_installs_into_the_user_venv_not_system_python(tmp_path, monkeypatch):
+@pytest.mark.parametrize("relative_path", ["apps/web/requirements-web.txt", "requirements-web.txt"])
+def test_preparation_installs_into_the_user_venv_not_system_python(tmp_path, monkeypatch, relative_path):
     monkeypatch.setattr(web_runtime.os, 'geteuid', lambda: 1000)
-    (tmp_path / 'requirements-web.txt').write_text('cheroot>=11.1.2,<12\n')
+    requirements = tmp_path / relative_path
+    requirements.parent.mkdir(parents=True, exist_ok=True)
+    requirements.write_text('cheroot>=11.1.2,<12\n')
     destination = tmp_path / 'data/web-runtime'
     calls = []
 
@@ -33,7 +35,7 @@ def test_preparation_installs_into_the_user_venv_not_system_python(tmp_path, mon
     assert calls[0][1:7] == ['-I', '-m', 'venv', '--system-site-packages', '--without-pip', str(destination)]
     pip = calls[1]
     assert pip[pip.index('--python') + 1] == str(destination / 'bin/python')
-    assert pip[pip.index('-r') + 1] == str(tmp_path / 'requirements-web.txt')
+    assert pip[pip.index('-r') + 1] == str(requirements)
     assert '--isolated' in pip and '--no-input' in pip
     assert not {'sudo', '--break-system-packages', '--trusted-host'} & set(pip)
 
@@ -72,7 +74,7 @@ def test_existing_runtime_is_upgraded_without_clearing_user_files(tmp_path, monk
 
 
 def test_cli_help_does_not_prepare_or_import_a_web_server(monkeypatch, capsys):
-    from frontends.web import __main__ as entry
+    from apps.web import __main__ as entry
 
     monkeypatch.setattr(entry.sys, 'argv', ['bc250-control-center', '--help'])
     monkeypatch.setattr(entry, 'launch_command', lambda: pytest.fail('Help must not install packages'))
@@ -83,18 +85,18 @@ def test_cli_help_does_not_prepare_or_import_a_web_server(monkeypatch, capsys):
 
 
 def test_cli_bootstrap_preserves_explicit_flags_when_switching_interpreters(monkeypatch):
-    from frontends.web import __main__ as entry
+    from apps.web import __main__ as entry
 
     def unsupported():
         raise ActionNeeded('old system Cheroot')
 
     def replace(path, argv):
         assert path == '/isolated/bin/python'
-        assert argv == ['/isolated/bin/python', '-m', 'frontends.web', '--port', '8300']
+        assert argv == ['/isolated/bin/python', '-m', 'apps.web', '--port', '8300']
         raise SystemExit(0)
 
     monkeypatch.setattr(entry, 'require_supported_version', unsupported)
-    monkeypatch.setattr(entry, 'launch_command', lambda: ['/isolated/bin/python', '-m', 'frontends.web'])
+    monkeypatch.setattr(entry, 'launch_command', lambda: ['/isolated/bin/python', '-m', 'apps.web'])
     monkeypatch.setattr(entry.os, 'execv', replace)
     with pytest.raises(SystemExit) as result:
         entry.main(['--port', '8300'])

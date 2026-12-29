@@ -2,11 +2,13 @@ import os
 import subprocess
 from pathlib import Path
 
+import bc250cc.infrastructure.terminal.terminal_repository as terminal_repository
 import pytest
-
-import bc250cc.infrastructure.terminal_repository as terminal_repository
-from bc250cc.infrastructure.terminal_plan import terminal_candidates, workflow_wrapper
-from bc250cc.infrastructure.terminal_repository import (
+from bc250cc.infrastructure.terminal.terminal_plan import (
+    terminal_candidates,
+    workflow_wrapper,
+)
+from bc250cc.infrastructure.terminal.terminal_repository import (
     TerminalLaunchResult,
     TerminalRepository,
 )
@@ -235,6 +237,15 @@ def test_a_locked_package_database_is_explained_as_busy(tmp_path):
     assert "Diagnostic code: BC250-PKG-001" in result.stdout
 
 
+@pytest.mark.parametrize(("output", "status"), [
+    ("curl: (7) Failed to connect to github.com:443 after 94 ms: Could not connect to server", 7),
+    ("Your network have problems accessing Github Api(probably rate-limited), please wait for a while and try again.", 1),
+])
+def test_github_connection_failures_are_reported_as_network_errors(tmp_path, output, status):
+    result = _run_wrapper(tmp_path, f"echo '{output}'; exit {status}")
+    assert "Diagnostic code: BC250-NET-001" in result.stdout
+
+
 def test_a_system_out_of_processes_is_explained_as_one(tmp_path):
     result = _run_wrapper(tmp_path, "echo 'bash: fork: retry: Resource temporarily unavailable'; exit 254")
     assert "Diagnostic code: BC250-RESOURCE-001" in result.stdout
@@ -244,7 +255,7 @@ def test_web_workflow_logs_and_keeps_the_parent_authorization_tty(tmp_path):
     """A workflow must not create a second tty and lose sudo's session cache."""
     import shlex
 
-    from frontends.tui.console import Console
+    from apps.tui.console import Console
     command = "python3 -c 'import os; print(\"same tty:\", os.ttyname(0) == os.environ[\"BC250_EXPECTED_TTY\"]); raise SystemExit(7)'"
     log, status = tmp_path / "workflow.log", tmp_path / "status"
     wrapped = workflow_wrapper(command, status, log, hold=False, inherit_tty=True)

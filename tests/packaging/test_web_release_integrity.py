@@ -63,9 +63,9 @@ def test_release_checks_published_bytes_and_only_uploads_an_identical_build(tmp_
 @pytest.mark.parametrize('same', [True, False])
 def test_manual_publisher_reads_the_requested_git_ref_and_verifies_remote_bytes(tmp_path, same):
     env, pin, log = _environment(tmp_path, True, same)
-    script = tmp_path / 'scripts/release/publish-web.sh'
+    script = tmp_path / 'tools/release/publish-web.sh'
     script.parent.mkdir(parents=True)
-    script.write_bytes((ROOT / 'scripts/release/publish-web.sh').read_bytes())
+    script.write_bytes((ROOT / 'tools/release/publish-web.sh').read_bytes())
     dist = tmp_path / 'dist'
     dist.mkdir()
     (dist / env['PINNED_NAME']).write_bytes(b'the pinned build')
@@ -73,11 +73,11 @@ def test_manual_publisher_reads_the_requested_git_ref_and_verifies_remote_bytes(
     git.write_text('#!/bin/sh\nprintf "%s\\n" "$*" > git-call\nprintf "%s\\n" "$PIN_JSON"\n')
     git.chmod(0o755)
     # A different worktree pin must not influence publishing the requested ref.
-    (tmp_path / 'frontends/web').mkdir(parents=True)
-    (tmp_path / 'frontends/web/web-build.json').write_text('{}')
+    (tmp_path / 'apps/web').mkdir(parents=True)
+    (tmp_path / 'apps/web/web-build.json').write_text('{}')
     result = subprocess.run(['bash', str(script), 'reviewed-commit'], env=env, text=True, capture_output=True)
     assert (result.returncode == 0) is same, result.stdout + result.stderr
-    assert (tmp_path / 'git-call').read_text().strip() == 'show reviewed-commit:frontends/web/web-build.json'
+    assert (tmp_path / 'git-call').read_text().strip() == 'show reviewed-commit:apps/web/web-build.json'
     assert 'release upload' not in log.read_text()
 
 

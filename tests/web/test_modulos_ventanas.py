@@ -6,21 +6,33 @@ import stat
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.domain.firmware.catalog import FAMILIES_BY_KEY
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid
-from frontends.web.modulos import (
+
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid
+from apps.web.modules import (
     acceso_remoto,
-    ajustes_adicionales,
     configuracion,
     firmware,
     soporte,
     temporales,
     tv,
 )
-from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+from apps.web.modules import additional_settings as ajustes_adicionales
 from tests.web.test_web_server import Client, web  # noqa: F401 - el servidor de las demás pruebas
+from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+
+
+def test_module_registry_fails_when_a_page_is_missing_or_a_key_is_duplicated(monkeypatch):
+    from apps.web import modules
+
+    monkeypatch.setattr(modules, "MODULOS", ("missing_page",))
+    with pytest.raises(ModuleNotFoundError):
+        modules._juntar("LECTURAS")
+    monkeypatch.setattr(modules, "MODULOS", ("first", "second"))
+    monkeypatch.setattr(modules, "import_module", lambda _name: SimpleNamespace(LECTURAS={"same": object()}))
+    with pytest.raises(ValueError, match="Duplicate web LECTURAS"):
+        modules._juntar("LECTURAS")
 
 
 @pytest.fixture
@@ -154,6 +166,92 @@ def test_solo_se_prepara_una_unidad_identificada(ctx, unidad):
 
 # -- ajustes adicionales --------------------------------------------------------------------------------
 
+def test_boot_tab_groups_boot_and_live_smt(ctx, monkeypatch):
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: {
+        "os_family": "fedora",
+        "system_setup": {"helper_available": True, "kernel_options": {
+            "available": True, "allowed": ["nosmt"], "smt": {"supported": True, "control": "on"},
+        }},
+    })
+    tabs = ajustes_adicionales.leer(ctx, None)["tabs"]
+    assert list(tabs)[:3] == ["compatibility", "boot", "upscaling"]
+    boot_rows = [row for panel in tabs["boot"]["panels"] for row in panel["rows"]]
+    compatibility_rows = [row for panel in tabs["compatibility"]["panels"] for row in panel["rows"]]
+    assert any(row["title"] == "SMT right now" for row in boot_rows)
+    assert not any(row["title"] == "SMT right now" for row in compatibility_rows)
+    boot_row = next(row for row in boot_rows if "nosmt" in row["detail"])
+    parameters = {"row": boot_row["id"], "operation": boot_row["actions"][0]["id"]}
+    assert ajustes_adicionales.resolver(ctx, {"tab": "boot", **parameters})["kind"] == "confirm"
+    with pytest.raises(Invalid):
+        ajustes_adicionales.resolver(ctx, {"tab": "compatibility", **parameters})
+
+
+def test_ai_guides_and_upstream_link_are_visible_before_install(ctx, monkeypatch):
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: {
+        "os_family": "fedora", "ai_runtimes": {"llama": {"supported": True}},
+    })
+    panels = ajustes_adicionales.leer(ctx, None)["tabs"]["compatibility"]["panels"]
+    panel = panels[-1]
+    row = next(row for row in panel["rows"] if row["title"] == "llama.cpp · Vulkan")
+    install, guide = row["actions"]
+    assert install["label"] == "Install"
+    assert guide["label"] == "How to use"
+    assert row["links"][0]["url"] == "https://github.com/ggml-org/llama.cpp"
+    result = ajustes_adicionales.resolver(ctx, {
+        "tab": "compatibility", "row": row["id"], "operation": guide["id"],
+    })
+    assert result["kind"] == "text"
+    assert "Download starter model (491 MB)" in result["detail"]
+
+
+def test_uma_and_directmesh_follow_the_same_capabilities_in_web(ctx, monkeypatch):
+    option = "amdgpu.bc250_dynamic_uma=1"
+    tools = {
+        "os_family": "fedora",
+        "directmesh": {"supported": True, "installed": True, "host_scope": "Fedora / Nobara",
+                       "launch_option": "directmesh-run %command%"},
+    }
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: tools)
+
+    def graphics(tabs):
+        return next(panel["rows"] for panel in tabs["compatibility"]["panels"] if panel["title"] == "Kernel and graphics")
+
+    rows = graphics(ajustes_adicionales.leer(ctx, None)["tabs"])
+    uma = next(row for row in rows if row["title"] == "Dynamic UMA (512 MiB)")
+    mesh = next(row for row in rows if row["title"].startswith("DirectMesh"))
+    assert uma["scope"] == "DKMS"
+    assert "Install UMA module" in [action["label"] for action in uma["actions"]]
+    assert mesh["scope"] == "Fedora / Nobara"
+    assert mesh["launch_option"] == "directmesh-run %command%"
+    tools["system_setup"] = {"helper_available": True, "kernel_options": {
+        "available": True, "allowed": [option], "parameters": {option: {"supported": True}},
+        "arguments": {option: {"managed": False, "active": False, "configured": False}},
+    }}
+    tabs = ajustes_adicionales.leer(ctx, None)["tabs"]
+    assert not any(row["title"] == "Dynamic UMA (512 MiB)" for row in graphics(tabs))
+    assert any("Dynamic UMA" in row["title"] for panel in tabs["boot"]["panels"] for row in panel["rows"])
+
+
+def test_bazzite_memory_web_restores_the_default_and_rejects_invalid_policies(ctx, monkeypatch):
+    from apps.web.modules import additional_settings_presentation
+
+    monkeypatch.setattr(ajustes_adicionales, "os_family", lambda _ctx: ("bazzite", "Bazzite"))
+    monkeypatch.setattr(additional_settings_presentation, "os_family", lambda _ctx: ("bazzite", "Bazzite"))
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: {"os_family": "bazzite"})
+    data = ajustes_adicionales.leer(ctx, None)
+    assert data["keep_policy"] == "preserve"
+    assert [option["value"] for option in data["swap_policies"]] == [
+        "current", "zram-swap-16", "zswap-16", "zswap-32",
+    ]
+    rows = data["tabs"]["memory"]["panels"][1]["rows"]
+    row = rows[0]
+    request = {"tab": "memory", "row": row["id"], "operation": row["actions"][0]["id"]}
+    restore = ajustes_adicionales.resolver(ctx, {**request, "answers": ["current"]})
+    assert restore["kind"] == "confirm"
+    with pytest.raises(Invalid):
+        ajustes_adicionales.resolver(ctx, {**request, "answers": ["swap-16"]})
+
+
 def test_preguntar_nunca_ejecuta():
     ejecutadas = []
 
@@ -240,6 +338,58 @@ def test_las_automatizaciones_son_dos(ctx):
 def test_la_bienvenida_trae_todo_lo_que_enseña(ctx):
     datos = configuracion.bienvenida(SimpleNamespace(ctx=ctx), {})
     assert datos["temas"]["tipo"] == "temas" and datos["terminal"]["tipo"] == "terminales"
+    assert [datos[clave]["control"]["clave"] for clave in ("estilo", "acento", "densidad", "escala")] == [
+        "style", "accent", "density", "scale",
+    ]
     assert datos["idiomas"][0]["valor"] == "auto"
     assert len(datos["idiomas"]) == 31
     assert len(datos["paradas"]) >= 8
+
+
+def test_sleep_web_rechecks_provider_and_keeps_status_read_only(ctx, monkeypatch):
+    info = {"state": "not-installed", "superkeka_available": True}
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: {
+        "os_family": "bazzite", "accessories": {"real_sleep": info},
+    })
+    ctx.state("system")["os"] = ("bazzite", "Bazzite")
+    calls = []
+    monkeypatch.setattr(ctx.service, "manage_accessory", lambda *args: calls.append(args))
+
+    def sleep_row():
+        panels = ajustes_adicionales.leer(ctx, None)["tabs"]["compatibility"]["panels"]
+        system = next(panel for panel in panels if panel["title"] == "System")
+        return next(row for row in system["rows"] if row["title"].startswith("Sleep ·"))
+
+    def request(row, label):
+        action = next(a for a in row["actions"] if a["label"] == label)
+        return {"tab": "compatibility", "row": row["id"], "operation": action["id"]}
+
+    row = sleep_row()
+    install = request(row, "Install superkeka/bc250-sleep")
+    dialog = ajustes_adicionales.resolver(ctx, install)
+    assert dialog["danger"] and "CPU DC BTC" in dialog["detail"]
+    assert not calls
+    ajustes_adicionales.resolver(ctx, install, ejecutar=True)
+    assert calls == [("real_sleep", "superkeka-install")]
+    info.clear()
+    info.update(state="installed", provider="superkeka", mode="s3", s3_ready=True, hibernate_ready=False)
+    row = sleep_row()
+    assert row["links"][0]["url"] == "https://github.com/superkeka/bc250-sleep"
+    assert "Use hibernation" not in [a["label"] for a in row["actions"]]
+    status = ajustes_adicionales.resolver(ctx, request(row, "Check sleep status"))
+    assert status["kind"] == "text" and "S3: Ready" in status["detail"] and "S4: Unavailable" in status["detail"]
+    assert len(calls) == 1
+    remove = request(row, "Remove")
+    assert "CPU DC BTC" in ajustes_adicionales.resolver(ctx, remove)["detail"]
+    info.clear()
+    info.update(state="installed", mode="s3", superkeka_switch=True)
+    with pytest.raises(Invalid):
+        ajustes_adicionales.resolver(ctx, remove, ejecutar=True)
+    assert len(calls) == 1
+    row = sleep_row()
+    assert row["links"][0]["url"] == "https://github.com/movacx/bc250-native-sleep"
+    assert "Install superkeka/bc250-sleep" not in [a["label"] for a in row["actions"]]
+    info.clear()
+    info.update(state="not-installed", installable=False, reason="Lethe conflict")
+    row = sleep_row()
+    assert row["blocked"] == "Lethe conflict" and not row["actions"]

@@ -11,7 +11,6 @@ import json
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure.firmware import udisks as udisks_module
 from bc250cc.infrastructure.firmware.udisks import UDisksClient, UDisksError, block_path
 from bc250cc.infrastructure.firmware.usb_devices import (

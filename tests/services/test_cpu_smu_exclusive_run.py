@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPERS = ROOT / "privileged/helpers"
+HELPERS = ROOT / "platform/provisioners/legacy"
 SAMPLERS = ["bc250-gddr6-temp-reader", "bc250-gddr6-temp-helper"]
 
 HOLDER = (
@@ -40,7 +40,7 @@ HOLDER = (
 
 
 def _load(name: str):
-    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), str(HELPERS / name))
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), str((HELPERS.parent / "cpu-oc" / name) if name == "bc250-cpu-smu-helper" else (HELPERS / name)))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)

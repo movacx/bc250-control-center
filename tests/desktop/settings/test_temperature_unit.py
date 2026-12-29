@@ -4,17 +4,17 @@ import pytest
 from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QComboBox, QWidget
 
-from frontends.desktop.components.dashboard_instruments import Reading
-from frontends.desktop.components.temperature_spin import TemperatureSpinBox
-from frontends.desktop.core import temperature_unit as unit
-from frontends.desktop.core.sensor_log import format_sensor_value
-from frontends.desktop.i18n import set_language, tr, tr_format
-from frontends.desktop.onboarding.welcome import WelcomeOverlay
-from frontends.desktop.pages.blackbox import COLUMNS as BLACKBOX_COLUMNS
-from frontends.desktop.pages.blackbox import SampleModel
-from frontends.desktop.pages.fans import PointsEditor
-from frontends.desktop.pages.fans_widgets import FanCurveScale
-from frontends.desktop.pages.settings import SettingsPage
+from apps.desktop.components.dashboard_instruments import Reading
+from apps.desktop.components.temperature_spin import TemperatureSpinBox
+from apps.desktop.core import temperature_unit as unit
+from apps.desktop.core.sensor_log import format_sensor_value
+from apps.desktop.i18n import set_language, tr, tr_format
+from apps.desktop.onboarding.welcome import WelcomeOverlay
+from apps.desktop.pages.blackbox import COLUMNS as BLACKBOX_COLUMNS
+from apps.desktop.pages.blackbox import SampleModel
+from apps.desktop.pages.fans import PointsEditor
+from apps.desktop.pages.fans_widgets import FanCurveScale
+from apps.desktop.pages.settings import SettingsPage
 
 
 class SettingsService:

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPER = ROOT / "privileged" / "helpers" / "bc250-quick-access-helper"
+HELPER = ROOT / "platform" / "provisioners" / "legacy" / "bc250-quick-access-helper"
 
 CURVE = """[[safe-points]]
 frequency = 1850

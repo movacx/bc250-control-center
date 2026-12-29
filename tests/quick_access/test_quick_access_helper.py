@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPER_SOURCE = ROOT / "privileged/helpers/bc250-quick-access-helper"
+HELPER_SOURCE = ROOT / "platform/provisioners/legacy/bc250-quick-access-helper"
 
 
 @pytest.fixture()
@@ -43,7 +43,7 @@ def helper_module():
     # run has no /usr/libexec, so point it at the copy in the tree — the real
     # loader's root-ownership checks are covered by
     # tests/packaging/test_one_contract_for_every_process.py.
-    contract_source = Path(__file__).resolve().parents[2] / "privileged" / "lib" / "bc250_contract.py"
+    contract_source = Path(__file__).resolve().parents[2] / "sdk" / "contract" / "bc250_contract.py"
     contract_loader = SourceFileLoader("bc250_contract_test", str(contract_source))
     contract_spec = importlib.util.spec_from_loader(contract_loader.name, contract_loader)
     assert contract_spec and contract_spec.loader
@@ -475,7 +475,7 @@ def test_stale_gpu_profile_override_reports_the_same_allowed_code(helper_module,
 def test_decky_reads_cyan_after_all_four_desktop_compatibility_controls_change(
     helper_module, tmp_path, monkeypatch
 ):
-    from bc250cc.infrastructure.gpu.governor_toml import GovernorTomlEditor
+    from bc250cc.infrastructure.gpu.governors.governor_toml import GovernorTomlEditor
 
     config = tmp_path / "config.toml"
     config.write_text(
@@ -2319,3 +2319,22 @@ def test_group_presets_never_write_pwm2(helper_module, tmp_path, monkeypatch, pr
     assert writes
     assert not {"pwm2", "pwm2_enable"}.intersection(writes)
     assert helper_module.QAM_FAN_CHANNELS == (1, 2, 3, 4, 5)
+
+
+def test_shared_system_preset_rejects_out_of_range_and_leaves_pumps_untouched(helper_module, tmp_path, monkeypatch):
+    sensor = tmp_path / "hwmon0"
+    sensor.mkdir()
+    for channel in (1, 2, 3):
+        (sensor / f"pwm{channel}").write_text("200\n", encoding="ascii")
+        (sensor / f"pwm{channel}_enable").write_text("2\n", encoding="ascii")
+    monkeypatch.setattr(helper_module, "nct_sensor", lambda: sensor)
+    monkeypatch.setattr(helper_module, "pump_channels", lambda: {3})
+    monkeypatch.setattr(helper_module.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(helper_module, "SYSTEM_FAN_LAST_PRESET", tmp_path / "last.json")
+
+    assert helper_module.fan_system_preset("quiet", "19") != 0
+    assert helper_module.fan_system_preset("automatic", "45") != 0
+    assert helper_module.fan_system_preset("quiet", "45") == 0
+    assert int((sensor / "pwm1").read_text()) == round(45 * 255 / 100)
+    assert int((sensor / "pwm2").read_text()) == 200
+    assert int((sensor / "pwm3").read_text()) == 200

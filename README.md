@@ -2,8 +2,6 @@
 
 Set up, tune and monitor the AMD BC-250 on Linux from the desktop, a terminal or a web browser.
 
-It covers the GPU governor, CPU tuning, Compute Units, fans, memory, BIOS update media, upscaling and system preparation for the supported distributions. The interfaces share application services, hardware limits and privileged helpers. An optional Decky plugin brings the everyday controls to Steam's Game Mode.
-
 <p align="center">
   <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="assets/screenshots/demo.gif" alt="BC250 Control Center: desktop, mobile, TUI and Decky" width="100%"></a>
 </p>
@@ -25,8 +23,6 @@ It covers the GPU governor, CPU tuning, Compute Units, fans, memory, BIOS update
   <a href="https://ko-fi.com/movacx"><img src="https://img.shields.io/badge/Ko--fi-Donate-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Donate on Ko-fi"></a>
 </p>
 
-More screenshots are in the [gallery](https://movacx.github.io/bc250-control-center/gallery/).
-
 ## Choose your interface
 
 | Interface | Best suited for | Launch |
@@ -35,6 +31,7 @@ More screenshots are in the [gallery](https://movacx.github.io/bc250-control-cen
 | **TUI · curses** | A terminal, Linux TTY or SSH session, with no graphical desktop required | `bc250-control-center-tui` |
 | **Web · Kotlin Multiplatform** | A browser on your phone, tablet or computer on the same local network | `bc250-control-center web setup`, then open the displayed address or pairing QR |
 | **Android** | The phone interface in an app that remembers your board and session | Open the APK and pair it with the board's web service |
+| **Decky · Quick Access** | Steam Game Mode Quick Access panel for everyday controls and live monitoring | Install from **Dashboard › Decky**, then open the Quick Access menu (`...`) |
 
 The desktop package includes TUI and web access, but neither needs the desktop
 window to stay open. You can also install [only the TUI](#terminal-mode) or
@@ -42,9 +39,11 @@ window to stay open. You can also install [only the TUI](#terminal-mode) or
 and mobile browsers connect to that separate web service; the board does the
 hardware work.
 
+> **Support priority:** Primary development and testing focus on **Desktop (PyQt6)** and **Decky Quick Access**. The **TUI** and **Web / Android** interfaces were added by community request; they remain maintained, and issues in them are addressed as user reports arrive.
+
 ## Features
 
-- Dashboard with CPU, GPU, cooling, per-core load, GDDR6 temperature per chip, installed BIOS and power rails (the rails are read through bc250_vrm or the optional I2C modification)
+- Dashboard with CPU, GPU, cooling, per-core load, GDDR6 temperature per chip, installed BIOS and power rails (using the `bc250_vrm` kernel driver when available, with the optional I²C-modified telemetry daemon as a fallback)
 - Performance charts for CPU, GPU, VRAM, RAM, disk and network, with a sensor view and CSV export
 - GPU governor management (Cyan, with Oberon as an alternative), safe frequency ranges and a voltage laboratory
 - CPU tuning through the SMU, stability test and optional core unlock
@@ -65,36 +64,24 @@ hardware work.
 - Arch Linux, CachyOS, Manjaro
 - Fedora, Nobara
 - Bazzite and other Fedora Atomic variants
-- SteamOS (beta)
+- SteamOS ([`keyboardspecialist`](https://github.com/keyboardspecialist/bc250-steamos) / [`rpf16rj` Real Toolkit](https://github.com/rpf16rj/bc250-steamos-real-toolkit))
 - Ubuntu, Linux Mint, Debian 13
 
 Python 3.11 or newer is required. Other distributions, including OpenRC systems, are detected and handled where possible but are not tested on every release.
 
 ## Installation
 
-### AUR
+### AUR (Arch Linux, CachyOS, Artix / OpenRC, SteamOS)
 
-For Arch Linux, CachyOS and SteamOS:
+For Arch Linux, CachyOS, Arch-based OpenRC distributions (such as Artix) and SteamOS:
 
 ```bash
 yay -S bc250-control-center-git
 ```
 
-### Release packages
+### Release packages (Bazzite / Fedora Atomic)
 
-Download the package for your distribution from the [latest release](https://github.com/movacx/bc250-control-center/releases/latest).
-
-Arch Linux, CachyOS, Manjaro:
-
-```bash
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
-```
-
-Fedora, Nobara:
-
-```bash
-sudo dnf install ./bc250-control-center-*.rpm
-```
+Download the `.rpm` package for your distribution from the [latest release](https://github.com/movacx/bc250-control-center/releases/latest).
 
 Bazzite and Fedora Atomic (a reboot is required):
 
@@ -102,14 +89,6 @@ Bazzite and Fedora Atomic (a reboot is required):
 sudo rpm-ostree install ./bc250-control-center-*.rpm
 systemctl reboot
 ```
-
-Ubuntu, Linux Mint, Debian:
-
-```bash
-sudo apt install ./bc250-control-center_*.deb
-```
-
-Use `apt install` rather than `dpkg -i` so that dependencies are installed. If a package was left half-installed by `dpkg -i`, run `sudo apt --fix-broken install`.
 
 ### SteamOS
 
@@ -120,123 +99,115 @@ sudo steamos-readonly disable
 sudo pacman-key --init
 sudo pacman-key --populate archlinux holo
 sudo pacman -Syy
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 sudo steamos-readonly enable
 ```
 
 The `pacman-key` and `pacman -Syy` lines refresh the keyring and the package databases, which a SteamOS update resets. If you have not set a password for the `deck` user yet, run `passwd` first. After a SteamOS update, **Reinstall BC250 Control Center** in the Desktop Mode menu does these steps for you.
 
-
-## Updating
-
-The application checks for new releases, shows the changelog, verifies the package checksum and installs the update with the system package manager.
-
-**SteamOS:** a SteamOS system update removes packages installed into the system, including this one. After a system update, run **Reinstall BC250 Control Center** from the Desktop Mode menu, then run Prepare BC250 system again. SteamOS asks for the password of the `deck` user; set one with `passwd` if you have not done so.
-
-**Upgrading from 1.19:** the 1.19 updater cannot install packages. Install the current release once by hand; later versions update themselves.
-
-```bash
-# Bazzite / Fedora Atomic: replace a layered 1.19 package
-sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.noarch.rpm
-systemctl reboot
-
-# A copy installed with install-local.sh: remove it, then install the package
-bash scripts/uninstall-local.sh
-```
-
 ## Getting started
 
-1. Launch BC250 Control Center. The first-run screen sets the language, the temperature unit (°C or °F) and the appearance, and offers to install the required components.
-2. Optionally take the guided tour, which explains what each module changes on the board.
-3. On the Dashboard, run **Prepare BC250 system**. It shows what will be installed for your distribution and runs it in the built-in terminal.
-4. Read the status line of a module before applying changes; it reports what is ready and what is missing.
-
-### MastaG kernel dependencies on Arch and CachyOS
-
-In **Additional settings › Compatibility**, the BC-250 graphics-stack row checks whether the kernel headers require CachyOS's patched `pahole`. If it is missing, **Prepare dependencies** offers to build and install the reviewed CachyOS package. The confirmation explains the system-package update and the source build. Once preparation succeeds, retry **Update / repair kernel** or your chosen kernel installation.
-
-The kernel workflow resolves dependencies and checks that every requested package is included before installing. A missing dependency must be resolved before continuing with the kernel and its headers.
+1. **First run:** select your language, temperature unit (°C or °F) and theme, and review the optional dependency setup.
+2. **Guided tour:** walk through what each module reads and changes on the board.
+3. **Prepare BC250 system:** run the Dashboard preparation workflow to install the required tools for your distribution inside the built-in terminal.
+4. **Check before applying:** read the status line of each module before changing clocks, voltages, boot arguments or services.
 
 ## Terminal mode
 
-![Redesigned terminal dashboard](assets/screenshots/tui-dashboard.png)
+![Terminal interface: dashboard, CPU tuning, compute units, GPU governor, fan control, performance and compatibility](assets/screenshots/tui/demo-tui.gif)
 
-The TUI runs in a terminal emulator, a Linux TTY or an SSH session. It shares
-the desktop application's hardware controls and monitoring services. Python
-3.11 or newer, `curses` and `psutil` are required; PyQt6 is not.
+Runs in any terminal, Linux TTY, or SSH session using the same hardware controls and telemetry as Desktop. Requires Python 3.11+, `curses`, and `psutil` (no PyQt6 required).
 
-### With the desktop application installed
-
-The regular package includes the TUI. Start it with:
+### Launch (with Desktop installed)
 
 ```bash
 bc250-control-center-tui
 ```
 
-### Terminal-only installation
+### Terminal-only install
 
-Clone the repository and run the installer as your normal user:
+Install into `~/.local` without PyQt6 or a desktop launcher. On Bazzite/Fedora Atomic, privileged helpers must still come from the RPM via `rpm-ostree` and a reboot.
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
 cd bc250-control-center
-bash scripts/install-tui.sh
+bash tools/install-tui.sh
 ```
 
-The installer places the application in `~/.local` and checks its Python
-dependencies. It requests administrator authorization to install missing
-packages and protected hardware helpers. It does not install PyQt6 or a desktop
-launcher. On Bazzite/Fedora Atomic, this script skips system helper installation;
-the helpers must be installed through the RPM with `rpm-ostree`, followed by a reboot.
-
-Start the interface:
-
 ```bash
+# Start (use bc250-control-center-tui if ~/.local/bin is in PATH)
 ~/.local/bin/bc250-control-center-tui
+
+# Update from the same checkout
+git pull --ff-only && bash tools/install-tui.sh
+
+# Uninstall
+bash tools/install-tui.sh --uninstall
 ```
 
-If `~/.local/bin` is already in your `PATH`, use `bc250-control-center-tui`.
-To update a source installation, run `git pull --ff-only` in the same checkout
-and rerun the installer. To remove it:
+### Options and SSH
 
 ```bash
-bash scripts/install-tui.sh --uninstall
-```
-
-Operations display their output in the integrated console. Administrator
-passwords are entered there when requested; `Ctrl+C` interrupts the running
-command. The console retains the result and log location after completion.
-
-To open a specific page or use monochrome output:
-
-```bash
+# Open a specific page or monochrome theme
 bc250-control-center-tui --page gpu --theme mono
-```
 
-For SSH, the board must have an SSH server enabled and reachable:
-
-```bash
+# Run over SSH
 ssh -t user@board-ip bc250-control-center-tui
 ```
 
-Replace `user` and `board-ip` with the board's Linux account and address.
+Long-running actions open inside the integrated console (administrator passwords are entered there, `Ctrl+C` interrupts, and the log path is kept when finished).
+
+## Decky plugin
+
+![Decky Quick Access: menu, GPU, voltage, CPU, fans, compute units, memory, boot parameters, monitoring, per-game profiles and sleep](assets/screenshots/decky/demo-decky.gif)
+
+Optional Steam Game Mode panel for live monitoring, GPU/CPU/CU/fan/memory controls, boot parameters, Native Sleep, per-game presets, built-in reports, and a manual language selector (**Settings › Appearance**).
+
+- **From Desktop (recommended):** install from **Dashboard › Decky** (also installs Decky Loader if missing).
+- **From a terminal (existing Decky Loader only):**
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
+```
+
+Set `DECKY_PLUGIN_ROOT=/path/to/plugins` if Decky uses a custom plugins directory. See the [plugin README](apps/decky/README.md) for full details.
 
 ## Web interface
 
-![Web dashboard in a desktop browser](assets/screenshots/web-dashboard.png)
+![Web dashboard in a desktop browser](assets/screenshots/web/web-dashboard.png)
 
 ### Install and start
 
-For a board used only through a browser, install from the checkout with:
+Clone the repository and run the web-only installer as your normal user:
 
 ```bash
-bash scripts/install-web.sh
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-web.sh
 ```
 
-This prepares web access without the graphical desktop application and shows
-its local address, key and pairing QR. The server runs separately from the
-desktop window. Use `bc250-control-center web setup` to start it and
-`bc250-control-center web status` to see the connection details again.
+This prepares web access without PyQt6 or a graphical desktop and prints the
+local address, access key and pairing QR. The web server runs separately from
+the desktop window.
+
+Start, inspect or stop the web service at any time:
+
+```bash
+# Start or reconfigure web access
+bc250-control-center web setup
+
+# Show the current address, access key and status
+bc250-control-center web status
+```
+
+To remove a web-only installation:
+
+```bash
+bash tools/install-web.sh --uninstall
+```
 
 ### Connect from another device
 
@@ -256,9 +227,11 @@ administrator password required by privileged operations. **Disconnect** signs a
 device out, but only **New access key** stops someone who knows the key from
 signing in again, and it signs out every device.
 
-The web provides Dashboard, CPU, Compute Units, GPU, Voltage laboratory, Fans,
-Performance, Black box and Settings. Performance includes CPU, GPU, memory, disk, network
-and individual sensor histories. Themes and language are saved per browser.
+The web interface exposes Dashboard, CPU, Compute Units, GPU, Voltage
+laboratory, Fans, Memory and swap, Boot parameters (unified 4-column table),
+Performance, Black box and Settings. Performance includes CPU, GPU, memory,
+disk, network and individual sensor histories. Themes and language are saved
+per browser.
 
 ### HTTPS on your local network
 
@@ -269,6 +242,15 @@ only the board itself can connect through loopback. The application does not
 open router ports or configure a public tunnel.
 
 Users do not need Node.js: packages ship the built web assets.
+
+## Documentation
+
+- [Documentation index](docs/README.md) — overview of all guides and external hardware references
+- [User guide](docs/USER_GUIDE.md) — BIOS prerequisites, UMA sizing, distribution support, governors, sensors, native sleep, boot parameters, Decky and Web
+- [SteamOS compatibility and recovery](docs/STEAMOS_COMPATIBILITY.md) — Neptune/`nofrl` kernel headers, Real Toolkit limits and slot recovery
+- [Architecture](docs/ARCHITECTURE.md) — layer boundaries, `bc250d` daemon IPC and root helpers
+- [Development guide](docs/DEVELOPMENT.md) — tests, privileged contract, Kotlin/WASM web builds, Decky bundle and localization checks
+- [Security policy](docs/SECURITY.md) — privilege boundaries and private vulnerability reporting
 
 ## Android app
 
@@ -284,15 +266,7 @@ web access on the BC-250 separately using the steps above. Keep both devices on
 the same local network. If Android reports a signature conflict with a development
 APK, uninstall that development copy before installing the release APK.
 
-![Mobile dashboard and hardware controls](assets/screenshots/mobile-interface.png)
-
-## Decky plugin
-
-![Decky Quick Access: GPU, voltage, CPU and compute unit controls](assets/screenshots/decky-quick-access.png)
-
-BC250 Quick Access is an optional panel for the Quick Access menu in Steam's Game Mode. It provides GPU, Compute Unit, CPU, fan and VRAM controls, per-game GPU and fan profiles, and live async compute readings. Advanced configuration stays in the desktop application.
-
-Install it from the **Decky** section of the Dashboard. Decky Loader is installed as well if it is missing; nothing else in the application installs Decky. See the [plugin README](integrations/decky/bc250-quick-access/README.md) for details.
+![Mobile dashboard and hardware controls](assets/screenshots/mobile/mobile-interface.png)
 
 ## Reporting problems
 
@@ -300,13 +274,15 @@ Error windows show a diagnostic code (for example `BC250-UPSCALE-001`), an origi
 
 Use **Report this problem** in the error window, or **Settings › Diagnostics › Send a report**. The report form opens inside the application with the codes, the raw error, system specifications and recent errors filled in. You can review everything before sending; home directory paths are replaced with `~`. If the form cannot be submitted, it opens in the browser with your answers kept. The form is also available [on the web](https://docs.google.com/forms/d/e/1FAIpQLSe3M1stf3bpCoorb4hCWFX9YC_TZ_Gv6WHWQDRe1AV5rJT6rA/viewform).
 
-The report also attaches a hardware diagnosis, collected without root on every distribution: kernel and headers, loaded sensor modules and their kernel messages (NCT6687, amdgpu), hwmon and `sensors` readings, GPU and crash lines from the kernel log, how the previous boot ended (clean shutdown or abrupt reset), services, packages and the end of the last workflow log. When the kernel log is closed to your user, the desktop asks once for the password through polkit. Reports too large for the form are trimmed automatically, least important parts first; **Open in browser** still copies the full text.
+The report also attaches a hardware diagnosis, collected without root on every distribution: kernel and headers, loaded sensor modules and their kernel messages (NCT6687, amdgpu), hwmon and `sensors` readings, GPU and crash lines from the kernel log, how the previous boot ended (clean shutdown or abrupt reset), `bc250-native-sleep` status, services, packages and the end of the last workflow log. When the kernel log is closed to your user, the desktop asks once for the password through polkit. Reports too large for the form are trimmed automatically, least important parts first; **Open in browser** still copies the full text.
 
 To read everything a report attaches before sending it, open **Settings › Diagnostics › View full diagnosis**: every section (kernel, previous boot, black box, sensors, GPU, services, configuration, packages, logs) is expandable, sorted into tabs, searchable, and can be copied or saved as a file. The terminal prints the same with `bc250-control-center-cli diagnose --full`.
 
 **Settings › About › Support › Known errors** opens an offline handbook with searchable guides and a module selector. Each article uses your detected distribution. It presents the solution as text and copyable commands, with developer notes in a separate tab. Matching error windows link to the relevant article. The handbook never runs commands automatically.
 
 Issues on GitHub are welcome as well. Please include your distribution, kernel version and the terminal output.
+
+See the [security policy](docs/SECURITY.md) for private vulnerability reports.
 
 ## Safety
 
@@ -329,6 +305,7 @@ This project builds on the work of the BC-250 community. The projects below belo
 
 **CPU and Compute Units**
 - [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc): CPU detection and tuning through the SMU
+- [BC250 Core Unlock Boot Service](docs/core-unlock/README.md): bundled persistent CPU unlock
 - [bc250-core-unlock](https://github.com/rw-r-r-0644/bc250-core-unlock) and [bc250-efi-core-unlock](https://github.com/Hexxeh/bc250-efi-core-unlock): core unlock
 - [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix): CPU performance states through ACPI
 - [bc250-unofficial-community-guide](https://github.com/katzzero/bc250-unofficial-community-guide): community guide to cooling, firmware and diagnostics
@@ -336,10 +313,16 @@ This project builds on the work of the BC-250 community. The projects below belo
 
 **Sensors, memory and fans**
 - [BC250-Telemetry](https://github.com/onlinermm/BC250-Telemetry): VRM telemetry and the photos used in the I2C guide
-- [bc250-memory-temperature](https://github.com/pan-Rijovich/bc250-memory-temperature): GDDR6 temperature
+- [bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms): VRM rail telemetry kernel module (`bc250_vrm`, DKMS)
+- [bc250-memory-dkms](https://github.com/Hexxeh/bc250-memory-dkms): GDDR6 chip temperature kernel module (`bc250_memory`, DKMS)
+- [bc250-memory-temperature](https://github.com/pan-Rijovich/bc250-memory-temperature): GDDR6 temperature SMU payload and reader
 - [bc250_memcfg](https://github.com/fanoush/bc250_memcfg): VRAM size through CMOS
 - [nct6687d](https://github.com/Fred78290/nct6687d): NCT sensors and fan PWM
 - [linux-cec](https://gitlab.steamos.cloud/holo/linux-cec): cecd, Valve's HDMI-CEC daemon
+
+**Power management**
+- [bc250-sleep](https://github.com/superkeka/bc250-sleep): optional sleep provider for SteamOS, Bazzite and CachyOS
+- [bc250-native-sleep](https://github.com/movacx/bc250-native-sleep): native ACPI S3 sleep, S4 hibernation, Quick Pause and S5 USB wake
 
 **Firmware**
 - [bc250-bios](https://gitlab.com/TuxThePenguin0/bc250-bios): stock P3.00 and Chipset Menu BIOS
@@ -348,50 +331,35 @@ This project builds on the work of the BC-250 community. The projects below belo
 - [bc250-custom-bios-logo](https://github.com/tmghd272/bc250-custom-bios-logo): custom boot logo
 
 **Related projects** (not used by the application; licenses as reported by GitHub)
-- [bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms) and [bc250-memory-dkms](https://github.com/Hexxeh/bc250-memory-dkms) (GPL-2.0): VRM and memory temperatures as kernel modules
 - [bc250-bazzite-suite](https://github.com/RobertoTorino/bc250-bazzite-suite) (GPL-3.0): Bazzite setup suite
 - [bc250-vcn-research](https://github.com/Shalasere/bc250-vcn-research) and [amdgpu-wddm](https://github.com/D-Ogi/amdgpu-wddm): VCN video encoding research and an open Windows driver (no license declared; linked only)
+
+### MastaG BC-250 integration (`linux-cachyos-bc250`)
+
+On Arch Linux and CachyOS (never enabled on Manjaro), BC250 Control Center integrates [MastaG's `linux-cachyos-bc250`](https://github.com/MastaG/linux-cachyos-bc250) repository as an explicit, opt-in option. All packages are built and hosted by MastaG; Control Center only configures the verified repository URL (`SigLevel = Optional TrustAll`) and runs `pacman` with dependency checks:
+
+- **Kernels & headers:** `stable`, `rc`, and `bore` BC-250 variants with GFX1013 async compute and built-in fixes (the stock CachyOS kernel remains installed as a boot fallback).
+- **Graphics & Proton:** matched BC-250 Mesa/RADV packages and optional Proton BC-250 builds (`proton-cachyos-native-bc250`, `protonge-latest-bc250`, `proton-cachyos-slr-bc250`), plus Proton MastaG per-game presets.
+- **Kernel boot parameters:** dedicated controls for `amdgpu.bc250_cc_write_mode=3` (40-CU unlock), `amdgpu.bc250_dynamic_uma=1`, `amdgpu.bc250_hdmi21=0`, `amdgpu.cs_relink_ms=0`, CH7218/DSC quirks, `amdgpu.bc250_cc_wgp_mask`, and `amdgpu.bc250_hdr10plus_vsif`.
+- **`pahole` dependency check:** in **Additional settings › Compatibility**, the BC-250 graphics-stack row verifies whether the LTO kernel headers need CachyOS's patched `pahole`. If missing, **Prepare dependencies** builds and installs it before retrying kernel installation.
 
 ## Project structure
 
 ```text
 bc250-control-center/
-├── src/bc250cc/              The core, with no graphical interface
-│   ├── domain/               Rules and limits for each module (GPU, CPU, CU, fans, firmware…)
-│   ├── application/          Use cases that combine those rules
-│   ├── infrastructure/       System access: sensors, services, packages, GitHub
-│   ├── platform/             Differences between distributions and boot systems
-│   └── shared/               Version, paths and contracts shared by every process
-├── frontends/
-│   ├── desktop/              Qt desktop application
-│   │   ├── pages/            One file per module (dashboard, GPU, CPU, fans, firmware…)
-│   │   ├── components/       Reusable interface pieces
-│   │   ├── onboarding/       Welcome screen and guided tour
-│   │   ├── console/          Built-in terminal
-│   │   ├── theme/            Themes, styles, colors and icons
-│   │   └── i18n/             Translations into 30 languages
-│   ├── tui/                  Terminal interface: curses screen, pages and operation console
-│   ├── web/                  HTTPS backend, validated action workers and browser interface
-│   │   ├── app/              Kotlin Multiplatform client for browsers and Android
-│   │   └── dist/             Compiled assets served by Python and shipped in packages
-│   └── cli.py                Command-line mode
-├── integrations/
-│   ├── decky/                Decky Quick Access plugin for Game Mode
-│   └── report-endpoint/      Cloudflare endpoint for user-submitted reports
-├── privileged/               What runs as root, isolated and reviewed
-│   ├── helpers/              One helper per privileged task
-│   ├── lib/                  Code shared by those helpers
-│   └── policies/             Polkit permissions
-├── packaging/                .pkg.tar.zst, .rpm and .deb packages, and the AUR PKGBUILD
-├── scripts/
-│   ├── entrypoints/          Desktop, CLI, daemon and TUI launchers
-│   ├── development/          Web build and development utilities
-│   ├── system/               Distribution and system preparation workflows
-│   └── qa/                   Packaging, integration and distribution checks
-├── assets/                   Icons, screenshots and the web gallery
-├── docs/                     Documentation, third-party notices and README translations
-└── tests/                    Unit, service, desktop, TUI, web and packaging checks
+├── daemon/                   Rust hardware broker and telemetry
+├── sdk/bc250cc/              Application services, domain and system adapters
+├── sdk/contract/             Shared privileged contract
+├── apps/                     Desktop, terminal, web, CLI and Decky interfaces
+├── platform/                 System units, Polkit, distro scripts and helpers
+├── packaging/                Arch, RPM and Debian package builders
+├── tools/                    Installers, launchers, development and QA utilities
+├── cloud/                    Cloudflare report endpoint
+├── assets/                   Icons, screenshots and gallery
+├── docs/                     Documentation and third-party notices
+└── tests/                    Unit, integration and packaging checks
 ```
 
-See [Architecture](docs/ARQUITECTURA_MVC.md) for layer boundaries and
-[Frontends](frontends/README.md) for interface entry points and development commands.
+See the [documentation index](docs/README.md), [user guide](docs/USER_GUIDE.md),
+[architecture](docs/ARCHITECTURE.md), [development guide](docs/DEVELOPMENT.md),
+and [frontends](apps/README.md) for setup, layer boundaries, and development commands.

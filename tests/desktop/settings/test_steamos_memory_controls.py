@@ -6,7 +6,7 @@ from types import SimpleNamespace
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PyQt6.QtWidgets import QApplication, QComboBox, QPushButton
 
-from frontends.desktop.components.system_setup_controls import update_memory_controls
+from apps.desktop.components.system_setup_controls import update_memory_controls
 
 
 class SteamOSMemoryControls(unittest.TestCase):

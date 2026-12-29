@@ -5,15 +5,18 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from bc250cc.infrastructure.distros.common.install_source import (
+    InstallSource,
+    UpdateChannel,
+)
+from bc250cc.infrastructure.reports.self_update import ReleaseAsset, ReleaseInfo
+from bc250cc.infrastructure.terminal.terminal_repository import TerminalLaunchResult
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QWidget
 
-from bc250cc.infrastructure.install_source import InstallSource, UpdateChannel
-from bc250cc.infrastructure.self_update import ReleaseAsset, ReleaseInfo
-from bc250cc.infrastructure.terminal_repository import TerminalLaunchResult
-from frontends.desktop.components import update_dialog as module
-from frontends.desktop.components.update_dialog import UpdateDialog, install_progress
-from frontends.desktop.i18n import tr
+from apps.desktop.components import update_dialog as module
+from apps.desktop.components.update_dialog import UpdateDialog, install_progress
+from apps.desktop.i18n import tr
 
 ASSET = ReleaseAsset("bc250-control-center-1.20.0-1-any.pkg.tar.zst", 3, "https://x", "a" * 64)
 RELEASE = ReleaseInfo(
@@ -168,7 +171,7 @@ def test_install_progress_only_moves_forward():
 
 
 def test_release_notes_get_quiet_headings_lists_and_safe_links():
-    from frontends.desktop.components.update_dialog import release_notes_html
+    from apps.desktop.components.update_dialog import release_notes_html
 
     rendered = release_notes_html(
         "## Highlights\n\n- New **sensors** list with `min/max`.\n  continued line\n"
@@ -221,7 +224,10 @@ def test_a_hidden_install_is_brought_back_not_offered_again(qtbot, window):
 
 def test_a_desktop_terminal_install_gets_a_fresh_dialog(qtbot, window):
     # Closed halfway, a desktop terminal never reports; a new dialog is the way out.
-    assert not _installing(qtbot, window, "konsole").resumable()
+    dialog = _installing(qtbot, window, "konsole")
+    assert not dialog.resumable()
+    dialog.show()
+    assert dialog.resumable()
 
 
 def test_a_failed_or_unstarted_update_is_not_resumed(qtbot, window):
@@ -272,14 +278,15 @@ class _KeptDialog:
         pass
 
 
-def test_the_window_reopens_a_resumable_update_instead_of_starting_over(monkeypatch):
-    from frontends.desktop.app import ControlCenterWindow
+@pytest.mark.parametrize("target_tag", [None, "v1.22.9"])
+def test_the_window_reopens_a_resumable_update_instead_of_starting_over(monkeypatch, target_tag):
+    from apps.desktop.app import ControlCenterWindow
 
     created = []
     monkeypatch.setattr(module, "UpdateDialog", lambda *args, **kwargs: created.append(args))
     kept = _KeptDialog(resumable=True)
     fake = type("W", (), {"update_dialog": kept})()
-    ControlCenterWindow.open_update_dialog(fake)
+    ControlCenterWindow.open_update_dialog(fake, target_tag)
     assert kept.shown == 1 and created == []
 
 

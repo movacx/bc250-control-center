@@ -3,8 +3,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
-from bc250cc.infrastructure.cyan_governor_runtime import (
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
+from bc250cc.infrastructure.distros.common.preparation_workflow import (
+    build_preparation_command,
+)
+from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
     CYAN_FREQUENCY_FIX_MARKER,
     CYAN_METRICS_FIX_FAILURE_MARKER,
     binary_supports_frequency_fix,
@@ -16,8 +21,6 @@ from bc250cc.infrastructure.cyan_governor_runtime import (
     parse_systemd_exec_argv,
     parse_systemd_exec_path,
 )
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from bc250cc.infrastructure.preparation_workflow import build_preparation_command
 
 
 def test_binary_capability_checks_the_real_execution_branch(tmp_path):
@@ -34,7 +37,7 @@ def test_systemd_exec_path_is_authoritative_over_other_installed_candidates(
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.cyan_governor_runtime.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.detect_init_manager",
         lambda: SimpleNamespace(kind="systemd"),
     )
     old = tmp_path / "package-governor"
@@ -57,10 +60,10 @@ def test_systemd_exec_path_is_authoritative_over_other_installed_candidates(
             return str(fixed)
 
     monkeypatch.setattr(
-        "bc250cc.infrastructure.cyan_governor_runtime.CYAN_MANAGED_BINARY", fixed
+        "bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.CYAN_MANAGED_BINARY", fixed
     )
     monkeypatch.setattr(
-        "bc250cc.infrastructure.cyan_governor_runtime.CYAN_PACKAGED_BINARY", old
+        "bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.CYAN_PACKAGED_BINARY", old
     )
     state = detect_cyan_frequency_fix_runtime(Repository())
 
@@ -88,7 +91,7 @@ def test_openrc_command_path_accepts_only_the_openrc_command_assignment():
 
 def test_metrics_runtime_probe_only_accepts_recent_stable_failure_marker(monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.cyan_governor_runtime.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.detect_init_manager",
         lambda: SimpleNamespace(kind="systemd"),
     )
     calls = []
@@ -123,7 +126,7 @@ def test_metrics_runtime_probe_only_accepts_recent_stable_failure_marker(monkeyp
 
 def test_metrics_runtime_probe_fails_open_when_journal_is_unavailable(monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.cyan_governor_runtime.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.detect_init_manager",
         lambda: SimpleNamespace(kind="systemd"),
     )
 
@@ -143,7 +146,7 @@ def test_metrics_runtime_probe_fails_open_when_journal_is_unavailable(monkeypatc
 
 
 def test_prepare_command_clones_smu_and_uses_checksummed_upstream_installer(tmp_path):
-    scripts_root = Path("packaging/common/os-scripts").resolve()
+    scripts_root = Path("platform/distros").resolve()
     os_repository = SimpleNamespace(
         scripts_root=scripts_root,
         info=SimpleNamespace(family="fedora"),
@@ -180,7 +183,7 @@ def test_prepare_command_clones_smu_and_uses_checksummed_upstream_installer(tmp_
 
 def test_debian_governor_repairs_stale_package_registration():
     script = Path(
-        "packaging/common/os-scripts/debian/prepare-dependencies.sh"
+        "platform/distros/debian/prepare-dependencies.sh"
     ).read_text(encoding="utf-8")
 
     assert "package_current=0 installation_complete=0" in script
@@ -190,13 +193,13 @@ def test_debian_governor_repairs_stale_package_registration():
 
 
 def test_cyan_uninstall_only_removes_app_managed_fallback_unit():
-    source = Path("src/bc250cc/infrastructure/dependencias_repository.py").read_text(
+    source = Path("sdk/bc250cc/infrastructure/distros/common/dependencies_repository.py").read_text(
         encoding="utf-8"
     )
 
     assert "cyan-governor/managed-fallback-unit" in source
     assert (
-        "sudo rm -f /usr/local/lib/systemd/system/cyan-skillfish-governor-smu.service "
+        "sudo rm -f /usr/local/lib/systemd/system/cyan-skillfish-governor-smu.service;"
         in source
     )
 
@@ -231,7 +234,7 @@ def test_prepare_everything_keeps_cyan_frequency_fix_ready_in_automatic_path():
 
 def test_cyan_upstream_installer_preserves_switches_across_core_unlock():
     script = Path(
-        "packaging/common/os-scripts/common/install-cyan-upstream-release.sh"
+        "platform/distros/common/install-cyan-upstream-release.sh"
     ).read_text(encoding="utf-8")
 
     assert "if (( logical_cpus < 16 )); then" not in script
@@ -243,7 +246,7 @@ def test_cyan_upstream_installer_preserves_switches_across_core_unlock():
 
 def _installer_python(function):
     script = Path(
-        "packaging/common/os-scripts/common/install-cyan-upstream-release.sh"
+        "platform/distros/common/install-cyan-upstream-release.sh"
     ).read_text(encoding="utf-8")
     body = script.split(f"{function}() {{", 1)[1]
     return body.split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
@@ -281,7 +284,7 @@ def test_cyan_installer_completes_an_old_config_without_any_switch_section(tmp_p
 
 def test_cyan_installer_names_an_unusable_config_as_an_error_line(tmp_path):
     """R-df49405e: the bare message was no [ERROR] line, so a D-Bus rule was guessed from the log."""
-    script = Path("packaging/common/os-scripts/common/install-cyan-upstream-release.sh").read_text(encoding="utf-8")
+    script = Path("platform/distros/common/install-cyan-upstream-release.sh").read_text(encoding="utf-8")
     functions = "validate_compatibility_switches() {" + script.split("validate_compatibility_switches() {", 1)[1].split(
         "require_source_checkout() {", 1
     )[0]
@@ -333,7 +336,7 @@ def test_generated_cyan_runtime_verification_is_valid_bash():
 def test_bazzite_runtime_build_rejects_dirty_or_untracked_reviewed_source():
     installer = (
         Path(__file__).resolve().parents[3]
-        / "packaging/common/os-scripts/common/install-cyan-upstream-release.sh"
+        / "platform/distros/common/install-cyan-upstream-release.sh"
     ).read_text(encoding="utf-8")
 
     assert "status --porcelain --untracked-files=all" in installer
@@ -348,7 +351,7 @@ def test_systemd_runtime_identity_extracts_exact_binary_and_config(
     config = tmp_path / "config.toml"
     config.write_text("[dbus]\nenabled = true\n", encoding="utf-8")
     monkeypatch.setattr(
-        "bc250cc.infrastructure.cyan_governor_runtime.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.detect_init_manager",
         lambda: SimpleNamespace(kind="systemd"),
     )
 
@@ -395,7 +398,7 @@ def test_exec_argument_parsers_do_not_guess_unstructured_config_paths():
 def test_the_fast_path_only_skips_the_reviewed_upstream_release():
     installer = (
         Path(__file__).resolve().parents[3]
-        / "packaging/common/os-scripts/common/install-cyan-upstream-release.sh"
+        / "platform/distros/common/install-cyan-upstream-release.sh"
     ).read_text(encoding="utf-8")
 
     assert 'managed_version="$("$MANAGED_BINARY" --version' in installer
@@ -420,12 +423,12 @@ def _identity_for(monkeypatch, tmp_path, *, version, release=None, legacy=False,
         (state_dir / "patcher-sha256").write_text("0" * 64 + "\n", encoding="utf-8")
     running = binary if managed else packaged
     monkeypatch.setattr(
-        "bc250cc.infrastructure.cyan_governor_runtime.detect_init_manager",
+        "bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.detect_init_manager",
         lambda: SimpleNamespace(kind="systemd"),
     )
-    monkeypatch.setattr("bc250cc.infrastructure.cyan_governor_runtime.CYAN_MANAGED_BINARY", binary)
-    monkeypatch.setattr("bc250cc.infrastructure.cyan_governor_runtime.CYAN_CONFIG", config)
-    monkeypatch.setattr("bc250cc.infrastructure.cyan_governor_runtime.CYAN_STATE_DIR", state_dir)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.CYAN_MANAGED_BINARY", binary)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.CYAN_CONFIG", config)
+    monkeypatch.setattr("bc250cc.infrastructure.gpu.governors.cyan_governor_runtime.CYAN_STATE_DIR", state_dir)
 
     class Repository:
         @staticmethod
@@ -469,7 +472,7 @@ def test_a_distribution_or_upstream_install_is_left_alone(monkeypatch, tmp_path)
 
 
 def test_the_snapshot_flag_reads_only_the_files_prepare_leaves(tmp_path):
-    from bc250cc.infrastructure.cyan_governor_runtime import (
+    from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
         managed_runtime_update_available,
     )
 
@@ -541,7 +544,9 @@ def test_installer_refuses_conflicting_legacy_tables_without_writing(tmp_path):
     ],
 )
 def test_cyan_runtime_verification_reads_the_toml_like_the_installer(tmp_path, toml, problem):
-    from bc250cc.infrastructure.governor_install_shell import _CYAN_TOML_CHECK
+    from bc250cc.infrastructure.gpu.governors.governor_install_shell import (
+        _CYAN_TOML_CHECK,
+    )
 
     config = tmp_path / "config.toml"
     config.write_text(toml, encoding="utf-8")
@@ -557,7 +562,9 @@ def test_cyan_runtime_verification_reads_the_toml_like_the_installer(tmp_path, t
 
 
 def test_cyan_runtime_verification_reports_broken_toml_instead_of_a_traceback(tmp_path):
-    from bc250cc.infrastructure.governor_install_shell import _CYAN_TOML_CHECK
+    from bc250cc.infrastructure.gpu.governors.governor_install_shell import (
+        _CYAN_TOML_CHECK,
+    )
 
     config = tmp_path / "config.toml"
     config.write_text("[gpu-usage\nfix-freq = \n", encoding="utf-8")
@@ -565,3 +572,26 @@ def test_cyan_runtime_verification_reports_broken_toml_instead_of_a_traceback(tm
     assert result.returncode != 0  # the shell turns this into "not valid TOML"
     command = DependenciasRepository._cyan_runtime_verification_command()
     assert 'bc250_cyan_toml_check="Cyan configuration is not valid TOML"' in command
+
+
+def test_atomic_managed_binary_is_discovered_and_offered_updates(tmp_path, monkeypatch):
+    from bc250cc.infrastructure.gpu.governors import cyan_governor_runtime as runtime
+
+    binary = tmp_path / 'usrlocal' / 'cyan-skillfish-governor-smu'
+    binary.parent.mkdir()
+    binary.write_bytes(CYAN_FREQUENCY_FIX_MARKER)
+    state = tmp_path / 'state'
+    state.mkdir()
+    (state / 'release').write_text('v0.4.14\n')
+    monkeypatch.setattr(runtime, 'CYAN_ATOMIC_MANAGED_BINARY', binary)
+    monkeypatch.setattr(runtime, 'CYAN_MANAGED_BINARY', tmp_path / 'absent')
+    monkeypatch.setattr(runtime, 'detect_init_manager', lambda: SimpleNamespace(kind='systemd'))
+
+    class Repository:
+        def _ejecutar(self, command, timeout=4):
+            return 0, f'{{ path={binary} ; argv[]={binary} config.toml ; }}', ''
+
+    detected = runtime.detect_cyan_frequency_fix_runtime(Repository())
+    assert detected['managed_override'] is True
+    assert detected['supports_frequency_fix'] is True
+    assert runtime.managed_runtime_update_available(state) is True

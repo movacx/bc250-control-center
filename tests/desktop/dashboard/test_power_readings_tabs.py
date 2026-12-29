@@ -6,7 +6,7 @@ tabs explain Hexxeh's drivers and offer to build them where they can be.
 
 from __future__ import annotations
 
-from frontends.desktop.components.i2c_guide import I2cGuideDialog
+from apps.desktop.components.i2c_guide import I2cGuideDialog
 
 
 def _dialog(qtbot, **drivers_state):

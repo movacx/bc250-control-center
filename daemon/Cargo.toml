@@ -1,0 +1,14 @@
+[package]
+name = "bc250d"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-only"
+description = "Unified root hardware broker, zero-copy telemetry publisher, and fast CLI for AMD BC-250"
+
+[[bin]]
+name = "bc250d"
+path = "src/bin/bc250d.rs"
+
+[[bin]]
+name = "bc250ctl"
+path = "src/bin/bc250ctl.rs"

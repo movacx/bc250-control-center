@@ -14,7 +14,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import pacman_lock
 
 
@@ -135,7 +134,7 @@ def test_without_pgrep_the_lock_stays(tmp_path):
 
 
 def test_the_refusal_is_diagnosed_as_a_busy_package_manager(tmp_path):
-    from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+    from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
     from bc250cc.shared import error_catalog
 
     refusal = ("ERROR: A package manager is still running (pacman ), so pacman is busy. "

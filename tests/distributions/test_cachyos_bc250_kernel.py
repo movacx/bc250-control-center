@@ -1,6 +1,5 @@
 import pytest  # noqa: E402
-
-from bc250cc.infrastructure.cachyos_bc250_kernel import (
+from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
     CACHYOS_BC250_ACTIONS,
     CACHYOS_BC250_INCLUDE,
     CACHYOS_BC250_REPOSITORY,
@@ -12,7 +11,7 @@ from bc250cc.infrastructure.cachyos_bc250_kernel import (
 
 @pytest.fixture(autouse=True)
 def _fresh_stack_state():
-    import bc250cc.infrastructure.cachyos_bc250_kernel as module
+    import bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel as module
 
     module._stack_state_cache.clear()
     yield
@@ -20,7 +19,7 @@ def _fresh_stack_state():
 
 
 def test_masta_stack_state_reports_kernel_and_repository_mesa(monkeypatch, tmp_path):
-    import bc250cc.infrastructure.cachyos_bc250_kernel as module
+    import bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel as module
 
     include = tmp_path / "bc250.conf"
     include.write_text("[bc250-cachyos]\n")
@@ -36,7 +35,7 @@ def test_masta_stack_state_reports_kernel_and_repository_mesa(monkeypatch, tmp_p
     def run(args, **_kwargs):
         if args[1] == "-Qq":
             # One query for every package: pacman lists the installed ones.
-            return Result("".join(f"{package}\n" for package in args[2:]))
+            return Result("".join(f"{package}\n" for package in args[2:] if package != "mesa-git"))
         return Result(
             "bc250-cachyos mesa 26.2.0 [installed]\n"
             "bc250-cachyos vulkan-radeon 26.2.0 [installed]\n"
@@ -54,7 +53,8 @@ def test_masta_stack_state_reports_kernel_and_repository_mesa(monkeypatch, tmp_p
         "kernel_is_bc250": True,
         "kernel_fallbacks": ["7.1.4-1-cachyos"],
         "proton_installed": {"native": True, "ge": True, "slr": True},
-        "extras_installed": {"fixes": True, "paccache": True, "ch7218": True, "dual-audio": True},
+        "extras_installed": {"fixes": True, "paccache": True, "ch7218": True, "dual-audio": True,
+                             "q36": True, "pytorch": True},
         "variants_installed": {"stable": True, "rc": True, "bore": True},
         "meta_installed": True,
         "cec_package_installed": True,
@@ -62,6 +62,7 @@ def test_masta_stack_state_reports_kernel_and_repository_mesa(monkeypatch, tmp_p
         "kernel_active": True,
         "kernel_variant": "stable",
         "mesa_installed": True,
+        "mesa_git": False,
         "pahole_dependency": {"ready": True},
     }
 
@@ -77,7 +78,7 @@ def test_masta_stack_support_is_exact_not_arch_family_wide():
 
 
 def test_masta_stack_state_recognizes_an_exact_external_repository(monkeypatch, tmp_path):
-    import bc250cc.infrastructure.cachyos_bc250_kernel as module
+    import bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel as module
 
     monkeypatch.setattr(module, "CACHYOS_BC250_INCLUDE", str(tmp_path / "absent"))
 
@@ -306,7 +307,9 @@ def test_cachyos_workflow_rejects_unknown_actions():
 
 
 def test_running_variant_reads_the_uname_suffix():
-    from bc250cc.infrastructure.cachyos_bc250_kernel import running_bc250_kernel_variant
+    from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
+        running_bc250_kernel_variant,
+    )
 
     assert running_bc250_kernel_variant("7.2.9-2-cachyos-bc250") == "stable"
     assert running_bc250_kernel_variant("7.3.0-rc6-2-cachyos-rc-bc250") == "rc"
@@ -316,7 +319,7 @@ def test_running_variant_reads_the_uname_suffix():
 
 
 def test_masta_stack_counts_an_rc_kernel_installed_alone(monkeypatch, tmp_path):
-    import bc250cc.infrastructure.cachyos_bc250_kernel as module
+    import bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel as module
 
     monkeypatch.setattr(module, "CACHYOS_BC250_INCLUDE", str(tmp_path / "bc250.conf"))
     (tmp_path / "bc250.conf").write_text("[bc250-cachyos]\n")
@@ -369,7 +372,9 @@ def test_the_extras_install_only_their_own_package_and_removal_needs_no_reposito
 
 
 def test_every_extra_action_is_a_known_action_and_nothing_else_is():
-    from bc250cc.infrastructure.cachyos_bc250_kernel import CACHYOS_BC250_EXTRA_PACKAGES
+    from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
+        CACHYOS_BC250_EXTRA_PACKAGES,
+    )
 
     assert {f"extra-{key}" for key in CACHYOS_BC250_EXTRA_PACKAGES} <= set(CACHYOS_BC250_ACTIONS)
     assert {f"remove-extra-{key}" for key in CACHYOS_BC250_EXTRA_PACKAGES} <= set(CACHYOS_BC250_ACTIONS)
@@ -381,7 +386,7 @@ def test_every_extra_action_is_a_known_action_and_nothing_else_is():
 
 
 def test_installed_packages_are_asked_in_one_pacman_query(monkeypatch, tmp_path):
-    import bc250cc.infrastructure.cachyos_bc250_kernel as module
+    import bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel as module
 
     monkeypatch.setattr(module, "CACHYOS_BC250_INCLUDE", str(tmp_path / "absent"))
     monkeypatch.setattr(module, "pahole_dependency_state", lambda: {})

@@ -4,10 +4,11 @@ import subprocess
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import steamos_proton
-from bc250cc.infrastructure.dependencias_steamos import SteamosDependenciesMixin
-from bc250cc.infrastructure.external_tools.catalog import EXTERNAL_TOOLS
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import (
+    SteamosDependenciesMixin,
+)
+from bc250cc.infrastructure.steam.external_tools.catalog import EXTERNAL_TOOLS
 from bc250cc.shared.error_catalog import for_marker
 
 
@@ -77,7 +78,7 @@ def test_only_proton_checkout_tracks_upstream_master(tmp_path):
     assert "sudo pacman" not in command
     assert " setup" not in command
     assert "bc250-proton.sh install" in command
-    assert spec.reviewed_revision == EXTERNAL_TOOLS["steamos_amdgpu"].reviewed_revision == "0d567d3264faae02006b7324caf4b76fbc2b15c6"
+    assert spec.reviewed_revision == "b3d98d342349d6f47e5e85069fcf52a4413d4a80"
     subprocess.run(['bash', '-n'], input=command, text=True, check=True)
 
 
@@ -94,9 +95,9 @@ def test_repository_rejects_other_distributions_without_opening_terminal():
 
 
 def test_service_opens_the_finite_steamos_workflow_in_the_app_terminal(tmp_path, monkeypatch):
-    from bc250cc.infrastructure.system_service import SistemaService
+    from bc250cc.infrastructure.ipc.system_service import SistemaService
 
-    monkeypatch.setattr("bc250cc.infrastructure.dependencias_steamos.require_bc250_hardware", lambda: None)
+    monkeypatch.setattr("bc250cc.infrastructure.distros.steamos.dependencies_steamos.require_bc250_hardware", lambda: None)
     repository = type("Repository", (SteamosDependenciesMixin, SimpleNamespace), {})(
         _os_repository=lambda: SimpleNamespace(info=SimpleNamespace(family="steamos")),
         _tool_dir=lambda: tmp_path,
@@ -115,7 +116,7 @@ def test_service_opens_the_finite_steamos_workflow_in_the_app_terminal(tmp_path,
 def test_alternative_prepares_only_a_missing_protected_manager(tmp_path, monkeypatch, ready, stage_status):
     import shlex
 
-    import bc250cc.infrastructure.dependencias_steamos as module
+    import bc250cc.infrastructure.distros.steamos.dependencies_steamos as module
     marker = tmp_path / 'manager'
     if ready:
         marker.touch()

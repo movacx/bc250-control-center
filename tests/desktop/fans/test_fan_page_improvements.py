@@ -8,7 +8,7 @@ from PyQt6.QtGui import QPixmap
 from PyQt6.QtTest import QSignalSpy, QTest
 from PyQt6.QtWidgets import QDialog, QLineEdit
 
-from frontends.desktop.pages import fans as fans_module
+from apps.desktop.pages import fans as fans_module
 from tests.desktop.fans.test_fan_page import ImmediateTask, make_page, select
 
 
@@ -221,9 +221,9 @@ def test_calibration_and_drag_copy_is_reviewed_in_every_locale():
     """Include indirect dialog summaries and abort reasons missed by the literal scan."""
     import json
 
-    from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
-    from frontends.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
-    from frontends.desktop.i18n.locale_catalog import LOCALE_DIRECTORY
+    from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
+    from apps.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
+    from apps.desktop.i18n.locale_catalog import LOCALE_DIRECTORY
 
     messages = {
         "Calibrate", "Calibrate this fan", "Cancel", "Cancel calibration",

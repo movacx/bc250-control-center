@@ -8,7 +8,7 @@ the board rather than the processor, and the dashboard strip already drives
 them; this page reports what the CPU session is doing.
 """
 
-from frontends.desktop.pages.cpu_control_view import (
+from apps.desktop.pages.cpu_control_view import (
     CoreReading,
     CoreUnlockState,
     CpuControlState,
@@ -74,7 +74,7 @@ def test_the_runtime_block_mirrors_the_page_instead_of_recomputing_it(qtbot):
     Recomputing them here would give the screen two answers to the same
     question, so the state object reads the widgets the page just filled.
     """
-    from frontends.desktop.pages.cpu_control_integration import _control_state
+    from apps.desktop.pages.cpu_control_integration import _control_state
 
     class FakeStat:
         def __init__(self, value, detail):
@@ -118,7 +118,7 @@ def test_the_runtime_block_mirrors_the_page_instead_of_recomputing_it(qtbot):
 
 def test_the_runtime_readings_reach_the_cards_the_user_reads(qtbot):
     """The block replaced the six sensor tiles, so it has to render."""
-    from frontends.desktop.pages.cpu_control_view import (
+    from apps.desktop.pages.cpu_control_view import (
         CpuTuningState,
         RuntimeReading,
     )
@@ -137,8 +137,8 @@ def test_the_runtime_readings_reach_the_cards_the_user_reads(qtbot):
 
 def test_a_turning_ring_replaces_the_pill_while_the_screen_works(qtbot):
     """Applying an overclock, or any other task of the page, shows motion."""
-    from frontends.desktop.i18n import tr
-    from frontends.desktop.pages.cpu_control_view import CpuTuningState
+    from apps.desktop.i18n import tr
+    from apps.desktop.pages.cpu_control_view import CpuTuningState
 
     view = _view(qtbot)
     view.show()
@@ -161,7 +161,7 @@ def test_a_turning_ring_replaces_the_pill_while_the_screen_works(qtbot):
 
 def test_the_page_executor_reaches_the_ring():
     """Tasks on the page's executor never went through _set_running."""
-    from frontends.desktop.pages import cpu_control_integration as integration
+    from apps.desktop.pages import cpu_control_integration as integration
 
     class Background:
         def __init__(self):
@@ -181,7 +181,7 @@ def test_the_page_executor_reaches_the_ring():
 def test_core_rows_take_their_colours_from_the_theme_not_from_inline_sheets(qtbot):
     """Inline sheets kept the palette they were written with: after a switch to
     the dark theme the rows showed light-theme ink on a dark panel."""
-    from frontends.desktop.components.core_monitor import CoreReading
+    from apps.desktop.components.core_monitor import CoreReading
 
     view = _view(qtbot)
     view.apply_state(CpuControlState(cores=(CoreReading(0, True, 1500, 20, 2),)))
@@ -198,7 +198,7 @@ def test_the_console_opens_at_the_height_the_owner_settled_on(qtbot, tmp_path):
     from PyQt6.QtCore import QSettings
     from PyQt6.QtWidgets import QPlainTextEdit
 
-    from frontends.desktop.pages.cpu_control_view import CONSOLE_DEFAULT_HEIGHT
+    from apps.desktop.pages.cpu_control_view import CONSOLE_DEFAULT_HEIGHT
 
     assert CONSOLE_DEFAULT_HEIGHT == 219
     view = CpuControlView(settings=QSettings(str(tmp_path / "ui.ini"), QSettings.Format.IniFormat))
@@ -216,7 +216,7 @@ def test_the_export_to_decky_button_keeps_its_size_and_font(qtbot):
     """
     from PyQt6.QtWidgets import QApplication
 
-    from frontends.desktop.theme import application_stylesheet
+    from apps.desktop.theme import application_stylesheet
 
     app = QApplication.instance()
     previous = app.styleSheet()

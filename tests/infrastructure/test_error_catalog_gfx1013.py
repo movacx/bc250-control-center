@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 
-from bc250cc.infrastructure.terminal_plan import exit_explanation_shell
+from bc250cc.infrastructure.terminal.terminal_plan import exit_explanation_shell
 
 
 def _diagnose(tail: str, status: int = 1) -> str:

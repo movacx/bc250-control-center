@@ -1,9 +1,9 @@
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QFrame, QLabel
 
-from frontends.desktop.core.preferences import UiPreferences
-from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
-from frontends.desktop.pages.settings import SettingsDialog, SettingsPage
+from apps.desktop.core.preferences import UiPreferences
+from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
+from apps.desktop.pages.settings import SettingsDialog, SettingsPage
 
 
 class SettingsService:
@@ -84,7 +84,7 @@ def test_settings_dialog_uses_the_settings_shell_as_its_window_boundary(qtbot, t
 def test_welcome_and_settings_share_the_gamepad_choice_across_launches(tmp_path, qtbot):
     from types import SimpleNamespace
 
-    from frontends.desktop.app import ControlCenterWindow
+    from apps.desktop.app import ControlCenterWindow
 
     settings = _settings(tmp_path)
     UiPreferences(settings).initialize()

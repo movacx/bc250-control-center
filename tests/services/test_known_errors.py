@@ -5,7 +5,6 @@ import shlex
 import subprocess
 
 import pytest
-
 from bc250cc.shared import known_errors as handbook
 
 

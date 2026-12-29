@@ -8,7 +8,7 @@ the Firmware page asked for one after dependencies were already prepared.
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS = ROOT / "packaging" / "common" / "os-scripts"
+SCRIPTS = ROOT / "platform" / "distros"
 
 
 def test_debian_and_ubuntu_install_bsdtar_without_making_it_fatal():

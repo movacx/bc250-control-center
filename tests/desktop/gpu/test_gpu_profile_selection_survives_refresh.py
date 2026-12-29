@@ -6,7 +6,7 @@ reports as long as ``_follow_hardware`` is True. Clicking a profile card
 stages a change the same way dragging the rail does, so it must also flip
 that flag off — otherwise the very next refresh snaps the selection back.
 """
-from frontends.desktop.pages.gpu_governor_view import GpuGovernorView
+from apps.desktop.pages.gpu_governor_view import GpuGovernorView
 
 
 def test_profile_card_selection_is_not_reverted_by_telemetry_refresh(qtbot):

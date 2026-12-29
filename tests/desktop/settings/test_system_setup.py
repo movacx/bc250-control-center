@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-LIB = Path(__file__).resolve().parents[3] / "privileged/lib"
+LIB = Path(__file__).resolve().parents[3] / "platform/provisioners/system"
 sys.path.insert(0, str(LIB))
 import system_setup_acpi as acpi  # noqa: E402
 import system_setup_kernel_args as kernel_args  # noqa: E402
@@ -294,7 +294,7 @@ def _steamos_grub(sandbox, *, carry=True, twice=False):
             sandbox.calls.append(args)
             dropin = sandbox.host.read(kernel_args.GRUB_DROPIN)
             extra = " ".join(
-                word for word in dropin.split() if word.startswith(("ttm.", "mitigations=", "nosmt"))
+                word for word in dropin.split() if word.startswith(("ttm.", "mitigations=", "nosmt", "modules-load=", "modprobe.blacklist="))
             ).rstrip('"')
             if twice and extra:
                 extra = "ttm.pages_limit=1 " + extra
@@ -312,7 +312,7 @@ def test_steamos_gpu_memory_limit_goes_through_its_grub(sandbox):
     pages = 12 * memory.GIB // os.sysconf("SC_PAGE_SIZE")
     assert kernel_args.backend(host) == "steamos-grub"
     # SteamOS is offered mitigations=off, nosmt and loglevel=0, not the CU unlock.
-    assert kernel_args.status(host)["allowed"] == ["mitigations=off", "nosmt", "loglevel=0"]
+    assert kernel_args.status(host)["allowed"] == list(kernel_args.STEAMOS_ARGUMENTS)
     data = memory.apply(host, "preserve", 12)
     assert data["configured_ttm_pages"] == pages
     assert f"ttm.pages_limit={pages}" in host.read(kernel_args.GRUB_DROPIN)
@@ -1012,7 +1012,7 @@ def test_acpi_check_terminal_ends_with_installed_state(sandbox, monkeypatch, cap
     sandbox.grub()
     acpi.install(sandbox.host)
     sandbox.load_acpi_tables()
-    helper = runpy.run_path(str(LIB.parent / "helpers" / "bc250-system-setup-helper"))
+    helper = runpy.run_path(str(LIB / "bc250-system-setup-helper"))
 
     class TrustedPath(type(LIB)):
         def stat(self, **kwargs):
@@ -1148,7 +1148,7 @@ def test_live_tables_of_an_earlier_release_are_recognised(sandbox, monkeypatch):
 
 
 def test_bridge_offers_the_acpi_update():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
     assert "bc250-system-setup-helper acpi-update" in command("acpi-update")
 
 
@@ -1165,7 +1165,7 @@ def test_desktop_acpi_check_cache_expires_after_reboot_and_never_authorizes_inst
 
 
 def test_bridge_rejects_arbitrary_arguments_and_uses_one_finite_helper():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
     assert command("memory-apply", "swap-16", 8).count("sudo ") == 1
     for action, policy, ttm in (("sh", "preserve", 0), ("memory-apply", "$(id)", 0), ("memory-apply", "preserve", True)):
         with pytest.raises(ValueError):
@@ -1240,6 +1240,70 @@ def test_a_kernel_without_the_legacy_parameter_is_never_offered_the_repair(sandb
     with pytest.raises(SetupError, match="SMU Reporting Patch"):
         telemetry.apply(sandbox.host)
     assert telemetry.ARGUMENT not in sandbox.host.read(telemetry.LIMINE_CONFIG)
+
+
+def test_a_journal_whose_boot_change_was_wiped_by_a_system_update_does_not_block_the_repair(sandbox):
+    """SteamOS 3.9.10 rewrote the boot entries: the journal outlived the argument."""
+    sandbox.eight_cores()
+    sandbox.put(telemetry.LIMINE_CONFIG, 'KERNEL_CMDLINE[default]+="quiet"\n')
+    telemetry.apply(sandbox.host)
+    # An image update regenerates the boot configuration without the argument.
+    sandbox.put(telemetry.LIMINE_CONFIG, 'KERNEL_CMDLINE[default]+="quiet"\n')
+    assert sandbox.host.path(f"{STATE}/telemetry.json").exists()
+    assert not telemetry.status(sandbox.host)["configured"]
+
+    applied = telemetry.apply(sandbox.host)
+
+    assert applied["configured"] and applied["reboot_required"]
+    assert telemetry.ARGUMENT in sandbox.host.read(telemetry.LIMINE_CONFIG)
+    assert sandbox.host.state("telemetry")["backend"] == "limine"
+
+
+def test_a_stale_journal_on_grub_does_not_block_the_repair(sandbox):
+    """SteamOS boots through GRUB: the real case behind the 3.9.10 report."""
+    sandbox.eight_cores()
+    sandbox.grub()
+    telemetry.apply(sandbox.host)
+    # The update dropped the managed drop-in; the journal stayed behind.
+    sandbox.host.remove_managed(telemetry.GRUB_DROPIN)
+    assert sandbox.host.path(f"{STATE}/telemetry.json").exists()
+    status = telemetry.status(sandbox.host)
+    assert not status["configured"] and status["available"]
+
+    applied = telemetry.apply(sandbox.host)
+
+    assert applied["status"] == "pending-reboot" and applied["reboot_required"]
+    assert telemetry.ARGUMENT in sandbox.host.read(telemetry.GRUB_DROPIN)
+    assert sandbox.host.state("telemetry") == {"backend": "grub"}
+    # The fresh journal still lets the owner undo it.
+    telemetry.restore(sandbox.host)
+    assert not sandbox.host.path(telemetry.GRUB_DROPIN).exists()
+    assert not sandbox.host.path(f"{STATE}/telemetry.json").exists()
+
+
+def test_an_unreadable_journal_does_not_block_the_repair_either(sandbox):
+    sandbox.eight_cores()
+    sandbox.grub()
+    sandbox.put(f"{STATE}/telemetry.json", "{not json")
+
+    applied = telemetry.apply(sandbox.host)
+
+    assert applied["reboot_required"]
+    assert sandbox.host.state("telemetry") == {"backend": "grub"}
+
+
+def test_a_change_waiting_for_its_reboot_keeps_its_journal(sandbox):
+    sandbox.eight_cores()
+    sandbox.grub()
+    telemetry.apply(sandbox.host)
+    journal = sandbox.host.read(f"{STATE}/telemetry.json")
+    calls = len(sandbox.calls)
+
+    again = telemetry.apply(sandbox.host)
+
+    assert again["status"] == "pending-reboot"
+    assert sandbox.host.read(f"{STATE}/telemetry.json") == journal
+    assert len(sandbox.calls) == calls  # nothing was regenerated a second time
 
 
 def test_a_repair_left_from_an_older_kernel_does_not_wait_for_a_reboot_forever(sandbox):
@@ -1370,7 +1434,7 @@ def test_vram_apply_refuses_when_unsupported(sandbox):
 
 
 def test_bridge_rejects_vram_out_of_range_and_builds_the_uma_size_flag():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
     script = command("vram-apply", uma_size_mb=512)
     assert "--uma-size 512" in script
     assert script.count("sudo ") == 1
@@ -1608,7 +1672,7 @@ def test_package_removal_is_told_exactly_what_to_restore_and_how(sandbox):
     """A bare "restore it first" left users stuck at pacman -R (2026-09)."""
     import runpy
 
-    helper = runpy.run_path(str(LIB.parent / "helpers" / "bc250-system-setup-helper"))
+    helper = runpy.run_path(str(LIB / "bc250-system-setup-helper"))
     sandbox.grub()
     host = sandbox.host
     memory.apply(host, "swap-16", 8)
@@ -1672,6 +1736,29 @@ def test_hiding_the_boot_messages_is_one_more_reversible_option(sandbox):
     assert sandbox.host.read(kernel_args.GRUB_CONFIG) == main
 
 
+def test_one_boot_parameter_change_preserves_desktop_switches_and_mastag_values(sandbox):
+    sandbox.grub()
+    sandbox.put("/etc/os-release", "ID=cachyos\n")
+    parameter = kernel_args.PARAMETER_DIRECTORY + "bc250_hdr10plus_vsif"
+    sandbox.put(parameter, "")
+    payload = "8b8490" + "12" * 24
+    kernel_args.apply(sandbox.host, ["loglevel=0"])
+    kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, payload)
+    state = kernel_args.toggle(sandbox.host, "nosmt", True)
+    assert state["distro"] == "cachyos"
+    assert state["backend"] == "grub"
+    assert state["arguments"]["nosmt"]["managed"]
+    assert state["arguments"]["loglevel=0"]["managed"]
+    assert state["values"][kernel_args.HDR10PLUS]["configured"] == payload
+    sandbox.host.path(parameter).unlink()
+    state = kernel_args.toggle(sandbox.host, "nosmt", False)
+    assert state["arguments"]["loglevel=0"]["managed"]
+    assert state["values"][kernel_args.HDR10PLUS]["managed"] == payload
+    assert not state["values"][kernel_args.HDR10PLUS]["supported"]
+    state = kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, None)
+    assert state["values"][kernel_args.HDR10PLUS]["configured"] is None
+
+
 def test_a_loglevel_set_outside_control_center_is_left_as_it_is(sandbox):
     sandbox.grub()
     sandbox.put("/proc/cmdline", "BOOT_IMAGE=/boot/vmlinuz-linux root=UUID=aaa-bbb rw quiet loglevel=0")
@@ -1720,6 +1807,32 @@ def test_kernel_options_on_limine_are_one_removable_block(sandbox):
     assert sandbox.host.path(kernel_args.LIMINE_CONFIG).read_text() == original
 
 
+def test_native_dynamic_uma_detects_runtime_state_and_respects_external_limine_config(sandbox):
+    option = kernel_args.DYNAMIC_UMA
+    sandbox.put(kernel_args.LIMINE_CONFIG, 'KERNEL_CMDLINE[default]+="quiet"\n')
+    with pytest.raises(SetupError, match="no amdgpu.bc250_dynamic_uma parameter"):
+        kernel_args.apply(sandbox.host, [option])
+
+    parameter = kernel_args.PARAMETER_DIRECTORY + "bc250_dynamic_uma"
+    sandbox.put(parameter, "0")
+    staged = kernel_args.apply(sandbox.host, [option])
+    assert staged["arguments"][option] == {
+        "managed": True, "configured": True, "active": False, "external": False,
+    }
+    assert staged["reboot_required"]
+    sandbox.put(parameter, "1")
+    assert kernel_args.status(sandbox.host)["arguments"][option]["active"]
+    assert kernel_args.apply(sandbox.host, [])["reboot_required"]
+
+    external = f'KERNEL_CMDLINE[default]+="quiet {option}"\n'
+    sandbox.put(kernel_args.BOOT_ID, "boot-two")
+    sandbox.put(kernel_args.LIMINE_CONFIG, external)
+    assert kernel_args.status(sandbox.host)["arguments"][option]["external"]
+    with pytest.raises(SetupError, match="outside Control Center"):
+        kernel_args.apply(sandbox.host, [option])
+    assert sandbox.host.read(kernel_args.LIMINE_CONFIG) == external.strip()
+
+
 def test_a_failed_limine_regeneration_puts_the_file_back(sandbox):
     original = 'TIMEOUT=5\n'
     sandbox.put(kernel_args.LIMINE_CONFIG, original)
@@ -1728,6 +1841,32 @@ def test_a_failed_limine_regeneration_puts_the_file_back(sandbox):
         kernel_args.apply(sandbox.host, ["nosmt"])
     assert sandbox.host.path(kernel_args.LIMINE_CONFIG).read_text() == original
     assert not sandbox.host.state("kernel-options")
+
+
+def test_mastag_value_options_keep_other_limine_settings(sandbox):
+    original = 'KERNEL_CMDLINE[default]+="quiet"\n'
+    sandbox.put(kernel_args.LIMINE_CONFIG, original)
+    for name in (kernel_args.WGP_MASK, kernel_args.HDR10PLUS):
+        sandbox.put(kernel_args.PARAMETER_DIRECTORY + name.split(".")[1], "")
+    mask = "0x1d,0x1f,0x0f,0x1f"
+    infoframe = "8b8490" + "00" * 24
+    with pytest.raises(SetupError, match="Invalid value"):
+        kernel_args.set_value(sandbox.host, kernel_args.WGP_MASK, "0x20,0x1f,0x1f,0x1f")
+    with pytest.raises(SetupError, match="Invalid value"):
+        kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, "00" * 27)
+    kernel_args.apply(sandbox.host, ["nosmt"])
+    kernel_args.set_value(sandbox.host, kernel_args.WGP_MASK, mask)
+    pending = kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, infoframe)
+    assert pending["values"][kernel_args.WGP_MASK]["configured"] == mask
+    assert pending["values"][kernel_args.HDR10PLUS]["configured"] == infoframe
+    assert pending["reboot_required"]
+    restored = kernel_args.set_value(sandbox.host, kernel_args.WGP_MASK, None)
+    assert restored["values"][kernel_args.WGP_MASK]["configured"] is None
+    assert restored["values"][kernel_args.HDR10PLUS]["configured"] == infoframe
+    assert restored["arguments"]["nosmt"]["managed"]
+    kernel_args.set_value(sandbox.host, kernel_args.HDR10PLUS, None)
+    kernel_args.apply(sandbox.host, [])
+    assert sandbox.host.path(kernel_args.LIMINE_CONFIG).read_text() == original
 
 
 def test_fedora_uses_grubby_with_only_the_arguments_it_added(sandbox):
@@ -1773,7 +1912,7 @@ def test_steamos_takes_mitigations_and_smt_but_not_the_cu_unlock(sandbox):
     sandbox.put("/etc/os-release", "ID=steamos\nID_LIKE=arch\n")
     sandbox.put(kernel_args.STEAMOS_GRUB_OUTPUT, _steamos_menu())
     status = kernel_args.status(sandbox.host)
-    assert status["allowed"] == ["mitigations=off", "nosmt", "loglevel=0"]
+    assert status["allowed"] == list(kernel_args.STEAMOS_ARGUMENTS)
     with pytest.raises(SetupError, match="only mitigations=off, nosmt"):
         kernel_args.apply(sandbox.host, [kernel_args.CU_UNLOCK])
 
@@ -1800,6 +1939,78 @@ def test_the_memory_driver_is_offered_only_where_the_kernel_ships_it(sandbox):
     assert kernel_args.status(sandbox.host)["parameters"][option]["supported"] is True
     kernel_args.apply(sandbox.host, [option])
     assert kernel_args.status(sandbox.host)["arguments"][option]["managed"] is True
+
+
+def test_steamos_gddr6_boot_options_require_driver_and_are_reversible(sandbox):
+    _steamos_grub(sandbox)
+    memory = kernel_args.MEMORY_SENSOR
+    guard = kernel_args.MEMORY_SMU_GUARD
+    with pytest.raises(SetupError, match="no bc250_memory driver"):
+        kernel_args.apply(sandbox.host, [memory])
+    sandbox.put(f"/usr/lib/modules/{os.uname().release}/modules.dep", "updates/dkms/bc250_memory.ko.zst:\n")
+    for option in (memory, guard):
+        state = kernel_args.apply(sandbox.host, [option])
+        assert state["arguments"][option]["managed"]
+        assert option in sandbox.host.read(kernel_args.STEAMOS_GRUB_OUTPUT)
+        kernel_args.apply(sandbox.host, [])
+        assert option not in sandbox.host.read(kernel_args.STEAMOS_GRUB_OUTPUT)
+
+
+def test_cachyos_handheld_uses_the_same_kernel_boot_helper(sandbox):
+    sandbox.grub()
+    sandbox.put("/etc/os-release", "ID=cachyos\nID_LIKE=arch\nVARIANT_ID=handheld\n")
+    state = kernel_args.status(sandbox.host)
+    assert state["available"] and state["backend"] == "grub"
+    assert "nosmt" in state["allowed"]
+    changed = kernel_args.toggle(sandbox.host, "nosmt", True)
+    assert changed["arguments"]["nosmt"]["managed"]
+
+
+def test_alias_loaded_memory_has_same_state_and_controls_in_decky(sandbox):
+    _steamos_grub(sandbox)
+    module_dir = f"/usr/lib/modules/{os.uname().release}"
+    sandbox.put(module_dir + "/modules.dep", "updates/dkms/bc250_memory.ko.zst:\n")
+    sandbox.put(module_dir + "/modules.alias", "alias dmi:*BC-250* bc250_memory\n")
+    option = kernel_args.MEMORY_SENSOR
+    assert kernel_args.status(sandbox.host)["arguments"][option]["configured"]
+    state = kernel_args.toggle(sandbox.host, option, False)
+    assert not state["arguments"][option]["configured"]
+    assert sandbox.host.owns(kernel_args.MEMORY_DENYLIST)
+    assert ("modprobe", "-r", "bc250_memory") in sandbox.calls
+    state = kernel_args.toggle(sandbox.host, option, True)
+    assert state["arguments"][option]["configured"]
+    assert not sandbox.host.path(kernel_args.MEMORY_DENYLIST).exists()
+
+
+def test_alias_loaded_memory_preserves_foreign_denylist(sandbox):
+    _steamos_grub(sandbox)
+    module_dir = f"/usr/lib/modules/{os.uname().release}"
+    sandbox.put(module_dir + "/modules.dep", "updates/dkms/bc250_memory.ko.zst:\n")
+    sandbox.put(module_dir + "/modules.alias", "alias dmi:*BC-250* bc250_memory\n")
+    foreign = sandbox.put("/etc/modprobe.d/foreign.conf", "blacklist bc250_memory\n")
+    assert kernel_args.status(sandbox.host)["arguments"][kernel_args.MEMORY_SENSOR]["external"]
+    with pytest.raises(SetupError, match="was preserved"):
+        kernel_args.toggle(sandbox.host, kernel_args.MEMORY_SENSOR, True)
+    assert foreign.read_text() == "blacklist bc250_memory\n"
+
+
+def test_opt_in_memory_guard_preserves_boot_choices_and_is_reversible(sandbox):
+    import os
+
+    sandbox.grub()
+    guard = kernel_args.MEMORY_SMU_GUARD
+    memory = kernel_args.MEMORY_SENSOR
+    with pytest.raises(SetupError, match="does not ship the bc250_memory module"):
+        kernel_args.apply(sandbox.host, [guard])
+    sandbox.put(f"/usr/lib/modules/{os.uname().release}/modules.dep", "kernel/drivers/hwmon/bc250_memory.ko.zst:\n")
+    baseline = ["nosmt", memory]
+    kernel_args.apply(sandbox.host, baseline)
+    assert not kernel_args.status(sandbox.host)["arguments"][guard]["configured"]
+    guarded = kernel_args.apply(sandbox.host, [*baseline, guard])["arguments"]
+    assert guarded[guard]["managed"] and not guarded[guard]["active"]
+    assert all(guarded[token]["managed"] for token in baseline)
+    restored = kernel_args.apply(sandbox.host, baseline)["arguments"]
+    assert not restored[guard]["configured"] and all(restored[token]["managed"] for token in baseline)
 
 
 # ---------------------------------------------- the kernel's own CU unlock
@@ -1957,7 +2168,7 @@ def test_steamos_is_not_offered_the_bc250_kernel_switches(argument):
 
 
 def test_the_desktop_bridge_takes_the_new_switches_in_a_fixed_order():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
 
     text = command(
         "kernel-options-set",
@@ -1971,7 +2182,7 @@ def test_the_desktop_bridge_takes_the_new_switches_in_a_fixed_order():
 
 
 def test_the_desktop_bridge_passes_only_the_reviewed_options():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
 
     text = command("kernel-options-set", kernel_options=("nosmt", "mitigations=off"))
     assert "kernel-options-set --kernel-options mitigations=off,nosmt" in text
@@ -2310,7 +2521,7 @@ def test_the_setup_helper_blocks_removal_while_a_boot_argument_is_ours(sandbox):
     import importlib.machinery
     import importlib.util
     loader = importlib.machinery.SourceFileLoader(
-        "setup_helper_under_test", str(Path(__file__).parents[3] / "privileged/helpers/bc250-system-setup-helper"))
+        "setup_helper_under_test", str(Path(__file__).parents[3] / "platform/provisioners/system/bc250-system-setup-helper"))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)
@@ -2486,7 +2697,7 @@ def test_unprivileged_steamos_boot_detection_keeps_ttm_and_options_available(san
     options = kernel_args.status(sandbox.host)
     assert options['available']
     assert options['backend'] == 'steamos-grub'
-    assert {'mitigations=off', 'nosmt', 'loglevel=0'} == set(options['allowed'])
+    assert set(kernel_args.STEAMOS_ARGUMENTS) == set(options['allowed'])
     assert ttm.summary(sandbox.host)['supported']
     # Inventory remains read-only; the privileged apply revalidates the menu.
     assert not sandbox.host.path(kernel_args.GRUB_DROPIN).exists()

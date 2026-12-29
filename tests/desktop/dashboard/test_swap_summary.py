@@ -1,6 +1,6 @@
 """The Swap row: a swapfile with nothing in it yet is still there."""
 
-from frontends.desktop.core.state import DashboardState
+from apps.desktop.core.state import DashboardState
 
 GIB = 1024 ** 3
 

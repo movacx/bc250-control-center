@@ -23,14 +23,19 @@ AMD, Radeon, NVIDIA, DLSS, Steam, SteamOS and the other names used here are trad
 
 ## 1. Distributed with BC250 Control Center
 
+The application's native `bc250d` and `bc250ctl` components use GPL-2.0-only.
+The source and license are in `daemon/`; binary packages include the license
+as `bc250d-LICENSE`.
+
 | Component | Version | License | Location in this repository |
 |---|---|---|---|
-| [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc) | Commit `17294cb`, with two audited local patches (see below) | MIT | `privileged/lib/bc250_smu_oc_vendor.zip` (contains `LICENSE`, `UPSTREAM_COMMIT` and `BC250CC_PATCHES`) |
-| [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix) | Release `v1.1.1` early CPIO, SHA-256 checked | MIT | `privileged/lib/acpi_payload.py` (license in the file header) |
+| [BC-250 dynamic UMA scanout patch](https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch) | Commit `c742d260f0f916ed3be31879f93371f78a52c13a` | GPL-2.0-only kernel patch, MIT build and DKMS scripts | `platform/kernel-patches/dynamic-uma/` (original patch, scripts and license notice) |
+| [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc) | Commit `17294cb`, with two audited local patches (see below) | MIT | `platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip` (contains `LICENSE`, `UPSTREAM_COMMIT` and `BC250CC_PATCHES`) |
+| [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix) | Release `v1.1.1` early CPIO, SHA-256 checked | MIT | `platform/provisioners/system/acpi_payload.py` (license in the file header) |
 | [BC250-Telemetry](https://github.com/onlinermm/BC250-Telemetry) photos | The four photos of `hardware.md`, resized and without camera metadata | MIT | `assets/telemetry-i2c/` (license in `LICENSE`) |
-| [@decky/api](https://github.com/SteamDeckHomebrew/loader-api) | 1.1.3 | LGPL-2.1 | Bundled in `integrations/decky/bc250-quick-access/dist/index.js` |
-| [react-icons](https://github.com/react-icons/react-icons) | 5.7.0 | MIT; Font Awesome Free icons under CC BY 4.0, Lucide icons under ISC | Bundled in `integrations/decky/bc250-quick-access/dist/index.js` |
-| [Nayuki QR Code generator](https://github.com/nayuki/QR-Code-generator) | Commit `bcfe1b0` | MIT | `src/bc250cc/_vendor/qrcodegen.py`, including its original license notice |
+| [@decky/api](https://github.com/SteamDeckHomebrew/loader-api) | 1.1.3 | LGPL-2.1 | Bundled in `apps/decky/dist/index.js` |
+| [react-icons](https://github.com/react-icons/react-icons) | 5.7.0 | MIT; Font Awesome Free icons under CC BY 4.0, Lucide icons under ISC | Bundled in `apps/decky/dist/index.js` |
+| [Nayuki QR Code generator](https://github.com/nayuki/QR-Code-generator) | Commit `bcfe1b0` | MIT | `sdk/bc250cc/_vendor/qrcodegen.py`, including its original license notice |
 
 **bc250_smu_oc local patches.** The mailbox polls at 1 ms intervals for up to five seconds and reports a timeout if the firmware has yet to answer. This follows the [keyboardspecialist mailbox timeout patch](https://github.com/keyboardspecialist/bc250-steamos/blob/0d567d3264faae02006b7324caf4b76fbc2b15c6/smu-oc-patches/0004-time-based-mailbox-timeout.patch) (Unlicense). The frequency patch lowers the minimum to 3100 MHz and starts detection at the requested frequency for below-stock targets. Upstream supplies the PCI configuration lock across the complete `0xB8`/`0xBC` transaction. The root helper checks the payload SHA-256 and upstream commit against the reviewed build.
 
@@ -67,6 +72,8 @@ None of these components is redistributed with BC250 Control Center. Each is fet
 
 ### CPU and Compute Units
 
+**[BC250 Core Unlock Boot Service](core-unlock/README.md)** (MIT). Bundled persistent unlock by movacx, with [provenance](core-unlock/PROVENANCE.md) and [license](core-unlock/LICENSE). The temporary unlock uses the upstream script below.
+
 **[bc250-core-unlock](https://github.com/rw-r-r-0644/bc250-core-unlock)** (MIT). Experimental CPU core unlock, run through an explicit workflow.
 
 **[bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager)** and **[bc250-cu-live-manager-SteamOS](https://github.com/F5GO/bc250-cu-live-manager-SteamOS)** (no license grant recorded). Compute Unit topology workflows for standard distributions and for SteamOS, fetched at runtime.
@@ -78,6 +85,16 @@ None of these components is redistributed with BC250 Control Center. Each is fet
 **[bc250-memory-temperature](https://github.com/pan-Rijovich/bc250-memory-temperature)** (MIT). GDDR6 temperature per chip through the SMU and UMC. Reverse-engineered and not fully verified by its own author, as the in-app warning explains; installed only after an inspection window and a mandatory confirmation. Reviewed revision `4a2221d` (bounded UMC waits, chip-index validation, packed reads, SMU firmware check in `patch_smu.py`) is run unmodified. The first payload (`b7e6bff`) is replaced in place, unless BC250-Telemetry's collector, which bundles it, is installed.
 
 **[nct6687d](https://github.com/Fred78290/nct6687d)** (GPL-2.0). NCT sensor and PWM kernel module, built and loaded through an explicit workflow.
+
+**[bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms)** (GPL-2.0-or-later). Kernel module reading VRM rail telemetry (12 V input, CPU/GPU voltage, current, power, and temperatures) via the NCT6687 SMBus master without the physical I2C wire mod. Built via DKMS with `/etc/modules-load.d/` autoload enabled; pinned to reviewed commit `67aea0d9416eec93ec058af3ff519e81af283950`.
+
+**[bc250-memory-dkms](https://github.com/Hexxeh/bc250-memory-dkms)** (GPL-2.0-or-later, with pan-Rijovich's MIT SMU payload). Kernel module publishing the eight GDDR6 chip temperatures as hwmon sensors (BIOS `P3.0` / `P3.00` only). Built via DKMS; pinned to reviewed commit `de4740c9b60b93c36f3ff6c85789e4aea3cefe31`.
+
+### Power management
+
+**[bc250-sleep](https://github.com/superkeka/bc250-sleep)** (GPL-2.0-only). Optional S3, hibernation and USB power-on for SteamOS, Bazzite and CachyOS. The installer and uninstaller use upstream 1.2.5 at commit `06665a16ce15ead7d39b127910e61408855d9aa2`.
+
+**[bc250-native-sleep](https://github.com/movacx/bc250-native-sleep)** (GPL-2.0-only). Native ACPI S3 sleep, S4 hibernation, Quick Pause, and S5 USB wake across SteamOS, Bazzite (`rpm-ostree`), Arch/CachyOS (GRUB/Limine), Fedora, Debian, and Ubuntu. Built from source on the user's computer (or via rootless Podman Rust container on immutable images without `cargo`), pinned to `main` commit `ee3de2a64456d53f4ddf2b24ca825905ce0271d0`.
 
 ### Video and HDMI
 
@@ -101,7 +118,7 @@ All BIOS files are downloaded from one pinned commit per source, verified agains
 minimum 11.1.2, below 12), with its upstream dependencies
 [jaraco.functools](https://github.com/jaraco/jaraco.functools) (MIT) and
 [more-itertools](https://github.com/more-itertools/more-itertools) (MIT).
-Installed in a user-owned environment from `requirements-web.txt` when web
+Installed in a user-owned environment from [`apps/web/requirements-web.txt`](../apps/web/requirements-web.txt) when web
 access is first enabled (or reused from a supported system runtime); their code
 is not vendored or embedded in the frontend assets. Cheroot provides the bounded
 WSGI HTTP/TLS server. Upstream packages retain their own license notices.
@@ -126,8 +143,6 @@ Listed for provenance or compatibility research. None of these is downloaded, bu
 - [bc250-batocera-tools](https://github.com/tmghd272/bc250-batocera-tools): Batocera compatibility research
 - [BC250-Native-Mesh-Shaders-](https://github.com/lonewolf0622/BC250-Native-Mesh-Shaders-): native mesh shader research
 - [bc250-custom-bios-logo](https://github.com/tmghd272/bc250-custom-bios-logo): boot logo research; its ROM, made with AMI's ChangeLogo, was compared with the images Control Center builds, and its 672 × 378 recommendation matches the MeiMeiDXE logos. Its ROM and ChangeLogo.exe are never downloaded, run or redistributed
-- [bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms) (GPL-2.0 as reported by GitHub): VRM temperature as a kernel module; listed in the integration catalog without automation, pinned to upstream `main` when it was listed, not code-reviewed
-- [bc250-memory-dkms](https://github.com/Hexxeh/bc250-memory-dkms) (GPL-2.0 as reported by GitHub): GDDR6 temperature as a kernel module; same terms as the VRM module
 
 **Drivers and system components**
 - [USB-WiFi](https://github.com/morrownr/USB-WiFi): USB Wi-Fi compatibility
@@ -137,7 +152,7 @@ Listed for provenance or compatibility research. None of these is downloaded, bu
 ## 5. License notes
 
 - **MIT and public-domain components distributed with the application** carry their original notices in the locations listed in [section 1](#1-distributed-with-bc250-control-center).
-- **@decky/api (LGPL-2.1)** is bundled unmodified in the Decky plugin. Its source is available from its upstream project, and the plugin's own source is in `integrations/decky/bc250-quick-access/src`, so the plugin can be rebuilt against a modified version of the library.
+- **@decky/api (LGPL-2.1)** is bundled unmodified in the Decky plugin. Its source is available from its upstream project, and the plugin's own source is in `apps/decky/src`, so the plugin can be rebuilt against a modified version of the library.
 - **GPL and LGPL software other than @decky/api** (OptiScaler Client, HelixSR Scaler, bc250-encoding-decoding-fix, linux-cec, nct6687d, linux-cachyos-bc250) is never redistributed. It is downloaded from its upstream location and, where needed, built on the user's computer.
 - **Projects without a license grant** (bc250-cu-live-manager and its SteamOS port, and the reviewed revision of bc250-fsr4) are only fetched from their upstream repositories at the user's request and never redistributed.
 - **HelixSR** is used under the HelixSR Freeware License, which allows running the release unmodified. The network files that its setup derives from NVIDIA's DLSS DLL are created on, and stay on, the user's computer.
@@ -147,7 +162,7 @@ Listed for provenance or compatibility research. None of these is downloaded, bu
 
 [Nayuki QR Code generator](https://github.com/nayuki/QR-Code-generator) (MIT),
 commit `bcfe1b018cec5f1f91b5705eca5bb4cdd34e9f8d`, is distributed in
-`src/bc250cc/_vendor/qrcodegen.py`. Its original copyright and permission notice
+`sdk/bc250cc/_vendor/qrcodegen.py`. Its original copyright and permission notice
 are preserved; a file-level Ruff exemption was added and trailing whitespace removed. It generates the
 Remote access pairing QR locally, with no network service or additional Python
 package. The pinned source URL is in `QRCODEGEN_UPSTREAM` beside it.

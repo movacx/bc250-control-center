@@ -1,8 +1,7 @@
 import subprocess
 
 import pytest
-
-from bc250cc.infrastructure.bazzite_memory_tuning import (
+from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import (
     build_bazzite_memory_tuning_command,
 )
 
@@ -16,7 +15,7 @@ def test_zswap_policy_builds_a_btrfs_backed_reboot_transaction(ttm):
     assert 'swap_unit_path="/etc/systemd/system/$swap_unit"' in command
     assert 'enable --now "$swap_unit"' in command
     assert "Options=pri=-2" in command
-    assert "if sudo test -e \"$swap_path\"; then" in command
+    assert "if sudo test -e \"$swap_path\" || sudo test -L \"$swap_path\"; then" in command
     assert "not enough free space on /var" in command
     assert "GiB in all, and /var has" in command
     assert "reserve_bytes=$((filesystem_bytes / 20))" in command
@@ -59,6 +58,56 @@ def test_the_creation_branch_uses_fallocate_on_ext4_and_mkswapfile_on_btrfs():
     assert 'sudo rm -f "$swap_path"; echo \'ERROR: the swapfile could not be allocated' in block
 
 
+@pytest.mark.parametrize("case,expected", [
+    ("legacy", 0), ("unknown", 66), ("foreign", 66),
+    ("wrong_target", 66), ("symlink", 66), ("wrong_size", 66),
+    ("invalid_signature", 66), ("swap_symlink", 66),
+])
+def test_legacy_swap_recovery_preserves_the_file(tmp_path, case, expected):
+    """Exercise the actual shell branch, without touching system swap."""
+    command = build_bazzite_memory_tuning_command("zswap-16", 0)
+    lines = command.splitlines()
+    start = lines.index('if sudo test -e "$swap_path" || sudo test -L "$swap_path"; then')
+    end = next(i for i, line in enumerate(lines) if line.startswith('legacy_swap_unit='))
+    legacy = tmp_path / 'legacy.swap'
+    unit = tmp_path / 'current.swap'
+    swap = tmp_path / 'bc250-zswap.swap'
+    swap.write_bytes(b'original contents')
+    if case == 'swap_symlink':
+        actual_swap = tmp_path / 'foreign-file'
+        swap.rename(actual_swap)
+        swap.symlink_to(actual_swap)
+    target = '/var/swap/bc250-zswap.swap' if case != 'wrong_target' else '/var/swap/other.swap'
+    if case != 'unknown':
+        legacy.write_text('# Managed by BC250 Control Center\n[Swap]\nWhat=' + target + '\n')
+    if case == 'foreign':
+        unit.write_text('[Swap]\nWhat=/var/swap/other.swap\n')
+    if case == 'symlink':
+        original = tmp_path / 'elsewhere'
+        legacy.rename(original)
+        legacy.symlink_to(original)
+    bindir = tmp_path / 'bin'
+    bindir.mkdir()
+    sudo = bindir / 'sudo'
+    sudo.write_text('#!/bin/bash\ncase "$1 $2 $3" in\n'
+                    '  "stat -c %u") echo 0; exit 0;;\n'
+                    '  "stat -c %a") echo 600; exit 0;;\n'
+                    'esac\nif [ "$1" = blkid ]; then echo '
+                    + ('ext4' if case == 'invalid_signature' else 'swap')
+                    + '; exit 0; fi\nexec "$@"\n')
+    sudo.chmod(0o755)
+    size = swap.stat().st_size
+    fragment = '\n'.join(lines[start:end]).replace('/etc/systemd/system/bc250-swapfile.swap', str(legacy))
+    prefix = (f'set -Eeuo pipefail\nswap_path={swap}\nswap_unit_path={unit}\n'
+              f'existing_bytes={size}\nswap_bytes={size + (case == "wrong_size")}\nbc250_var_fs=btrfs\n')
+    result = subprocess.run(['bash', '-c', prefix + fragment], capture_output=True, text=True,
+                            env={'PATH': f'{bindir}:/usr/bin:/bin'})
+    assert result.returncode == expected, result.stdout + result.stderr
+    assert swap.read_bytes() == b'original contents'
+    if case == 'legacy':
+        assert 'Recognized an earlier BC250 swap unit' in result.stdout
+
+
 def test_preserve_policy_does_not_change_zswap_when_only_ttm_is_requested():
     command = build_bazzite_memory_tuning_command("preserve", 12)
 
@@ -96,7 +145,9 @@ def test_memory_transaction_rejects_unreviewed_choices(policy, ttm):
 
 def test_restore_captures_and_returns_the_whole_zswap_argument_family():
     """A restore must put back tuning arguments the image had, not only enabled=."""
-    from bc250cc.infrastructure.bazzite_memory_tuning import ZSWAP_KARG_VALID
+    from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import (
+        ZSWAP_KARG_VALID,
+    )
 
     command = build_bazzite_memory_tuning_command("current", 0)
     assert "zswap\\.(enabled|compressor|max_pool_percent)=" in command
@@ -116,10 +167,10 @@ def test_kernel_default_ttm_is_selectable_on_bazzite_after_a_generic_refresh(qtb
     a TTM change of its own to undo. The Bazzite refresh after it reused the
     same item list and never enabled the entry again.
     """
-    from frontends.desktop.components.system_setup_controls import (
+    from apps.desktop.components.system_setup_controls import (
         update_memory_controls,
     )
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     page = DashboardPage(object())
     qtbot.addWidget(page)
@@ -144,7 +195,7 @@ def test_kernel_default_ttm_is_selectable_on_bazzite_after_a_generic_refresh(qtb
 
 
 def _owner(qtbot):
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     page = DashboardPage(object())
     qtbot.addWidget(page)
@@ -163,7 +214,7 @@ TTM = {
 
 
 def test_the_card_shows_what_the_next_boot_uses_from_the_state_game_mode_shares(qtbot):
-    from frontends.desktop.components.system_setup_controls import (
+    from apps.desktop.components.system_setup_controls import (
         update_memory_controls,
     )
 
@@ -184,7 +235,7 @@ def test_the_card_shows_what_the_next_boot_uses_from_the_state_game_mode_shares(
 
 
 def test_a_system_that_cannot_keep_the_limit_says_why(qtbot):
-    from frontends.desktop.components.system_setup_controls import (
+    from apps.desktop.components.system_setup_controls import (
         update_memory_controls,
     )
 
@@ -247,7 +298,7 @@ def test_steamos_memory_and_ttm_changes_use_the_short_writable_root_window(monke
 
 
 def test_the_desktop_never_asks_the_helper_for_a_limit_of_zero():
-    from bc250cc.infrastructure.system_setup import command
+    from bc250cc.infrastructure.ipc.system_setup import command
 
     with pytest.raises(ValueError):
         command("ttm-apply", ttm_gib=0)
@@ -268,7 +319,9 @@ def test_deferred_restore_preserves_active_swap_and_finishes_after_boot(tmp_path
     import os
     from pathlib import Path
 
-    from bc250cc.infrastructure.bazzite_memory_tuning import deferred_restore_unit
+    from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import (
+        deferred_restore_unit,
+    )
 
     unit = deferred_restore_unit()
     argument = next(line for line in unit.splitlines() if line.startswith('ExecStart=')).split(' -c ', 1)[1]

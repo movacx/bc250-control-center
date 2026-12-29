@@ -66,7 +66,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 (cd "$WORK" && SRCDEST="$scratch/sources" BUILDDIR="$scratch/build" \
   makepkg --nobuild --nodeps --cleanbuild >/dev/null)
 pkgver="$(sed -n 's/^pkgver=//p' "$WORK/PKGBUILD")"
-local_version="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+local_version="$(tr -d '[:space:]' < "$ROOT_DIR/packaging/VERSION")"
 if [[ "$pkgver" != "$local_version".r* ]]; then
   echo "GitHub's main branch builds $pkgver, but VERSION here says $local_version." >&2
   echo "Push the release commit first, then run this again." >&2

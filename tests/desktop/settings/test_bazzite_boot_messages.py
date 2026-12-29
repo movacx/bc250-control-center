@@ -4,8 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
-from bc250cc.infrastructure.bazzite_boot_messages import (
+from bc250cc.infrastructure.distros.bazzite.bazzite_boot_messages import (
     build_bazzite_boot_messages_command,
     probe_bazzite_boot_messages,
 )

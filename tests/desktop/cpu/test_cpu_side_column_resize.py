@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.core.preferences import application_settings
-from frontends.desktop.pages import cpu_control_view as module
-from frontends.desktop.pages.cpu_control_view import CpuControlView
+from apps.desktop.core.preferences import application_settings
+from apps.desktop.pages import cpu_control_view as module
+from apps.desktop.pages.cpu_control_view import CpuControlView
 
 
 @pytest.fixture(autouse=True)

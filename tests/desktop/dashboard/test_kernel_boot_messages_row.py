@@ -6,7 +6,7 @@ row is offered wherever the boot loader is managed, and drawn plainly: it risks
 nothing for the board, which its confirmation says in words.
 """
 
-from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 OPTION = "loglevel=0"
 

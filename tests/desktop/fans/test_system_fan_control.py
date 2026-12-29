@@ -18,20 +18,19 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-
 from bc250cc.domain.fan import engine
 from bc250cc.infrastructure import system_fan_control
-from bc250cc.infrastructure.daemon import BC250ControlCenterDaemon
-from bc250cc.infrastructure.system_fan_control import (
+from bc250cc.infrastructure.fan.system_fan_control import (
     build_system_fan_policy,
     policy_digest,
     read_system_fan_control,
     system_fan_control_owns_fan,
 )
+from bc250cc.infrastructure.ipc.daemon import BC250ControlCenterDaemon
 
 ROOT = Path(__file__).resolve().parents[3]
-HELPER = ROOT / "privileged" / "helpers" / "bc250-fan-pwm-helper"
-OPENRC_HELPER = ROOT / "privileged" / "helpers" / "bc250-openrc-service-helper"
+HELPER = ROOT / "platform" / "provisioners" / "legacy" / "bc250-fan-pwm-helper"
+OPENRC_HELPER = ROOT / "platform" / "provisioners" / "openrc" / "bc250-openrc-service-helper"
 
 CURVE_CONFIG = {
     "fan_curve": {
@@ -652,7 +651,7 @@ def test_the_desktop_daemon_never_writes_while_the_service_owns_the_fan(monkeypa
         "aplicar_pwm_fan": lambda self, pwm, value: applied.append((pwm, value)),
     })()
     daemon._system_fan_control_snapshot = lambda: {"enabled": True, "policy": {"mode": "curve"}}
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 10.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 10.0)
 
     daemon.aplicar_ventilador_persistente_si_corresponde({"gpu_temp": 70}, CURVE_CONFIG)
 
@@ -812,7 +811,7 @@ def test_the_desktop_daemon_never_writes_while_another_program_has_the_fan(monke
         "leer_pwm_fan": lambda self, pwm: {"value": 0, "sensor_path": ""},
     })()
     daemon._system_fan_control_snapshot = lambda: {"external": True}
-    monkeypatch.setattr("bc250cc.infrastructure.daemon.time.monotonic", lambda: 10.0)
+    monkeypatch.setattr("bc250cc.infrastructure.ipc.daemon.time.monotonic", lambda: 10.0)
 
     daemon.aplicar_ventilador_persistente_si_corresponde({"gpu_temp": 70}, CURVE_CONFIG)
 
@@ -949,7 +948,7 @@ def test_an_emergency_rereads_the_register_every_tick(board):
     "ERR Unknown fan policy keys: channels.", "ERR Unsupported fan policy schema.",
 ])
 def test_an_old_helper_gets_a_lossless_schema_1_policy(refusal):
-    from bc250cc.infrastructure.fan_repository import FanRepository
+    from bc250cc.infrastructure.fan.fan_repository import FanRepository
 
     sent = []
 

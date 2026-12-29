@@ -2,14 +2,14 @@ import pytest
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QLabel, QPushButton, QScrollArea
 
-from frontends.desktop.i18n import set_language
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
-from frontends.desktop.pages.dashboard import DashboardPage
-from frontends.desktop.pages.fans import FansPage
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
-from frontends.desktop.pages.performance import PerformancePage
-from frontends.desktop.pages.processes import ProcessesPage
-from frontends.desktop.pages.settings import SettingsPage
+from apps.desktop.i18n import set_language
+from apps.desktop.pages.cpu_smu import CpuSmuPage
+from apps.desktop.pages.dashboard import DashboardPage
+from apps.desktop.pages.fans import FansPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.performance import PerformancePage
+from apps.desktop.pages.processes import ProcessesPage
+from apps.desktop.pages.settings import SettingsPage
 
 
 class _SettingsService:

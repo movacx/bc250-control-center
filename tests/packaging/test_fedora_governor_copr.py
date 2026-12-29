@@ -12,7 +12,7 @@ import pytest
     ("GPG check FAILED", False),
 ])
 def test_governor_uses_reviewed_release_only_when_copr_is_unreachable(tmp_path, failure, use_fallback):
-    source = Path("packaging/common/os-scripts")
+    source = Path("platform/distros")
     for name in ("fedora/prepare-dependencies.sh", "common/common.sh"):
         target = tmp_path / name
         target.parent.mkdir()
@@ -33,7 +33,7 @@ def test_governor_uses_reviewed_release_only_when_copr_is_unreachable(tmp_path, 
 
 
 def test_fallback_stops_before_install_if_the_reviewed_commit_cannot_be_fetched(tmp_path):
-    installer = Path("packaging/common/os-scripts/common/install-cyan-upstream-release.sh").resolve()
+    installer = Path("platform/distros/common/install-cyan-upstream-release.sh").resolve()
     git = tmp_path / "git"
     git.write_text('#!/bin/bash\necho "$*" >> "$TMPDIR/git-calls"\n[[ "$3" == init ]]\n')
     git.chmod(0o755)

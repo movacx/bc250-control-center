@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from bc250cc.infrastructure import helixsr
 from bc250cc.shared.errors import ActionNeeded
 

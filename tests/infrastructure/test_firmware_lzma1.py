@@ -14,7 +14,6 @@ import lzma
 import struct
 
 import pytest
-
 from bc250cc.infrastructure.firmware import lzma1
 
 pytestmark = pytest.mark.skipif(bool(lzma1.available()), reason=lzma1.available() or "liblzma ready")

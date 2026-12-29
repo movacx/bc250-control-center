@@ -2,10 +2,10 @@ import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QFrame, QLabel, QPushButton, QScrollArea
 
-from frontends.desktop.i18n import tr
-from frontends.desktop.pages import gpu_governor as gpu_governor_module
-from frontends.desktop.pages import gpu_governor_widgets
-from frontends.desktop.pages.gpu_governor import (
+from apps.desktop.i18n import tr
+from apps.desktop.pages import gpu_governor as gpu_governor_module
+from apps.desktop.pages import gpu_governor_widgets
+from apps.desktop.pages.gpu_governor import (
     DependencyPreparationDialog,
     GpuGovernorPage,
 )
@@ -45,7 +45,9 @@ def test_dependency_dialog_exposes_automatic_and_both_governors(qtbot):
         "oberon-governor",
     }
     assert _button(dialog, "Prepare selected (2)").isEnabled()
-    assert len(dialog.component_switches) == 7
+    assert len(dialog.component_switches) == 8
+    assert not dialog.component_switches["board_sensors"].isChecked()
+    assert dialog.component_switches["board_sensors"].isEnabled()
     assert dialog.component_switches["runtime"].isChecked()
     assert not dialog.component_switches["runtime"].isEnabled()
     assert dialog.component_switches["governor"].isChecked()

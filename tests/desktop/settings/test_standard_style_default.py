@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QSettings
 
-from frontends.desktop.core.preferences import UiPreferences
+from apps.desktop.core.preferences import UiPreferences
 
 
 def _settings(tmp_path) -> QSettings:
@@ -34,8 +34,8 @@ def test_an_existing_standard_choice_is_not_moved_to_formal(tmp_path):
 
 def test_settings_shows_the_style_the_app_actually_starts_in(tmp_path, qtbot, monkeypatch):
     """2026-11-21: a clean install ran in Standard while Settings showed Formal selected."""
-    from frontends.desktop.pages import settings as settings_module
-    from frontends.desktop.pages.settings import SettingsPage
+    from apps.desktop.pages import settings as settings_module
+    from apps.desktop.pages.settings import SettingsPage
 
     class _Service:
         def read_local_config(self):

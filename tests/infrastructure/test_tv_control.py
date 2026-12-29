@@ -10,7 +10,6 @@ from __future__ import annotations
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure import accessories
 from bc250cc.infrastructure.accessories import hdmi_cec
 from bc250cc.infrastructure.accessories import hdmi_cec_control as control

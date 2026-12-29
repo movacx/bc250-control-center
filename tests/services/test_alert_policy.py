@@ -1,6 +1,6 @@
 import math
 
-from frontends.desktop.core.alert_policy import (
+from apps.desktop.core.alert_policy import (
     AlertEvent,
     classify_alerts,
     evaluate_alert_cooldown,

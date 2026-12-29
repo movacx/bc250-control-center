@@ -2,7 +2,7 @@
 
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.pages import fans as fans_module
+from apps.desktop.pages import fans as fans_module
 from tests.desktop.fans.test_fan_page import forum_config, make_page, select
 
 

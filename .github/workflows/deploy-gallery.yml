@@ -48,11 +48,13 @@ jobs:
           source = pathlib.Path("assets/screenshots")
           target = pathlib.Path("_site/assets/screenshots")
           files = sorted(
-              path.name for path in source.iterdir()
+              path.relative_to(source).as_posix() for path in source.rglob("*")
               if path.is_file() and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
           )
-          for name in files:
-              shutil.copy2(source / name, target / name)
+          for rel in files:
+              dest = target / rel
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(source / rel, dest)
           pathlib.Path("_site/gallery/photos.json").write_text(json.dumps(files, indent=1) + "\n")
           print("Published", len(files), "screenshots:", ", ".join(files))
           PY

@@ -9,7 +9,7 @@ garbled output, not like a crash — so the checks are on the resulting grid.
 
 from __future__ import annotations
 
-from frontends.desktop.console.terminal_screen import (
+from apps.desktop.console.terminal_screen import (
     DEFAULT_STYLE,
     TerminalScreen,
 )
@@ -17,6 +17,21 @@ from frontends.desktop.console.terminal_screen import (
 
 def screen(columns: int = 20, rows: int = 5, **kwargs) -> TerminalScreen:
     return TerminalScreen(columns, rows, **kwargs)
+
+
+def test_ncurses_dec_line_drawing_and_charset_switching():
+    term = screen(columns=12, rows=3)
+    term.feed(b"\x1b(0lqqk\x1b(B normal\r\n\x1b)0\x0ex  x\x0f ascii")
+    lines = term.visible_text().splitlines()
+    assert lines[0] == "┌──┐ normal"
+    assert lines[1] == "│  │ ascii"
+
+
+def test_charset_switch_can_be_split_across_reads():
+    term = screen()
+    term.feed(b"\x1b(")
+    term.feed(b"0lqk\x1b(B")
+    assert term.visible_text().splitlines()[0] == "┌─┐"
 
 
 # ------------------------------------------------------------------ plain text

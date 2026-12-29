@@ -1,10 +1,9 @@
-"""Persistence mode of the core unlock: the boot service of movacx/core_unlock_bc250_boot_service.
+"""Persistence mode of the core unlock: the boot service bundled with Control Center.
 
 The temporary unlock is lost at every full power-off. The persistent one
 installs a boot service that writes the core mask again early in every cold
 boot (hardware-validated on the maintainer's board, 2026-11-13). Control
-Center clones the tool at a pinned revision, and its root helper installs it
-from a root-only staged copy, exactly like the temporary tool.
+Center installs the verified local payload from a root-only staged copy.
 
 The owner's one hard constraint for the card: choosing a mode must never
 change its size.
@@ -22,21 +21,15 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import core_unlock_trust
-from bc250cc.infrastructure.core_unlock_persistence import (
+from bc250cc.infrastructure.cpu.core_unlock_persistence import (
     BOOT_SERVICE_STATE,
     BOOT_SERVICE_UNIT,
     BOOT_SERVICE_WANTS_LINK,
     detect_core_unlock_persistence,
 )
-from bc250cc.infrastructure.external_tools.catalog import (
-    EXTERNAL_TOOL_DIRECTORIES,
-    EXTERNAL_TOOL_LIFECYCLES,
-    EXTERNAL_TOOLS,
-)
-from bc250cc.infrastructure.preparation_workflow import core_unlock_persistent_commands
-from frontends.desktop.pages.cpu_control_view import (
+
+from apps.desktop.pages.cpu_control_view import (
     UNLOCK_MODE_PERSISTENT,
     UNLOCK_MODE_TEMPORARY,
     CoreUnlockState,
@@ -44,10 +37,7 @@ from frontends.desktop.pages.cpu_control_view import (
     CpuControlView,
 )
 
-HELPER = Path(__file__).resolve().parents[3] / "privileged" / "helpers" / "bc250-core-unlock-helper"
-GIT = Path("/usr/bin/git")
-PERSISTENT_URL = "https://github.com/movacx/core_unlock_bc250_boot_service"
-
+HELPER = Path(__file__).resolve().parents[3] / "platform" / "provisioners" / "core-unlock" / "bc250-core-unlock-helper"
 # Stands in for the tool: says how it was run instead of installing anything.
 SCRIPT = (
     b"import json, sys\n"
@@ -58,67 +48,20 @@ SCRIPT = (
 # ------------------------------------------------------------------ pins
 
 
-def test_the_tool_is_pinned_once_and_the_helper_agrees_with_it():
-    spec = EXTERNAL_TOOLS["core_unlock_persistent"]
-    assert spec.upstream == PERSISTENT_URL
-    assert len(spec.reviewed_revision) == 40
-    assert spec.automated and spec.hardware_writes
-    assert "core_unlock_persistent" in EXTERNAL_TOOL_LIFECYCLES
-    assert EXTERNAL_TOOL_DIRECTORIES["core_unlock_persistent"] == "core_unlock_bc250"
-    assert core_unlock_trust.PERSISTENT_REVIEWED_REVISION == spec.reviewed_revision
-
+def test_bundled_payload_matches_the_reviewed_bytes():
     helper = runpy.run_path(str(HELPER))
-    assert helper["PERSISTENT_REVIEWED_REVISION"] == spec.reviewed_revision
+    payload = helper["PERSISTENT_PAYLOAD"]
+    assert payload == HELPER.with_name("bc250-core-unlock")
+    assert hashlib.sha256(payload.read_bytes()).hexdigest() == helper["PERSISTENT_REVIEWED_SCRIPT_SHA256"]
     assert helper["PERSISTENT_REVIEWED_SCRIPT_SHA256"] == core_unlock_trust.PERSISTENT_REVIEWED_SCRIPT_SHA256
-    assert helper["PERSISTENT_OFFICIAL_ORIGINS"] == {PERSISTENT_URL, PERSISTENT_URL + ".git"}
-    assert helper["PERSISTENT_REPOSITORY_NAME"] == "core_unlock_bc250"
-
-
-def test_preparation_clones_it_at_the_pinned_revision_and_secures_the_executable(tmp_path):
-    from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-
-    repository = DependenciasRepository.__new__(DependenciasRepository)
-    destination = tmp_path / "core_unlock_bc250"
-    script = "\n".join(core_unlock_persistent_commands(repository, PERSISTENT_URL, destination, None))
-    assert EXTERNAL_TOOLS["core_unlock_persistent"].reviewed_revision in script
-    assert PERSISTENT_URL in script
-    assert f"chmod 0755 {destination / 'bc250-core-unlock'}" in script
-
-
-# ------------------------------------------------------------------ helper
-
-
-def _git(repository: Path, *arguments: str) -> str:
-    return subprocess.run(
-        [str(GIT), "-C", str(repository), *arguments],
-        check=True, capture_output=True, text=True,
-        env={
-            "PATH": "/usr/bin:/bin", "HOME": str(repository),
-            "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
-            "GIT_COMMITTER_NAME": "test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
-        },
-    ).stdout.strip()
 
 
 @pytest.fixture
 def persist(tmp_path, monkeypatch):
-    """main() against a real, clean clone of the tool, nothing reaching the system."""
-    if not GIT.is_file():
-        pytest.skip("git is needed to build a checkout the helper accepts")
-    home = (tmp_path / "home").resolve()
-    repository = home / "core_unlock_bc250"
-    repository.mkdir(parents=True)
-    home.chmod(0o755)
-    repository.chmod(0o755)
-    script = repository / "bc250-core-unlock"
-    script.write_bytes(SCRIPT)
-    script.chmod(0o755)
-    _git(repository, "init", "-q")
-    _git(repository, "add", "-A")
-    _git(repository, "commit", "-q", "-m", "reviewed")
-    _git(repository, "remote", "add", "origin", PERSISTENT_URL)
-
+    """Run the helper against a simulated installed payload, without touching hardware."""
+    payload = tmp_path / "bc250-core-unlock"
+    payload.write_bytes(SCRIPT)
+    payload.chmod(0o755)
     run = tmp_path / "run"
     run.mkdir()
     helper = runpy.run_path(str(HELPER))["main"].__globals__
@@ -129,13 +72,13 @@ def persist(tmp_path, monkeypatch):
         return ()
 
     for name, value in {
-        "PERSISTENT_REVIEWED_REVISION": _git(repository, "rev-parse", "HEAD"),
+        "PERSISTENT_PAYLOAD": payload,
+        "_installed_tool_trusted": lambda path: True,
         "PERSISTENT_REVIEWED_SCRIPT_SHA256": hashlib.sha256(SCRIPT).hexdigest(),
         "STAGING_PARENT": str(run),
         "_trusted_self": lambda: True,
         "_bc250_identity_present": lambda: True,
         "_systemd_running": lambda: True,
-        "_invoking_user": lambda: (os.getuid(), os.getgid(), home),
         "_stop_gpu_governors": touched_governors,
         "_threads_present": lambda: state["threads"],
         "_reboot_after_core_unlock": lambda: state.__setitem__("reboots", state["reboots"] + 1),
@@ -153,7 +96,7 @@ def persist(tmp_path, monkeypatch):
         return real_run(command, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", run_tool_for_real)
-    return helper, repository, run, launched, state
+    return helper, payload, run, launched, state
 
 
 def _ran(capsys) -> dict:
@@ -163,8 +106,8 @@ def _ran(capsys) -> dict:
 
 
 def test_install_runs_the_staged_copy_and_restarts_a_stock_board(persist, capsys):
-    helper, repository, run, launched, state = persist
-    assert helper["main"](["helper", "--persist-install", "--repo", str(repository)]) == 0
+    helper, _payload, run, launched, state = persist
+    assert helper["main"](["helper", "--persist-install"]) == 0
 
     report = _ran(capsys)
     assert report["argv"] == ["install"]
@@ -178,57 +121,56 @@ def test_install_runs_the_staged_copy_and_restarts_a_stock_board(persist, capsys
 
 
 def test_install_on_an_unlocked_board_does_not_restart(persist, capsys):
-    helper, repository, _run, _launched, state = persist
+    helper, _payload, _run, _launched, state = persist
     state["threads"] = 16
-    helper["main"](["helper", "--persist-install", "--repo", str(repository)])
+    helper["main"](["helper", "--persist-install"])
     assert state["reboots"] == 0
 
 
 def test_the_force_box_becomes_the_tool_force_mask(persist, capsys):
-    helper, repository, *_ = persist
-    helper["main"](["helper", "--persist-install", "--repo", str(repository), "--ignore-core-mask"])
+    helper, _payload, *_ = persist
+    helper["main"](["helper", "--persist-install", "--ignore-core-mask"])
     assert _ran(capsys)["argv"] == ["install", "--force-mask"]
 
 
 def test_a_chosen_mask_becomes_the_tool_accept_mask(persist, capsys):
-    helper, repository, *_ = persist
-    helper["main"](["helper", "--persist-install", "--repo", str(repository), "--accept-mask", "0xb7"])
+    helper, _payload, *_ = persist
+    helper["main"](["helper", "--persist-install", "--accept-mask", "0xb7"])
     assert _ran(capsys)["argv"] == ["install", "--accept-mask", "0xB7"]
 
 
 def test_a_mask_that_is_not_a_harvest_never_reaches_the_tool(persist):
-    helper, repository, _run, launched, state = persist
+    helper, _payload, _run, launched, state = persist
     with pytest.raises(RuntimeError, match="not a 6-core harvest"):
-        helper["main"](["helper", "--persist-install", "--repo", str(repository), "--accept-mask", "0x3F"])
+        helper["main"](["helper", "--persist-install", "--accept-mask", "0x3F"])
     assert launched == [] and state["reboots"] == 0
 
 
-def test_a_clone_at_another_revision_is_refused_before_anything_runs(persist, monkeypatch):
-    helper, repository, _run, launched, state = persist
-    monkeypatch.setitem(helper, "PERSISTENT_REVIEWED_REVISION", "0" * 40)
-    with pytest.raises(RuntimeError, match="reviewed immutable revision"):
-        helper["main"](["helper", "--persist-install", "--repo", str(repository)])
+@pytest.mark.parametrize("failure", ["missing", "untrusted", "modified"])
+def test_invalid_payload_is_rejected_before_install_or_restart(persist, monkeypatch, failure):
+    helper, payload, _run, launched, state = persist
+    if failure == "missing":
+        payload.unlink()
+    elif failure == "untrusted":
+        monkeypatch.setitem(helper, "_installed_tool_trusted", lambda path: False)
+    else:
+        payload.write_bytes(b"modified")
+    with pytest.raises(RuntimeError, match="Reinstall BC250 Control Center"):
+        helper["main"](["helper", "--persist-install"])
     assert launched == [] and state["reboots"] == 0
-
-
-def test_the_temporary_tool_clone_cannot_be_installed_as_the_boot_service(persist, tmp_path):
-    helper, *_ = persist
-    other = (tmp_path / "home" / "bc250-core-unlock")
-    other.mkdir()
-    with pytest.raises(RuntimeError, match="not the expected"):
-        helper["main"](["helper", "--persist-install", "--repo", str(other)])
 
 
 def test_persistence_is_offered_on_systemd_only(persist, monkeypatch):
-    helper, repository, *_ = persist
+    helper, _payload, *_ = persist
     monkeypatch.setitem(helper, "_systemd_running", lambda: False)
     with pytest.raises(RuntimeError, match="only offered on systemd"):
-        helper["main"](["helper", "--persist-install", "--repo", str(repository)])
+        helper["main"](["helper", "--persist-install"])
 
 
 @pytest.mark.parametrize("argv", [
     ["--persist-uninstall", "--reboot"],
     ["--persist-install", "--repo"],
+    ["--persist-install", "--repo", "/tmp/old-checkout"],
     ["--persist-install", "/tmp/x"],
     ["--persist-uninstall", "--ignore-core-mask"],
 ])
@@ -238,7 +180,7 @@ def test_the_argument_grammar_stays_closed(persist, argv):
         helper["main"](["helper", *argv])
 
 
-def test_uninstall_needs_no_clone_and_uses_the_installed_tool(persist, tmp_path, monkeypatch, capsys):
+def test_uninstall_uses_the_installed_tool(persist, tmp_path, monkeypatch, capsys):
     helper, *_ = persist
     installed = tmp_path / "var" / "bc250-core-unlock"
     installed.parent.mkdir()
@@ -410,26 +352,21 @@ def test_an_older_unit_is_an_update_not_a_service_that_did_not_run(qtbot):
     assert "earlier version" in view._unlock_note.text()
 
 
-def test_a_missing_persistence_tool_is_fetched_before_the_install(monkeypatch, tmp_path):
-    """A reinstall left no core_unlock_bc250 clone and Repair stayed grey. The
-    install now fetches the reviewed revision first, as the desktop user."""
+def test_persistence_installs_offline_without_a_user_checkout(monkeypatch):
     from bc250cc.infrastructure import cpu_repository
 
     repo = object.__new__(cpu_repository.CPURepository)
-    monkeypatch.setattr(repo, "_tool_dir", lambda: tmp_path, raising=False)
-    monkeypatch.setattr(repo, "_core_unlock_persistent_preflight", lambda: "/usr/libexec/helper", raising=False)
-    monkeypatch.setattr(
-        repo, "_hardware_source_checkout_command",
-        lambda url, destination, os_repo=None: f"git-checkout {url} {destination}", raising=False,
-    )
+    helper = "/usr/libexec/bc250-control-center/bc250-core-unlock-helper"
+    monkeypatch.setattr(repo, "_core_unlock_persistent_preflight", lambda: helper)
+    monkeypatch.setattr(repo, "_persistent_payload_ready", lambda path: path == helper)
+    monkeypatch.setattr(repo, "_tool_dir", lambda: pytest.fail("No checkout needed"), raising=False)
     command = repo.comando_persistir_desbloqueo_nucleos_cpu()
-    assert command[:2] == ["/bin/sh", "-c"]
-    script = command[2]
-    assert script.startswith("set -e")
-    assert "git-checkout https://github.com/movacx/core_unlock_bc250_boot_service" in script
-    assert "chmod 0755" in script
-    last = script.splitlines()[-1]
-    assert last.startswith("exec ") and "--persist-install" in last and "pkexec" in last
+    assert command[-2:] == [helper, "--persist-install"]
+    assert "--repo" not in command
+    monkeypatch.setattr(repo, "_persistent_payload_ready", lambda path: False)
+    with pytest.raises(RuntimeError, match="Reinstall BC250 Control Center"):
+        repo.comando_persistir_desbloqueo_nucleos_cpu()
+    assert repo.comando_quitar_persistencia_nucleos_cpu()[-1] == "--persist-uninstall"
 
 
 # ------------------------------------------------------------------ card
@@ -466,7 +403,7 @@ def _hosted_view(qtbot, width):
     the 1180 px breakpoint settled one relayout later with the mask combo."""
     from PyQt6.QtWidgets import QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
-    from frontends.desktop.components.responsive import configure_responsive_scroll_area
+    from apps.desktop.components.responsive import configure_responsive_scroll_area
 
     outer = QWidget()
     box = QVBoxLayout(outer)
@@ -604,7 +541,7 @@ def _console_view(qtbot, settings):
 def test_the_console_keeps_the_height_it_was_last_dragged_to(qtbot, tmp_path):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.pages.cpu_control_view import (
+    from apps.desktop.pages.cpu_control_view import (
         CONSOLE_DEFAULT_HEIGHT,
         CONSOLE_HEIGHT_KEY,
     )
@@ -626,7 +563,7 @@ def test_the_console_keeps_the_height_it_was_last_dragged_to(qtbot, tmp_path):
 def test_the_console_grip_sits_below_it_and_double_click_fits_the_text(qtbot, tmp_path):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.pages.cpu_control_view import CONSOLE_DEFAULT_HEIGHT
+    from apps.desktop.pages.cpu_control_view import CONSOLE_DEFAULT_HEIGHT
 
     view = _console_view(qtbot, QSettings(str(tmp_path / "ui.ini"), QSettings.Format.IniFormat))
     console, grip = view._console, view.console_grip
@@ -640,7 +577,7 @@ def test_the_console_grip_sits_below_it_and_double_click_fits_the_text(qtbot, tm
 def test_a_broken_saved_height_falls_back_and_is_clamped(qtbot, tmp_path):
     from PyQt6.QtCore import QSettings
 
-    from frontends.desktop.pages.cpu_control_view import (
+    from apps.desktop.pages.cpu_control_view import (
         CONSOLE_DEFAULT_HEIGHT,
         CONSOLE_HEIGHT_KEY,
         CONSOLE_MIN_HEIGHT,
@@ -659,7 +596,9 @@ def test_a_broken_saved_height_falls_back_and_is_clamped(qtbot, tmp_path):
 @pytest.mark.parametrize("spec, expected", [("0-11", 12), ("0-15", 16), ("0-5,6-11", 12),
                                             ("0", 1), ("", 0), ("garbage", 0)])
 def test_present_threads_are_counted_from_sysfs(tmp_path, spec, expected):
-    from bc250cc.infrastructure.hardware_identity import cpu_threads_present
+    from bc250cc.infrastructure.distros.common.hardware_identity import (
+        cpu_threads_present,
+    )
 
     path = tmp_path / "present"
     path.write_text(spec + "\n")

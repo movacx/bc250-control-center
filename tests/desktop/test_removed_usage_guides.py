@@ -17,9 +17,9 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QWidget
 
-from frontends.desktop.pages.compute_units import ComputeUnitsPage
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.compute_units import ComputeUnitsPage
+from apps.desktop.pages.cpu_smu import CpuSmuPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def _in_a_layout(widget: QWidget) -> bool:
@@ -42,7 +42,7 @@ def test_no_page_still_builds_a_usage_guide(qtbot):
 
 
 def test_the_guide_card_type_is_gone_from_the_component_library():
-    from frontends.desktop.components import page_widgets
+    from apps.desktop.components import page_widgets
 
     assert not hasattr(page_widgets, "WorkflowGuideCard")
 
@@ -64,7 +64,7 @@ def test_umr_is_still_installable_from_the_dependency_workflow():
     """Removing a button must not remove the capability behind it."""
     from pathlib import Path
 
-    script = Path("packaging/common/os-scripts/arch/prepare-dependencies.sh")
+    script = Path("platform/distros/arch/prepare-dependencies.sh")
     assert "install_umr()" in script.read_text(encoding="utf-8")
 
 
@@ -86,8 +86,8 @@ def test_the_vendored_cpu_tool_still_ships_with_the_package():
     """Removing a button must not remove the capability behind it."""
     from pathlib import Path
 
-    assert Path("privileged/lib/bc250_smu_oc_vendor.zip").is_file()
-    script = Path("packaging/common/os-scripts/arch/prepare-dependencies.sh")
+    assert Path("platform/provisioners/cpu-oc/bc250_smu_oc_vendor.zip").is_file()
+    script = Path("platform/distros/arch/prepare-dependencies.sh")
     assert "install_stress()" in script.read_text(encoding="utf-8")
 
 

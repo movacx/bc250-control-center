@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.pages.dashboard import DashboardPage
+from apps.desktop.core.state import DashboardState
+from apps.desktop.pages.dashboard import DashboardPage
 
 BASE = {
     "cpu": {"temperature_c": 56},
@@ -86,6 +86,15 @@ def test_a_modded_board_shows_both_rails_and_their_electrical_readings(page):
     assert vrm_strip["gpu_current"].value.text() == "12.0"
 
 
+def test_a_missing_current_is_not_shown_as_zero_but_a_real_zero_is(page):
+    _, strip = _sensors(page, {**PMBUS, "vrm_cpu_current_a": None,
+                               "vrm_gpu_current_a": 0.0, "vrm_total_power_w": None})
+    assert strip["cpu_current"].value.text() == "Not detected"
+    assert strip["gpu_current"].value.text() == "0.0"
+    assert strip["total"].value.text() == "Not detected"
+    assert strip["cpu_voltage"].value.text() == "0.78"
+
+
 def test_the_mosfet_sensor_and_the_graphics_rail_are_two_rows(page):
     modded, _strip = _sensors(page, {**PMBUS, "vrm_mos_temperature_c": 47})
     stock, _strip = _sensors(
@@ -115,7 +124,7 @@ def test_a_raised_status_bit_marks_the_rail_row(page):
     (False, 1, False, False, "manual"),
 ])
 def test_the_fan_row_says_who_drives_the_fan(system, pwm_enable, curve, preset, expected):
-    from frontends.desktop.core.dashboard_presenter import dashboard_fan_owner
+    from apps.desktop.core.dashboard_presenter import dashboard_fan_owner
 
     fan = {"sensores": {"fans": [{"label": "Pump Fan / J4003 Fan 1", "pwm_enable": pwm_enable}]}}
     config = {"fan_curve": {"enabled": curve}, "fan_preset": {"enabled": preset}}
@@ -133,7 +142,7 @@ def test_the_dashboard_shows_the_owner_instead_of_the_raw_mode(page):
 
 
 def test_an_empty_band_offers_the_guide(page, monkeypatch):
-    import frontends.desktop.pages.dashboard as dashboard_module
+    import apps.desktop.pages.dashboard as dashboard_module
 
     _sensors(page, {"board_temperature_c": 48, "vrm_source": "nct"})
     assert page.vrm_help_button.isHidden() is False
@@ -150,7 +159,7 @@ def test_a_band_with_readings_has_no_help_button(page):
 
 
 def test_before_the_first_read_empty_rows_say_checking_not_missing(qtbot):
-    from frontends.desktop.i18n import tr
+    from apps.desktop.i18n import tr
 
     fresh = DashboardPage(object())
     qtbot.addWidget(fresh)

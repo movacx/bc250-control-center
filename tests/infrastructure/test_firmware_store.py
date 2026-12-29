@@ -14,7 +14,6 @@ import subprocess
 import zipfile
 
 import pytest
-
 from bc250cc.domain.firmware.catalog import ArchivedFile, RemoteFile
 from bc250cc.infrastructure.firmware.store import (
     DownloadCancelled,

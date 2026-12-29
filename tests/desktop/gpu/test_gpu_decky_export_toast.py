@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from frontends.desktop.pages import gpu_governor_integration as integration
+from apps.desktop.pages import gpu_governor_integration as integration
 
 
 class _Page:

@@ -2,11 +2,11 @@
 from types import SimpleNamespace
 
 import pytest
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
-from bc250cc.infrastructure.cpu_repository import CPURepository
-from frontends.tui.runtime import Context
-from frontends.web.actions import cpu_apply
-from frontends.web.data import _cpu
+from apps.tui.runtime import Context
+from apps.web.actions import cpu_apply
+from apps.web.data import _cpu
 
 
 class Settings:

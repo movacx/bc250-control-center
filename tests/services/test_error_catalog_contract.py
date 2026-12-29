@@ -13,11 +13,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
 
-HELPERS = Path("privileged/helpers")
+HELPERS = Path("platform/provisioners/legacy")
 QUICK_ACCESS_HELPER = HELPERS / "bc250-quick-access-helper"
 
 # Every fail(..., <status>) call, whatever shape its message takes. Matching
@@ -145,7 +144,7 @@ def test_every_entry_offers_a_next_step() -> None:
         assert entry.action.strip(), f"{entry.code} has no action"
 
 
-DECKY_PLUGIN = Path("integrations/decky/bc250-quick-access/src/index.tsx")
+DECKY_PLUGIN = Path("apps/decky/src/index.tsx")
 
 
 def test_quick_access_panel_uses_the_same_identifiers() -> None:
@@ -268,13 +267,18 @@ _AUDITED = {
     "[ERROR] protected BC250 OpenRC service helper is missing; reinstall Control Center.": "BC250-HELPER-001",
     "[ERROR] the reviewed root-owned SteamOS graphics backend is unavailable or changed": "BC250-HELPER-001",
     "[ERROR] umr is installed but does not start: a library it needs is missing.": "BC250-UMR-001",
+    "GPU load or live clock telemetry is unavailable. The Oberon profile was not changed; close 3D applications and refresh before retrying.": "BC250-GPU-001",
+    "Oberon profile changes require an idle GPU (observed 45% load, 1850 MHz). Wait for the GPU to return to 1000 MHz, then retry.": "BC250-BUSY-001",
+    "[ERROR] Kernel lockdown is active (none [integrity] confidentiality), so Linux rejected loading unsigned out-of-tree nct6687.ko": "BC250-KERNEL-001",
+    "Error! DKMS tree already contains: bc250-memory/1.0.0": "BC250-KERNEL-001",
 }
 
 
 @pytest.mark.parametrize(("message", "code"), _AUDITED.items())
 def test_audited_messages_get_the_same_right_code_everywhere(message, code):
     from bc250cc.shared import error_catalog
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     assert (error_catalog.for_marker(message) or error_catalog.GENERAL_FAILURE).code == code
     assert diagnose_error(message, context="GPU governor").code == code
@@ -282,7 +286,7 @@ def test_audited_messages_get_the_same_right_code_everywhere(message, code):
 
 @pytest.mark.parametrize("outer", ["QUICK_ACCESS_CPU", "QUICK_ACCESS_FAN", "HELPER_RANGE"])
 def test_a_wrapped_helper_error_is_explained_by_its_inner_cause(outer):
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     message = f"{outer}: SMU_IN_USE: another tool holds the SMU"
     assert error_catalog.for_marker(message).code == "BC250-BUSY-001"
@@ -325,7 +329,7 @@ def test_a_failure_with_only_the_generic_line_keeps_the_neutral_code(tmp_path: P
 
 
 def test_the_var_space_report_is_one_error_block(tmp_path: Path) -> None:
-    script = Path(__file__).resolve().parents[2] / "packaging/common/os-scripts/common/steamos-root.sh"
+    script = Path(__file__).resolve().parents[2] / "platform/distros/common/steamos-root.sh"
     result = subprocess.run(
         ["bash", "-c", f'source "{script}"; BC250_STEAMOS_MIN_VAR_MB=999999999 bc250_steamos_require_var_space'],
         capture_output=True, text=True, check=False,
@@ -349,3 +353,59 @@ def test_diagnostics_printed_after_the_error_do_not_hide_it(tmp_path: Path) -> N
     assert "BC250-FAN-001" in output
     assert "BC250-DBUS-001" not in output
     assert "Cyan" not in output
+
+
+def test_pacman_removal_dependency_conflict_has_actionable_diagnosis():
+    """R-c7bda5fa was a dependent package, not a missing repository."""
+    from bc250cc.shared.error_catalog import for_marker
+    text = ("error: failed to prepare transaction (could not satisfy dependencies)\n"
+            ":: removing bc250-dual-audio breaks dependency 'bc250-dual-audio' "
+            "required by linux-cachyos-bc250-meta")
+    entry = for_marker(text)
+    assert entry.code == 'BC250-PKG-004'
+    assert 'remov' in entry.action.lower() and 'depend' in entry.action.lower()
+
+
+@pytest.mark.parametrize(("phase", "code"), [
+    ("AI_DOWNLOAD", "BC250-AI-003"),
+    ("AI_BUILD", "BC250-AI-004"),
+    ("AI_RUN", "BC250-AI-007"),
+    ("DIRECTMESH", "BC250-MESH-001"),
+    ("DYNAMIC_UMA", "BC250-UMA-001"),
+    ("BATOCERA", "BC250-BATOCERA-001"),
+])
+def test_tool_context_survives_long_terminal_output(tmp_path, phase, code):
+    output = _run_workflow(tmp_path, (
+        f"echo 'BC250_TOOL_CONTEXT: BC250_TOOL_{phase}'; "
+        "for i in {1..700}; do echo 'Compiling source'; done; "
+        "echo '[ERROR] The last operation failed'; exit 2"
+    ))
+    assert f"Diagnostic code: {code}" in output
+    assert "What happened: The last operation failed" not in output
+
+
+def test_tool_failure_beats_an_earlier_phase_and_cancellation_has_no_code(tmp_path):
+    prefix = (
+        "echo 'BC250_TOOL_CONTEXT: BC250_TOOL_AI_RUN'; "
+        "echo 'BC250_TOOL_FAILURE: BC250_TOOL_AI_SMU'; "
+    )
+    assert "Diagnostic code: BC250-AI-002" in _run_workflow(tmp_path, prefix + "exit 69")
+    assert "Diagnostic code:" not in _run_workflow(tmp_path, prefix + "exit 130")
+
+
+def test_tool_phase_preserves_a_more_specific_network_diagnosis(tmp_path):
+    output = _run_workflow(tmp_path, (
+        "echo 'BC250_TOOL_CONTEXT: BC250_TOOL_AI_DOWNLOAD'; "
+        "echo 'curl: (6) Could not resolve host: github.com'; exit 6"
+    ))
+    assert "Diagnostic code: BC250-NET-001" in output
+
+
+def test_fatal_colon_lines_from_toolkits_report_their_own_explanation(tmp_path: Path) -> None:
+    """R-b0f0a7fb: Real Toolkit prints 'FATAL: ...' without brackets."""
+    output = _run_workflow(tmp_path, (
+        "echo 'FATAL: module failed guard checks — NOT replacing amdgpu.ko.zst'; "
+        "echo 'SteamOS Real Toolkit combined-install failed.'; exit 1"
+    ))
+    assert "Diagnostic code: BC250-WORKFLOW-001" in output
+    assert "What happened: module failed guard checks" in output

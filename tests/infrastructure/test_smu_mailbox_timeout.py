@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-VENDOR = ROOT / "privileged" / "lib" / "bc250_smu_oc_vendor.zip"
+VENDOR = ROOT / "platform" / "provisioners" / "cpu-oc" / "bc250_smu_oc_vendor.zip"
 
 
 @pytest.fixture()

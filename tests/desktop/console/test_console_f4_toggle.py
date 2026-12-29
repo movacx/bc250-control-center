@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-from frontends.desktop.console.console_panel import ConsolePanel
-from frontends.desktop.console.user_shell import shell_environment, user_shell
+from apps.desktop.console.console_panel import ConsolePanel
+from apps.desktop.console.user_shell import shell_environment, user_shell
 
 
 @pytest.fixture

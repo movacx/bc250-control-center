@@ -16,10 +16,10 @@ renders. The matching "Recent CU actions" card has been removed outright.
 import pytest
 from PyQt6.QtCore import QPoint
 
-from frontends.desktop.components.widgets import IconBadge
-from frontends.desktop.i18n import localize_widget_tree, set_language, tr
-from frontends.desktop.pages.compute_units import ComputeUnitsPage
-from frontends.desktop.theme import application_stylesheet
+from apps.desktop.components.widgets import IconBadge
+from apps.desktop.i18n import localize_widget_tree, set_language, tr
+from apps.desktop.pages.compute_units import ComputeUnitsPage
+from apps.desktop.theme import application_stylesheet
 
 
 def _bottom(widget, parent):

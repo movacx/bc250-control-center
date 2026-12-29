@@ -1,7 +1,7 @@
 """Native diagnostics observe kernel files without executing installer code."""
 import subprocess
 
-from bc250cc.infrastructure.steamos_native_diagnostics import (
+from bc250cc.infrastructure.distros.steamos.steamos_native_diagnostics import (
     graphics_diagnostic_command,
 )
 

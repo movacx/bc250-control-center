@@ -2,7 +2,7 @@
 import subprocess
 from pathlib import Path
 
-COMMON = Path(__file__).resolve().parents[2] / "packaging/common/os-scripts/common/common.sh"
+COMMON = Path(__file__).resolve().parents[2] / "platform/distros/common/common.sh"
 
 
 def run(tmp_path, failures):

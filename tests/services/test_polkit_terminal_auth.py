@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from bc250cc.infrastructure.polkit_session import (
+from bc250cc.infrastructure.security.polkit_session import (
     TERMINAL_AUTH_ENV,
     ensure_graphical_polkit_agent,
 )
@@ -19,6 +19,7 @@ def test_terminal_auth_never_starts_or_relies_on_a_graphical_agent(tmp_path):
 def test_web_sudo_route_is_explicit_and_desktop_keeps_polkit(monkeypatch):
     from bc250cc.infrastructure import polkit_session as auth
     monkeypatch.delenv(auth.WEB_SUDO_AUTH_ENV, raising=False)
+    monkeypatch.delenv(auth.TERMINAL_AUTH_ENV, raising=False)
     assert auth.pkexec_prefix("pkexec", prepare_agent=False) == ["pkexec", "--disable-internal-agent"]
     monkeypatch.setenv(auth.WEB_SUDO_AUTH_ENV, "1")
     monkeypatch.setattr(auth.shutil, "which", lambda name: "/usr/bin/sudo" if name == "sudo" else None)
@@ -32,11 +33,11 @@ def test_a_tui_background_thread_cannot_use_the_desktop_authentication_agent(mon
     import threading
 
     import pytest
-
     from bc250cc.infrastructure import polkit_session as auth
     from bc250cc.shared.errors import ActionNeeded
 
     monkeypatch.delenv(auth.WEB_SUDO_AUTH_ENV, raising=False)
+    monkeypatch.delenv(auth.TERMINAL_AUTH_ENV, raising=False)
     monkeypatch.setenv(auth.TERMINAL_AUTH_ENV, '1')
     with pytest.raises(ActionNeeded, match='Terminal authorization'):
         auth.pkexec_prefix('pkexec')

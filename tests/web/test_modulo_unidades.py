@@ -4,10 +4,10 @@ import unittest
 from copy import deepcopy
 from types import SimpleNamespace
 
-from frontends.tui.i18n import tr
-from frontends.web.actions import Invalid, all_actions
-from frontends.web.modulos import unidades
-from scripts.qa.web.servicio_ejemplo import CU, ConfiguracionEjemplo, ServicioEjemplo
+from apps.tui.i18n import tr
+from apps.web.actions import Invalid, all_actions
+from apps.web.modules import compute_units as unidades
+from tools.qa.web.servicio_ejemplo import CU, ConfiguracionEjemplo, ServicioEjemplo
 
 
 class PruebasUnidades(unittest.TestCase):

@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.web.actions import Invalid, gddr6_monitor
-from frontends.web.console_session import ConsoleSession
-from frontends.web.gddr6 import readiness
+from apps.web.actions import Invalid, gddr6_monitor
+from apps.web.console_session import ConsoleSession
+from apps.web.gddr6 import readiness
 
 
 def status(**changes):
@@ -62,10 +62,12 @@ def test_streaming_parser_keeps_partial_samples_and_never_parses_other_actions()
     session._active, session._kind = True, "gddr6.monitor"
     session.job_console = SimpleNamespace(_feed=received.append)
     session._sample_buffer, session._sample, session._sample_at = b"", {}, 0
+    session._sample_prompt_fed = 0
     sample = {"chips": [{"chip": 0, "temperature_c": 52.5}], "average_c": 52.5}
     data = json.dumps(sample).encode() + b"\r\n"
     session._feed(b"BC250 Linux password: " + data[:12])
     assert not session._sample
+    assert b"".join(received) == b"BC250 Linux password: "
     session._feed(data[12:])
     assert session._sample == sample and time.monotonic() - session._sample_at < 1
     session._kind = "gpu.status"

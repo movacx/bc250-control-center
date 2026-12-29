@@ -13,7 +13,7 @@ import re
 import subprocess
 from pathlib import Path
 
-INSTALLER = Path("packaging/common/os-scripts/common/install-cyan-upstream-release.sh")
+INSTALLER = Path("platform/distros/common/install-cyan-upstream-release.sh")
 
 
 def _function(name: str) -> str:

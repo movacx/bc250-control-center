@@ -1,4 +1,4 @@
-from frontends.desktop.core.state import (
+from apps.desktop.core.state import (
     ControllerStateCache,
     _dashboard_sources,
     collect_named_sources,

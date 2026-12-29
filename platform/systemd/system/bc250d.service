@@ -1,0 +1,15 @@
+[Unit]
+Description=BC250 Control Center Native Hardware Broker & Telemetry Daemon
+Documentation=https://github.com/movacx/bc250-control-center
+After=dbus.service systemd-udevd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/bc250-control-center/bc250d
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=no
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

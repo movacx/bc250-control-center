@@ -6,7 +6,6 @@ import json
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure import directmesh, upscaler_releases
 
 REVIEWED = directmesh.DIRECTMESH_REVIEWED["directmesh-v1.4"]["installer_sha256"]
@@ -93,7 +92,17 @@ def test_selection_rejects_unknown_tags_and_falls_back_to_default():
         ("bazzite", "bazzite", "44", "container"),
         ("bazzite", "bazzite", "", ""),
         ("steamos", "steamos", "3.7", ""),
-        ("fedora", "fedora", "44", ""),
+        ("fedora", "fedora", "45", "host"),
+        ("fedora", "nobara", "45", "host"),
+        ("fedora", "fedora-derivative", "45", "host"),
+        ("bazzite", "silverblue", "45", "container"),
+        ("debian", "debian", "13", "host"),
+        ("ubuntu", "ubuntu", "24.04", "host"),
+        ("ubuntu", "linuxmint", "22", "host"),
+        ("ubuntu", "pop", "24.04", "host"),
+        ("unsupported", "opensuse-tumbleweed", "", "host"),
+        ("unsupported", "opensuse-leap", "16", "host"),
+        ("unsupported", "opensuse-microos", "", ""),
     ],
 )
 def test_platform(family, distro_id, version_id, platform):
@@ -109,6 +118,16 @@ def test_state_not_installed():
     assert state["supported"] and not state["installed"]
     assert state["launch_option"] == "" and state["newer"] is None
     assert state["selected_tag"] == "directmesh-v1.4"
+
+
+def test_malformed_selection_and_release_assets_leave_valid_releases_available():
+    directmesh._write_json(directmesh._selection_path(), {"tag": []})
+    _save_list(
+        {"tag_name": "directmesh-v1.8", "assets": 123},
+        _release("directmesh-v1.4", digest=REVIEWED),
+    )
+    assert [row["tag"] for row in directmesh.directmesh_releases()] == ["directmesh-v1.4"]
+    assert directmesh.directmesh_release()["tag"] == "directmesh-v1.4"
 
 
 def test_state_installed_reports_launch_option_and_newer_release():
@@ -162,6 +181,60 @@ def test_install_command_on_bazzite_runs_in_a_matching_container():
 def test_install_command_refuses_unsupported_systems():
     with pytest.raises(RuntimeError):
         directmesh.build_directmesh_install_command(family="steamos", distro_id="steamos")
+    with pytest.raises(RuntimeError):
+        directmesh.build_directmesh_install_command(family="fedora", distro_id="fedora", immutable=True)
+
+
+@pytest.mark.parametrize("distro_id", ["fedora", "nobara"])
+@pytest.mark.parametrize("dnf_exit", [0, 1])
+def test_native_fedora_checks_missing_packages_and_honors_dnf_result(distro_id, dnf_exit, tmp_path, monkeypatch):
+    import hashlib
+    import os
+    import shlex
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _install_driver()
+    record = directmesh.directmesh_root() / "installed.json"
+    original_record = record.read_bytes()
+    installer = tmp_path / "installer"
+    installer.write_text('PKG_FED="gcc libxcb-devel\n  libxshmfence-devel"\nprintf "%s\\n" upstream >> "$COMMANDS"\n')
+    digest = hashlib.sha256(installer.read_bytes()).hexdigest()
+    monkeypatch.setattr(directmesh, "directmesh_release", lambda: {"tag": "directmesh-v1.4", "installer_sha256": digest})
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    for name, script in {
+        "curl": 'while [ "$1" != -o ]; do shift; done; cp "$INSTALLER" "$2"',
+        "id": "echo 1000",
+        "rpm": 'test "$4" != libxshmfence-devel',
+        "sudo": 'printf "%s\\n" "$*" >> "$COMMANDS"; exit "$DNF_EXIT"',
+        "ldd": "exit 0",
+        "vulkaninfo": 'echo "meshShader = true"',
+    }.items():
+        executable = fake_bin / name
+        executable.write_text("#!/bin/sh\n" + script)
+        executable.chmod(0o755)
+    commands = tmp_path / "commands"
+    command = directmesh.build_directmesh_install_command(family="fedora", distro_id=distro_id)
+    _bash_syntax(command)
+    command = command.replace("/run/ostree-booted", shlex.quote(str(tmp_path / "ostree-booted")))
+    result = subprocess.run(
+        ["bash", "-c", command],
+        env=os.environ | {
+            "INSTALLER": str(installer),
+            "COMMANDS": str(commands),
+            "DNF_EXIT": str(dnf_exit),
+            "PATH": f"{fake_bin}:{os.environ['PATH']}",
+        },
+        capture_output=True, text=True, timeout=12,
+    )
+    assert result.returncode == dnf_exit, result.stdout + result.stderr
+    if dnf_exit:
+        assert commands.read_text().splitlines() == ["dnf install libxshmfence-devel"]
+        assert record.read_bytes() == original_record
+        return
+    assert commands.read_text().splitlines() == ["dnf install libxshmfence-devel", "upstream"]
+    assert (directmesh.directmesh_root() / "install.sh").read_bytes() == installer.read_bytes()
+    assert directmesh.directmesh_state(family="fedora", distro_id=distro_id)["host_scope"] == "Fedora / Nobara"
 
 
 def test_check_and_uninstall_commands():
@@ -272,6 +345,79 @@ PKG_FED="gcc gcc-c++ cmake pkgconf-pkg-config python3 python3-pip curl tar xz gl
          libxshmfence-devel xcb-util-keysyms-devel wayland-devel wayland-protocols-devel systemd-devel expat-devel
          zlib-devel libzstd-devel elfutils-libelf-devel"
 '''
+
+
+@pytest.mark.parametrize(("family", "distro_id", "expected"), [
+    ("ubuntu", "pop", ["apt-get update", "apt-get install libxcb1-dev"]),
+    ("other", "opensuse-tumbleweed", ["zypper install libxcb-devel"]),
+])
+def test_native_install_and_remove_preserve_global_config(family, distro_id, expected, tmp_path, monkeypatch):
+    import hashlib
+    import os
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("DIRECTMESH_BIN", str(tmp_path / "launchers"))
+    config = tmp_path / "config/environment.d/90-directmesh.conf"
+    config.parent.mkdir(parents=True)
+    config.write_text("keep my existing configuration")
+    commands = tmp_path / "commands"
+    installer = tmp_path / "upstream.sh"
+    installer.write_text(r'''PKG_DEB="gcc
+  libxcb1-dev"
+PKG_SUSE="gcc
+  libxcb-devel"
+case "${1:-}" in
+    --uninstall)
+        echo uninstall >> "$COMMANDS"
+        rm -rf -- "$DIRECTMESH_PREFIX"
+        rm -f -- "$XDG_CONFIG_HOME/environment.d/90-directmesh.conf"
+        ;;
+    *)
+        echo install >> "$COMMANDS"
+        mkdir -p "$DIRECTMESH_PREFIX/share/vulkan/icd.d" "$DIRECTMESH_PREFIX/lib"
+        printf '{"ICD": {"library_path": "../../../lib/libvulkan_radeon.so"}}' \
+            > "$DIRECTMESH_PREFIX/share/vulkan/icd.d/radeon_icd.x86_64.json"
+        touch "$DIRECTMESH_PREFIX/lib/libvulkan_radeon.so"
+        ;;
+esac
+''')
+    digest = hashlib.sha256(installer.read_bytes()).hexdigest()
+    monkeypatch.setattr(directmesh, "directmesh_release", lambda: {"tag": "directmesh-v1.4", "installer_sha256": digest})
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    for name, script in {
+        "curl": 'while [ "$1" != -o ]; do shift; done; cp "$INSTALLER" "$2"',
+        "dpkg-query": 'if [ "$3" = gcc ]; then printf "install ok installed"; fi',
+        "rpm": 'test "$4" = gcc',
+        "sudo": 'echo "$*" >> "$COMMANDS"',
+        "vulkaninfo": 'echo "meshShader = true"',
+        **dict.fromkeys(
+            ("id", "ldd", "apt-get", "zypper", "cmake", "pkg-config", "glslangValidator", "wayland-scanner"),
+            "exit 0",
+        ),
+    }.items():
+        executable = fake_bin / name
+        executable.write_text("#!/bin/sh\n" + script)
+        executable.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake_bin}:{os.environ['PATH']}")
+    monkeypatch.setenv("INSTALLER", str(installer))
+    monkeypatch.setenv("COMMANDS", str(commands))
+
+    def run(command):
+        _bash_syntax(command)
+        result = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=15)
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    options = {"family": family, "distro_id": distro_id}
+    run(directmesh.build_directmesh_install_command(**options))
+    assert directmesh.directmesh_state(**options)["installed"]
+    run(directmesh.build_directmesh_check_command())
+    run(directmesh.build_directmesh_uninstall_command(**options))
+    assert not directmesh.directmesh_state(**options)["installed"]
+    assert commands.read_text().splitlines() == [*expected, "install", "uninstall"]
+    assert config.read_text() == "keep my existing configuration"
 
 
 def _packages(tmp_path, installer_text, variable):

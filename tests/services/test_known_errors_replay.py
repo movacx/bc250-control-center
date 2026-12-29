@@ -12,7 +12,6 @@ and a generic code printed in the text dragged in every entry sharing it.
 from __future__ import annotations
 
 import pytest
-
 from bc250cc.shared import known_errors as handbook
 
 WORKFLOW_FOOTER = (

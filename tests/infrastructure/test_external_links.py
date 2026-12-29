@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-import frontends.desktop.core.external_links as external_links_module
-from frontends.desktop.core.external_links import open_external_url, open_local_file
+import apps.desktop.core.external_links as external_links_module
+from apps.desktop.core.external_links import open_external_url, open_local_file
 
 
 def test_external_link_handler_failure_is_graceful():

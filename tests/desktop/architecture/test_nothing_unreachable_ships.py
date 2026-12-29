@@ -17,12 +17,13 @@ from __future__ import annotations
 import ast
 import collections
 import io
+import os
 import re
 import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-FRONTEND = ROOT / "frontends"
+FRONTEND = ROOT / "apps" / "desktop"
 
 # Qt calls these; nothing in our own code has to.
 QT_OVERRIDES = frozenset({
@@ -72,10 +73,13 @@ def _identifiers(paths) -> collections.Counter:
 
 
 def _everything_that_can_refer_to_the_frontend():
-    for folder in ("frontends", "src", "tests", "packaging", "privileged", "docs"):
-        for path in (ROOT / folder).rglob("*"):
-            if path.is_file() and path.suffix not in {".zip", ".png", ".svg", ".map"}:
-                yield path
+    for folder in ("apps", "sdk", "tests", "packaging", "platform", "tools", "docs"):
+        for directory, subdirs, files in os.walk(ROOT / folder):
+            subdirs[:] = [name for name in subdirs if name not in {"node_modules", "dist", "__pycache__", "target"}]
+            for name in files:
+                path = Path(directory) / name
+                if path.suffix not in {".zip", ".png", ".svg", ".map", ".pyc"}:
+                    yield path
 
 
 def _frontend_modules() -> list[tuple[Path, ast.Module]]:
@@ -167,7 +171,7 @@ def test_no_class_defines_the_same_method_twice():
 def test_no_module_level_function_is_written_without_a_caller():
     """The checks above only walk class bodies.
 
-    That is why ``frontends/quick_access/backend/mapper.py`` survived: a
+    That is why ``apps/quick_access/backend/mapper.py`` survived: a
     22-line package from before the real Decky plugin existed, whose README
     stated an intention ("must not maintain duplicate hardware policy tables")
     that the shared contract now implements, imported by nothing but its own

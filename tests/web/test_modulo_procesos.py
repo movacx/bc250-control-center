@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid
-from frontends.web.modulos import procesos
-from scripts.qa.web.servicio_ejemplo import (
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid
+from apps.web.modules import processes as procesos
+from tools.qa.web.servicio_ejemplo import (
     PROCESOS,
     ConfiguracionEjemplo,
     ServicioEjemplo,

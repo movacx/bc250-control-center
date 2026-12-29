@@ -9,8 +9,8 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-from frontends.desktop.core.state import DashboardState
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.core.state import DashboardState
 
 
 @pytest.fixture
@@ -72,8 +72,8 @@ def test_installed_by_upstream_is_left_alone(sidebar):
     ("remove", QDialog.DialogCode.Accepted, ["uninstall"]),
 ])
 def test_the_card_runs_the_same_workflow_as_settings(monkeypatch, operation, answer, calls):
-    from frontends.desktop.app import ControlCenterWindow
-    from frontends.desktop.pages import settings
+    from apps.desktop.app import ControlCenterWindow
+    from apps.desktop.pages import settings
 
     class Dialog:
         def __init__(self, *args, **kwargs):
@@ -113,7 +113,7 @@ def test_a_wedged_power_sensor_offers_repair_instead_of_how_to_enable(qtbot):
     """2026-11-21: bc250_vrm stuck at 797 everywhere; the user cannot type modprobe."""
     from dataclasses import replace
 
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     page = DashboardPage(object())
     qtbot.addWidget(page)
@@ -136,7 +136,7 @@ def test_a_power_sensor_whose_reads_all_time_out_also_offers_repair(qtbot):
     """2026-11-21, later: every bc250_vrm read failed with "Connection timed out"."""
     from dataclasses import replace
 
-    from frontends.desktop.pages.dashboard import DashboardPage
+    from apps.desktop.pages.dashboard import DashboardPage
 
     page = DashboardPage(object())
     qtbot.addWidget(page)

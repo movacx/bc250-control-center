@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.pages.performance import PerformancePage
+from apps.desktop.pages.performance import PerformancePage
 
 SAMPLE = {
     "cpu": {"usage_percent": 9.0, "frequency_mhz": 1070, "temperature_c": 47.4, "load_average": [1.99]},
@@ -45,9 +45,12 @@ def page(qtbot):
 
 def test_sampling_continues_while_another_page_is_on_screen(page, qtbot):
     page.set_updates_active(True)
+    page.timer.setInterval(20)
     qtbot.waitUntil(lambda: len(page.histories["cpu"].times) >= 2, timeout=3000)
 
     page.set_updates_active(False)
+    assert page.timer.interval() == 5000
+    page.timer.setInterval(20)  # Exercise background ticks without waiting 15 seconds.
     page.hide()
     before = len(page.histories["cpu"].times)
     qtbot.waitUntil(lambda: len(page.histories["cpu"].times) >= before + 3, timeout=3000)
@@ -78,6 +81,7 @@ def test_a_visible_page_draws_every_sample(page):
 
 def test_the_history_has_no_break_across_a_visit_elsewhere(page, qtbot):
     page.set_updates_active(True)
+    page.timer.setInterval(20)
     qtbot.waitUntil(lambda: len(page.histories["cpu"].times) >= 2, timeout=3000)
     page.hide()
     qtbot.wait(150)

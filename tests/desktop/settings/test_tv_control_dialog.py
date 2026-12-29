@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtCore import Qt
 
-from frontends.desktop.pages.tv_control import (
+from apps.desktop.pages.tv_control import (
     REMOTE_PAGE,
     SETTINGS_PAGE,
     TvControlDialog,
@@ -114,7 +114,7 @@ def test_every_symbol_names_itself_for_the_mouse_and_for_a_screen_reader(qtbot):
 
 
 def test_every_message_has_text():
-    from frontends.desktop.pages import tv_control
+    from apps.desktop.pages import tv_control
 
     assert set(tv_control.MESSAGES) >= {"sent", "failed", "no-daemon", "no-adapter", "no-address", "amp-awake"}
 
@@ -146,7 +146,7 @@ def test_the_check_button_belongs_to_the_settings_only(qtbot):
 
 
 def test_it_paints_in_both_themes_and_on_both_pages(qtbot):
-    from frontends.desktop import theme
+    from apps.desktop import theme
 
     dialog = _open(qtbot)
     dialog.show()

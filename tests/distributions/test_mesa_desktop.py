@@ -5,9 +5,8 @@ from __future__ import annotations
 import subprocess
 
 import pytest
-
 from bc250cc.infrastructure import mesa_desktop as module
-from bc250cc.infrastructure.mesa_desktop import (
+from bc250cc.infrastructure.gpu.stack.mesa_desktop import (
     MESA_PACKAGES,
     PPA_FINGERPRINT,
     build_mesa_ppa_command,
@@ -15,6 +14,7 @@ from bc250cc.infrastructure.mesa_desktop import (
     os_release_fields,
     ubuntu_codename,
 )
+
 from tests.distributions.test_debian_kernel_upgrade import DPKG_STUB
 
 UBUNTU = {"ubuntu": "noble"}

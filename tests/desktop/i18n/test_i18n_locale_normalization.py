@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from frontends.desktop.i18n import normalize_language, tr
+from apps.desktop.i18n import normalize_language, tr
 
 
 @pytest.mark.parametrize(
@@ -33,7 +33,7 @@ def test_regional_fallback_resolves_the_same_dialog_copy_as_its_base_language():
 
 
 def test_quick_access_normalizes_spanish_steam_identifiers():
-    plugin = Path(__file__).resolve().parents[3] / "integrations/decky/bc250-quick-access"
+    plugin = Path(__file__).resolve().parents[3] / "apps/decky"
     source = (plugin / "src/i18n.ts").read_text(encoding="utf-8")
     bundle = (plugin / "dist/index.js").read_text(encoding="utf-8")
     for identifier in ("latam", "spanish", "spanish-latam"):

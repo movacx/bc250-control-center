@@ -11,10 +11,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.application.system import web_access
 from bc250cc.infrastructure import web_devices
-from frontends.web import actions, server
+
+from apps.web import actions, server
 
 KEY = "ABCD-EFGH"
 
@@ -45,7 +45,7 @@ class Settings:
 
 @pytest.fixture
 def web(monkeypatch, tmp_path):
-    monkeypatch.setattr("frontends.tui.console.shutil.which", lambda _name: None)  # no pkttyagent in tests
+    monkeypatch.setattr("apps.tui.console.shutil.which", lambda _name: None)  # no pkttyagent in tests
     web_access.save_settings(pin=KEY, lan_password=False)
     web_devices.revoke_all()  # each test starts with no device: the list is bounded
     service = Service()
@@ -60,7 +60,7 @@ def web(monkeypatch, tmp_path):
             if op == "job":
                 return self.job
             if op == "action":
-                _, work = actions.ACTIONS[values["action"]](httpd.web.ctx, values["params"], lambda _: "")
+                _, work = actions.all_actions()[values["action"]](httpd.web.ctx, values["params"], lambda _: "")
                 work()
                 self.job = {"id": self.job["id"] + 1, "done": True, "ok": True}
                 return {"ok": True, "job": self.job["id"]}
@@ -262,7 +262,18 @@ def test_only_listed_actions_run_and_their_parameters_are_checked(client):
     assert client.httpd.service.calls == []
 
 
-def test_changes_need_confirmation_but_never_repeat_the_web_login_key(client):
+def test_changes_need_confirmation_but_never_repeat_the_web_login_key(client, monkeypatch):
+    from tools.qa.web.servicio_ejemplo import CU, GPU
+
+    gpu = {
+        **GPU,
+        "allowed_min": 500,
+        "allowed_max": 2400,
+        "safe_points": [*GPU["safe_points"], {"frequency": 2400, "voltage": 1100}],
+        "high_frequency_points": {"enabled": True, "ceiling_mhz": 2400},
+    }
+    monkeypatch.setattr(client.httpd.service, "estado_bc250", lambda: gpu)
+    monkeypatch.setattr(client.httpd.service, "obtener_estado_cu_cache", lambda: CU)
     client.login()
     assert client.action("gpu.profile", {"min": 500, "max": 1800}) == 403
     assert client.action("gpu.profile", {"min": 500, "max": 1800}, confirm=True) == 200
@@ -295,7 +306,7 @@ def test_the_action_list_is_closed_and_runs_nothing_outside_the_service_layer():
 
 
 def test_every_string_the_page_asks_for_is_in_the_catalogue():
-    from frontends.desktop.i18n.locale_catalog import LOCALE_DIRECTORY
+    from apps.desktop.i18n.locale_catalog import LOCALE_DIRECTORY
     catalogue = json.loads((LOCALE_DIRECTORY / "en.json").read_text(encoding="utf-8"))
     strings = json.loads((server.DIST / "strings.json").read_text(encoding="utf-8"))
     assert strings and not [text for text in strings if text not in catalogue]
@@ -336,7 +347,7 @@ def test_the_access_key_is_private_and_xdg_autostart_works_without_systemd(monke
     assert re.fullmatch(r"[A-Z2-9]{4}-[A-Z2-9]{4}", key) and web_control.settings_path().stat().st_mode & 0o777 == 0o600
     monkeypatch.setattr(web_control, "systemd_available", lambda: False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    monkeypatch.setattr(web_control, "_command", lambda: ["/usr/bin/python", "-m", "frontends.web"])
+    monkeypatch.setattr(web_control, "_command", lambda: ["/usr/bin/python", "-m", "apps.web"])
     assert web_control.set_autostart(True)["enabled"]
     assert web_control._desktop_path().is_file()
     assert not web_control.set_autostart(False)["enabled"]
@@ -367,6 +378,17 @@ def test_another_browser_cannot_read_or_interrupt_a_job(client):
     assert other.post("/api/job/interrupt", {})[0].status == 403
 
 
+def test_delayed_console_input_cannot_reach_a_new_job(client):
+    client.login()
+    assert client.action("gpu.status") == 200
+    client.wait_idle()
+    job_id = client.call("GET", "/api/job")[1]["id"]
+    assert client.action("gpu.status") == 200
+    assert client.post("/api/job/input", {"id": job_id, "text": "old answer"})[0].status == 409
+    assert client.post("/api/job/interrupt", {"id": job_id})[0].status == 409
+    client.wait_idle()
+
+
 def test_no_endpoint_opens_a_terminal(client):
     client.login()
     for path in ("ssh", "ssh/start", "ssh/input", "ssh/close", "shell", "terminal"):
@@ -381,9 +403,9 @@ def test_input_reaches_nothing_when_no_action_asks_for_it(client):
 
 
 def test_failed_inherited_workflow_never_falls_back_to_another_terminal(monkeypatch):
-    from frontends.web.action_worker import InheritedTerminal
+    from apps.web.action_worker import InheritedTerminal
     calls = []
-    monkeypatch.setattr("frontends.web.action_worker.subprocess.call", lambda argv: calls.append(argv) or 1)
+    monkeypatch.setattr("apps.web.action_worker.subprocess.call", lambda argv: calls.append(argv) or 1)
     terminal = InheritedTerminal()
     request = SimpleNamespace(argv=("bash", "workflow.sh"), title="test", status_file="status", log_file="log")
     assert terminal(request).terminal == "bc250-web"
@@ -442,8 +464,8 @@ def test_a_custom_port_does_not_overwrite_the_installed_server_pid(tmp_path, mon
 
 
 def test_job_panel_masks_native_sudo_password_and_rejects_control_input():
-    from frontends.tui.console import Console
-    from frontends.web.console_session import ConsoleSession
+    from apps.tui.console import Console
+    from apps.web.console_session import ConsoleSession
     session = ConsoleSession.__new__(ConsoleSession)
     session.job_console = Console("authorization")
     session._job_id, session._active = 1, True
@@ -456,6 +478,10 @@ def test_job_panel_masks_native_sudo_password_and_rejects_control_input():
     session.job_console.write("\nBC250 Linux password: ")
     assert session.view()["waiting"] is True
     assert session.request("input", text="dummy-password")["ok"] is True
+    assert not session.view()["interactive"]
+    assert not session.request("input", text="duplicate")["ok"]
+    session.job_console.write("\nSelection: ")
+    assert session.view()["interactive"] and not session.view()["waiting"]
     assert session.request("input", text="bad\ninput")["ok"] is False
     session._active = False
     assert session.request("input", text="dummy-password")["ok"] is False
@@ -764,9 +790,9 @@ def test_a_real_server_process_restarts_on_the_new_code(tmp_path):
     program = tmp_path / "program.py"
     program.write_text(textwrap.dedent(f"""
         import os, sys, threading, http.server
-        sys.path[:0] = {[str(Path("src").resolve()), str(Path(".").resolve())]!r}
+        sys.path[:0] = {[str(Path("sdk").resolve()), str(Path(".").resolve())]!r}
         from pathlib import Path
-        from frontends.web import server
+        from apps.web import server
         with open({str(marks)!r}, "a") as out:
             out.write("run\\n")
         if len(open({str(marks)!r}).read().split()) > 1:
@@ -811,6 +837,82 @@ def test_previous_log_is_frozen_before_backend_reuse_and_private_to_its_owner(cl
         assert client.post('/api/action', {'action': 'gpu.status'})[0].status == 200
     assert len(client.httpd.web.job_logs) == 5
     assert client.call('GET', path)[0].status == 404
+
+
+def test_report_uses_the_selected_failed_job_and_never_another_sessions_log(client, monkeypatch):
+    from apps.web.modules import soporte
+
+    monkeypatch.setattr("apps.desktop.core.report_facts.read_report_facts", lambda **kwargs: {})
+    client.login()
+    assert client.post("/api/action", {"action": "gpu.status"})[0].status == 200
+    backend = client.httpd.web.job_backend
+    first = backend.job["id"]
+    path = f"/api/query?name=settings&section=support_report&report_job={first}"
+    backend.job.update(
+        label="llama.cpp · Vulkan", kind="ai.run", done=True, ok=False,
+        log_pages=1, log_epoch=3, log_overlap=1,
+        text="overlap\nBC250_TOOL_LLAMA_RUNTIME\nDiagnostic code: BC250-AI-005\n"
+             "BC250_WORKFLOW exit_status=66 duration_seconds=2",
+    )
+    backend.log_page = lambda page, epoch: "compiler output\noverlap"
+
+    for key, value in (("cancelled", True), ("action_needed", True), ("done", False), ("ok", True),
+                       ("kind", "support.send"), ("kind", "support.preview")):
+        old = backend.job.get(key)
+        backend.job[key] = value
+        data = client.call("GET", path)[1]["data"]["bloques"][0]
+        assert not data["valores"].get("terminal")
+        backend.job[key] = old
+
+    assert client.post("/api/action", {"action": "gpu.status"})[0].status == 200
+    backend.job.update(label="Unrelated newer log", text="unrelated details")
+    response, data = client.call("GET", path)
+    block = data["data"]["bloques"][0]
+    values = block["valores"]
+    assert response.status == 200 and values["summary"] == "llama.cpp · Vulkan"
+    assert values["code"] == "BC250-AI-005" and values["area"] == "AI tools"
+    assert values["terminal"].startswith("compiler output\noverlap\nBC250_TOOL_LLAMA_RUNTIME")
+    assert values["terminal"].count("overlap") == 1
+    assert "unrelated details" not in values["terminal"]
+    draft = soporte._borrador({"kind": "problem", "values": values, "seen": block["vistos_iniciales"], "attach": False})
+    document = soporte.formulario.payload(soporte._documento(draft))
+    assert document["error"]["code"] == "BC250-AI-005"
+    assert document["app"]["opened_from"] == "web"
+    assert document["workflow"]["exit_status"] == 66 and document["workflow"]["duration_seconds"] == 2
+
+    other = Client(client.httpd)
+    other.login()
+    data = other.call("GET", path)[1]["data"]["bloques"][0]
+    assert not data["valores"].get("terminal") and not data["valores"].get("code")
+
+
+def test_web_report_previews_and_sends_the_saved_draft_from_this_session(client, monkeypatch):
+    from apps.web.modules import soporte
+
+    sent = []
+    monkeypatch.setattr(soporte.formulario, "submit", lambda report: sent.append(report.summary) or "R-test")
+    client.login()
+
+    def save(browser, title, *, referenced=True):
+        response, body = browser.post("/api/setting", {
+            "action": "support.draft", "draft_ref": referenced,
+            "params": {"kind": "problem", "values": {"summary": title}, "attach": False},
+        })
+        assert response.status == 200
+        return body["data"]["draft"]
+
+    first = save(client, "first")
+    second = save(client, "second")
+    other = Client(client.httpd)
+    other.login()
+    save(other, "other browser", referenced=False)
+    assert other.action("support.preview", {"draft": first}) == 400
+    assert other.action("support.preview", {"scope": first}) == 400
+    assert client.action("support.preview", {"draft": first}) == 200
+    assert client.action("support.send", {"draft": first}, confirm=True) == 200
+    assert client.action("support.send", {"draft": second}, confirm=True) == 200
+    assert other.action("support.send", {}, confirm=True) == 200
+    assert sent == ["first", "second", "other browser"]
 
 
 @pytest.mark.parametrize('enabled', [False, True])

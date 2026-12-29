@@ -3,7 +3,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import helixsr as h
 
 
@@ -440,12 +439,8 @@ def test_updating_a_manual_optiscaler_game_keeps_its_route(release, monkeypatch,
     monkeypatch.setattr(h, 'helixsr_release', lambda: {"version": "3.3.0", "tag": "v3.3.0"})
     monkeypatch.setattr(h, '_game', lambda appid: pytest.fail("OptiScaler ids must not reach Steam lookup"))
     monkeypatch.setattr(h, 'install_helixsr_bridge', lambda *args: pytest.fail("Do not replace OptiScaler"))
-    if ready:
-        assert h.update_helixsr_game("Manual_123")["version"] == "3.3.0"
-        for name in (h.LOADER_DLL, h.UPSCALER_DLL):
-            assert (target / name).read_bytes() == b"new helixsr"
-    else:
-        with pytest.raises(RuntimeError, match="build its network"):
-            h.update_helixsr_game("Manual_123")
-        assert (target / h.LOADER_DLL).read_bytes() == b"old helixsr"
+    with pytest.raises(RuntimeError, match="current HelixSR was kept"):
+        h.update_helixsr_game("Manual_123")
+    for name in (h.LOADER_DLL, h.UPSCALER_DLL):
+        assert (target / name).read_bytes() == b"old helixsr"
     assert ini.read_text() == "Keep my settings"

@@ -16,9 +16,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import radv_async_compute as radv
-from bc250cc.infrastructure.radv_async_compute import (
+from bc250cc.infrastructure.gpu.stack.radv_async_compute import (
     RADV_ASYNC_MESA_VERSION,
     RADV_ASYNC_REVIEWED_COMMIT,
     build_radv_async_command,
@@ -27,7 +26,7 @@ from bc250cc.infrastructure.radv_async_compute import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "system" / "bc250-async-compute-radv.sh"
+SCRIPT = ROOT / "tools" / "system" / "bc250-async-compute-radv.sh"
 
 
 @pytest.mark.parametrize(

@@ -3,10 +3,10 @@ from copy import deepcopy
 
 import pytest
 
-from frontends.tui.content import Chart
-from frontends.tui.pages import build_pages
-from frontends.tui.pages.performance import PerformancePage
-from frontends.tui.runtime import Poller
+from apps.tui.content import Chart
+from apps.tui.pages import build_pages
+from apps.tui.pages.performance import PerformancePage
+from apps.tui.runtime import Poller
 
 from .fakes import CU_STATE, METRICS, FakeService, FakeUI, make_context
 from .test_pages import choice, render

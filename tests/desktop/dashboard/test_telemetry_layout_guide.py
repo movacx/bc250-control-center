@@ -8,11 +8,11 @@ in the BIOS (MeiMeiDXE v3: "SMU Reporting Patch"), so the button explains it.
 
 from __future__ import annotations
 
-from frontends.desktop.core.error_diagnostics import diagnose_error, diagnosis_for
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.i18n import tr
-from frontends.desktop.pages import dashboard as dashboard_module
-from frontends.desktop.pages.dashboard import DashboardPage
+from apps.desktop.core.error_diagnostics import diagnose_error, diagnosis_for
+from apps.desktop.core.state import DashboardState
+from apps.desktop.i18n import tr
+from apps.desktop.pages import dashboard as dashboard_module
+from apps.desktop.pages.dashboard import DashboardPage
 
 
 class _Controller:

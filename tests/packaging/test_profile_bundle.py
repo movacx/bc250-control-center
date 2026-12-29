@@ -1,7 +1,6 @@
 import json
 
 import pytest
-
 from bc250cc.infrastructure.persistence.configuracion_local import ConfiguracionLocal
 from bc250cc.infrastructure.persistence.profile_bundle import (
     MAX_BUNDLE_BYTES,

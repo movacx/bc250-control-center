@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.console.console_panel import (
+from apps.desktop.console.console_panel import (
     AUTO_HIDE_DELAY_MS,
     MINIMUM_HEIGHT,
     ConsolePanel,
@@ -281,7 +281,7 @@ def test_closing_the_only_tab_empties_it_rather_than_leaving_no_grid(qtbot, pane
 
 
 def test_the_panel_declines_once_every_tab_is_taken(qtbot, panel):
-    from frontends.desktop.console.console_panel import MAXIMUM_TABS
+    from apps.desktop.console.console_panel import MAXIMUM_TABS
 
     panel.set_auto_hide(False)
     for index in range(MAXIMUM_TABS):
@@ -414,7 +414,7 @@ def test_shutdown_is_safe_twice(panel):
 
 def test_a_finished_session_is_released_before_the_next_one(qtbot, panel):
     """One object per workflow would otherwise pile up for the whole session."""
-    from frontends.desktop.console.pty_session import PtySession
+    from apps.desktop.console.pty_session import PtySession
 
     panel.set_auto_hide(False)
     for _ in range(4):
@@ -473,7 +473,7 @@ def test_a_failed_run_offers_the_report_and_a_new_run_takes_it_back(qtbot, panel
 def test_the_report_button_sends_the_output_and_the_code(qtbot, panel, monkeypatch):
     sent = {}
     monkeypatch.setattr(
-        "frontends.desktop.components.feedback_dialog.open_feedback",
+        "apps.desktop.components.feedback_dialog.open_feedback",
         lambda parent=None, **kwargs: sent.update(kwargs) or 0,
     )
     run_and_wait(qtbot, panel, "echo 'Código de diagnóstico: BC250-TEST-001'; exit 3", title="Prueba")
@@ -554,3 +554,29 @@ def test_closing_an_authorization_failure_forgets_the_retry(qtbot, panel, tmp_pa
     assert not panel.retry_button.isVisible()
     assert panel.active_tab._retry_spec is None
     assert not panel.active_tab._authentication_failed
+
+
+def test_report_button_follows_the_selected_failed_workflow(qtbot, panel, monkeypatch, tmp_path):
+    from apps.desktop.components import feedback_dialog
+
+    opened = []
+    monkeypatch.setattr(feedback_dialog, "open_feedback", lambda _parent, **kwargs: opened.append(kwargs))
+    panel.set_auto_hide(False)
+    log = tmp_path / "ai.log"
+    log.write_text("Old code: BC250-GENERAL-001\nDiagnostic code: BC250-AI-002\n", encoding="utf-8")
+    with qtbot.waitSignal(panel.workflow_finished, timeout=5000):
+        assert panel.run(["/bin/sh", "-c", "exit 69"], title="llama.cpp · Vulkan", log_file=str(log))
+
+    failed = panel.active_tab
+    assert panel.report_button.isVisible()
+    assert "Report this problem" in failed.view.screen.full_text()
+    assert panel.run(["/bin/sleep", "30"], title="Other workflow")
+    running = panel.active_tab
+    assert running is not failed and panel.report_button.isHidden()
+    panel._activate(failed)
+    assert panel.report_button.isVisible()
+    panel.report_button.click()
+    assert opened[-1]["code"] == "BC250-AI-002"
+    assert opened[-1]["opened_from"] == "Terminal"
+    assert opened[-1]["workflow_details"]["exit_status"] == 69
+    assert "BC250-AI-002" in opened[-1]["terminal"]

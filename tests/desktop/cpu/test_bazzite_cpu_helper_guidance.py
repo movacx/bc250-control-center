@@ -1,4 +1,4 @@
-from bc250cc.infrastructure.cpu_repository import CPURepository
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
 
 class _Repository(CPURepository):
@@ -22,5 +22,5 @@ def test_mutable_distribution_keeps_the_local_installer_recovery_path():
     message = _Repository(False)._missing_cpu_smu_helper_message()
 
     assert "system package" in message
-    assert "scripts/install-local.sh" in message
+    assert "tools/install-local.sh" in message
     assert "rpm-ostree" not in message

@@ -1,11 +1,9 @@
 # BC250 Control Center
 
-Skonfiguruj, dostrój i monitoruj AMD BC-250 w systemie Linux z komputera stacjonarnego, terminala lub przeglądarki internetowej.
-
-Obejmuje zarządzanie GPU, dostrajanie CPU, jednostki obliczeniowe, wentylatory, pamięć, nośniki aktualizacji BIOS-u, skalowanie w górę i przygotowanie systemu dla obsługiwanych dystrybucji. Interfejsy współdzielą usługi aplikacyjne, ograniczenia sprzętowe i uprzywilejowane pomocniki. Opcjonalna wtyczka Decky przenosi codzienne sterowanie do trybu gry Steam.
+Skonfiguruj, dostrój i monitoruj AMD BC-250 w systemie Linux z poziomu komputera stacjonarnego, terminala lub przeglądarki internetowej.
 
 <p align="center">
-  <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="../../assets/screenshots/demo.gif" alt="BC250 Control Center: Pulpit, urządzenia mobilne, TUI i Decky" width="100%"></a>
+  <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="../../assets/screenshots/demo.gif" alt="BC250 Control Center: desktop, mobile, TUI and Decky" width="100%"></a>
 </p>
 
 <p align="center">
@@ -25,34 +23,39 @@ Obejmuje zarządzanie GPU, dostrajanie CPU, jednostki obliczeniowe, wentylatory,
   <a href="https://ko-fi.com/movacx"><img src="https://img.shields.io/badge/Ko--fi-Donate-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Donate on Ko-fi"></a>
 </p>
 
-Więcej zrzutów ekranu znajdziesz w [galeria](https://movacx.github.io/bc250-control-center/gallery/).
+## Wybierz interfejs
 
-## Wybierz swój interfejs
-
-| Interfejs | Zastosowanie | Uruchamianie |
+| Interfejs | Najlepiej nadaje się do | Uruchom |
 | --- | --- | --- |
 | **Pulpit · PyQt6** | Konfiguracja, strojenie, diagnostyka i administracja lokalna | `bc250-control-center` |
-| **TUI · curses** | Terminal, konsola TTY Linuksa lub SSH bez środowiska graficznego | `bc250-control-center-tui` |
-| **Web · Kotlin Multiplatform** | Przeglądarka telefonu, tabletu lub komputera w tej samej sieci lokalnej | `bc250-control-center web setup`, następnie otwórz wyświetlony adres lub kod QR parowania |
-| **Android** | Interfejs mobilny w aplikacji zapamiętującej płytę i sesję | Otwórz APK i sparuj z usługą webową płyty |
+| **TUI · przekleństwa** | Terminal, sesja Linux TTY lub SSH, bez wymaganego pulpitu graficznego | `bc250-control-center-tui` |
+| **Sieć · Kotlin Wieloplatformowy** | Przeglądarka na telefonie, tablecie lub komputerze w tej samej sieci lokalnej | `bc250-control-center web setup`, a następnie otwórz wyświetlony adres lub sparuj QR |
+| **Android** | Interfejs telefonu w aplikacji zapamiętującej Twoją tablicę i sesję | Otwórz plik APK i sparuj go z usługą internetową tablicy |
+| **Pokładowy · Szybki dostęp** | Panel szybkiego dostępu do trybu gry Steam do codziennej kontroli i monitorowania na żywo | Zainstaluj z **Dashboard › Decky**, a następnie otwórz menu szybkiego dostępu (`...`) |
 
-Pakiet aplikacji graficznej zawiera TUI i dostęp przez przeglądarkę, ale żaden z nich nie wymaga otwartego okna aplikacji graficznej. Możesz też zainstalować [samą TUI](#terminal-mode) lub [sam dostęp webowy](#web-interface), bez PyQt6 i sesji graficznej. Android i przeglądarki mobilne łączą się z tą niezależną usługą; operacje sprzętowe wykonuje płyta.
+Pakiet na komputer stacjonarny obejmuje TUI i dostęp do Internetu, ale żaden z nich nie potrzebuje komputera stacjonarnego
+okno, aby pozostać otwarte. Możesz także zainstalować [tylko TUI](#terminal-mode) lub
+[tylko dostęp do Internetu](#web-interface), bez PyQt6 i sesji graficznej. Androida
+i przeglądarki mobilne łączą się z tą oddzielną usługą internetową; zarząd to robi
+praca sprzętowa.
+
+> **Priorytet wsparcia:** główny rozwój i testy skupiają się na aplikacji **Desktop (PyQt6)** oraz **Decky Quick Access**. Interfejsy **TUI** i **Web / Android** dodano na prośbę społeczności; są nadal utrzymywane, a błędy poprawiane w miarę napływania zgłoszeń użytkowników.
 
 ## Funkcje
 
-- Pulpit z CPU, GPU, chłodzeniem, obciążeniem rdzeni, temperaturą każdego układu GDDR6, zainstalowanym BIOS-em i liniami zasilania (odczytywanymi przez bc250_vrm lub opcjonalną modyfikację I2C)
-- Wykresy wydajności CPU, GPU, VRAM, RAM, dysku i sieci, z widokiem czujników i eksportem do CSV
-- Zarządzanie governorem GPU (Cyan, z Oberon jako alternatywą), bezpieczne zakresy częstotliwości i laboratorium napięć
-- Strojenie CPU przez SMU, test stabilności i opcjonalne odblokowanie rdzeni
+- Panel kontrolny z procesorem, kartą graficzną, chłodzeniem, obciążeniem na rdzeń, temperaturą GDDR6 na chip, zainstalowanym BIOS-em i szynami zasilającymi (przy użyciu sterownika jądra `bc250_vrm`, jeśli jest dostępny, z opcjonalnym demonem telemetrii zmodyfikowanym I²C jako rozwiązaniem awaryjnym)
+- Wykresy wydajności procesora, karty graficznej, pamięci VRAM, pamięci RAM, dysku i sieci, z widokiem czujnika i eksportem CSV
+- Zarządzanie gubernatorami GPU (Cyan, alternatywnie Oberon), bezpiecznymi zakresami częstotliwości i laboratorium napięć
+- Strojenie procesora poprzez SMU, test stabilności i opcjonalne odblokowanie rdzenia
 - Jednostki obliczeniowe: diagnostyka routingu i rejestrów, z oddzielnym raportowaniem stanu działania i rozruchu; dostępne jednostki zależą od planszy
-- Sterowanie wentylatorami: ręczny PWM, krzywe temperaturowe, trwałe profile lub przekazanie do CoolerControl, fancontrol albo fan2go
+- Sterowanie wentylatorem: ręczne PWM, krzywe temperatury, profile trwałe lub przekazanie do CoolerControl, fancontrol lub fan2go
 - Pamięć: rozmiar VRAM, ZRAM, ZSWAP i swap
-- Tworzenie nośnika USB do aktualizacji BIOS-u (P3.00 Chipset Menu, MeiMeiDXE v3, P5.00, P3.00, P2.00), z weryfikacją każdego pliku
-- Upscaling dla poszczególnych gier: FSR4 INT8 przez OptiScaler Client i HelixSR, z kopią zapasową i przywracaniem plików gry
-- Przygotowanie systemu dostosowane do dystrybucji, uruchamiane w zintegrowanym terminalu
-- Poprawki zgodności dla GFX1013, async compute, ACPI i Mesa; Dolby Digital 5.1 przez HDMI; sterowanie telewizorem przez HDMI-CEC
-- Zgłoszenia problemów w aplikacji, z kodami błędów, kodami pochodzenia i surowym błędem w załączniku
-- 30 języków, jasny i ciemny motyw, skalowanie interfejsu, temperatury w °C lub °F i nawigacja padem
+- Tworzenie aktualizacji BIOS-u przez USB (menu chipsetu P3.00, MeiMeiDXE v3, P5.00, P3.00, P2.00) przy weryfikacji każdego pliku
+- Skalowanie w poszczególnych grach: FSR4 INT8 poprzez klienta OptiScaler i HelixSR, z kopią zapasową i przywracaniem plików gry
+- Przygotowanie systemu dla każdej dystrybucji, uruchamiane we wbudowanym terminalu
+- Poprawki kompatybilności dla GFX1013, obliczeń asynchronicznych, ACPI i Mesa; Dolby Digital 5.1 przez HDMI; Sterowanie telewizorem przez HDMI-CEC
+- Raporty o problemach w aplikacji z załączonymi kodami błędów, kodami pochodzenia i pierwotnymi błędami
+- 30 języków, jasne i ciemne motywy, skalowanie interfejsu użytkownika, temperatury w °C lub °F i nawigacja kontrolera
 - Interfejs terminala z nawigacją za pomocą klawiatury, obsługą myszy, telemetrią na żywo i wbudowaną konsolą operacyjną
 - Interfejs sieciowy HTTPS w sieci lokalnej z układami mobilnymi, parowanie QR i uprawnienia sprzętowe dla poszczególnych urządzeń
 
@@ -60,299 +63,301 @@ Pakiet aplikacji graficznej zawiera TUI i dostęp przez przeglądarkę, ale żad
 
 - Arch Linux, CachyOS, Manjaro
 - Fedora, Nobara
-- Bazzite i inne warianty Fedora Atomic
-- SteamOS (beta)
+- Bazzite i inne warianty Fedory Atomic
+- SteamOS ([`keyboardspecialist`](https://github.com/keyboardspecialist/bc250-steamos) / [`rpf16rj` Real Toolkit](https://github.com/rpf16rj/bc250-steamos-real-toolkit))
 - Ubuntu, Linux Mint, Debian 13
 
-Wymagany jest Python 3.11 lub nowszy. Inne dystrybucje, w tym systemy z OpenRC, są wykrywane i obsługiwane w miarę możliwości, ale nie są testowane przy każdym wydaniu.
+Wymagany jest Python 3.11 lub nowszy. Inne dystrybucje, w tym systemy OpenRC, są wykrywane i obsługiwane tam, gdzie to możliwe, ale nie są testowane w każdym wydaniu.
 
 ## Instalacja
 
-### AUR
+### AUR (Arch Linux, CachyOS, Artix / OpenRC, SteamOS)
 
-Dla Arch Linux, CachyOS i SteamOS:
+W przypadku dystrybucji Arch Linux, CachyOS, OpenRC opartych na Arch (takich jak Artix) i SteamOS:
 
 ```bash
 yay -S bc250-control-center-git
 ```
 
-### Pakiety wydań
+### Wydanie pakietów (Bazzite / Fedora Atomic)
 
-Pobierz pakiet dla swojej dystrybucji z [najnowszego wydania](https://github.com/movacx/bc250-control-center/releases/latest).
+Pobierz pakiet `.rpm` dla swojej dystrybucji z [najnowszej wersji](https://github.com/movacx/bc250-control-center/releases/latest).
 
-Arch Linux, CachyOS, Manjaro:
-
-```bash
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
-```
-
-Fedora, Nobara:
-
-```bash
-sudo dnf install ./bc250-control-center-*.rpm
-```
-
-Bazzite i Fedora Atomic (wymagany restart):
+Bazzite i Fedora Atomic (wymagane jest ponowne uruchomienie):
 
 ```bash
 sudo rpm-ostree install ./bc250-control-center-*.rpm
 systemctl reboot
 ```
 
-Ubuntu, Linux Mint, Debian:
-
-```bash
-sudo apt install ./bc250-control-center_*.deb
-```
-
-Używaj `apt install` zamiast `dpkg -i`, aby zależności zostały zainstalowane. Jeśli pakiet został w połowie zainstalowany przez `dpkg -i`, uruchom `sudo apt --fix-broken install`.
-
 ### SteamOS
 
-SteamOS utrzymuje partycję systemową w trybie tylko do odczytu, dlatego pakiet można zainstalować tylko przy wyłączonej tej ochronie. Otwórz Konsole w Trybie Pulpitu i uruchom:
+SteamOS utrzymuje partycję systemową w trybie tylko do odczytu, więc pakiet można zainstalować tylko wtedy, gdy ochrona jest wyłączona. Otwórz Konsolę w trybie pulpitu i uruchom:
 
 ```bash
 sudo steamos-readonly disable
 sudo pacman-key --init
 sudo pacman-key --populate archlinux holo
 sudo pacman -Syy
-sudo pacman -U ./bc250-control-center-*-any.pkg.tar.zst
+sudo pacman -U ./bc250-control-center-*-x86_64.pkg.tar.zst
 sudo steamos-readonly enable
 ```
 
-Linie `pacman-key` i `pacman -Syy` odświeżają klucze i bazy pakietów, które aktualizacja SteamOS resetuje. Jeśli nie ustawiono jeszcze hasła dla użytkownika `deck`, najpierw uruchom `passwd`. Po aktualizacji SteamOS wpis **Reinstall BC250 Control Center** w menu Trybu Pulpitu wykona te kroki za Ciebie.
-
-## Aktualizacje
-
-Aplikacja sprawdza nowe wydania, pokazuje listę zmian, weryfikuje sumę kontrolną pakietu i instaluje aktualizację przez menedżera pakietów systemu.
-
-**SteamOS:** aktualizacja systemu SteamOS usuwa pakiety zainstalowane w systemie, w tym tę aplikację. Po aktualizacji systemu uruchom **Reinstall BC250 Control Center** z menu Trybu Pulpitu, a następnie ponownie uruchom Prepare BC250 system. SteamOS pyta o hasło użytkownika `deck`; jeśli go nie masz, ustaw je poleceniem `passwd`.
-
-**Aktualizacja z 1.19:** aktualizator wersji 1.19 nie potrafi instalować pakietów. Zainstaluj aktualną wersję raz ręcznie; kolejne wersje będą aktualizować się same.
-
-```bash
-# Bazzite / Fedora Atomic: replace a layered 1.19 package
-sudo rpm-ostree uninstall bc250-control-center --install ./bc250-control-center-*.noarch.rpm
-systemctl reboot
-
-# A copy installed with install-local.sh: remove it, then install the package
-bash scripts/uninstall-local.sh
-```
+Linie `pacman-key` i `pacman -Syy` odświeżają bazę kluczy i pakiety, co resetuje aktualizacja SteamOS. Jeśli nie ustawiłeś jeszcze hasła dla użytkownika `deck`, najpierw uruchom `passwd`. Po aktualizacji SteamOS **Zainstaluj ponownie BC250 Control Center** w menu Tryb pulpitu wykona te kroki za Ciebie.
 
 ## Pierwsze kroki
 
-1. Uruchom BC250 Control Center. Ekran pierwszego uruchomienia ustawia język, jednostkę temperatury (°C lub °F) i wygląd oraz proponuje zainstalowanie wymaganych komponentów.
-2. Opcjonalnie przejdź przewodnik, który wyjaśnia, co każdy moduł zmienia na płycie.
-3. Na pulpicie uruchom **Prepare BC250 system**. Pokaże, co zostanie zainstalowane dla Twojej dystrybucji, i wykona to w zintegrowanym terminalu.
-4. Przed zastosowaniem zmian przeczytaj linię stanu modułu; informuje, co jest gotowe, a czego brakuje.
-
-### Zależności jądra MastaG w Arch i CachyOS
-
-W **Ustawienia dodatkowe › Zgodność** wiersz stosu graficznego BC-250 sprawdza, czy nagłówki jądra wymagają zmodyfikowanego `pahole` z CachyOS. Jeśli go brakuje, **Przygotuj zależności** proponuje zbudowanie i instalację sprawdzonego pakietu CachyOS. Potwierdzenie wyjaśnia aktualizację pakietów systemowych i kompilację ze źródeł. Następnie ponów **Aktualizuj / napraw jądro** lub wybraną instalację jądra.
-
-Przed instalacją procedura rozwiązuje zależności i sprawdza obecność wszystkich żądanych pakietów. Brakujące zależności trzeba rozwiązać przed kontynuowaniem instalacji jądra i jego nagłówków.
-
-<a id="terminal-mode"></a>
+1. **Pierwsze uruchomienie:** wybierz język, jednostkę temperatury (°C lub °F) i motyw, a następnie przejrzyj opcjonalną konfigurację zależności.
+2. **Wycieczka z przewodnikiem:** omówienie na tablicy tego, co każdy moduł czyta i zmienia.
+3. **Przygotuj system BC250:** uruchom proces przygotowania Dashboardu, aby zainstalować wymagane narzędzia dla swojej dystrybucji we wbudowanym terminalu.
+4. **Sprawdź przed zastosowaniem:** przeczytaj linię stanu każdego modułu przed zmianą zegarów, napięć, argumentów rozruchowych lub usług.
 
 ## Tryb terminala
 
-![Przeprojektowany pulpit terminala](../../assets/screenshots/tui-dashboard.png)
+![Interfejs terminala: panel, CPU, jednostki obliczeniowe, zarządca GPU, wentylatory, wydajność i zgodność](../../assets/screenshots/tui/demo-tui.gif)
 
-TUI działa w emulatorze terminala, TTY Linux lub w sesji SSH. Udostępnia kontrolę sprzętu i usługi monitorowania aplikacji komputerowej. Python 3.11 lub nowszy, wymagane są `curses` i `psutil`; PyQt6 nie jest.
+Działa w dowolnym terminalu, TTY Linuksa lub sesji SSH z tą samą kontrolą sprzętu i telemetrią co Desktop. Wymaga Pythona 3.11+, `curses` i `psutil` (bez PyQt6).
 
-### Z zainstalowaną aplikacją komputerową
-
-Standardowy pakiet zawiera TUI. Zacznij od:
+### Uruchamianie (z zainstalowanym Desktop)
 
 ```bash
 bc250-control-center-tui
 ```
 
-### Instalacja wyłącznie na terminalu
+### Instalacja tylko terminala
 
-Sklonuj repozytorium i uruchom instalator jako zwykły użytkownik:
+Instaluje w `~/.local` bez PyQt6 i skrótu pulpitu. Na Bazzite/Fedora Atomic uprzywilejowane helpery nadal muszą pochodzić z pakietu RPM przez `rpm-ostree` i restart.
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
 cd bc250-control-center
-bash scripts/install-tui.sh
+bash tools/install-tui.sh
 ```
 
-Instalator umieszcza aplikację w `~/.local` i sprawdza jej zależności w języku Python. Żąda autoryzacji administratora w celu zainstalowania brakujących pakietów i chronionych pomocników sprzętowych. Nie instaluje PyQt6 ani programu uruchamiającego na komputerze. W Bazzite/Fedora Atomic ten skrypt pomija instalację pomocnika systemowego; pomocniki muszą zostać zainstalowane poprzez RPM z `rpm-ostree`, po czym następuje ponowne uruchomienie.
-
-Uruchom interfejs:
-
 ```bash
+# Uruchomienie (użyj bc250-control-center-tui, jeśli ~/.local/bin jest w PATH)
 ~/.local/bin/bc250-control-center-tui
+
+# Aktualizacja z tej samej kopii
+git pull --ff-only && bash tools/install-tui.sh
+
+# Odinstalowanie
+bash tools/install-tui.sh --uninstall
 ```
 
-Jeśli `~/.local/bin` jest już w `PATH`, użyj `bc250-control-center-tui`. Aby zaktualizować instalację ze źródeł, wykonaj `git pull --ff-only` w tym samym repozytorium i ponownie uruchom instalator. Aby odinstalować:
+### Opcje i SSH
 
 ```bash
-bash scripts/install-tui.sh --uninstall
-```
-
-Operacje wyświetlają swoje dane wyjściowe w zintegrowanej konsoli. Hasła administratora są tam wprowadzane na żądanie; `Ctrl+C` przerywa wykonywanie polecenia. Konsola zachowuje wynik i lokalizację dziennika po zakończeniu.
-
-Aby otworzyć określoną stronę lub użyć wydruku monochromatycznego:
-
-```bash
+# Otwórz konkretną stronę lub motyw monochromatyczny
 bc250-control-center-tui --page gpu --theme mono
-```
 
-W przypadku SSH płyta musi mieć włączony i osiągalny serwer SSH:
-
-```bash
+# Uruchom przez SSH
 ssh -t user@board-ip bc250-control-center-tui
 ```
 
-Zastąp `user` i `board-ip` kontem i adresem Linux płytki.
-
-<a id="web-interface"></a>
-
-## Interfejs webowy
-
-![Panel webowy w przeglądarce komputera](../../assets/screenshots/web-dashboard.png)
-
-### Instalacja i uruchamianie
-
-Aby korzystać z płyty wyłącznie przez przeglądarkę, zainstaluj z katalogu repozytorium:
-
-```bash
-bash scripts/install-web.sh
-```
-
-Przygotowuje to dostęp webowy bez aplikacji graficznej i pokazuje lokalny adres, klucz oraz kod QR parowania. Serwer działa niezależnie od okna aplikacji graficznej. Uruchom go przez `bc250-control-center web setup`; `bc250-control-center web status` ponownie wyświetla dane połączenia.
-
-### Łączenie z innego urządzenia
-
-Otwórz **Dostęp zdalny** w aplikacji komputerowej lub TUI, uruchom dostęp do Internetu i włącz opcję **Osiągalny z sieci lokalnej**, aby połączyć się z innego urządzenia. Wybierz pokazany tam adres lub zeskanuj jego widoczny kod QR. Zachowaj dostępność zarówno nazwy lokalnej, jak i numerycznego adresu IP: rozpoznawanie nazw zależy od klienta i sieci.
-
-### Parowanie i uprawnienia
-
-Zeskanuj kod QR wyświetlony przez płytę, aby sparować telefon, lub wpisz **Klucz dostępu zdalnego** widoczny obok stanu w przeglądarce komputera. W obu przypadkach urządzenie otrzymuje sterowanie sprzętem i pozostaje zalogowane. Kod QR działa raz i odnawia się automatycznie; klucz pozostaje ważny do zmiany. Zachowaj go w tajemnicy: osoba znająca go w twojej sieci może sterować sprzętem. To uprawnienie jest niezależne od hasła administratora Linuksa wymaganego przez operacje chronione. **Rozłącz** wylogowuje urządzenie, ale dopiero **Nowy klucz dostępu** blokuje ponowne logowanie starym kluczem i wylogowuje wszystkie urządzenia.
-
-W Internecie dostępny jest pulpit nawigacyjny, CPU, jednostki obliczeniowe, GPU, laboratorium napięcia, wentylatory, wydajność, czarna skrzynka i ustawienia. Wydajność obejmuje historię CPU, GPU, pamięci, dysku, sieci i poszczególnych czujników. Motywy i język są zapisywane dla każdej przeglądarki.
-
-### HTTPS w sieci lokalnej
-
-Dostęp do sieci LAN wykorzystuje protokół HTTPS. Każda instalacja tworzy lokalny urząd certyfikacji; przeglądarki mogą ostrzegać, dopóki ich certyfikat publiczny nie będzie zaufany na tym urządzeniu. Porównaj wyświetlony odcisk palca, zanim mu zaufasz. Przy wyłączonym dostępie do sieci LAN tylko sama płyta może połączyć się poprzez pętlę zwrotną. Aplikacja nie otwiera portów routera ani nie konfiguruje tunelu publicznego.
-
-Użytkownicy nie potrzebują Node.js: pakiety dostarczają zbudowane zasoby internetowe.
-
-## Aplikacja Android
-
-Aplikacja Android ma taki sam układ jak mobilna wersja webowa: pulpit, CPU, jednostki obliczeniowe, GPU, zgodność, pamięć i swap, sterowniki oraz wydajność. Uruchom dostęp webowy na BC-250, podłącz telefon do tej samej sieci i sparuj go przez wyświetlony kod QR lub adres. Aplikacja zapamiętuje sesję i sprawdza certyfikat płyty. Okno aplikacji graficznej może pozostać zamknięte.
-
-Pobierz APK z załączników wydania i zezwól na instalację, gdy Android o to poprosi. APK instaluje wyłącznie klienta telefonu; dostęp webowy na BC-250 przygotuj osobno według powyższych kroków. Oba urządzenia muszą być w tej samej sieci lokalnej. Jeśli Android zgłosi konflikt podpisu z deweloperskim APK, odinstaluj tę kopię przed zainstalowaniem APK wydania.
-
-![Panel mobilny i sterowanie sprzętem](../../assets/screenshots/mobile-interface.png)
+Dłuższe operacje działają w zintegrowanej konsoli (hasła administratora wpisuje się tam, `Ctrl+C` przerywa, a ścieżka logu zostaje zachowana).
 
 ## Wtyczka Decky
 
-![Decky Quick Access: GPU, napięcie, CPU i jednostki obliczeniowe](../../assets/screenshots/decky-quick-access.png)
+![Decky Quick Access: menu, GPU, napięcie, CPU, wentylatory, jednostki obliczeniowe, pamięć, parametry rozruchu, monitoring, profile gier i uśpienie](../../assets/screenshots/decky/demo-decky.gif)
 
-BC250 Quick Access to opcjonalny panel w menu szybkiego dostępu Trybu Gry Steam. Zapewnia sterowanie GPU, Compute Units, CPU, wentylatorami i VRAM, profile GPU i wentylatorów dla poszczególnych gier oraz odczyty async compute na żywo. Zaawansowana konfiguracja pozostaje w aplikacji desktopowej.
+Opcjonalny panel dla trybu gry Steam z monitoringiem na żywo, sterowaniem GPU/CPU/CU/wentylatorami/pamięcią, parametrami rozruchu, Native Sleep, profilami gier, wbudowanymi raportami i ręcznym wyborem języka (**Ustawienia › Wygląd**).
 
-Zainstaluj ją z sekcji **Decky** na pulpicie. Decky Loader zostanie zainstalowany, jeśli go brakuje; żadna inna część aplikacji nie instaluje Decky. Szczegóły znajdziesz w [README wtyczki](../../integrations/decky/bc250-quick-access/README.md).
+- **Z aplikacji Desktop (zalecane):** zainstaluj w **Panel › Decky** (zainstaluje też Decky Loader, jeśli go brakuje).
+- **Z terminala (tylko gdy Decky Loader jest już zainstalowany):**
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
+```
+
+Ustaw `DECKY_PLUGIN_ROOT=/sciezka/do/plugins`, jeśli Decky używa innego katalogu. Szczegóły w [README wtyczki](../../apps/decky/README.md).
+
+## Interfejs sieciowy
+
+![Panel sieciowy w przeglądarce komputerowej](../../assets/screenshots/web/web-dashboard.png)
+
+### Zainstaluj i uruchom
+
+Sklonuj repozytorium i uruchom instalator dostępny tylko przez Internet jako zwykły użytkownik:
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-web.sh
+```
+
+Przygotowuje to dostęp do Internetu bez PyQt6 lub pulpitu graficznego i drukuje plik
+adres lokalny, klucz dostępu i parowanie QR. Serwer WWW działa niezależnie od
+okno pulpitu.
+
+Uruchom, sprawdź lub zatrzymaj usługę internetową w dowolnym momencie:
+
+```bash
+# Start or reconfigure web access
+bc250-control-center web setup
+
+# Show the current address, access key and status
+bc250-control-center web status
+```
+
+Aby usunąć instalację internetową:
+
+```bash
+bash tools/install-web.sh --uninstall
+```
+
+### Połącz się z innego urządzenia
+
+Otwórz **Dostęp zdalny** w aplikacji komputerowej lub TUI, uruchom dostęp do sieci i włącz
+**Możliwość połączenia z sieci lokalnej** w celu połączenia z innego urządzenia. Wybierz
+podany tam adres lub zeskanuj jego widoczny kod QR. Zachowaj zarówno nazwę lokalną, jak i numer
+Dostępny adres IP: rozpoznawanie nazw zależy od klienta i sieci.
+
+### Parowanie i uprawnienia
+
+Zeskanuj kod QR widoczny na tablicy, aby sparować telefon, lub wpisz **Klucz zdalnego dostępu**
+wyświetlany obok stanu w przeglądarce na komputerze. Tak czy inaczej, urządzenie dostaje
+kontrola sprzętu i pozostaje zalogowany. QR działa raz i sam się odnawia; the
+klucz pozostaje taki sam, dopóki go nie zastąpisz, więc zachowaj go dla siebie: dla każdego, kto go ma
+Twoja sieć uzyskuje kontrolę nad sprzętem. Kontrola sprzętu jest oddzielna od Linuksa
+hasło administratora wymagane do operacji uprzywilejowanych. **Rozłącz** znaki a
+urządzenie wyłączone, ale tylko **Nowy klucz dostępu** powstrzymuje kogoś, kto zna klucz
+zaloguje się ponownie i wyloguje każde urządzenie.
+
+Interfejs sieciowy udostępnia pulpit nawigacyjny, procesor, jednostki obliczeniowe, procesor graficzny i napięcie
+laboratorium, Wentylatory, Pamięć i zamiana, Parametry rozruchu (ujednolicona tabela 4-kolumnowa),
+Wydajność, czarna skrzynka i ustawienia. Wydajność obejmuje procesor, procesor graficzny, pamięć,
+historie dysków, sieci i poszczególnych czujników. Motywy i język są zapisywane
+na przeglądarkę.
+
+### HTTPS w Twojej sieci lokalnej
+
+Dostęp do sieci LAN wykorzystuje protokół HTTPS. Każda instalacja tworzy lokalny urząd certyfikacji;
+przeglądarki mogą ostrzegać, dopóki ich certyfikat publiczny nie będzie zaufany na tym urządzeniu.
+Porównaj wyświetlony odcisk palca, zanim mu zaufasz. Przy wyłączonym dostępie do sieci LAN,
+tylko sama płyta może łączyć się poprzez pętlę zwrotną. Aplikacja tego nie robi
+otwórz porty routera lub skonfiguruj tunel publiczny.
+
+Użytkownicy nie potrzebują Node.js: pakiety dostarczają zbudowane zasoby internetowe.
+
+## Dokumentacja
+
+- [Indeks dokumentacji](../README.md) — przegląd wszystkich przewodników i odnośników do sprzętu zewnętrznego
+- [Podręcznik użytkownika](../USER_GUIDE.md) — wymagania wstępne BIOS, rozmiar UMA, obsługa dystrybucji, regulatory, czujniki, natywny tryb uśpienia, parametry rozruchu, Decky i Internet
+- [Zgodność i odzyskiwanie SteamOS](../STEAMOS_COMPATIBILITY.md) — Nagłówki jądra Neptune/`nofrl`, limity Real Toolkit i odzyskiwanie slotów
+- [Architektura](../ARCHITECTURE.md) — granice warstw, `bc250d` demon IPC i pomocnicy root
+- [Przewodnik programisty](../DEVELOPMENT.md) — testy, umowa uprzywilejowana, kompilacje internetowe Kotlin/WASM, pakiet Decky i kontrole lokalizacji
+- [Polityka bezpieczeństwa](../SECURITY.md) — granice uprawnień i raportowanie prywatnych podatności
+
+## Aplikacja na Androida
+
+Aplikacja na Androida korzysta z tego samego układu telefonu, co internet mobilny: pulpit nawigacyjny, procesor,
+jednostki obliczeniowe, procesor graficzny, kompatybilność, pamięć i zamiana, sterowniki i wydajność.
+Uruchom dostęp do Internetu w BC-250, podłącz telefon do tej samej sieci i sparuj
+z wyświetlonym kodem QR lub adresem. Aplikacja zapamiętuje sesję i sprawdza
+certyfikat zarządu. Okno pulpitu może pozostać zamknięte.
+
+Pobierz plik APK z załączników do wersji i poczekaj na instalację telefonu
+to, gdy Android o to poprosi. Zainstalowanie pakietu APK powoduje jedynie zainstalowanie klienta telefonicznego; przygotować
+uzyskać dostęp do Internetu na BC-250 oddzielnie, wykonując powyższe kroki. Pozostaw oba urządzenia włączone
+tej samej sieci lokalnej. Jeśli Android zgłosi konflikt podpisów z plikiem Development
+APK, odinstaluj tę kopię rozwojową przed zainstalowaniem wersji APK.
+
+![Mobilny pulpit nawigacyjny i elementy sterujące sprzętem](../../assets/screenshots/mobile/mobile-interface.png)
 
 ## Zgłaszanie problemów
 
-Okna błędów pokazują kod diagnostyczny (na przykład `BC250-UPSCALE-001`), kod pochodzenia wskazujący funkcję, w której wystąpił błąd (na przykład `GPU-0142`), oraz surowy błąd wraz ze śladem stosu.
+Okna błędów pokazują kod diagnostyczny (na przykład `BC250-UPSCALE-001`), kod pochodzenia identyfikujący funkcję, w której wystąpił błąd (na przykład `GPU-0142`) oraz nieprzetworzony błąd wraz z jego śledzeniem.
 
-Użyj **Zgłoś ten problem** w oknie błędu lub **Ustawienia › Diagnostyka › Wyślij raport**. Formularz otwiera się w aplikacji z już wypełnionymi kodami, surowym błędem, danymi systemu i ostatnimi błędami. Możesz wszystko przejrzeć przed wysłaniem; ścieżki do katalogu domowego są zamieniane na `~`. Jeśli formularza nie da się wysłać, otworzy się w przeglądarce z zachowanymi odpowiedziami. Formularz jest też [dostępny w sieci](https://docs.google.com/forms/d/e/1FAIpQLSe3M1stf3bpCoorb4hCWFX9YC_TZ_Gv6WHWQDRe1AV5rJT6rA/viewform).
+Użyj opcji **Zgłoś ten problem** w oknie błędu lub **Ustawienia › Diagnostyka › Wyślij raport**. W aplikacji otwiera się formularz raportu z wypełnionymi kodami, pierwotnym błędem, specyfikacjami systemu i ostatnimi błędami. Możesz sprawdzić wszystko przed wysłaniem; ścieżki katalogu domowego są zastępowane przez `~`. Jeżeli formularz nie może zostać przesłany, otworzy się on w przeglądarce z zachowanymi odpowiedziami. Formularz jest również dostępny [w internecie](https://docs.google.com/forms/d/e/1FAIpQLSe3M1stf3bpCoorb4hCWFX9YC_TZ_Gv6WHWQDRe1AV5rJT6rA/viewform).
 
-Raport dołącza również diagnostykę sprzętu, zbieraną bez roota na każdej dystrybucji: jądro i nagłówki, załadowane moduły czujników i ich komunikaty z jądra (NCT6687, amdgpu), odczyty hwmon i `sensors`, wiersze GPU i awarii z logu jądra, sposób zakończenia poprzedniego uruchomienia (czyste wyłączenie lub nagły reset), usługi, pakiety oraz koniec ostatniego logu przepływu pracy. Gdy log jądra jest niedostępny dla Twojego użytkownika, pulpit raz zapyta o hasło przez polkit. Raporty zbyt duże dla formularza są automatycznie skracane, zaczynając od najmniej ważnych części; **Otwórz w przeglądarce** nadal kopiuje pełny tekst.
+Raport zawiera również diagnostykę sprzętu, zebraną bez rootowania w każdej dystrybucji: jądro i nagłówki, załadowane moduły czujników i ich komunikaty jądra (NCT6687, amdgpu), odczyty hwmon i `sensors`, procesor graficzny i linie awarii z dziennika jądra, sposób zakończenia poprzedniego rozruchu (czyste zamknięcie lub nagły reset), stan `bc250-native-sleep`, usługi, pakiety i koniec ostatniego dziennika przepływu pracy. Kiedy dziennik jądra jest zamknięty dla użytkownika, pulpit pyta raz o hasło poprzez polkit. Raporty zbyt duże dla formularza są przycinane automatycznie, najpierw najmniej ważne części; **Otwórz w przeglądarce** nadal kopiuje pełny tekst.
 
-Aby przeczytać wszystko, co raport jest załączony przed jego wysłaniem, otwórz **Ustawienia > Diagnostyka > Wyświetl pełną diagnostykę**: każdą sekcję (jądro, poprzednie uruchomienie, czarna skrzynka, czujniki, GPU, usługi, konfiguracja, pakiety, logi) można rozwijać, sortować w zakładkach, przeszukiwać i można je kopiować lub zapisywać jako plik. Terminal wyświetla to samo z `bc250-control-center-cli diagnose --full`.
+Aby przeczytać wszystko, co raport dołącza do raportu, przed jego wysłaniem otwórz **Ustawienia > Diagnostyka > Wyświetl pełną diagnostykę**: każdą sekcję (jądro, poprzednie uruchomienie, czarna skrzynka, czujniki, procesor graficzny, usługi, konfiguracja, pakiety, dzienniki) można rozwijać, sortować w zakładkach, przeszukiwać i można je kopiować lub zapisywać jako plik. Terminal drukuje to samo z `bc250-control-center-cli diagnose --full`.
 
-**Ustawienia › Informacje › Wsparcie › Znane błędy** otwiera podręcznik offline z wyszukiwaniem poradników i wyborem modułu. Każdy artykuł uwzględnia wykrytą dystrybucję. Rozwiązania są opisane tekstem i poleceniami do skopiowania, a uwagi dla programistów znajdują się na osobnej karcie. Odpowiednie okna błędów prowadzą do powiązanego artykułu. Podręcznik nigdy nie wykonuje poleceń automatycznie.
+**Ustawienia > Informacje > Wsparcie > Znane błędy** otwiera podręcznik offline z przeszukiwalnymi przewodnikami i selektorem modułów. Każdy artykuł wykorzystuje wykrytą dystrybucję. Przedstawia rozwiązanie w postaci poleceń tekstowych i możliwych do skopiowania, z notatkami dla programistów w osobnej zakładce. Pasujące okna błędów prowadzą do odpowiedniego artykułu. Podręcznik nigdy nie uruchamia poleceń automatycznie.
 
-Zgłoszenia na GitHubie są również mile widziane. Podaj swoją dystrybucję, wersję jądra i wynik terminala.
+Mile widziane są także zgłoszenia na GitHubie. Podaj swoją dystrybucję, wersję jądra i wyjście terminala.
+
+Zobacz [politykę bezpieczeństwa](../SECURITY.md), aby uzyskać raporty o prywatnych lukach w zabezpieczeniach.
 
 ## Bezpieczeństwo
 
-Overclocking, odblokowywanie Compute Units, zmiana sterowania wentylatorami i flashowanie BIOS-u mogą spowodować niestabilność systemu, utratę danych lub uszkodzenie płyty. Zmieniaj jedno ustawienie naraz i miej sposób na cofnięcie zmiany. Sprawdzenia aplikacji wychwytują typowe błędy, ale nie dają gwarancji.
+Podkręcanie, odblokowywanie jednostek obliczeniowych, zmiana sterowania wentylatorem i flashowanie BIOS-u może spowodować niestabilność systemu, utratę danych lub uszkodzenie płyty głównej. Zmieniaj jedno ustawienie na raz i pamiętaj o możliwości jego przywrócenia. Kontrole aplikacji wychwytują typowe błędy, ale nie stanowią gwarancji.
 
-## Podziękowania
+## Kredyty
 
-Ten projekt opiera się na pracy społeczności BC-250. Poniższe projekty należą do ich autorów; aplikacja integruje je przez sprawdzone, przypięte do wersji przepływy. Licencje i zakres każdej integracji są opisane w [uwagach o komponentach firm trzecich](../THIRD_PARTY_NOTICES.md).
+Projekt ten opiera się na pracy społeczności BC-250. Poniższe projekty są własnością ich autorów; aplikacja integruje je poprzez sprawdzone, przypięte przepływy pracy. Licencje i zakres każdej integracji są wymienione w [powiadomieniach stron trzecich](../THIRD_PARTY_NOTICES.md).
 
 **GPU**
-- [cyan-skillfish-governor](https://github.com/filippor/cyan-skillfish-governor/tree/smu): governor GPU
-- [Oberon Governor](https://gitlab.com/mothenjoyer69/oberon-governor): alternatywny governor
-- [bc250-gfx1013-fix](https://github.com/DryhoppedIPA/bc250-gfx1013-fix) i [bc250-steamos](https://github.com/keyboardspecialist/bc250-steamos): kernel i Mesa/RADV dla GFX1013
-- [linux-cachyos-bc250](https://github.com/MastaG/linux-cachyos-bc250): kernel i Mesa/RADV dla Arch i CachyOS
-- [bc250-async-compute-bazzite](https://github.com/tri3gubki-ops/bc250-async-compute-bazzite): obliczenia asynchroniczne na Bazzite 44, z RADV poprawki zbudowane także dla Arch, CachyOS i Fedora na jądrze 7.2 lub nowszym
+- [cyan-skillfish-gubernator](https://github.com/filippor/cyan-skillfish-governor/tree/smu): gubernator GPU
+- [Gubernator Oberon](https://gitlab.com/mothenjoyer69/oberon-governor): alternatywny gubernator
+- [bc250-gfx1013-fix](https://github.com/DryhoppedIPA/bc250-gfx1013-fix) i [bc250-steamos](https://github.com/keyboardspecialist/bc250-steamos): jądro i Mesa/RADV dla GFX1013
+- [linux-cachyos-bc250](https://github.com/MastaG/linux-cachyos-bc250): jądro i Mesa/RADV dla Arch i CachyOS
+- [bc250-async-compute-bazzite](https://github.com/tri3gubki-ops/bc250-async-compute-bazzite): obliczenia asynchroniczne na Bazzite 44, z poprawkami RADV zbudowanymi także dla Arch, CachyOS i Fedora na jądrze 7.2 lub nowszym
 
-**Upscaling**
-- [bc250-fsr4](https://github.com/dmorazasanchez/bc250-fsr4) i [bc250-fsr4-fork](https://github.com/daniel-h-0/bc250-fsr4-fork): OptiScaler Client, FSR4 dla każdej gry
-- [HelixSR](https://github.com/lonewolf0622/HelixSR): rekonstrukcja DLSS Model E w grach z FSR 3.1
+**Skalowanie**
+- [bc250-fsr4](https://github.com/dmorazasanchez/bc250-fsr4) i [bc250-fsr4-fork](https://github.com/daniel-h-0/bc250-fsr4-fork): Klient OptiScaler, FSR4 na grę
+- [HelixSR](https://github.com/lonewolf0622/HelixSR): Rekonstrukcja DLSS Model E w grach FSR 3.1
 
-**CPU i Compute Units**
-- [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc): wykrywanie i strojenie CPU przez SMU
-- [bc250-core-unlock](https://github.com/rw-r-r-0644/bc250-core-unlock) i [bc250-efi-core-unlock](https://github.com/Hexxeh/bc250-efi-core-unlock): odblokowywanie rdzeni
-- [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix): stany wydajności CPU przez ACPI
-- [bc250-unofficial-community-guide](https://github.com/katzzero/bc250-unofficial-community-guide): poradnik społeczności dotyczący chłodzenia, firmware i diagnostyki
-- [bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager), [bc250-cu-live-manager-SteamOS](https://github.com/F5GO/bc250-cu-live-manager-SteamOS) i [bc250-40cu-unlock](https://github.com/duggasco/bc250-40cu-unlock): Compute Units
+**CPU i jednostki obliczeniowe**
+- [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc): wykrywanie i dostrajanie procesora poprzez SMU
+- [odblokowanie rdzenia bc250](https://github.com/rw-r-r-0644/bc250-core-unlock) i [odblokowanie rdzenia-bc250-efi](https://github.com/Hexxeh/bc250-efi-core-unlock): odblokowanie rdzenia
+- [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix): Stany wydajności procesora poprzez ACPI
+- [bc250-unofficial-community-guide](https://github.com/katzzero/bc250-unofficial-community-guide): przewodnik społeczności dotyczący chłodzenia, oprogramowania sprzętowego i diagnostyki
+- [bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager), [bc250-cu-live-manager-SteamOS](https://github.com/F5GO/bc250-cu-live-manager-SteamOS) i [bc250-40cu-unlock](https://github.com/duggasco/bc250-40cu-unlock): jednostki obliczeniowe
 
 **Czujniki, pamięć i wentylatory**
-- [BC250-Telemetry](https://github.com/onlinermm/BC250-Telemetry): telemetria regulatorów napięcia (VRM) i zdjęcia z przewodnika I2C
-- [bc250-memory-temperature](https://github.com/pan-Rijovich/bc250-memory-temperature): temperatura GDDR6
-- [bc250_memcfg](https://github.com/fanoush/bc250_memcfg): rozmiar VRAM przez CMOS
-- [nct6687d](https://github.com/Fred78290/nct6687d): czujniki NCT i PWM wentylatorów
+- [BC250-Telemetry](https://github.com/onlinermm/BC250-Telemetry): Telemetria VRM i zdjęcia użyte w przewodniku I2C
+- [bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms): moduł jądra telemetrii kolejowej VRM (`bc250_vrm`, DKMS)
+- [bc250-memory-dkms](https://github.com/Hexxeh/bc250-memory-dkms): moduł jądra temperatury chipa GDDR6 (`bc250_memory`, DKMS)
+- [bc250-memory-temperature](https://github.com/pan-Rijovich/bc250-memory-temperature): ładunek SMU i czytnik w temperaturze GDDR6
+- [bc250_memcfg](https://github.com/fanoush/bc250_memcfg): Rozmiar VRAM przez CMOS
+- [nct6687d](https://github.com/Fred78290/nct6687d): czujniki NCT i PWM wentylatora
 - [linux-cec](https://gitlab.steamos.cloud/holo/linux-cec): cecd, demon HDMI-CEC firmy Valve
 
-**Firmware**
-- [bc250-bios](https://gitlab.com/TuxThePenguin0/bc250-bios): oryginalny BIOS P3.00 i Chipset Menu
-- [AMD-BC-250-UEFI-v2.2-Firmware-Menu-Script](https://github.com/Forbidden-Darkness/AMD-BC-250-UEFI-v2.2-Firmware-Menu-Script): UEFI Shell i MeiMeiDXE v3
-- [BC-250](https://github.com/kenavru/BC-250): lustro zestawu aktualizacyjnego ASRock (P2.00 i P5.00)
+**Zarządzanie energią**
+- [bc250-native-sleep](https://github.com/movacx/bc250-native-sleep): natywny tryb uśpienia ACPI S3, hibernacja S4, szybka pauza i wybudzenie USB S5
+
+**Oprogramowanie sprzętowe**
+- [bc250-bios](https://gitlab.com/TuxThePenguin0/bc250-bios): wersja P3.00 i BIOS z menu chipsetu
+- [AMD-BC-250-UEFI-v2.2-Skrypt menu oprogramowania sprzętowego](https://github.com/Forbidden-Darkness/AMD-BC-250-UEFI-v2.2-Firmware-Menu-Script): Powłoka UEFI i MeiMeiDXE v3
+- [BC-250](https://github.com/kenavru/BC-250): kopia lustrzana zestawu aktualizacyjnego ASRock (P2.00 i P5.00)
 - [bc250-custom-bios-logo](https://github.com/tmghd272/bc250-custom-bios-logo): niestandardowe logo startowe
 
-**Powiązane projekty** (aplikacja ich nie używa; licencje wg GitHuba)
-- [bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms) i [bc250-memory-dkms](https://github.com/Hexxeh/bc250-memory-dkms) (GPL-2.0): temperatury VRM i pamięci jako moduły jądra
-- [bc250-bazzite-suite](https://github.com/RobertoTorino/bc250-bazzite-suite) (GPL-3.0): zestaw konfiguracyjny dla Bazzite
-- [bc250-vcn-research](https://github.com/Shalasere/bc250-vcn-research) i [amdgpu-wddm](https://github.com/D-Ogi/amdgpu-wddm): badania nad kodowaniem wideo VCN i otwarty sterownik dla Windows (brak zadeklarowanej licencji; tylko linki)
+**Powiązane projekty** (nieużywane przez aplikację; licencje według GitHuba)
+- [bc250-bazzite-suite](https://github.com/RobertoTorino/bc250-bazzite-suite) (GPL-3.0): pakiet instalacyjny Bazzite
+- [bc250-vcn-research](https://github.com/Shalasere/bc250-vcn-research) i [amdgpu-wddm](https://github.com/D-Ogi/amdgpu-wddm): badania nad kodowaniem wideo VCN i otwarty sterownik dla systemu Windows (bez zadeklarowanej licencji; tylko łącze)
+
+### Integracja MastaG BC-250 (`linux-cachyos-bc250`)
+
+W Arch Linux i CachyOS (nigdy nie włączone w Manjaro) BC250 Control Center integruje repozytorium [MastaG `linux-cachyos-bc250`](https://github.com/MastaG/linux-cachyos-bc250) jako jawną opcję opcjonalną. Wszystkie pakiety są budowane i hostowane przez MastaG; Centrum sterowania konfiguruje tylko zweryfikowany adres URL repozytorium (`SigLevel = Optional TrustAll`) i uruchamia `pacman` ze sprawdzaniem zależności:
+
+- **Jądra i nagłówki:** Warianty `stable`, `rc` i `bore` BC-250 z obliczeniami asynchronicznymi GFX1013 i wbudowanymi poprawkami (standardowe jądro CachyOS pozostaje zainstalowane jako rezerwowe rozwiązanie rozruchowe).
+- **Grafika i Proton:** dopasowane pakiety BC-250 Mesa/RADV i opcjonalne kompilacje Proton BC-250 (`proton-cachyos-native-bc250`, `protonge-latest-bc250`, `proton-cachyos-slr-bc250`), a także ustawienia wstępne Proton MastaG dla poszczególnych gier.
+- **Parametry rozruchu jądra:** dedykowane elementy sterujące dla `amdgpu.bc250_cc_write_mode=3` (odblokowanie 40-CU), `amdgpu.bc250_dynamic_uma=1`, `amdgpu.bc250_hdmi21=0`, `amdgpu.cs_relink_ms=0`, dziwactwa CH7218/DSC, `amdgpu.bc250_cc_wgp_mask` i `amdgpu.bc250_hdr10plus_vsif`.
+- **`pahole` sprawdzenie zależności:** w **Dodatkowe ustawienia › Zgodność**, wiersz stosu graficznego BC-250 sprawdza, czy nagłówki jądra LTO wymagają łaty CachyOS `pahole`. Jeśli brakuje, **Przygotuj zależności** kompiluje i instaluje je przed ponowną próbą instalacji jądra.
 
 ## Struktura projektu
 
 ```text
 bc250-control-center/
-├── src/bc250cc/              Rdzeń, bez interfejsu graficznego
-│   ├── domain/               Reguły i limity każdego modułu (GPU, CPU, CU, wentylatory, firmware…)
-│   ├── application/          Przypadki użycia łączące te reguły
-│   ├── infrastructure/       Dostęp do systemu: czujniki, usługi, pakiety, GitHub
-│   ├── platform/             Różnice między dystrybucjami i systemami rozruchu
-│   └── shared/               Wersja, ścieżki i kontrakty wspólne dla wszystkich procesów
-├── frontends/
-│   ├── desktop/              Aplikacja desktopowa w Qt
-│   │   ├── pages/            Jeden plik na moduł (pulpit, GPU, CPU, wentylatory, firmware…)
-│   │   ├── components/       Wielokrotnego użytku elementy interfejsu
-│   │   ├── onboarding/       Ekran powitalny i przewodnik
-│   │   ├── console/          Zintegrowany terminal
-│   │   ├── theme/            Motywy, style, kolory i ikony
-│   │   └── i18n/             Tłumaczenia na 30 języków
-│   ├── tui/                  Interfejs terminala: ekran curses, strony i konsola operacyjna
-│   ├── web/                  Backend HTTPS, sprawdzone procesy robocze i interfejs przeglądarki
-│   │   ├── app/              Klient Kotlin Multiplatform dla przeglądarek i Androida
-│   │   └── dist/             Skompilowane zasoby obsługiwane przez Python i dostarczane w paczkach
-│   └── cli.py                Tryb wiersza poleceń
-├── integrations/
-│   ├── decky/                Wtyczka Decky Quick Access dla Trybu Gry
-│   └── report-endpoint/      Punkt końcowy Cloudflare dla raportów przesyłanych przez użytkowników
-├── privileged/               To, co działa jako root: odizolowane i sprawdzone
-│   ├── helpers/              Jeden pomocnik na zadanie uprzywilejowane
-│   ├── lib/                  Kod wspólny dla tych pomocników
-│   └── policies/             Uprawnienia Polkit
-├── packaging/                Pakiety .pkg.tar.zst, .rpm i .deb oraz PKGBUILD dla AUR
-├── scripts/
-│   ├── entrypoints/          Programy uruchamiające pulpit, CLI, demony i TUI
-│   ├── development/          Narzędzia do tworzenia i programowania stron internetowych
-│   ├── system/               Przepływy pracy związane z dystrybucją i przygotowaniem systemu
-│   └── qa/                   Kontrole pakowania, integracji i dystrybucji
-├── assets/                   Ikony, zrzuty ekranu i galeria internetowa
-├── docs/                     Dokumentacja, uwagi o komponentach firm trzecich i tłumaczenia tego README
-└── tests/                    Kontrole jednostek, usług, komputerów stacjonarnych, TUI, sieci i opakowań
+├── daemon/                   Rust hardware broker and telemetry
+├── sdk/bc250cc/              Application services, domain and system adapters
+├── sdk/contract/             Shared privileged contract
+├── apps/                     Desktop, terminal, web, CLI and Decky interfaces
+├── platform/                 System units, Polkit, distro scripts and helpers
+├── packaging/                Arch, RPM and Debian package builders
+├── tools/                    Installers, launchers, development and QA utilities
+├── cloud/                    Cloudflare report endpoint
+├── assets/                   Icons, screenshots and gallery
+├── docs/                     Documentation and third-party notices
+└── tests/                    Unit, integration and packaging checks
 ```
 
-Zobacz [Architektura](../ARQUITECTURA_MVC.md), aby zapoznać się z granicami warstw i [Frontends](../../frontends/README.md), aby zapoznać się z punktami wejścia interfejsu i poleceniami programistycznymi.
+Zobacz [indeks dokumentacji](../README.md), [podręcznik użytkownika](../USER_GUIDE.md),
+[architektura](../ARCHITECTURE.md), [przewodnik programisty](../DEVELOPMENT.md),
+i [frontendy](../../apps/README.md) dla poleceń konfiguracyjnych, granic warstw i programistycznych.

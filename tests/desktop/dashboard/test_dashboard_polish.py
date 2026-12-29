@@ -5,17 +5,17 @@ from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QWheelEvent
 from PyQt6.QtWidgets import QApplication, QLabel
 
-from frontends.desktop.components.sidebar import Sidebar
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.i18n import (
+from apps.desktop.components.sidebar import Sidebar
+from apps.desktop.core.state import DashboardState
+from apps.desktop.i18n import (
     SUPPORTED_LANGUAGES,
     localize_widget_tree,
     set_language,
     tr,
     tr_format,
 )
-from frontends.desktop.pages.dashboard import DashboardPage
-from frontends.desktop.theme import application_stylesheet
+from apps.desktop.pages.dashboard import DashboardPage
+from apps.desktop.theme import application_stylesheet
 
 
 def test_dashboard_telemetry_headings_reuse_existing_icons(qtbot):
@@ -325,7 +325,7 @@ def test_sidebar_no_longer_claims_system_protection(qtbot):
             label.text() in {tr("System protected"), tr("BC250 services ready")}
             for label in sidebar.findChildren(QLabel)
         )
-    assert len(sidebar.buttons) == 12
+    assert len(sidebar.buttons) == 13
 
 
 def test_compatibility_filter_ignores_incidental_mouse_wheel(qtbot):

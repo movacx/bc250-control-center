@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtCore import Qt
 
-from frontends.desktop.console.key_bindings import key_sequence, paste_payload
+from apps.desktop.console.key_bindings import key_sequence, paste_payload
 
 KEY = Qt.Key
 MOD = Qt.KeyboardModifier

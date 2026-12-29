@@ -8,12 +8,12 @@ import pytest
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QApplication, QSizePolicy
 
-from frontends.desktop.components import (
+from apps.desktop.components import (
     dashboard_widgets,
     preparation_pages,
     preparation_render,
 )
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
 _APP: QApplication | None = None
 

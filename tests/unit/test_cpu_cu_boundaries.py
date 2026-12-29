@@ -1,5 +1,4 @@
 import pytest
-
 from bc250cc.application.compute_units import plan_cu_mask_operations, validate_cu_masks
 from bc250cc.application.cpu import validate_tuning_target
 from bc250cc.domain.compute_units import WgpMaskTable

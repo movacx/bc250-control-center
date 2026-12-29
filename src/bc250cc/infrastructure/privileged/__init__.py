@@ -1,1 +1,0 @@
-"""Typed privileged-operation adapters."""

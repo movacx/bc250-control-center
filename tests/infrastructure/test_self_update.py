@@ -9,15 +9,19 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.install_source import InstallSource, UpdateChannel
-from bc250cc.infrastructure.self_update import (
+from bc250cc.infrastructure.distros.common.install_source import (
+    InstallSource,
+    UpdateChannel,
+)
+from bc250cc.infrastructure.reports import self_update
+from bc250cc.infrastructure.reports.self_update import (
     ReleaseAsset,
     ReleaseInfo,
     UpdateError,
@@ -120,6 +124,18 @@ def test_a_release_is_read_with_its_checksums_and_only_https_assets():
     assert release.assets[0].sha256 == "a" * 64
 
 
+def test_a_malformed_asset_size_does_not_abort_the_release():
+    payload = _payload()
+    payload["assets"].insert(0, {
+        "name": "broken.rpm",
+        "size": "unknown",
+        "browser_download_url": "https://github.com/x/broken.rpm",
+    })
+    release = parse_release(payload)
+    assert len(release.assets) == 4
+    assert all(asset.name != "broken.rpm" for asset in release.assets)
+
+
 def test_a_release_without_a_tag_is_refused():
     with pytest.raises(UpdateError):
         parse_release({"name": "x"})
@@ -150,6 +166,20 @@ def test_each_package_channel_gets_its_own_package(tmp_path, manager, atomic, su
     assert plan.reboot_required is (installer == "rpm-ostree")
 
 
+def test_rpm_update_does_not_select_source_or_other_architecture(tmp_path):
+    good = {"name": "bc250-control-center-2.0.0.x86_64.rpm", "size": 10,
+            "browser_download_url": "https://github.com/x/good.rpm", "digest": "sha256:" + "a" * 64}
+    assets = [
+        {**good, "name": "bc250-control-center-2.0.0.src.rpm"},
+        {**good, "name": "bc250-control-center-2.0.0.aarch64.rpm"},
+        good,
+    ]
+    release = parse_release(_payload(assets=assets))
+    source = InstallSource(UpdateChannel.PACKAGE, manager="rpm")
+    plan = plan_update(release, source, atomic=False, project_root=_root(tmp_path))
+    assert plan.asset.name == good["name"]
+
+
 def test_an_aur_install_is_rebuilt_by_its_helper(tmp_path):
     release = parse_release(_payload())
     source = InstallSource(UpdateChannel.AUR, package="bc250-control-center-git", manager="pacman", helper="paru")
@@ -163,7 +193,7 @@ def test_a_script_install_uses_the_source_archive(tmp_path):
     plan = plan_update(release, InstallSource(UpdateChannel.RELEASE), project_root=_root(tmp_path))
     assert plan.kind == "source" and plan.asset.name.endswith(".tar.gz")
     command = install_command(plan, tmp_path / "bc250-control-center-1.20.0.tar.gz")
-    assert "sha256sum -c -" in command and "scripts/install-local.sh" in command
+    assert "sha256sum -c -" in command and "tools/install-local.sh" in command
 
 
 @pytest.mark.parametrize(
@@ -427,7 +457,7 @@ def test_a_download_that_is_not_the_published_file_is_thrown_away(tmp_path, prob
 
 def test_the_service_only_installs_from_the_updates_folder(tmp_path, monkeypatch):
     from bc250cc.infrastructure import self_update
-    from bc250cc.infrastructure.system_service import SistemaService
+    from bc250cc.infrastructure.ipc.system_service import SistemaService
 
     updates = tmp_path / "updates"
     updates.mkdir()
@@ -472,7 +502,7 @@ def test_a_script_install_is_updated_under_its_own_prefix(tmp_path):
     package = tmp_path / "bc250-control-center-1.20.0.tar.gz"
     user_copy = _installed_copy(tmp_path / "home" / ".local")
     command = install_command(plan, package, install_root=user_copy)
-    assert command.endswith(f"&& env PREFIX={tmp_path / 'home' / '.local'} bash scripts/install-local.sh")
+    assert command.endswith(f"&& env PREFIX={tmp_path / 'home' / '.local'} bash tools/install-local.sh")
 
 
 def test_a_copy_installed_with_sudo_is_updated_with_sudo_in_place(tmp_path):
@@ -486,11 +516,76 @@ def test_a_copy_installed_with_sudo_is_updated_with_sudo_in_place(tmp_path):
         system_copy.chmod(0o755)
     if os.geteuid() == 0:
         pytest.skip("root can write anywhere")
-    assert command.endswith(f"&& sudo env PREFIX={tmp_path / 'usr' / 'local'} bash scripts/install-local.sh")
+    assert command.endswith(f"&& sudo env PREFIX={tmp_path / 'usr' / 'local'} bash tools/install-local.sh")
 
 
 def test_an_unrecognised_layout_keeps_the_installer_default(tmp_path):
     release = parse_release(_payload())
     plan = plan_update(release, InstallSource(UpdateChannel.RELEASE), project_root=_root(tmp_path))
     command = install_command(plan, tmp_path / "pkg.tar.gz", install_root=tmp_path / "bc250-control-center-1.20.3")
-    assert command.endswith("&& bash scripts/install-local.sh")
+    assert command.endswith("&& bash tools/install-local.sh")
+
+
+def test_layered_dependency_conflict_from_report_is_explained_and_classified(tmp_path):
+    """R-0e70ff03: an unrelated layered package blocks the deployment."""
+    from bc250cc.infrastructure.reports.self_update import _rpm_ostree_install
+    from bc250cc.shared.error_catalog import for_marker
+
+    fake = tmp_path / 'rpm-ostree'
+    fake.write_text('''#!/bin/sh
+if [ "$1" = status ]; then
+  echo '{"transaction": null, "deployments": [{}]}'
+  exit 0
+fi
+printf '%s\\n' 'error: Could not depsolve transaction; 1 problem detected:' \\
+ '  - package logitech-trueforce-0.43.4-1.fc45.noarch from @System requires (dkms-logitech-trueforce = 0.43.4 if dkms), but none of the providers can be installed'
+exit 1
+''')
+    fake.chmod(0o755)
+    env = dict(os.environ, PATH=f'{tmp_path}:{os.environ["PATH"]}')
+    result = subprocess.run(['bash', '-c', _rpm_ostree_install('/tmp/reviewed.rpm')],
+                            env=env, capture_output=True, text=True, timeout=10)
+    assert result.returncode != 0
+    assert 'logitech-trueforce-0.43.4-1.fc45.noarch' in result.stdout
+    assert 'rpm-ostree uninstall' in result.stdout
+    assert for_marker(result.stdout).code == 'BC250-PKG-004'
+
+
+def test_release_selector_offers_only_published_stable_versions(monkeypatch):
+    payload = [
+        _payload(tag_name="v1.23.1"),
+        _payload(tag_name="v2.0.0", draft=True),
+        _payload(tag_name="v1.22.9"),
+        _payload(tag_name="web-builds", prerelease=True),
+        _payload(tag_name="v1.20.2"),
+        _payload(tag_name="v1.24.0-rc1"),
+        _payload(tag_name="v1.24.0", published_at=""),
+    ]
+    monkeypatch.setattr(self_update, "_get", lambda *_args, **_kwargs: json.dumps(payload).encode())
+    assert [release.tag for release in self_update.fetch_published_releases()] == ["v1.23.1", "v1.22.9"]
+
+
+def test_exact_version_does_not_run_the_current_aur_recipe(tmp_path):
+    release = parse_release(_payload(tag_name="v1.23.1"))
+    source = InstallSource(UpdateChannel.AUR, helper="paru")
+    plan = plan_update(release, source, project_root=_root(tmp_path), exact_tag=True)
+    assert plan.kind == "manual"
+
+
+def test_dnf_rollback_uses_the_verified_local_file_without_erasing_packages(tmp_path):
+    asset = ReleaseAsset("bc250-control-center-1.23.1.x86_64.rpm", 1, "https://github.com/x/a.rpm", "a" * 64)
+    plan = UpdatePlan("package", asset=asset, manager="dnf", allow_downgrade=True)
+    command = install_command(plan, tmp_path / asset.name)
+    assert "sha256sum -c -" in command
+    assert "dnf downgrade -y --" in command
+    assert "--allowerasing" not in command
+
+
+@pytest.mark.parametrize(("manager", "expected"), [
+    ("dnf", "dnf reinstall -y --"),
+    ("apt", "apt install -y --reinstall --"),
+])
+def test_reinstall_requests_an_actual_package_reinstall(tmp_path, manager, expected):
+    asset = ReleaseAsset("bc250-control-center-package", 1, "https://github.com/x/a", "a" * 64)
+    plan = UpdatePlan("package", asset=asset, manager=manager, reinstall=True)
+    assert expected in install_command(plan, tmp_path / asset.name)

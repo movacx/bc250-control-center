@@ -6,8 +6,8 @@ from dataclasses import replace
 import pytest
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.pages import fans as fans_module
-from frontends.desktop.pages.fans import FansPage
+from apps.desktop.pages import fans as fans_module
+from apps.desktop.pages.fans import FansPage
 from tests.desktop.fans.test_fan_page import make_page, select
 
 

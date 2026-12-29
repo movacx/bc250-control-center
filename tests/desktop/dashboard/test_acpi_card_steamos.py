@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-from frontends.desktop.core.state import DashboardState
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.core.state import DashboardState
 
 
 @pytest.fixture
@@ -65,7 +65,7 @@ class _Dialog:
     ("bazzite", "not-installed", "acpi-install", "Bazzite without the BC250 ACPI tables", "Install correction"),
 ])
 def test_the_confirmation_says_what_this_system_does(monkeypatch, family, status, action, words, confirm):
-    from frontends.desktop.pages import gpu_governor
+    from apps.desktop.pages import gpu_governor
 
     monkeypatch.setattr(gpu_governor, "ConfirmDialog", _Dialog)
     _Dialog.seen = []

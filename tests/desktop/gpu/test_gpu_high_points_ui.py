@@ -1,11 +1,11 @@
 from pathlib import Path
 
+from bc250cc.infrastructure.gpu.governors.governor_toml import voltage_profile
 from PyQt6.QtWidgets import QDialog, QPushButton
 
-import frontends.desktop.pages.gpu_governor as gpu_page_module
-from bc250cc.infrastructure.gpu.governor_toml import voltage_profile
-from frontends.desktop.i18n import translation_coverage
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+import apps.desktop.pages.gpu_governor as gpu_page_module
+from apps.desktop.i18n import translation_coverage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 ACTIVE_POINTS = [
     {"frequency": 1850, "voltage": 975},

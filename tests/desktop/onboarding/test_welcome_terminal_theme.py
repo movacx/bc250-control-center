@@ -4,9 +4,9 @@ terminal inside the welcome wears whatever theme is chosen."""
 import pytest
 from PyQt6.QtWidgets import QWidget
 
-from frontends.desktop import theme as theme_module
-from frontends.desktop.onboarding.mini_console import MiniConsole
-from frontends.desktop.onboarding.welcome import WelcomeOverlay
+from apps.desktop import theme as theme_module
+from apps.desktop.onboarding.mini_console import MiniConsole
+from apps.desktop.onboarding.welcome import WelcomeOverlay
 
 
 def _overlay(qtbot, terminal_theme="app"):

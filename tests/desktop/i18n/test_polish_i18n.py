@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from frontends.desktop.i18n import (
+from apps.desktop.i18n import (
     _EXACT,
     DAEMON_DETAILS,
     LANGUAGE_OPTIONS,
@@ -14,7 +14,7 @@ from frontends.desktop.i18n import (
     tr_format,
     translate_history_event,
 )
-from frontends.desktop.i18n.polish_catalog import POLISH_TRANSLATIONS
+from apps.desktop.i18n.polish_catalog import POLISH_TRANSLATIONS
 
 _PLACEHOLDER = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*(?::[^{}]+)?\}")
 
@@ -25,7 +25,10 @@ def test_polish_is_a_complete_supported_language_option():
     assert normalize_language("pl_PL.UTF-8") == "pl"
     assert normalize_language("Polski") == "pl"
     assert normalize_language("Polish") == "pl"
-    assert all(mapping.get("pl", "").strip() for mapping in _EXACT.values())
+    from apps.desktop.i18n.locale_catalog import load_locale_catalog
+    polish = load_locale_catalog("pl")
+    assert all((mapping.get("pl") or polish.get(source, "")).strip()
+               for source, mapping in _EXACT.items())
 
 
 def test_polish_catalog_preserves_format_placeholders():

@@ -1,7 +1,7 @@
 """SteamOS plugin inspection follows the actual upstream artifact layout."""
 import json
 
-from bc250cc.infrastructure.external_tools.quick_access_inventory import (
+from bc250cc.infrastructure.steam.external_tools.quick_access_inventory import (
     real_toolkit_inventory,
 )
 

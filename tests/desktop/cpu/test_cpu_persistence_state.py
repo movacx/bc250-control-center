@@ -1,6 +1,5 @@
 import pytest
-
-from bc250cc.infrastructure.cpu_persistence_state import (
+from bc250cc.infrastructure.cpu.cpu_persistence_state import (
     classify_cpu_persistence_service,
 )
 

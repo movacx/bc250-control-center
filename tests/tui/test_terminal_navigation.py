@@ -3,10 +3,10 @@ import curses
 
 import pytest
 
-from frontends.tui.app import _parser, resolve_theme
-from frontends.tui.content import Choice, Field
-from frontends.tui.layout import Glyphs, build_layout
-from frontends.tui.pages import build_pages
+from apps.tui.app import _parser, resolve_theme
+from apps.tui.content import Choice, Field
+from apps.tui.layout import Glyphs, build_layout
+from apps.tui.pages import build_pages
 
 from .fakes import make_context
 from .test_screen import make_screen, press
@@ -137,7 +137,7 @@ def test_theme_uses_saved_preference_unless_explicitly_overridden(override, save
 
 
 def test_theme_option_is_unset_by_default_in_both_entry_points():
-    from frontends.cli import _parser as cli_parser
+    from apps.cli.cli import _parser as cli_parser
 
     assert _parser().parse_args([]).theme is None
     assert cli_parser().parse_args(["tui"]).theme is None

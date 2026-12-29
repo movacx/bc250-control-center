@@ -28,7 +28,7 @@ def test_empty_container_has_platform_capabilities():
 
 
 def test_new_layers_do_not_import_qt_or_subprocess():
-    for path in (ROOT / "src" / "bc250cc" / "domain", ROOT / "src" / "bc250cc" / "application"):
+    for path in (ROOT / "sdk" / "bc250cc" / "domain", ROOT / "sdk" / "bc250cc" / "application"):
         for source in path.rglob("*.py"):
             tree = ast.parse(source.read_text(encoding="utf-8"))
             imports = {
@@ -46,7 +46,7 @@ def test_new_layers_do_not_import_qt_or_subprocess():
 
 def test_system_use_cases_depend_on_contracts_not_infrastructure():
     for name in ("activity_service.py", "settings_service.py"):
-        source = ROOT / "src" / "bc250cc" / "application" / "system" / name
+        source = ROOT / "sdk" / "bc250cc" / "application" / "system" / name
         tree = ast.parse(source.read_text(encoding="utf-8"))
         imports = {
             node.module

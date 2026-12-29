@@ -11,8 +11,8 @@ import pytest
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QLabel, QPushButton
 
-from frontends.desktop.components import i2c_guide
-from frontends.desktop.components.i2c_guide import IMAGES, I2cGuideDialog
+from apps.desktop.components import i2c_guide
+from apps.desktop.components.i2c_guide import IMAGES, I2cGuideDialog
 
 PHOTOS = ("i2c-header1-pins.jpg", "tpms1-pins.jpg", "tpms1-connected.jpg", "i2c-header1-connected.jpg")
 
@@ -74,7 +74,7 @@ def test_the_install_button_shows_only_when_it_can_install(qtbot):
 @pytest.mark.parametrize(("vrm_state", "tab"), [("not-installed", "vrm"), ("unsupported", "i2c"), (None, "i2c")])
 def test_the_dashboard_opens_the_guide_in_settings(monkeypatch, vrm_state, tab):
     """The guide lives in Settings › Telemetry now; "How to enable" opens it there."""
-    import frontends.desktop.pages.dashboard as dashboard_module
+    import apps.desktop.pages.dashboard as dashboard_module
 
     drivers = {"vrm_sensor": {"state": vrm_state}} if vrm_state else {}
     monkeypatch.setattr(dashboard_module, "kernel_sensor_drivers", lambda: drivers)

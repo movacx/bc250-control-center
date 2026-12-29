@@ -5,7 +5,7 @@ from __future__ import annotations
 from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
-from frontends.desktop.pages.settings import ActionGrid, WrappedLabel
+from apps.desktop.pages.settings import ActionGrid, WrappedLabel
 
 #: A paragraph that wraps right at the edge of its width, which is where
 #: QLabel.heightForWidth answered one line too many.

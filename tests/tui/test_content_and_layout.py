@@ -1,4 +1,4 @@
-from frontends.tui.content import (
+from apps.tui.content import (
     Choice,
     Field,
     Heading,
@@ -8,7 +8,7 @@ from frontends.tui.content import (
     clip,
     wrap,
 )
-from frontends.tui.layout import Glyphs, build_layout, gauge, sparkline
+from apps.tui.layout import Glyphs, build_layout, gauge, sparkline
 
 ASCII = Glyphs.for_terminal(unicode_ok=False)
 UNICODE = Glyphs.for_terminal(unicode_ok=True)
@@ -66,8 +66,8 @@ def test_layout_tracks_selectable_rows_and_stays_within_width():
 
 
 def test_a_chart_line_is_one_stroke_with_round_ticks_and_a_labelled_average():
-    from frontends.tui.content import Chart
-    from frontends.tui.layout import chart_rows
+    from apps.tui.content import Chart
+    from apps.tui.layout import chart_rows
 
     times = list(range(120))
     values = [10 + (i % 20) for i in times]
@@ -82,7 +82,7 @@ def test_a_chart_line_is_one_stroke_with_round_ticks_and_a_labelled_average():
 
 
 def test_cards_side_by_side_keep_every_button_and_each_row_knows_whose_span_is_whose():
-    from frontends.tui.content import Buttons, Panel, Split
+    from apps.tui.content import Buttons, Panel, Split
 
     pressed = []
     left = Panel("Left", [Buttons([Choice("One", lambda ui: pressed.append(1)), Choice("Two", lambda ui: None)])])
@@ -96,7 +96,7 @@ def test_cards_side_by_side_keep_every_button_and_each_row_knows_whose_span_is_w
 
 
 def test_actions_take_one_row_each_so_up_and_down_reach_them_all():
-    from frontends.tui.content import Buttons
+    from apps.tui.content import Buttons
 
     block = Buttons([Choice("Save", lambda ui: None), Choice("Remove permanently", lambda ui: None, tone="bad")])
     wide = build_layout([block], 60, UNICODE)
@@ -106,7 +106,7 @@ def test_actions_take_one_row_each_so_up_and_down_reach_them_all():
 
 
 def test_the_range_rail_marks_the_chosen_span_and_turns_red_past_the_danger_stop():
-    from frontends.tui.content import Slider
+    from apps.tui.content import Slider
 
     rail = build_layout([Slider([500, 1000, 2000, 2400], 500, 2000, 2000)], 40, UNICODE).rows[0]
     tones = {tone for text, tone in rail.spans if "━" in text or "●" in text}
@@ -116,7 +116,7 @@ def test_the_range_rail_marks_the_chosen_span_and_turns_red_past_the_danger_stop
 
 
 def test_a_pad_cell_is_a_tap_target_of_its_own():
-    from frontends.tui.content import Pad, PadCell, PadRow
+    from apps.tui.content import Pad, PadCell, PadRow
 
     placed = []
     pad = Pad(["A", "B"], [PadRow("r0", [PadCell("x"), PadCell("y")], "1")], (0, 0), lambda r, c: False,
@@ -126,8 +126,8 @@ def test_a_pad_cell_is_a_tap_target_of_its_own():
 
 
 def test_a_long_window_keeps_every_peak_and_a_slow_cadence_stays_joined():
-    from frontends.tui.content import Chart
-    from frontends.tui.layout import chart_rows, time_marks
+    from apps.tui.content import Chart
+    from apps.tui.layout import chart_rows, time_marks
 
     times = list(range(1800))
     values = [10.0] * 1800

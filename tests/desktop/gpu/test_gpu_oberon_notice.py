@@ -1,7 +1,7 @@
 from PyQt6.QtWidgets import QPushButton
 
-from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 def _oberon_state(*, detected: bool, active: str) -> dict:

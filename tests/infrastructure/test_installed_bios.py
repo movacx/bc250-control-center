@@ -12,7 +12,6 @@ import os
 import time
 
 import pytest
-
 from bc250cc.infrastructure.firmware.board import (
     BoardFirmware,
     efi_variable_names,
@@ -21,7 +20,7 @@ from bc250cc.infrastructure.firmware.board import (
     read_installed_bios,
     record_prepared_kit,
 )
-from bc250cc.infrastructure.vrm_telemetry_reader import sondear_telemetria_vrm
+from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import sondear_telemetria_vrm
 
 P3 = BoardFirmware(board="AMD BC-250", version="P3.00")
 
@@ -109,17 +108,17 @@ def _snapshot(tmp_path, cpu_valid, age=0.0):
 
 
 def test_the_probe_keeps_what_the_checked_reader_throws_away(tmp_path):
-    probe = sondear_telemetria_vrm(_snapshot(tmp_path, cpu_valid=False))
+    probe = sondear_telemetria_vrm(_snapshot(tmp_path, cpu_valid=False), hwmon_root=tmp_path / "hwmon", module=tmp_path / "module")
     assert probe["daemon"] == "running"
     assert probe["rails"]["cpu"] == {"valid": False, "vin": 12.1, "vout": 0.9, "iout": 3.0, "pout": 2.7, "temp": 41.0}
     # The daemon's -1 still means "did not answer".
     assert probe["rails"]["gpu"]["temp"] is None
 
-    stale = sondear_telemetria_vrm(_snapshot(tmp_path, cpu_valid=True, age=60), max_age=5.0)
+    stale = sondear_telemetria_vrm(_snapshot(tmp_path, cpu_valid=True, age=60), max_age=5.0, hwmon_root=tmp_path / "hwmon", module=tmp_path / "module")
     assert stale["daemon"] == "stale" and stale["age_s"] >= 59
-    assert sondear_telemetria_vrm(tmp_path / "absent.json")["daemon"] == "missing"
+    assert sondear_telemetria_vrm(tmp_path / "absent.json", hwmon_root=tmp_path / "hwmon", module=tmp_path / "module")["daemon"] == "missing"
     (tmp_path / "broken.json").write_text("{", encoding="utf-8")
-    assert sondear_telemetria_vrm(tmp_path / "broken.json")["daemon"] == "unreadable"
+    assert sondear_telemetria_vrm(tmp_path / "broken.json", hwmon_root=tmp_path / "hwmon", module=tmp_path / "module")["daemon"] == "unreadable"
 
 
 def test_onlinermms_bios_is_told_apart_only_by_the_usb_prepared_here():

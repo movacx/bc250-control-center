@@ -1,8 +1,8 @@
 from PyQt6.QtWidgets import QLabel
 
-from frontends.desktop.components.sidebar import Sidebar
-from frontends.desktop.i18n import COMPLETE_LOCALES, set_language, tr
-from frontends.desktop.pages.drivers import DriversPage
+from apps.desktop.components.sidebar import Sidebar
+from apps.desktop.i18n import COMPLETE_LOCALES, set_language, tr
+from apps.desktop.pages.drivers import DriversPage
 
 
 class _Controller:
@@ -57,7 +57,7 @@ def test_embedded_drivers_page_uses_automatic_refresh_and_compact_actions(qtbot)
     qtbot.addWidget(page)
 
     assert page.header is None
-    assert page.auto_refresh_timer.interval() == 2_000
+    assert page.auto_refresh_timer.interval() == 30_000
     assert page.printer_settings_button.text() == ""
     assert page.printer_settings_button.toolTip() == tr("Open settings")
     assert page.connectivity_button.property("headerActionWidth") == 176

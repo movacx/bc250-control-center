@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from frontends.desktop.pages import cpu_control_integration as integration
+from apps.desktop.pages import cpu_control_integration as integration
 
 
 class _Background:

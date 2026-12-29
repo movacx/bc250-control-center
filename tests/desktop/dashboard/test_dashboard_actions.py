@@ -1,12 +1,12 @@
 from PyQt6.QtWidgets import QDialog
 
-import frontends.desktop.pages.dashboard as dashboard_module
-from frontends.desktop.app import ControlCenterWindow
-from frontends.desktop.core.state import DashboardState
-from frontends.desktop.i18n import set_language, tr
-from frontends.desktop.pages.dashboard import SUPPORT_URL, DashboardPage
-from frontends.desktop.pages.fans import FansPage
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
+import apps.desktop.pages.dashboard as dashboard_module
+from apps.desktop.app import ControlCenterWindow
+from apps.desktop.core.state import DashboardState
+from apps.desktop.i18n import set_language, tr
+from apps.desktop.pages.dashboard import SUPPORT_URL, DashboardPage
+from apps.desktop.pages.fans import FansPage
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
 
 
 class _ActionTarget:
@@ -196,6 +196,11 @@ def test_dashboard_keeps_cpu_and_gpu_voltage_channels_separate():
     assert state.dpm_summary == "auto"
     assert state.gpu_telemetry_invalid is True
     assert state.gpu_metrics_layout_mismatch is True
+    assert state.vrm_cpu_current_a is None
+    assert state.vrm_total_power_w is None
+    assert state.sensors_ready is False
+    Cache.tools = lambda self: {"prepare_components": {"board_sensors": {"installed": True}}}
+    assert DashboardState.from_controller(object(), cache=Cache()).sensors_ready is True
 
 
 def test_dashboard_does_not_present_the_default_install_target_as_detected():
@@ -368,6 +373,17 @@ def test_dashboard_preparation_keeps_the_bazzite_swap_and_ttm_controls(qtbot):
         "memory_policy": "preserve",
         "memory_ttm_gib": 8,
     }
+
+
+def test_dashboard_bazzite_keeps_ttm_choice_when_live_limit_is_not_offered(qtbot):
+    page = DashboardPage(object())
+    qtbot.addWidget(page)
+    page.apply_state(DashboardState(preparation_tools={
+        "os_family": "bazzite",
+        "memory_runtime": {"ttm_limit_bytes": 14 * 1024**3, "physical_ram_bytes": 9 * 1024**3},
+    }))
+    assert page.readiness.ttm_limit_combo.findData(14) == -1
+    assert page.readiness.ttm_limit_combo.currentData() == 0
 
 
 def test_dashboard_stages_and_restores_bazzite_cpu_mitigations(qtbot):
@@ -622,6 +638,7 @@ def test_dashboard_preparation_sidebar_reflects_each_readiness_probe(qtbot):
             umr_ready=True,
             cu_manager_ready=True,
             nct_ready=False,
+            sensors_ready=True,
         )
     )
 
@@ -633,6 +650,7 @@ def test_dashboard_preparation_sidebar_reflects_each_readiness_probe(qtbot):
         True,
         True,
         False,
+        True,
     ]
     assert page.readiness.status._tone == "orange"
 
@@ -654,8 +672,8 @@ def test_dashboard_preparation_tabs_are_real_stacked_sections(qtbot):
     page = DashboardPage(object())
     qtbot.addWidget(page)
 
-    # Compatibility, Memory & Swap, Drivers and Upscaling live on Additional settings.
-    assert [b.isHidden() for b in page.readiness.tab_buttons] == [False, True, True, False, True, True]
+    # Compatibility, Memory & Swap, Drivers, Upscaling and Boot parameters live on Additional settings.
+    assert [b.isHidden() for b in page.readiness.tab_buttons] == [False, True, True, False, True, True, True]
     for index, button in enumerate(page.readiness.tab_buttons):
         if button.isHidden():
             continue
@@ -723,7 +741,7 @@ class _AcceptedDialog:
 
 
 def test_pwm_page_workflow_calls_the_controller_terminal_launcher(monkeypatch):
-    monkeypatch.setattr("frontends.desktop.pages.fans.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.fans.ConfirmDialog", _AcceptedDialog)
     calls = []
     parent = object()
     controller = type(
@@ -755,7 +773,7 @@ def test_pwm_page_workflow_calls_the_controller_terminal_launcher(monkeypatch):
 
 def test_dependency_page_workflow_calls_the_controller_terminal_launcher(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _AutomaticPreparationDialog,
     )
     calls = []
@@ -814,10 +832,10 @@ def test_dependency_page_workflow_calls_the_controller_terminal_launcher(monkeyp
 
 def test_dependency_workflow_with_a_conflict_uses_the_selected_backend_without_crashing(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _OberonPreparationDialog,
     )
-    monkeypatch.setattr("frontends.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
     calls = []
     controller = type(
         "ControllerStub",
@@ -905,7 +923,7 @@ def _dependency_route_page(calls, **controller_actions):
 
 def test_dependency_diagnostics_route_dispatches_only_the_read_only_workflow(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _DiagnosticsPreparationDialog,
     )
     calls = []
@@ -922,9 +940,9 @@ def test_dependency_diagnostics_route_dispatches_only_the_read_only_workflow(mon
     assert dispatch[1] == "Could not open SteamOS diagnostics"
 
 
-def test_dependency_compatibility_route_skips_extra_confirmation_when_kernel_is_ready(monkeypatch):
+def test_dependency_compatibility_route_opens_the_toolkit_selector(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _CompatibilityPreparationDialog,
     )
     calls = []
@@ -935,20 +953,19 @@ def test_dependency_compatibility_route_skips_extra_confirmation_when_kernel_is_
     page.current_state["tools"] = {
         "gfx1013_compute": {"steamos_kernel_ready": True, "kernel": "test-kernel"}
     }
+    page._manage_real_toolkit = lambda action, **_kwargs: calls.append(action)
 
     GpuGovernorPage.prepare_dependencies(page)
 
-    assert "compatibility" in calls
-    dispatch = next(call for call in calls if isinstance(call, tuple) and call[0] == "dispatch")
-    assert dispatch[1] == "Could not prepare SteamOS compatibility"
+    assert "combined-install" in calls
 
 
 def test_dependency_quick_access_route_never_uses_generic_preparation(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _QuickAccessPreparationDialog,
     )
-    monkeypatch.setattr("frontends.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
     calls = []
     page = _dependency_route_page(
         calls,
@@ -970,11 +987,11 @@ def test_dependency_quick_access_route_never_uses_generic_preparation(monkeypatc
 
 def test_dependency_mitigations_route_uses_the_explicit_bazzite_transaction(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _MitigationsPreparationDialog,
     )
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog
+        "apps.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog
     )
     calls = []
     page = _dependency_route_page(
@@ -1000,10 +1017,10 @@ def test_dependency_mitigations_route_uses_the_explicit_bazzite_transaction(monk
 
 def test_dependency_removal_persists_auto_only_after_confirmation(monkeypatch):
     monkeypatch.setattr(
-        "frontends.desktop.pages.gpu_governor.DependencyPreparationDialog",
+        "apps.desktop.pages.gpu_governor.DependencyPreparationDialog",
         _RemovalPreparationDialog,
     )
-    monkeypatch.setattr("frontends.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.gpu_governor.ConfirmDialog", _AcceptedDialog)
     calls = []
     page = _dependency_route_page(
         calls,

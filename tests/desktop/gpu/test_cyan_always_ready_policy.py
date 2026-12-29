@@ -1,4 +1,4 @@
-from bc250cc.infrastructure.gpu_repository import GPURepository
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
 from bc250cc.platform.init.services import InitManagerState
 
 
@@ -14,7 +14,7 @@ def test_cyan_service_state_uses_runtime_state_instead_of_enablement(monkeypatch
 
     repo._ejecutar = execute
     monkeypatch.setattr(
-        "bc250cc.infrastructure.gpu_repository.detect_init_manager",
+        "bc250cc.infrastructure.gpu.gpu_repository.detect_init_manager",
         lambda: InitManagerState("systemd", True, "test"),
     )
 
@@ -35,7 +35,7 @@ def test_cyan_service_state_reports_running_disabled_unit_as_active(monkeypatch)
 
     repo._ejecutar = execute
     monkeypatch.setattr(
-        "bc250cc.infrastructure.gpu_repository.detect_init_manager",
+        "bc250cc.infrastructure.gpu.gpu_repository.detect_init_manager",
         lambda: InitManagerState("systemd", True, "test"),
     )
 
@@ -55,8 +55,8 @@ def _repository_for_telemetry_test(*, fix_frequency=False):
 
 
 def test_cyan_always_ready_user_messages_are_translated_in_all_supported_languages():
-    from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
-    from frontends.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
+    from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
+    from apps.desktop.i18n.interface_catalog import INTERFACE_TRANSLATIONS
 
     keys = (
         "Install or update all required BC250 components. With Cyan selected, the GPU frequency-reporting fix is prepared now and remains ready if you later switch between 6C/12T and 8C/16T.",

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
-LIB = pathlib.Path(__file__).resolve().parents[2] / "privileged" / "lib"
+LIB = pathlib.Path(__file__).resolve().parents[2] / "platform" / "provisioners" / "system"
 sys.path.insert(0, str(LIB))
 
 import system_setup_common as common  # noqa: E402
@@ -27,7 +27,7 @@ def test_a_root_only_steamos_boot_menu_does_not_break_the_status(monkeypatch):
 
 
 def test_every_status_section_is_isolated():
-    helper = (LIB.parent / "helpers" / "bc250-system-setup-helper").read_text(encoding="utf-8")
+    helper = (LIB / "bc250-system-setup-helper").read_text(encoding="utf-8")
     for name in ("memory_section", "acpi.status", "telemetry.status", "kernel_args.status",
                  "vram.status", "ttm.status"):
         assert f"section(lambda: {name}" in helper or f"section({name})" in helper, name

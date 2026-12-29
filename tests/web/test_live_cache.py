@@ -2,7 +2,7 @@
 import threading
 from types import SimpleNamespace
 
-from frontends.web.data import STALE_SECONDS, Live
+from apps.web.data import STALE_SECONDS, Live
 
 
 def live():

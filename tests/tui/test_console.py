@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from frontends.tui.console import Console
+from apps.tui.console import Console
 
 
 def text(console):
@@ -83,8 +83,8 @@ class Patient:
 
 @pytest.fixture
 def screen():
-    from frontends.tui.pages import build_pages
-    from frontends.tui.screen import Screen
+    from apps.tui.pages import build_pages
+    from apps.tui.screen import Screen
 
     from .fakes import make_context
 
@@ -97,7 +97,7 @@ def test_a_repository_workflow_runs_inside_the_screen_never_in_a_terminal_emulat
     from bc250cc.application.system.workflow_console import (
         set_embedded_terminal_launcher,
     )
-    from bc250cc.infrastructure.terminal_repository import TerminalRepository
+    from bc250cc.infrastructure.terminal.terminal_repository import TerminalRepository
 
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     launched = []
@@ -126,8 +126,8 @@ def test_a_failing_workflow_marks_the_job_failed_and_keeps_its_output(screen):
 def test_without_a_console_on_screen_the_launcher_declines():
     from types import SimpleNamespace
 
-    from frontends.tui.pages import build_pages
-    from frontends.tui.screen import Screen
+    from apps.tui.pages import build_pages
+    from apps.tui.screen import Screen
 
     from .fakes import make_context
     from .test_screen import FakeWindow
@@ -217,6 +217,6 @@ def test_a_console_workflow_lets_sudo_ask_on_its_own_pty(tmp_path, monkeypatch):
 
 
 def test_without_sudo_the_job_still_runs(monkeypatch):
-    monkeypatch.setattr("frontends.tui.console.shutil.which", lambda name: None)
+    monkeypatch.setattr("apps.tui.console.shutil.which", lambda name: None)
     with Console("x").password_agent():
         pass

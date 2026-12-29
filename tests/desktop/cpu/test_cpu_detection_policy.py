@@ -1,4 +1,4 @@
-from bc250cc.infrastructure.cpu_detection_policy import classify_cpu_detection
+from bc250cc.infrastructure.cpu.cpu_detection_policy import classify_cpu_detection
 
 
 def _snapshot(**overrides):

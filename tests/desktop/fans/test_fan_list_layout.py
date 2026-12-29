@@ -4,7 +4,7 @@ import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtWidgets import QLabel, QPushButton, QTableView, QWidget
 
-from frontends.desktop.pages.fans import (
+from apps.desktop.pages.fans import (
     BIOS,
     BOARD_CHANNELS,
     COLUMNS,

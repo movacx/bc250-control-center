@@ -4,9 +4,9 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from frontends.desktop.i18n import translation_coverage
+from apps.desktop.i18n import translation_coverage
 
-VIEW_ROOT = Path(__file__).resolve().parents[3] / "frontends" / "desktop"
+VIEW_ROOT = Path(__file__).resolve().parents[3] / "apps" / "desktop"
 DIALOG_CALLS = {"InfoDialog", "ConfirmDialog", "_show_info"}
 DIALOG_KEYWORDS = {
     "title", "message", "body", "detail", "confirm_text", "cancel_text",
@@ -106,3 +106,20 @@ def _dialog_literals() -> set[str]:
 def test_every_desktop_dialog_literal_is_translated_in_complete_languages():
     missing = translation_coverage(_dialog_literals())
     assert missing == {}, "Desktop dialog translation fallback detected: " + repr(missing)
+
+
+def test_translation_coverage_visits_each_catalog_once(monkeypatch):
+    import apps.desktop.i18n as i18n
+
+    catalogs = {'es': {'First': 'Primero'}, 'fr': {'Second': 'Deuxième'}}
+    loaded = []
+
+    def load(language):
+        loaded.append(language)
+        return catalogs[language]
+
+    monkeypatch.setattr(i18n, 'load_locale_catalog', load)
+    missing = i18n.translation_coverage((item for item in ['First', 'Second', '42']),
+                                        (language for language in ['es', 'fr']))
+    assert missing == {'First': ['fr'], 'Second': ['es']}
+    assert loaded == ['es', 'fr']

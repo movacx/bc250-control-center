@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import steamos_root_guard as guard
 
 

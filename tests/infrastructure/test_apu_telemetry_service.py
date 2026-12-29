@@ -7,9 +7,17 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import apu_telemetry_service as service
-from bc250cc.infrastructure.apu_telemetry_service import (
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
+from bc250cc.infrastructure.steam.external_tools.catalog import (
+    EXTERNAL_TOOL_DIRECTORIES,
+    EXTERNAL_TOOL_LIFECYCLES,
+    EXTERNAL_TOOLS,
+    LifecycleAction,
+)
+from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
     APU_TELEMETRY_DIRECTORY,
     APU_TELEMETRY_REVIEWED_COMMIT,
     APU_TELEMETRY_UPSTREAM,
@@ -17,13 +25,6 @@ from bc250cc.infrastructure.apu_telemetry_service import (
     apu_telemetry_state,
     apu_telemetry_supported,
     build_apu_telemetry_command,
-)
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from bc250cc.infrastructure.external_tools.catalog import (
-    EXTERNAL_TOOL_DIRECTORIES,
-    EXTERNAL_TOOL_LIFECYCLES,
-    EXTERNAL_TOOLS,
-    LifecycleAction,
 )
 
 
@@ -273,7 +274,7 @@ def test_the_repository_refuses_to_install_where_it_is_not_offered():
 
 
 def test_the_unit_gets_a_fresh_run_directory_and_hwmon_only_beside_the_kernel_driver():
-    from bc250cc.infrastructure.apu_telemetry_service import _install
+    from bc250cc.infrastructure.telemetry.apu_telemetry_service import _install
 
     script = _install(Path("/x/checkout"), "arch")
     assert "/sys/module/bc250_vrm" in script and "--vrm-source hwmon" in script
@@ -313,3 +314,26 @@ def test_old_config_overriding_unit_is_offered_as_an_update(tmp_path):
         service.REVISION_PREFIX + service.APU_TELEMETRY_REVIEWED_COMMIT,
         'ExecStart=/bin/sh -c "grep vrm_source /etc/bc250-telemetry.conf"')))
     assert service.apu_telemetry_state(family='arch', unit=unit, binary=binary)['state'] == 'outdated'
+
+
+def test_bazzite_builds_static_in_podman_and_installs_to_usr_local(tmp_path):
+    """R-55b7ed78 / R-8d28024d / R-597fbeb1: Bazzite ships Podman, not host g++."""
+    command = build_apu_telemetry_command("install", tmp_path / "bc250-telemetry", family="bazzite")
+    assert not any(line.startswith("g++ ") for line in command.splitlines())
+    assert "command -v g++" not in command
+    build = next(line for line in command.splitlines() if line.startswith("podman run "))
+    assert service.STEAMOS_BUILD_IMAGE in build and "-static" in build
+    assert str(service.BINARY_PATH) in command
+    assert str(service.STEAMOS_BINARY_PATH) not in command
+    assert "bc250_require_password" not in command
+
+
+@pytest.mark.parametrize(("family", "installer"), [
+    ("cachyos", "sudo pacman -S --needed --noconfirm git base-devel"),
+    ("fedora", "sudo dnf install -y git gcc-c++"),
+    ("debian", "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git g++"),
+])
+def test_mutable_families_auto_install_missing_compiler_after_sudo(tmp_path, family, installer):
+    command = build_apu_telemetry_command("install", tmp_path / "bc250-telemetry", family=family)
+    assert installer in command
+    assert command.index("sudo -v") < command.index(installer) < command.index("g++ -std=c++17")

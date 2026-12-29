@@ -1,6 +1,6 @@
 """Compute units already on when the driver started: the BIOS may have put them there."""
 
-from frontends.desktop.core.compute_units_presenter import cus_found_at_driver_start
+from apps.desktop.core.compute_units_presenter import cus_found_at_driver_start
 
 
 def test_only_a_driver_count_that_was_read_and_is_above_stock_counts():

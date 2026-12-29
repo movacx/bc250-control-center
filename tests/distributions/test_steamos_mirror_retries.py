@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-GUARD = Path('packaging/common/os-scripts/common/steamos-root.sh').resolve()
+GUARD = Path('platform/distros/common/steamos-root.sh').resolve()
 
 
 @pytest.mark.parametrize('failure,expected_calls,expected_status', [

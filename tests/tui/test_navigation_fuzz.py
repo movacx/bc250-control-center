@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from frontends.tui.screen import Quit
+from apps.tui.screen import Quit
 
 from .test_screen import make_screen
 

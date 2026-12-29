@@ -9,15 +9,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-GENERATOR = ROOT / "scripts" / "development" / "generate_fan_engine.py"
-ARTEFACT = ROOT / "privileged" / "lib" / "bc250_fan_engine.py"
-HELPER = ROOT / "privileged" / "helpers" / "bc250-fan-pwm-helper"
+GENERATOR = ROOT / "tools" / "dev" / "generate_fan_engine.py"
+ARTEFACT = ROOT / "platform" / "provisioners" / "legacy" / "bc250_fan_engine.py"
+HELPER = ROOT / "platform" / "provisioners" / "legacy" / "bc250-fan-pwm-helper"
 
 
 def test_the_committed_engine_is_what_the_generator_writes():
     generator = runpy.run_path(str(GENERATOR))
     assert ARTEFACT.read_text(encoding="utf-8") == generator["artefact"](), (
-        "run scripts/development/generate_fan_engine.py"
+        "run tools/dev/generate_fan_engine.py"
     )
     result = subprocess.run(
         [sys.executable, str(GENERATOR), "--check"], capture_output=True, text=True, check=False,
@@ -50,10 +50,10 @@ def test_the_helper_requires_the_revision_it_was_built_for():
 
 def test_every_installer_ships_the_engine():
     for relative in (
-        "packaging/scripts/stage-package-root.sh",
-        "scripts/install-local.sh",
-        "scripts/uninstall-local.sh",
-        "scripts/qa/validate-install-source.sh",
-        "src/bc250cc/infrastructure/privileged_install_state.py",
+        "packaging/stage-package-root.sh",
+        "tools/install/install-local.sh",
+        "tools/install/uninstall-local.sh",
+        "tools/qa/validate-install-source.sh",
+        "sdk/bc250cc/infrastructure/security/privileged_install_state.py",
     ):
         assert "bc250_fan_engine.py" in (ROOT / relative).read_text(encoding="utf-8"), relative

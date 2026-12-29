@@ -1,4 +1,4 @@
-from bc250cc.infrastructure.fan_repository import FanRepository
+from bc250cc.infrastructure.fan.fan_repository import FanRepository
 
 
 def test_loaded_nct6687_without_writable_pwm_is_not_control_ready():

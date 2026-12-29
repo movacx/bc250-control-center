@@ -1,12 +1,12 @@
 from PyQt6.QtWidgets import QDialog
 
-from frontends.desktop.core.cpu_persistence_plan import (
+from apps.desktop.core.cpu_persistence_plan import (
     CpuPersistencePlan,
     PersistenceBlocker,
     plan_cpu_persistence,
     validate_detection_for_persistence,
 )
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
+from apps.desktop.pages.cpu_smu import CpuSmuPage
 
 
 def detection(**updates):
@@ -126,7 +126,7 @@ def test_real_page_dispatches_the_exact_live_tested_candidate(qtbot, monkeypatch
             "comando_cpu_oc_persistente_embebido": lambda _self, *args: calls.append(args) or ["safe-helper"],
         },
     )()
-    monkeypatch.setattr("frontends.desktop.pages.cpu_smu.ConfirmDialog", _AcceptedDialog)
+    monkeypatch.setattr("apps.desktop.pages.cpu_smu.ConfirmDialog", _AcceptedDialog)
     page = CpuSmuPage(controller)
     qtbot.addWidget(page)
     page._set_manual_scale_available(True)
@@ -313,7 +313,7 @@ def test_the_confirmation_shows_the_active_scale_and_drops_repeated_rows(qtbot):
         def exec(self):
             return QDialog.DialogCode.Rejected
 
-    import frontends.desktop.pages.cpu_smu as module
+    import apps.desktop.pages.cpu_smu as module
 
     original = module.ConfirmDialog
     module.ConfirmDialog = Dialog

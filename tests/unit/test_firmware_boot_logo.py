@@ -17,9 +17,6 @@ import lzma
 import struct
 
 import pytest
-from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QRect
-from PyQt6.QtGui import QColor, QImage, QImageWriter, QPainter
-
 from bc250cc.domain.firmware import boot_logo
 from bc250cc.domain.firmware.boot_logo import (
     LOGO_HEIGHT,
@@ -34,6 +31,9 @@ from bc250cc.domain.firmware.boot_logo import (
     verify_replaced_logo,
 )
 from bc250cc.infrastructure.firmware import lzma1
+from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QRect
+from PyQt6.QtGui import QColor, QImage, QImageWriter, QPainter
+
 from tests.fixtures import bios_image
 
 pytestmark = pytest.mark.skipif(bool(lzma1.available()), reason=lzma1.available() or "liblzma ready")

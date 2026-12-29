@@ -10,9 +10,6 @@ from __future__ import annotations
 import random
 
 import pytest
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QColor, QImage, QImageIOHandler, QImageWriter, QPainter
-
 from bc250cc.domain.firmware.boot_logo import (
     LOGO_HEIGHT,
     LOGO_WIDTH,
@@ -20,8 +17,11 @@ from bc250cc.domain.firmware.boot_logo import (
     BootLogoError,
     check_logo_jpeg,
 )
-from frontends.desktop.core import boot_logo_image
-from frontends.desktop.core.boot_logo_image import (
+from PyQt6.QtCore import QRect
+from PyQt6.QtGui import QColor, QImage, QImageIOHandler, QImageWriter, QPainter
+
+from apps.desktop.core import boot_logo_image
+from apps.desktop.core.boot_logo_image import (
     LogoImageError,
     encode_logo,
     load_picture,

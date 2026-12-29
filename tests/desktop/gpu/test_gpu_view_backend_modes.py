@@ -6,8 +6,8 @@ this view with the Cyan-only panels hidden. Nothing here may change what Cyan
 shows: that half is the regression guard.
 """
 
-from frontends.desktop.pages.gpu_governor import GpuGovernorPage
-from frontends.desktop.pages.gpu_governor_integration import OBERON_PROFILES
+from apps.desktop.pages.gpu_governor import GpuGovernorPage
+from apps.desktop.pages.gpu_governor_integration import OBERON_PROFILES
 
 CYAN = "cyan-skillfish-governor-smu"
 OBERON = "oberon-governor"

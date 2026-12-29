@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
 
 SIGNATURE_FAILURE = (

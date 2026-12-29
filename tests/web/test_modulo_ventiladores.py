@@ -3,12 +3,12 @@ import json
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.application.fan.calibration import CalibrationResult
-from frontends.tui.runtime import Context
-from frontends.web.actions import Invalid, all_actions
-from frontends.web.modulos import ventiladores
-from scripts.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
+
+from apps.tui.runtime import Context
+from apps.web.actions import Invalid, all_actions
+from apps.web.modules import fans as ventiladores
+from tools.qa.web.servicio_ejemplo import ConfiguracionEjemplo, ServicioEjemplo
 
 
 def ejemplo():

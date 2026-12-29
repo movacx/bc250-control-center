@@ -6,7 +6,7 @@ is offered only on a kernel that has that module parameter, and stays visible
 when it was already staged or set by hand so that it can still be taken back.
 """
 
-from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 OPTION = "amdgpu.bc250_cc_write_mode=3"
 
@@ -129,6 +129,10 @@ def test_smt_can_be_switched_now_where_the_kernel_allows_it(qtbot):
     tools["system_setup"]["kernel_options"]["smt"] = {"control": "on", "supported": True}
     panel._update_kernel_options_control(tools)
     assert not panel.smt_live_row.isHidden()
+    grid = panel.kernel_option_grid
+    row = panel.smt_live_grid_row
+    assert grid.itemAtPosition(row, 0).widget() is panel.smt_live_label
+    assert grid.itemAtPosition(row, 3).widget() is panel.smt_live_row
     assert panel.smt_live_button.text() == "Turn SMT off now" and panel.smt_live_pill.text() == "Enabled"
     requested = []
     panel.dependency_action_requested.connect(requested.append)

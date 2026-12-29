@@ -2,7 +2,7 @@ import threading
 
 import pytest
 
-from frontends.desktop.core.state import ControllerStateCache
+from apps.desktop.core.state import ControllerStateCache
 
 
 def test_invalidation_prevents_late_loader_from_repopulating_stale_state():

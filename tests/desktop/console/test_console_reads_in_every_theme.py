@@ -12,8 +12,8 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-from frontends.desktop import theme
-from frontends.desktop.console.console_panel import ConsolePanel
+from apps.desktop import theme
+from apps.desktop.console.console_panel import ConsolePanel
 
 THEME_STYLES = [(name, style) for name in theme.THEMES for style in theme.STYLES]
 

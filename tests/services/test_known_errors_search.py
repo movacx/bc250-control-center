@@ -3,7 +3,6 @@ import json
 import re
 
 import pytest
-
 from bc250cc.shared import known_errors as handbook
 from bc250cc.shared import known_errors_search as engine
 

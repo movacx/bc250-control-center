@@ -1,10 +1,10 @@
 from pathlib import Path
 
+import bc250cc.infrastructure.cpu.cpu_oc_config as cpu_oc_config
 import pytest
+from bc250cc.infrastructure.cpu.cpu_repository import CPURepository
 
-import bc250cc.infrastructure.cpu_oc_config as cpu_oc_config
-from bc250cc.infrastructure.cpu_repository import CPURepository
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
+from apps.desktop.pages.cpu_smu import CpuSmuPage
 
 
 def _config_text(frequency=3800, scale=-32, temperature=90):

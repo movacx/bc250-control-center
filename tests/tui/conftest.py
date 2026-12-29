@@ -23,7 +23,7 @@ def isolated_remote_access(monkeypatch):
 @pytest.fixture(autouse=True)
 def english_again():
     """A test that switches the interface language leaves the next one in English."""
-    from frontends.tui.i18n import set_language
+    from apps.tui.i18n import set_language
 
     set_language("en")
     yield
@@ -36,7 +36,7 @@ def never_the_real_sudo(monkeypatch):
 
     A test about authorization puts a stand-in first in PATH and starts its own terminal.
     """
-    from frontends.tui import console
+    from apps.tui import console
 
     terminal = console.SudoTerminal()
     real_start = terminal._start
@@ -65,12 +65,12 @@ def never_a_real_report(monkeypatch):
 
     monkeypatch.setattr(form, "submit", refuse)
     monkeypatch.setattr(form, "earlier_report", lambda *a, **k: None)
-    monkeypatch.setattr("frontends.desktop.core.report_facts.read_report_facts", lambda attachments=True: {})
+    monkeypatch.setattr("apps.desktop.core.report_facts.read_report_facts", lambda attachments=True: {})
 
 
 @pytest.fixture(autouse=True)
 def a_failure_asks_nothing(monkeypatch):
     """A failed action's question waits for a key no scripted test sends; its own tests put it back."""
-    from frontends.tui.screen import Screen
+    from apps.tui.screen import Screen
 
     monkeypatch.setattr(Screen, "_asks_to_report", lambda *_args: False)

@@ -1,8 +1,8 @@
 """The application shows whether SteamOS' system files are locked, and what a toolkit action did to them."""
 import pytest
 
-from frontends.desktop.i18n import tr
-from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+from apps.desktop.i18n import tr
+from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 
 @pytest.fixture

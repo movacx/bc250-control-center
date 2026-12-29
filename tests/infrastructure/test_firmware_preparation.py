@@ -12,7 +12,6 @@ import hashlib
 from dataclasses import replace
 
 import pytest
-
 from bc250cc.domain.firmware.boot_logo import BootLogoError
 from bc250cc.domain.firmware.catalog import FAMILIES_BY_KEY, RemoteFile
 from bc250cc.domain.firmware.usb import UsbDrive, UsbPartition
@@ -401,10 +400,10 @@ def test_a_download_that_changed_on_disk_is_not_given_a_logo(tmp_path, monkeypat
 
 def test_the_real_builder_writes_a_verified_image_to_the_usb(tmp_path, monkeypatch, qapp):
     """End to end on the synthetic image: download, logo, erase, copy, read back."""
+    from bc250cc.domain.firmware.boot_logo import read_logo
     from PyQt6.QtCore import QBuffer, QByteArray, QIODevice
     from PyQt6.QtGui import QImage, QImageWriter
 
-    from bc250cc.domain.firmware.boot_logo import read_logo
     from tests.fixtures import bios_image
 
     if lzma1.available():

@@ -10,7 +10,7 @@ import pytest
 from PyQt6.QtCore import QRect
 from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
-from frontends.desktop.onboarding.tour import TourGuide, TourStop
+from apps.desktop.onboarding.tour import TourGuide, TourStop
 
 
 class FakeWindow(QWidget):
@@ -365,7 +365,7 @@ def test_an_anchor_below_the_fold_is_scrolled_into_view(qtbot):
     """Half of these pages are taller than the window."""
     from PyQt6.QtWidgets import QScrollArea
 
-    from frontends.desktop.onboarding.tour import reveal_in_scroll_area
+    from apps.desktop.onboarding.tour import reveal_in_scroll_area
 
     host = QWidget()
     qtbot.addWidget(host)
@@ -394,7 +394,7 @@ def test_an_anchor_below_the_fold_is_scrolled_into_view(qtbot):
 
 
 def test_a_widget_outside_any_scroll_area_is_left_alone(qtbot):
-    from frontends.desktop.onboarding.tour import reveal_in_scroll_area
+    from apps.desktop.onboarding.tour import reveal_in_scroll_area
 
     window = FakeWindow()
     qtbot.addWidget(window)
@@ -413,9 +413,9 @@ def test_the_bubble_is_tall_enough_for_its_text_in_every_language(qtbot):
     longer than the English. Checked here for all of them at once, because the
     one that overflows is never the one being edited.
     """
-    from frontends.desktop import i18n, theme
-    from frontends.desktop.onboarding.script import tour_stops
-    from frontends.desktop.onboarding.tour import TourCallout
+    from apps.desktop import i18n, theme
+    from apps.desktop.onboarding.script import tour_stops
+    from apps.desktop.onboarding.tour import TourCallout
 
     window = FakeWindow()
     qtbot.addWidget(window)
@@ -451,7 +451,7 @@ def test_the_bubble_is_tall_enough_for_its_text_in_every_language(qtbot):
 
 def test_a_stop_with_a_list_widens_the_bubble_and_numbers_its_steps(qtbot):
     """The firmware stops carry a list; the bubble grows for it and shrinks back."""
-    from frontends.desktop.onboarding.tour import TourCallout
+    from apps.desktop.onboarding.tour import TourCallout
 
     window = FakeWindow()
     qtbot.addWidget(window)

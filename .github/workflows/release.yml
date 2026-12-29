@@ -9,10 +9,10 @@ name: Release packages
 # are kept; without a draft the release gets GitHub's generated notes.
 #
 # The web interface is built here from the tag and goes into the packages. If
-# the build that frontends/web/web-build.json pins (what a git clone downloads)
+# the build that apps/web/web-build.json pins (what a git clone downloads)
 # is not on the "web-builds" release yet and this build is byte-identical to
 # it, it is uploaded too; otherwise the release stops before anything is
-# published: run scripts/release/publish-web.sh <tag> and re-run it.
+# published: run tools/release/publish-web.sh <tag> and re-run it.
 #
 # The Android app is attached when the repository has these secrets:
 #   ANDROID_KEYSTORE_BASE64   the keystore, base64-encoded
@@ -70,20 +70,20 @@ jobs:
           java-version: "17"
 
       - name: Build the web interface
-        run: bash scripts/development/build-web.sh -q
+        run: bash tools/dev/build-web.sh -q
 
       - name: Pack it
         run: |
-          pinned="$(git show HEAD:frontends/web/web-build.json)"
-          python3 scripts/development/empaquetar_web.py
-          built="$(cat frontends/web/web-build.json)"
+          pinned="$(git show HEAD:apps/web/web-build.json)"
+          python3 tools/dev/package_web.py
+          built="$(cat apps/web/web-build.json)"
           pinned_name="$(jq -r '.url | split("/") | last' <<<"$pinned")"
           pinned_sha="$(jq -r .sha256 <<<"$pinned")"
           built_sha="$(jq -r .sha256 <<<"$built")"
           echo "PINNED_NAME=$pinned_name" >> "$GITHUB_ENV"
           echo "PINNED_SHA=$pinned_sha" >> "$GITHUB_ENV"
           echo "SAME=$([ "$pinned_sha" = "$built_sha" ] && echo yes || echo no)" >> "$GITHUB_ENV"
-          tar -C frontends/web -czf web-dist.tar.gz dist
+          tar -C apps/web -czf web-dist.tar.gz dist
 
       - name: Publish the pinned build for git clones
         run: |
@@ -94,12 +94,12 @@ jobs:
             echo "The pinned web build is already published."
           elif [ "$SAME" = yes ]; then
             gh release view web-builds >/dev/null 2>&1 || gh release create web-builds --prerelease \
-              --title "Web builds" --notes "Built web interface for each version; frontends/web/web-build.json names the right one."
+              --title "Web builds" --notes "Built web interface for each version; apps/web/web-build.json names the right one."
             gh release upload web-builds "dist/$PINNED_NAME"
           else
             # A git clone of this tag downloads exactly the pinned file: without
             # it the release would ship with the clone install broken.
-            echo "::error::$PINNED_NAME (pinned by $TAG) is not on web-builds and this build differs from it. Upload it with scripts/release/publish-web.sh $TAG, then re-run this workflow."
+            echo "::error::$PINNED_NAME (pinned by $TAG) is not on web-builds and this build differs from it. Upload it with tools/release/publish-web.sh $TAG, then re-run this workflow."
             exit 1
           fi
 
@@ -109,8 +109,34 @@ jobs:
           path: web-dist.tar.gz
           retention-days: 3
 
+  native:
+    # Build once against a defined glibc baseline. The package builder's
+    # rolling Arch image must not set the minimum libc for other distros.
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Build and check the native binaries
+        run: |
+          cargo test --locked --manifest-path daemon/Cargo.toml
+          cargo build --locked --release --manifest-path daemon/Cargo.toml
+          readelf --version-info daemon/target/release/bc250d daemon/target/release/bc250ctl > "$RUNNER_TEMP/native-versions"
+          floor="$(awk '{for(i=1;i<=NF;i++) if ($i ~ /^GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?$/) print substr($i,7)}' "$RUNNER_TEMP/native-versions" | sort -V | tail -1)"
+          [ -n "$floor" ] && dpkg --compare-versions "$floor" le 2.35
+          daemon/target/release/bc250ctl --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-x86-64
+          path: |
+            daemon/target/release/bc250d
+            daemon/target/release/bc250ctl
+          if-no-files-found: error
+
   packages:
-    needs: web
+    needs: [web, native]
     runs-on: ubuntu-latest
     # Arch has every builder in its repositories: rpmbuild (rpm-tools),
     # dpkg-deb (dpkg) and zstd. The same recipe builds all four locally.
@@ -124,7 +150,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Install the package builders
-        run: pacman -Syu --noconfirm --needed rpm-tools dpkg zstd git python github-cli
+        run: pacman -Syu --noconfirm --needed rpm-tools dpkg zstd git python binutils
 
       - uses: actions/checkout@v4
         with:
@@ -133,7 +159,9 @@ jobs:
       - name: Check that the tag names the version being built
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          version="$(tr -d '[:space:]' < VERSION)"
+          version_file=packaging/VERSION
+          [[ -f "$version_file" ]] || version_file=VERSION
+          version="$(tr -d '[:space:]' < "$version_file")"
           case "$TAG" in
             "v$version") ;;
             *) echo "::error::Tag $TAG does not match VERSION $version (expected v$version)."; exit 1 ;;
@@ -145,31 +173,36 @@ jobs:
           name: web-dist
 
       - name: Use the web interface built from this tag
-        run: tar -C frontends/web -xzf web-dist.tar.gz && rm web-dist.tar.gz
+        run: tar -C apps/web -xzf web-dist.tar.gz && rm web-dist.tar.gz
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-x86-64
+          path: ${{ runner.temp }}/bc250-native
 
       - name: Build the release packages
-        run: bash packaging/scripts/build-release.sh "dist/$VERSION"
+        env:
+          BC250_NATIVE_BIN_DIR: ${{ runner.temp }}/bc250-native
+        run: bash packaging/build-release.sh "dist/$VERSION"
 
-      - name: Attach them to the release
+      - name: Verify the complete package set
         run: |
           shopt -s nullglob
           files=("dist/$VERSION"/*)
           [ "${#files[@]}" -eq 5 ] || { echo "::error::Expected 4 packages and SHA256SUMS.txt, found ${#files[@]} files."; exit 1; }
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${files[@]}" --clobber
-            # A draft with the notes written beforehand is published now that
-            # its packages are attached; the updater never sees drafts.
-            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ]; then
-              gh release edit "$TAG" --draft=false --latest
-            fi
-          else
-            gh release create "$TAG" "${files[@]}" --verify-tag \
-              --title "BC250 Control Center $VERSION" --generate-notes
-          fi
+          (cd "dist/$VERSION" && sha256sum -c SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-packages
+          path: dist/${{ env.VERSION }}/*
+          if-no-files-found: error
 
   android:
-    needs: packages
+    needs: web
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -180,12 +213,15 @@ jobs:
       BC250_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Check for the signing key
+        id: signing
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the release goes out without the Android app."
             echo "SIGN=no" >> "$GITHUB_ENV"
+            echo "signed=no" >> "$GITHUB_OUTPUT"
           else
             echo "SIGN=yes" >> "$GITHUB_ENV"
+            echo "signed=yes" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
@@ -202,18 +238,57 @@ jobs:
       - name: Build and sign the APK
         if: env.SIGN == 'yes'
         run: |
-          version="$(tr -d '[:space:]' < VERSION)"
-          grep -q "versionName = \"$version\"" frontends/web/app/androidApp/build.gradle.kts || {
+          version_file=packaging/VERSION
+          [[ -f "$version_file" ]] || version_file=VERSION
+          version="$(tr -d '[:space:]' < "$version_file")"
+          grep -q "versionName = \"$version\"" apps/web/app/androidApp/build.gradle.kts || {
             echo "::error::androidApp versionName is not $version."; exit 1; }
           export BC250_ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
           base64 -d <<<"$KEYSTORE_BASE64" > "$BC250_ANDROID_KEYSTORE"
-          (cd frontends/web/app && ./gradlew --no-configuration-cache -q :androidApp:assembleRelease)
+          (cd apps/web/app && ./gradlew --no-configuration-cache -q :androidApp:assembleRelease)
           rm -f "$BC250_ANDROID_KEYSTORE"
           apk="BC250-Control-Center-$version.apk"
-          cp frontends/web/app/androidApp/build/outputs/apk/release/androidApp-release.apk "$apk"
+          cp apps/web/app/androidApp/build/outputs/apk/release/androidApp-release.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
           echo "APK=$apk" >> "$GITHUB_ENV"
 
-      - name: Attach it to the release
+      - uses: actions/upload-artifact@v4
         if: env.SIGN == 'yes'
-        run: gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+        with:
+          name: signed-android
+          path: |
+            ${{ env.APK }}
+            ${{ env.APK }}.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: [packages, android]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-packages
+          path: assets
+      - uses: actions/download-artifact@v4
+        if: needs.android.outputs.signed == 'yes'
+        with:
+          name: signed-android
+          path: assets
+      - name: Publish the verified artifacts together
+        run: |
+          cd assets
+          sha256sum -c SHA256SUMS.txt
+          shopt -s nullglob
+          for checksum in *.apk.sha256; do sha256sum -c "$checksum"; done
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --draft \
+              --title "BC250 Control Center ${TAG#v}" --generate-notes
+          fi
+          gh release upload "$TAG" ./* --clobber
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
+            gh release edit "$TAG" --draft=false --latest
+          fi

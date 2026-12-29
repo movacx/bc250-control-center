@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 
 import pytest
-
 from bc250cc.domain.fan import engine
 from bc250cc.domain.fan.engine import ChannelMemory
 

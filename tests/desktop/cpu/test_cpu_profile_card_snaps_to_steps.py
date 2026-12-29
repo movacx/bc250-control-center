@@ -12,7 +12,7 @@ from dataclasses import replace
 
 import pytest
 
-from frontends.desktop.pages.cpu_control_view import (
+from apps.desktop.pages.cpu_control_view import (
     DEFAULT_CPU_PROFILES,
     CpuProfileCard,
 )

@@ -11,13 +11,13 @@ Two regressions a user reported together:
 
 from PyQt6.QtCore import Qt
 
-from frontends.desktop.pages.cpu_control_view import (
+from apps.desktop.pages.cpu_control_view import (
     CONTROLS_STRETCH,
     STACK_WIDTH,
     TELEMETRY_STRETCH,
     CpuControlView,
 )
-from frontends.desktop.pages.cpu_smu import CpuSmuPage
+from apps.desktop.pages.cpu_smu import CpuSmuPage
 
 
 def test_narrow_then_wide_restores_the_same_split_as_a_wide_first_layout(qtbot):

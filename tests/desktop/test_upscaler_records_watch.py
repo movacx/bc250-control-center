@@ -10,7 +10,7 @@ import json
 
 from PyQt6.QtWidgets import QStackedWidget, QWidget
 
-from frontends.desktop.app import ControlCenterWindow
+from apps.desktop.app import ControlCenterWindow
 
 
 class _Owner(QWidget):

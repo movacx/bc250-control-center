@@ -3,13 +3,13 @@ from __future__ import annotations
 import pytest
 from PyQt6.QtWidgets import QLabel
 
-from frontends.desktop.components.widgets import InfoDialog
-from frontends.desktop.core.error_diagnostics import (
+from apps.desktop.components.widgets import InfoDialog
+from apps.desktop.core.error_diagnostics import (
     diagnose_error,
     format_error_for_user,
     umr_repair_command,
 )
-from frontends.desktop.i18n import tr
+from apps.desktop.i18n import tr
 
 
 @pytest.mark.parametrize(
@@ -34,6 +34,26 @@ from frontends.desktop.i18n import tr
 )
 def test_low_level_failures_have_stable_specific_diagnostics(message, context, code):
     assert diagnose_error(message, context=context).code == code
+
+
+def test_mirror_timeout_is_not_misclassified_as_keyring_failure():
+    message = ("Checking keyring and package integrity\n"
+               "error: failed retrieving file 'package.pkg.tar.zst' from mirror: "
+               "Connection timed out after 10000 milliseconds")
+    assert diagnose_error(message, context="Power delivery readings").code == "BC250-NET-001"
+
+
+def test_mirror_404_is_not_misclassified_as_keyring_failure():
+    message = ("Checking keyring and package integrity\n"
+               "error: failed retrieving file 'package.pkg.tar.zst' from mirror: "
+               "The requested URL returned error: 404\n"
+               "error: failed to commit transaction (failed to retrieve some files)")
+    assert diagnose_error(message).code == "BC250-PKG-005"
+
+
+def test_steamos_readonly_package_database_is_identified():
+    message = "error: failed to init transaction (unable to lock database)\nerror: could not lock database: Read-only file system"
+    assert diagnose_error(message, context="Prepare BC250 SteamOS compatibility").code == "BC250-IMMUTABLE-002"
 
 
 @pytest.mark.parametrize(
@@ -163,10 +183,10 @@ def test_steamos_and_unknown_systems_get_steps_but_no_command_to_paste():
 def test_umr_dialog_puts_its_copy_button_in_the_footer_where_the_steps_point(qtbot, monkeypatch):
     from PyQt6.QtWidgets import QApplication, QPushButton
 
-    from frontends.desktop.core import error_diagnostics
+    from apps.desktop.core import error_diagnostics
 
     monkeypatch.setattr(error_diagnostics, "_os_family", lambda: "cachyos")
-    monkeypatch.setattr("frontends.desktop.components.widgets.record_window_error", lambda *a, **k: None)
+    monkeypatch.setattr("apps.desktop.components.widgets.record_window_error", lambda *a, **k: None)
     dialog = InfoDialog("Compute Units operation failed", UMR_WGP_READ_FAILED, tone="red", notice="")
     qtbot.addWidget(dialog)
     copy = next(button for button in dialog.findChildren(QPushButton) if button.text() == "Copy command")
@@ -237,13 +257,13 @@ def test_a_missing_umr_on_steamos_has_steps_but_no_command():
 
 
 def test_a_missing_umr_is_an_error_window_with_its_command_and_the_report_button(qtbot, monkeypatch):
+    from bc250cc.shared.errors import ActionNeeded
     from PyQt6.QtWidgets import QApplication, QPushButton
 
-    from bc250cc.shared.errors import ActionNeeded
-    from frontends.desktop.core import error_diagnostics
+    from apps.desktop.core import error_diagnostics
 
     monkeypatch.setattr(error_diagnostics, "_os_family", lambda: "bazzite")
-    monkeypatch.setattr("frontends.desktop.components.widgets.record_window_error", lambda *a, **k: None)
+    monkeypatch.setattr("apps.desktop.components.widgets.record_window_error", lambda *a, **k: None)
     dialog = InfoDialog("Compute Units operation failed", str(ActionNeeded(MISSING_UMR)), tone="red", notice="")
     qtbot.addWidget(dialog)
     texts = [button.text() for button in dialog.findChildren(QPushButton)]
@@ -254,12 +274,12 @@ def test_a_missing_umr_is_an_error_window_with_its_command_and_the_report_button
 
 
 def test_only_the_missing_umr_keeps_the_error_window_among_the_refusals(qtbot, monkeypatch):
+    from bc250cc.shared.errors import ActionNeeded
     from PyQt6.QtWidgets import QPushButton
 
-    from bc250cc.shared.errors import ActionNeeded
-    from frontends.desktop.core import raw_errors
+    from apps.desktop.core import raw_errors
 
-    monkeypatch.setattr("frontends.desktop.components.widgets.record_window_error", lambda *a, **k: None)
+    monkeypatch.setattr("apps.desktop.components.widgets.record_window_error", lambda *a, **k: None)
     refusal = ActionNeeded("Close Steam completely first (Steam > Exit), then try again.")
     raw_errors.remember(refusal)
     calm = InfoDialog("Could not change the Steam launch option", str(refusal), tone="red", notice="")
@@ -270,3 +290,21 @@ def test_only_the_missing_umr_keeps_the_error_window_among_the_refusals(qtbot, m
     window = InfoDialog("Compute Units operation failed", str(missing), tone="red", notice="")
     qtbot.addWidget(window)
     assert "Report this problem" in [button.text() for button in window.findChildren(QPushButton)]
+
+
+def test_rectangular_ai_error_opens_prefilled_report(qtbot, monkeypatch):
+    from PyQt6.QtWidgets import QFrame
+
+    from apps.desktop.components.feedback_dialog import FeedbackDialog
+
+    shown = []
+    monkeypatch.setattr("apps.desktop.components.widgets.record_window_error", lambda *a, **k: None)
+    monkeypatch.setattr(FeedbackDialog, "exec", lambda dialog: shown.append(dialog))
+    dialog = InfoDialog("llama.cpp · Vulkan", "BC250_TOOL_FAILURE: BC250_TOOL_AI_SMU", tone="red")
+    qtbot.addWidget(dialog)
+    dialog.show()
+    footer = dialog.findChild(QFrame, "DialogFooter")
+    assert footer.isAncestorOf(dialog.report_button)
+    assert dialog.report_button.isVisible()
+    dialog.report_button.click()
+    assert shown[-1].code.text() == "BC250-AI-002"

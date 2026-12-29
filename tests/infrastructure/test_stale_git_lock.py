@@ -8,8 +8,7 @@ import shlex
 import subprocess
 
 import pytest
-
-from bc250cc.infrastructure.source_checkout import _clear_stale_lock
+from bc250cc.infrastructure.distros.common.source_checkout import _clear_stale_lock
 
 
 @pytest.mark.parametrize("status", [0, 1, 2])

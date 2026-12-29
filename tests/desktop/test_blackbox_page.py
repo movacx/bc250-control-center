@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from frontends.desktop.pages.blackbox import COLUMNS, BlackBoxPage
+from apps.desktop.pages.blackbox import COLUMNS, BlackBoxPage
 
 
 def _row(second: int, **extra):

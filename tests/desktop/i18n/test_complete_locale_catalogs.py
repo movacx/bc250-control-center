@@ -5,13 +5,13 @@ import json
 import re
 from pathlib import Path
 
-from frontends.desktop.i18n import (
+from apps.desktop.i18n import (
     SUPPORTED_LANGUAGES,
     normalize_language,
     project_overview,
     tr,
 )
-from frontends.desktop.i18n.locale_catalog import COMPLETE_LOCALES, LOCALE_DIRECTORY
+from apps.desktop.i18n.locale_catalog import COMPLETE_LOCALES, LOCALE_DIRECTORY
 
 PLACEHOLDER_RE = re.compile(r"\{[^{}]+\}")
 CORRUPTED_SENTINEL_RE = re.compile(
@@ -155,7 +155,7 @@ def test_reviewed_exact_translation_precedes_the_english_disk_fallback():
 
 def test_every_literal_visible_in_the_desktop_widget_tree_is_catalogued():
     english = _catalog("en")
-    view_root = Path("frontends/desktop")
+    view_root = Path("apps/desktop")
     missing: set[str] = set()
     visible_keywords = {
         "title", "message", "body", "detail", "confirm_text", "cancel_text",
@@ -214,7 +214,7 @@ def test_the_frequency_governor_is_not_the_political_one_where_it_matters_most()
     who has never seen a BC-250 reads this word, so those are clean. The rest
     of the GPU module is counted, not asserted — see the budget above.
     """
-    from frontends.desktop.onboarding.script import tour_stops
+    from apps.desktop.onboarding.script import tour_stops
 
     guarded = {"Governor", "GPU governor"}
     for stop in tour_stops():

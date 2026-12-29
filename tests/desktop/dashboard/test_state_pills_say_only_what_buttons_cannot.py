@@ -5,7 +5,7 @@ said ("Disable mitigations" means they are on). What the button cannot say is a
 reboot that is still pending, so that is the only state left on screen.
 """
 
-from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 
 def _panel(qtbot):

@@ -8,8 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.debian_kernel_upgrade import (
+from bc250cc.infrastructure.distros.debian.debian_kernel_upgrade import (
     MESA_PACKAGES,
     build_debian_kernel_command,
     debian_kernel_upgrade_state,
@@ -427,6 +426,7 @@ def _debian_repository(monkeypatch, tmp_path, *, kernel, mesa, boot=()):
     """A Debian 13 repository whose terminal records the workflow it is asked to open."""
     from bc250cc.infrastructure import debian_kernel_upgrade as module
     from bc250cc.infrastructure import dependencias_repository as repository_module
+
     from tests.infrastructure.test_upstream_preparation_routes import _repository_for
 
     monkeypatch.setattr(module, "os_release_codename", lambda *_: "trixie")

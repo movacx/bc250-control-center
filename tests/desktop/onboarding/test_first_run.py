@@ -7,7 +7,7 @@ was filled in would be a gate rather than a welcome.
 
 from PyQt6.QtCore import QSettings
 
-from frontends.desktop.onboarding import (
+from apps.desktop.onboarding import (
     ONBOARDING_VERSION,
     SETTINGS_KEY,
     completed_version,

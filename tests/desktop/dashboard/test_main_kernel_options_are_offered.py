@@ -2,17 +2,18 @@
 request builder and a row in Additional settings for each of them."""
 
 import pytest
-
-from bc250cc.infrastructure.system_setup import (
+from bc250cc.infrastructure.ipc.system_setup import (
     CU_UNLOCK_OPTION,
+    DYNAMIC_UMA_OPTION,
     HDMI21_OFF_OPTION,
     HIDE_BOOT_MESSAGES_OPTION,
     KERNEL_OPTIONS,
     RELINK_OFF_OPTION,
     SCHED_POLICY_OPTION,
 )
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
-from frontends.desktop.pages.additional_settings import AdditionalSettingsPage
+
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.pages.additional_settings import AdditionalSettingsPage
 
 MAIN = ("mitigations=off", "nosmt", CU_UNLOCK_OPTION, HIDE_BOOT_MESSAGES_OPTION)
 
@@ -45,7 +46,8 @@ def _tools(supported=(), items=None, allowed=None):
     state = {
         "available": True, "arguments": arguments,
         "cu_unlock": {"supported": False, "mode": ""},
-        "parameters": {option: {"supported": option in supported} for option in (HDMI21_OFF_OPTION, RELINK_OFF_OPTION)},
+        "parameters": {option: {"supported": option in supported}
+                       for option in (HDMI21_OFF_OPTION, RELINK_OFF_OPTION, DYNAMIC_UMA_OPTION)},
     }
     if allowed is not None:
         state["allowed"] = allowed
@@ -65,6 +67,68 @@ def test_the_new_options_are_managed_and_drawn_plainly():
     for option in NEW:
         assert option in KERNEL_OPTIONS
         assert option in PreparationSidebar.KERNEL_OPTION_NEUTRAL
+
+
+def test_native_dynamic_uma_uses_the_boot_tab_and_keeps_other_options(qtbot):
+    panel = _panel(qtbot)
+    option = DYNAMIC_UMA_OPTION
+    managed = {"nosmt": {**OFF, "active": True, "managed": True, "configured": True}}
+    tools = _tools(supported=(option,), items=managed, allowed=KERNEL_OPTIONS)
+    panel._update_dynamic_uma_card(tools)
+    panel._update_kernel_options_control(tools)
+    _, status, button = panel.kernel_option_controls[option]
+    assert panel.stack.widget(panel.tab_index("boot")).isAncestorOf(button)
+    assert not button.isHidden()
+    assert panel.dynamic_uma_card.isHidden()
+    requests = []
+    panel.dependency_action_requested.connect(requests.append)
+    button.click()
+    assert requests[-1]["kernel_option_changed"] == option
+    assert requests[-1]["kernel_options"] == [option, "nosmt"]
+
+    managed[option] = {**OFF, "active": True, "managed": True, "configured": True}
+    panel._update_kernel_options_control(_tools(supported=(option,), items=managed, allowed=KERNEL_OPTIONS))
+    button.click()
+    assert requests[-1]["kernel_options"] == ["nosmt"]
+
+    external = {option: {**OFF, "active": True, "external": True, "configured": True}}
+    panel._update_kernel_options_control(_tools(supported=(option,), items=external, allowed=KERNEL_OPTIONS))
+    assert status.text() == "Set outside Control Center"
+    assert not button.isEnabled()
+    panel._update_dynamic_uma_card(_tools())
+    assert not panel.dynamic_uma_card.isHidden()
+    assert all(not button.isHidden() for button in panel.dynamic_uma_module_buttons)
+
+
+def test_steamos_uma_status_keeps_upstream_link_and_explains_the_limit(qtbot):
+    from PyQt6.QtWidgets import QPushButton
+
+    panel = _panel(qtbot)
+    tools = _tools()
+    tools.update(os_family="steamos", os_immutable=True)
+    panel._update_dynamic_uma_card(tools)
+    card = panel.dynamic_uma_card
+    actions = {getattr(button, "request_payload", {}).get("action"): button
+               for button in card.findChildren(QPushButton)}
+    assert not actions["dynamic_uma_upstream"].isHidden()
+    assert all(button.isHidden() for button in panel.dynamic_uma_module_buttons)
+    assert "SteamOS kernel" in card.detail.text()
+    requests = []
+    panel.dependency_action_requested.connect(requests.append)
+    actions["dynamic_uma_upstream"].click()
+    assert requests[-1]["action"] == "dynamic_uma_upstream"
+
+
+def test_dynamic_uma_upstream_action_opens_its_project(monkeypatch):
+    from types import SimpleNamespace
+
+    from apps.desktop.pages import gpu_governor
+
+    seen = []
+    monkeypatch.setattr(gpu_governor, "open_external_url", lambda url: (seen.append(url) or True, ""))
+    owner = SimpleNamespace(current_state={})
+    gpu_governor.GpuGovernorPage._open_compatibility_upstream(owner, "dynamic_uma_upstream", dialog_parent=None)
+    assert seen == ["https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch"]
 
 
 def test_the_scheduler_row_is_always_offered_where_the_boot_menu_takes_it(qtbot):
@@ -185,7 +249,7 @@ def test_the_adapter_firmware_files_are_offered_and_flashing_is_not(qtbot):
     button = sidebar.cachyos_ch7218_button
     assert not button.isHidden() and sidebar.cachyos_ch7218_remove_button.isHidden()
     assert button.request_payload["action"] == "cachyos_bc250_extra-ch7218"
-    from bc250cc.infrastructure.cachyos_bc250_kernel import (
+    from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
         build_cachyos_bc250_kernel_command,
     )
 

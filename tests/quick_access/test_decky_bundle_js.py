@@ -13,7 +13,7 @@ import pytest
 
 quickjs = pytest.importorskip("quickjs")
 
-BUNDLE = Path(__file__).resolve().parents[2] / "integrations/decky/bc250-quick-access/dist/index.js"
+BUNDLE = Path(__file__).resolve().parents[2] / "apps/decky/dist/index.js"
 
 
 def test_the_bundle_parses():

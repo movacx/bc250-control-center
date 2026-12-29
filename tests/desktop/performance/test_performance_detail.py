@@ -13,20 +13,20 @@ import pytest
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QLabel
 
-from frontends.desktop.components.chart_axes import (
+from apps.desktop.components.chart_axes import (
     ticks_for_height,
     zoomed_percent_axis,
 )
-from frontends.desktop.components.widgets import IconBadge
-from frontends.desktop.i18n import set_language, tr
-from frontends.desktop.pages.performance import (
+from apps.desktop.components.widgets import IconBadge
+from apps.desktop.i18n import set_language, tr
+from apps.desktop.pages.performance import (
     RESOURCE_BY_KEY,
     DetailGraph,
     MetricHistory,
     PerformancePage,
     series_statistics,
 )
-from frontends.desktop.theme import COLORS
+from apps.desktop.theme import COLORS
 
 SAMPLE = {
     "cpu": {"usage_percent": 9.0, "frequency_mhz": 1070, "temperature_c": 47.4, "load_average": [1.99]},
@@ -190,7 +190,7 @@ def test_fast_strokes_draw_the_same_line_and_leave_gaps(qtbot):
     from PyQt6.QtCore import QPointF
     from PyQt6.QtGui import QImage, QPainter
 
-    from frontends.desktop.components.chart_strokes import draw_series, fill_area
+    from apps.desktop.components.chart_strokes import draw_series, fill_area
 
     image = QImage(200, 100, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(QColor("black"))

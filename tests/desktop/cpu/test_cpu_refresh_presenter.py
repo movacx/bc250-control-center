@@ -1,6 +1,6 @@
 import math
 
-from frontends.desktop.core.cpu_refresh_presenter import (
+from apps.desktop.core.cpu_refresh_presenter import (
     present_cpu_persistence,
     present_cpu_session_summary,
     present_cpu_telemetry,

@@ -33,18 +33,18 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "sdk"))
 
 from bc250cc.shared import contract  # noqa: E402
 
-GENERATOR = ROOT / "scripts" / "development" / "generate_contract.py"
-PYTHON_ARTEFACT = ROOT / "privileged" / "lib" / "bc250_contract.py"
+GENERATOR = ROOT / "tools" / "dev" / "generate_contract.py"
+PYTHON_ARTEFACT = ROOT / "sdk" / "contract" / "bc250_contract.py"
 PANEL_ARTEFACT = (
-    ROOT / "integrations" / "decky" / "bc250-quick-access"
+    ROOT / "apps" / "decky"
     / "src" / "generated" / "error_catalog.json"
 )
-HELPERS = ROOT / "privileged" / "helpers"
-DECKY_BACKEND = ROOT / "integrations" / "decky" / "bc250-quick-access" / "main.py"
+HELPERS = ROOT / "platform" / "provisioners"
+DECKY_BACKEND = ROOT / "apps" / "decky" / "main.py"
 
 
 def _generated() -> dict[Path, str]:
@@ -59,7 +59,7 @@ def consumers() -> list[Path]:
     """Found by content, so a fourth consumer inherits every check below."""
     found = [
         path
-        for path in sorted(HELPERS.iterdir())
+        for path in sorted(HELPERS.rglob("bc250-*-helper"))
         if path.is_file() and not path.is_symlink() and path.name != "README.md"
         and "bc250_contract" in path.read_text(encoding="utf-8", errors="ignore")
     ]
@@ -82,7 +82,7 @@ def test_the_generated_artefacts_match_their_source():
         if not path.is_file() or path.read_text(encoding="utf-8") != text
     ]
     assert stale == [], (
-        "these are out of date — run scripts/development/generate_contract.py: "
+        "these are out of date — run tools/dev/generate_contract.py: "
         + ", ".join(stale)
     )
 
@@ -188,11 +188,11 @@ def test_no_consumer_loads_the_contract_at_module_scope(name):
 
 
 def test_the_desktop_expects_the_protocol_the_helper_publishes():
-    from bc250cc.infrastructure.cu_repository import (
+    from bc250cc.infrastructure.compute_units.cu_repository import (
         QUICK_ACCESS_CU_RUNTIME_HELPER_PROTOCOL,
     )
 
-    helper = (HELPERS / "bc250-quick-access-helper").read_text(encoding="utf-8")
+    helper = (HELPERS / "legacy" / "bc250-quick-access-helper").read_text(encoding="utf-8")
     declared = [
         node.value.value
         for node in ast.parse(helper).body
@@ -219,7 +219,7 @@ def test_every_interface_offers_the_same_cpu_frequencies():
 
 
 def test_the_helper_and_the_contract_agree_about_oberon():
-    helper = (HELPERS / "bc250-quick-access-helper").read_text(encoding="utf-8")
+    helper = (HELPERS / "legacy" / "bc250-quick-access-helper").read_text(encoding="utf-8")
     block = helper[helper.index("OBERON_QAM_PROFILES = {"):]
     block = block[: block.index("}") + 1]
     offered = sorted(ast.literal_eval(block.split("=", 1)[1]).values())
@@ -227,9 +227,9 @@ def test_the_helper_and_the_contract_agree_about_oberon():
 
 
 def test_the_plugins_copy_of_the_profile_table_is_the_canonical_one():
-    canonical = ROOT / "src" / "bc250cc" / "domain" / "gpu" / "profiles.py"
+    canonical = ROOT / "sdk" / "bc250cc" / "domain" / "gpu" / "profiles.py"
     vendored = (
-        ROOT / "integrations" / "decky" / "bc250-quick-access"
+        ROOT / "apps" / "decky"
         / "bc250cc" / "domain" / "gpu" / "profiles.py"
     )
     assert vendored.read_text(encoding="utf-8") == canonical.read_text(encoding="utf-8")
@@ -269,9 +269,9 @@ def test_the_plugin_reports_the_version_it_was_built_with():
     forever and an upgrade that changed only the panel was undetectable."""
     import json as _json
 
-    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    version = (ROOT / "packaging/VERSION").read_text(encoding="utf-8").strip()
     package = _json.loads(
-        (ROOT / "integrations" / "decky" / "bc250-quick-access" / "package.json")
+        (ROOT / "apps" / "decky" / "package.json")
         .read_text(encoding="utf-8")
     )
     assert package["version"] == version

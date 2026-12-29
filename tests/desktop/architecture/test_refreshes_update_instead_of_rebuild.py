@@ -23,7 +23,7 @@ from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
 @pytest.fixture
 def driver_rows(qtbot):
-    from frontends.desktop.pages.drivers import DriversPage
+    from apps.desktop.pages.drivers import DriversPage
 
     class _Controller:
         def driver_inventory(self):
@@ -94,7 +94,7 @@ def test_the_drivers_page_reuses_a_recent_read_when_you_come_back(driver_rows):
     """It was the one page that refused its own cache, on a two-second timer."""
     from pathlib import Path
 
-    source = Path("frontends/desktop/pages/drivers.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/pages/drivers.py").read_text(encoding="utf-8")
     assert "fresh_for=0.0" not in source
     assert "refresh_delay_ms=0" not in source
 
@@ -104,7 +104,7 @@ def test_the_drivers_page_reuses_a_recent_read_when_you_come_back(driver_rows):
 
 @pytest.fixture
 def safe_points(qtbot):
-    from frontends.desktop.pages.gpu_governor_view import SafePointTable
+    from apps.desktop.pages.gpu_governor_view import SafePointTable
 
     table = SafePointTable()
     qtbot.addWidget(table)
@@ -147,7 +147,7 @@ def test_a_shorter_backend_table_drops_the_extra_rows(safe_points):
 
 
 def test_the_contract_lines_survive_a_refresh(qtbot):
-    from frontends.desktop.pages.gpu_governor_view import ContractPanel
+    from apps.desktop.pages.gpu_governor_view import ContractPanel
 
     panel = ContractPanel()
     qtbot.addWidget(panel)
@@ -160,7 +160,7 @@ def test_the_contract_lines_survive_a_refresh(qtbot):
 
 
 def test_fewer_contract_rows_drop_the_extra_lines(qtbot):
-    from frontends.desktop.pages.gpu_governor_view import ContractPanel
+    from apps.desktop.pages.gpu_governor_view import ContractPanel
 
     panel = ContractPanel()
     qtbot.addWidget(panel)
@@ -181,7 +181,7 @@ def test_a_new_widget_does_not_schedule_a_whole_application_sweep():
     """
     from pathlib import Path
 
-    source = Path("frontends/desktop/core/gamepad.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/core/gamepad.py").read_text(encoding="utf-8")
     assert "root=watched if event_type == QEvent.Type.ChildAdded else None" in source
     assert "_pending_normalize_roots" in source
 
@@ -190,7 +190,7 @@ def test_a_shown_window_still_sweeps_everything():
     """A window appearing really can add candidates anywhere."""
     from pathlib import Path
 
-    source = Path("frontends/desktop/core/gamepad.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/core/gamepad.py").read_text(encoding="utf-8")
     assert "self._pending_normalize_all = True" in source
     assert "self._normalize_all_top_levels()" in source
 
@@ -201,6 +201,6 @@ def test_a_shown_window_still_sweeps_everything():
 def test_navigating_does_not_write_settings_inside_the_click():
     from pathlib import Path
 
-    source = Path("frontends/desktop/app.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/app.py").read_text(encoding="utf-8")
     assert 'self.settings.setValue("settings/last_module", key)' not in source
     assert "QTimer.singleShot(0, self._remember_current_module)" in source

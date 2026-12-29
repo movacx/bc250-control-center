@@ -21,14 +21,14 @@ import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "integrations" / "decky" / "bc250-quick-access"
+PLUGIN = ROOT / "apps" / "decky"
 BACKEND = PLUGIN / "main.py"
-HELPER = ROOT / "privileged" / "helpers" / "bc250-quick-access-helper"
+HELPER = ROOT / "platform" / "provisioners" / "legacy" / "bc250-quick-access-helper"
 PANEL = PLUGIN / "src" / "index.tsx"
 BUNDLE = PLUGIN / "dist" / "index.js"
-DESKTOP_RULES = ROOT / "frontends" / "desktop" / "core" / "error_diagnostics.py"
+DESKTOP_RULES = ROOT / "apps" / "desktop" / "core" / "error_diagnostics.py"
 
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "sdk"))
 from bc250cc.shared import error_catalog  # noqa: E402
 
 
@@ -153,6 +153,7 @@ def test_diagnosis_names_title_hint_desktop_code_and_exit_status(monkeypatch):
 def _trusted(module, monkeypatch):
     monkeypatch.setattr(module.Plugin, "_trusted_helper", staticmethod(lambda: True))
     monkeypatch.setattr(module.Plugin, "_contract_problem", staticmethod(lambda: ("", "")))
+    monkeypatch.setattr(module.Plugin, "_helper_protocol_problem", staticmethod(lambda: ("", "")))
 
 
 def test_a_missing_helper_is_component_missing(monkeypatch):

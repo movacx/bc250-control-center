@@ -8,9 +8,9 @@ the rail, from the footer, or with Escape.
 
 import pytest
 
-from frontends.desktop import theme as theme_module
-from frontends.desktop.i18n import LANGUAGE_OPTIONS
-from frontends.desktop.onboarding.welcome import WelcomeOverlay
+from apps.desktop import theme as theme_module
+from apps.desktop.i18n import LANGUAGE_OPTIONS
+from apps.desktop.onboarding.welcome import WelcomeOverlay
 
 
 @pytest.fixture
@@ -194,7 +194,7 @@ def test_the_system_card_describes_the_desktop_not_the_choice(overlay):
 
 def test_a_preview_never_writes_to_the_live_palette(qapp):
     """It is painted from a copy; the real one belongs to every open widget."""
-    from frontends.desktop.onboarding.previews import palette_for
+    from apps.desktop.onboarding.previews import palette_for
 
     theme_module.configure_theme("dark", "green", "comfortable", 100)
     before = dict(theme_module.COLORS)
@@ -209,7 +209,7 @@ def test_a_preview_never_writes_to_the_live_palette(qapp):
 
 def test_the_itinerary_names_the_stops_the_tour_will_make(overlay):
     """One line per module; together the lines carry every stop's title."""
-    from frontends.desktop.onboarding.script import tour_stops
+    from apps.desktop.onboarding.script import tour_stops
 
     titles = [stop.title for stop in tour_stops()]
     carried = [title for chip in overlay.stop_chips for title in chip.property("tourTitles")]

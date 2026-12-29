@@ -1,9 +1,9 @@
 import math
 
-from frontends.desktop.core.performance_sample_presenter import (
+from apps.desktop.core.performance_sample_presenter import (
     present_performance_sample,
 )
-from frontends.desktop.pages.performance import PerformancePage
+from apps.desktop.pages.performance import PerformancePage
 
 
 def plans(sample):

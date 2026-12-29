@@ -9,23 +9,22 @@ import tomllib
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import (
     bazzite_async_compute,
     bazzite_memory_tuning,
     privacy,
     system_snapshot,
 )
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "privileged/lib"))
+sys.path.insert(0, str(ROOT / "platform/provisioners/system"))
 import system_setup_kernel_args as kernel  # noqa: E402
 from system_setup_common import Host  # noqa: E402
 
-CYAN_SCRIPT = ROOT / "packaging/common/os-scripts/common/install-cyan-upstream-release.sh"
-AUR_SCRIPT = ROOT / "packaging/common/os-scripts/common/aur.sh"
+CYAN_SCRIPT = ROOT / "platform/distros/common/install-cyan-upstream-release.sh"
+AUR_SCRIPT = ROOT / "platform/distros/common/aur.sh"
 
 
 def _repair(text: str, tmp_path: Path) -> subprocess.CompletedProcess:
@@ -141,7 +140,10 @@ def test_a_failed_aur_clone_stops_before_makepkg(tmp_path):
 @pytest.mark.parametrize("policy", ["zswap-16", "zswap-32"])
 def test_the_bazzite_memory_script_resizes_its_own_swapfile(policy):
     script = bazzite_memory_tuning.build_bazzite_memory_tuning_command(policy, 12)
-    assert "different size" not in script
+    # A verified current unit may resize; a legacy unit must first be migrated
+    # with its existing file intact.
+    assert "legacy BC250 swapfile has a different size" in script
+    assert "Resizing the existing BC250 swapfile" in script
     assert 'sudo swapoff "$swap_path"' in script
     assert subprocess.run(["bash", "-n"], input=script, text=True, capture_output=True, check=False).returncode == 0
 
@@ -165,7 +167,9 @@ def test_a_grub_package_without_a_menu_is_not_taken_for_the_boot_loader(tmp_path
 
 def _bazzite_removal(tmp_path: Path, status: str) -> subprocess.CompletedProcess:
     """Run the real uninstall script against stand-ins for the system's commands."""
-    from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
+    from bc250cc.infrastructure.distros.common.dependencies_repository import (
+        DependenciasRepository,
+    )
 
     calls = []
 
@@ -270,7 +274,7 @@ def test_an_unreadable_status_does_not_pretend_the_package_is_in_the_image(tmp_p
 def _swap_fragment(tmp_path: Path, existing: int, *, active: bool):
     """The real swapfile branch, run against stand-ins for the commands that need root."""
     script = bazzite_memory_tuning.build_bazzite_memory_tuning_command("zswap-16", 12).splitlines()
-    start = next(i for i, line in enumerate(script) if line == 'if sudo test -e "$swap_path"; then')
+    start = next(i for i, line in enumerate(script) if line == 'if sudo test -e "$swap_path" || sudo test -L "$swap_path"; then')
     end = next(i for i, line in enumerate(script) if line.startswith("legacy_swap_unit="))
     bin_dir, calls = tmp_path / "bin", tmp_path / "calls"
     bin_dir.mkdir()
@@ -314,7 +318,7 @@ def test_an_inactive_swapfile_of_another_size_is_recreated_without_swapoff(tmp_p
 
 
 def _ostree_update(tmp_path: Path, failures: int) -> tuple[subprocess.CompletedProcess, int]:
-    from bc250cc.infrastructure.self_update import _rpm_ostree_install
+    from bc250cc.infrastructure.reports.self_update import _rpm_ostree_install
 
     bin_dir, count = tmp_path / "bin", tmp_path / "count"
     bin_dir.mkdir()

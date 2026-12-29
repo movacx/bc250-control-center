@@ -18,7 +18,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-from frontends.desktop.console.console_panel import ConsolePanel
+from apps.desktop.console.console_panel import ConsolePanel
 
 
 @pytest.fixture
@@ -123,6 +123,20 @@ def test_a_stopping_workflow_is_not_relabelled_as_running(qtbot, panel):
     assert panel.state_label.text() == stopping
 
 
+def test_stop_toolkit_allows_cleanup_before_reporting_cancel(qtbot, panel):
+    script = "trap 'echo restored; exit 130' INT; echo ready; while :; do sleep 1; done"
+    assert panel.run(["/bin/bash", "-c", script], title="SteamOS Real Toolkit · combined-install")
+    tab = panel.active_tab
+    output = []
+    tab.session.output.connect(output.append)
+    qtbot.waitUntil(lambda: b"ready" in b"".join(output), timeout=5000)
+    panel._stop_workflow()
+    tab.stop()
+    qtbot.waitUntil(lambda: not tab.running, timeout=5000)
+    assert tab.exit_code == 130
+    assert b"".join(output).count(b"restored") == 1
+
+
 def test_the_grid_holds_the_keyboard_during_a_secret(qtbot, panel):
     assert panel.run(["/bin/sleep", "300"], title="Prueba")
     qtbot.waitUntil(lambda: panel.maximumHeight() == panel.panel_height(), timeout=4000)
@@ -196,7 +210,7 @@ def test_the_window_connects_the_controller_to_the_console():
     """Pins the seam: without this the console never learns a controller exists."""
     from pathlib import Path
 
-    source = Path("frontends/desktop/app.py").read_text(encoding="utf-8")
+    source = Path("apps/desktop/app.py").read_text(encoding="utf-8")
     assert "_follow_controller_into_the_console" in source
     assert "self.gamepad.connection_changed.connect(" in source
     # A controller already plugged in when the window opens emits nothing.

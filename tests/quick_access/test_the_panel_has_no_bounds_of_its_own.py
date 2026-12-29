@@ -31,11 +31,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "sdk"))
 
 from bc250cc.shared import contract  # noqa: E402
 
-PLUGIN = ROOT / "integrations" / "decky" / "bc250-quick-access"
+PLUGIN = ROOT / "apps" / "decky"
 PANEL = PLUGIN / "src" / "index.tsx"
 BUNDLE = PLUGIN / "dist" / "index.js"
 CATALOG = PLUGIN / "src" / "generated" / "error_catalog.json"

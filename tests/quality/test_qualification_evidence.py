@@ -5,7 +5,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-
 from bc250cc.application.recovery.release_gates import (
     build_qualification_template,
     build_release_gate_report,
@@ -18,7 +17,8 @@ from bc250cc.infrastructure.persistence.qualification_evidence import (
     validate_qualification_evidence,
 )
 from bc250cc.shared.version import __version__
-from frontends.cli import main
+
+from apps.cli.cli import main
 
 
 class Host:

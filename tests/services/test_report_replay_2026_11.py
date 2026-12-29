@@ -14,11 +14,11 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
 from bc250cc.infrastructure import system_setup
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 from bc250cc.shared import error_catalog
-from frontends.desktop.core.error_diagnostics import diagnose_error
+
+from apps.desktop.core.error_diagnostics import diagnose_error
 
 
 def _terminal(detail: str, tmp_path: Path, status: int = 1) -> str:
@@ -321,7 +321,7 @@ def test_an_available_glibc_version_is_not_a_library_mismatch(tmp_path):
 
 def test_the_scripts_pci_check_reads_as_missing_hardware_in_the_terminal(tmp_path):
     """R-ffde613d and two more Mint reports: bc250-gfx1013-source.sh's die() line, now paren-free."""
-    for script in ("scripts/system/bc250-gfx1013-source.sh", "scripts/system/bc250-async-compute-radv.sh"):
+    for script in ("tools/system/bc250-gfx1013-source.sh", "tools/system/bc250-async-compute-radv.sh"):
         source = Path(script).read_text(encoding="utf-8")
         assert 'die "AMD BC-250 PCI device 1002:13fe was not found."' in source, script
         assert "(PCI 1002:13fe) was not found" not in source, script
@@ -389,7 +389,8 @@ def test_a_real_failure_after_a_yes_is_still_diagnosed(tmp_path):
 
 def test_failures_that_had_no_code_of_their_own():
     from bc250cc.shared import error_catalog
-    from frontends.desktop.core.error_diagnostics import diagnose_error
+
+    from apps.desktop.core.error_diagnostics import diagnose_error
 
     for text, code in (
         ('Error: Message("Cyan Skillfish GPU not found at expected PCI bus location")', "BC250-GPU-009"),
@@ -441,3 +442,10 @@ def test_combined_install_attributes_only_its_bundled_python_to_the_toolkit(tmp_
     other_dependency = AUDIO_GLIBC.replace("deps/usr/lib/python3.14", "deps/usr/lib/other")
     detail = other_dependency + "\nSteamOS Real Toolkit combined-install failed."
     assert _code(_terminal(detail, tmp_path)) == diagnose_error(detail).code == "BC250-RUNTIME-001"
+
+
+def test_bazzite_cyan_readonly_install_is_reported_as_filesystem_error(tmp_path):
+    # R-eef854c2: preserve the real install failure rather than the later,
+    # misleading "binary missing" message.
+    detail = "install: cannot create regular file '/usr/local/bin/cyan-skillfish-governor-smu': Read-only file system"
+    assert _code(_terminal(detail, tmp_path)) == 'BC250-PERM-001'

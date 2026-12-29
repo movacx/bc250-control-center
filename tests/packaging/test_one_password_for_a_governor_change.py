@@ -12,7 +12,7 @@ from pathlib import Path
 
 POLICY = (
     Path(__file__).resolve().parents[2]
-    / "privileged/policies/io.github.movacx.bc250-control-center.policy"
+    / "platform/polkit/io.github.movacx.bc250-control-center.policy"
 )
 PREFIX = "io.github.movacx.bc250-control-center."
 IMPLY = "org.freedesktop.policykit.imply"

@@ -1,6 +1,6 @@
 from PyQt6.QtCore import QSettings
 
-from frontends.desktop.pages.settings import SettingsPage
+from apps.desktop.pages.settings import SettingsPage
 
 
 class Controller:

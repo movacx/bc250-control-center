@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bc250cc.infrastructure.core_unlock_persistence import (
+from bc250cc.infrastructure.cpu.core_unlock_persistence import (
     EFI_SHIM_BOOT_LABEL,
     EFI_SHIM_PATHS,
     detect_core_unlock_persistence,
@@ -70,7 +70,7 @@ def test_a_failing_efibootmgr_never_breaks_detection(tmp_path: Path) -> None:
 
 def test_detection_never_installs_or_changes_boot_state() -> None:
     """Detection is read-only: a mistake here leaves the board unbootable."""
-    source = Path("src/bc250cc/infrastructure/core_unlock_persistence.py").read_text(
+    source = Path("sdk/bc250cc/infrastructure/cpu/core_unlock_persistence.py").read_text(
         encoding="utf-8"
     )
     for forbidden in ("--create", "efibootmgr --", "subprocess", "dd ", "mkfs"):

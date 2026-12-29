@@ -12,13 +12,13 @@ import pytest
 from PyQt6.QtGui import QFontInfo, QFontMetricsF
 from PyQt6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
-from frontends.desktop.console.console_panel import (
+from apps.desktop.console.console_panel import (
     HEADER_LABELS_WIDTH,
     MAXIMUM_TABS,
     ConsolePanel,
 )
-from frontends.desktop.i18n import tr
-from frontends.desktop.theme import application_stylesheet
+from apps.desktop.i18n import tr
+from apps.desktop.theme import application_stylesheet
 
 
 @pytest.fixture

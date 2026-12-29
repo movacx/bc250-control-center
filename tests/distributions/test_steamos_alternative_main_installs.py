@@ -16,20 +16,25 @@ import shlex
 import subprocess
 from pathlib import Path
 
+import bc250cc.infrastructure.distros.steamos.steamos_amdgpu_backend as backend
+import bc250cc.infrastructure.distros.steamos.steamos_graphics_runtime as graphics
 import pytest
-
-import bc250cc.infrastructure.steamos_amdgpu_backend as backend
-import bc250cc.infrastructure.steamos_graphics_runtime as graphics
-from bc250cc.infrastructure.dependencias_constants import STEAMOS_FIX_REVIEWED_COMMIT
-from bc250cc.infrastructure.dependencias_steamos import SteamosDependenciesMixin
-from bc250cc.infrastructure.steamos_amdgpu import build_steamos_compatibility_command
+from bc250cc.infrastructure.distros.common.dependencies_constants import (
+    STEAMOS_FIX_REVIEWED_COMMIT,
+)
+from bc250cc.infrastructure.distros.steamos.dependencies_steamos import (
+    SteamosDependenciesMixin,
+)
+from bc250cc.infrastructure.distros.steamos.steamos_amdgpu import (
+    build_steamos_compatibility_command,
+)
 
 MAIN_REVISION = "e1563f2051727702a000b6ff6f6c524e2792aa21"
 REAL_KERNEL = "7.2.7-valve2-2-neptune-72-g31504582a073"
 OS_RELEASE = Path("tests/fixtures/steamos_amdgpu/os-release-steamos-3.9.5")
 #: The members Control Center 1.22.x required in its protected copy.
 MAIN_EXECUTABLES = tuple(name for name in backend.BACKEND_REQUIRED_EXECUTABLES
-                         if name != "bc250-audio-fix/fetch-build-deps.sh")
+                         if name not in {"bc250-audio-fix/fetch-build-deps.sh", "fetch-steamos-package.sh"})
 MAIN_REGULARS = ("bc250-audio-fix/build-env.sh",)
 
 
@@ -281,7 +286,9 @@ def test_update_and_removal_stage_v040_before_running_anything(tmp_path):
 
 
 def test_proton_install_waits_for_the_current_mesa_stage(tmp_path):
-    from bc250cc.infrastructure.steamos_proton import build_steamos_proton_command
+    from bc250cc.infrastructure.distros.steamos.steamos_proton import (
+        build_steamos_proton_command,
+    )
 
     command = build_steamos_proton_command(
         "install", tmp_path / "bc250-steamos-proton",

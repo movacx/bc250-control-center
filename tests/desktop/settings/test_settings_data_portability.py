@@ -1,9 +1,9 @@
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QDialog
 
-import frontends.desktop.pages.settings as settings_module
-from frontends.desktop.i18n import SUPPORTED_LANGUAGES, tr
-from frontends.desktop.pages.settings import SettingsPage
+import apps.desktop.pages.settings as settings_module
+from apps.desktop.i18n import SUPPORTED_LANGUAGES, tr
+from apps.desktop.pages.settings import SettingsPage
 
 
 class Controller:

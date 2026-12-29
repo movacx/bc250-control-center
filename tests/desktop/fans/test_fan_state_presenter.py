@@ -1,6 +1,6 @@
 import math
 
-from frontends.desktop.core.fan_state_presenter import present_fan_state, visible_fans
+from apps.desktop.core.fan_state_presenter import present_fan_state, visible_fans
 
 ORDER = (2, 1, 3, 4, 5)
 

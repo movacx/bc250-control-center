@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from frontends.desktop.i18n import localize_widget_tree, tr
+from apps.desktop.i18n import localize_widget_tree, tr
 
 
 def _localized_tree(qtbot):

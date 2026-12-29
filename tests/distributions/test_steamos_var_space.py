@@ -8,15 +8,15 @@ import os
 import subprocess
 from pathlib import Path
 
-from bc250cc.infrastructure.steamos_readonly import (
+from bc250cc.infrastructure.distros.steamos.steamos_readonly import (
     STEAMOS_PACMAN_INSTALL,
     STEAMOS_VAR_SPACE_GUARD,
     build_steamos_readonly_command,
     probe_steamos_readonly,
 )
 
-ROOT_SCRIPT = Path("packaging/common/os-scripts/common/steamos-root.sh").resolve()
-PREPARE = Path("packaging/common/os-scripts/steamos/prepare-dependencies.sh").resolve()
+ROOT_SCRIPT = Path("platform/distros/common/steamos-root.sh").resolve()
+PREPARE = Path("platform/distros/steamos/prepare-dependencies.sh").resolve()
 
 
 def _guard(tmp_path: Path, need: str) -> subprocess.CompletedProcess[str]:

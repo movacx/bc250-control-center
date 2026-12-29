@@ -8,9 +8,9 @@ import urllib.request
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure import web_network, web_tls
-from frontends.web import network, server
+
+from apps.web import network, server
 
 
 def test_policy_tracks_late_network_disconnect_and_dhcp_change(monkeypatch):

@@ -1,5 +1,4 @@
 import pytest
-
 from bc250cc.application.preparation.gpu_dependency_plan import (
     DEFAULT_PREPARATION_COMPONENTS,
     build_gpu_dependency_plan,

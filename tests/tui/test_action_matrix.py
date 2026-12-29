@@ -3,8 +3,8 @@ from copy import deepcopy
 
 import pytest
 
-from frontends.tui.i18n import set_language
-from frontends.tui.pages import build_pages
+from apps.tui.i18n import set_language
+from apps.tui.pages import build_pages
 
 from .fakes import CU_STATE, GPU_STATE, make_context
 from .test_no_action_leaves_the_console import Console, Watched, nothing_real  # noqa: F401

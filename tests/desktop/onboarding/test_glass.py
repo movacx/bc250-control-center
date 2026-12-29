@@ -9,7 +9,7 @@ during the first layout pass, before the window has been placed.
 
 from PyQt6.QtGui import QColor, QPixmap
 
-from frontends.desktop.onboarding.glass import frosted, frosted_snapshot
+from apps.desktop.onboarding.glass import frosted, frosted_snapshot
 
 
 def _filled(width: int, height: int) -> QPixmap:

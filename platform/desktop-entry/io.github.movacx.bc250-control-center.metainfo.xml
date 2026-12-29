@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.movacx.bc250-control-center</id>
+  <name>BC250 Control Center</name>
+  <summary>Monitor and tune AMD BC-250 systems on Linux</summary>
+  <summary xml:lang="es">Supervisa y ajusta sistemas AMD BC-250 en Linux</summary>
+  <summary xml:lang="de">AMD-BC-250-Systeme unter Linux überwachen und abstimmen</summary>
+  <summary xml:lang="pl">Monitoruj i dostrajaj systemy AMD BC-250 w Linuksie</summary>
+  <developer id="io.github.movacx">
+    <name>Movacx</name>
+  </developer>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>BC250 Control Center combines process management, performance telemetry, local history and conservative controls for AMD BC-250 boards.</p>
+    <p>Hardware-changing workflows use reviewed integration boundaries, explicit safety checks and recovery evidence.</p>
+    <p xml:lang="es">BC250 Control Center combina gestión de procesos, telemetría de rendimiento, historial local y controles conservadores para placas AMD BC-250.</p>
+    <p xml:lang="es">Los flujos que modifican hardware usan integraciones revisadas, comprobaciones de seguridad explícitas y evidencia de recuperación.</p>
+    <p xml:lang="de">BC250 Control Center vereint Prozessverwaltung, Leistungstelemetrie, lokalen Verlauf und vorsichtige Steuerungen für AMD-BC-250-Platinen.</p>
+    <p xml:lang="de">Hardwareändernde Abläufe verwenden geprüfte Integrationen, ausdrückliche Sicherheitsprüfungen und Wiederherstellungsnachweise.</p>
+    <p xml:lang="pl">BC250 Control Center łączy zarządzanie procesami, telemetrię wydajności, lokalną historię i ostrożne sterowanie płytami AMD BC-250.</p>
+    <p xml:lang="pl">Operacje zmieniające sprzęt korzystają ze sprawdzonych integracji, jawnych kontroli bezpieczeństwa i danych odzyskiwania.</p>
+  </description>
+  <launchable type="desktop-id">io.github.movacx.bc250-control-center.desktop</launchable>
+  <provides>
+    <binary>bc250-control-center</binary>
+  </provides>
+  <categories>
+    <category>System</category>
+    <category>Monitor</category>
+    <category>Utility</category>
+  </categories>
+  <url type="homepage">https://github.com/movacx/bc250-control-center</url>
+  <releases>
+    <release version="2.0.0" date="2026-12-13">
+      <description><p>Reorganización de BC250 Control Center y mejoras de compatibilidad y telemetría.</p></description>
+    </release>
+    <release version="1.23.1" date="2026-11-30">
+      <description>
+        <p>La entrada de la terminal integrada solo aparece con la navegación por mando activada y un mando conectado. DirectMesh muestra ahora las líneas de su compilación y un estado periódico mientras construye Mesa; su desinstalación espera una compilación activa y explica el bloqueo. En Bazzite, el límite TTM puede esperar hasta quince minutos a que rpm-ostree termine de preparar el deployment. La máscara 0x7E vuelve al selector de núcleos de CPU: se comprueba que sea exactamente la de la placa antes de desbloquear temporalmente o instalar la persistencia.</p>
+      </description>
+    </release>
+    <release version="1.23.0" date="2026-11-26">
+      <description>
+        <p>Interfaz de terminal rediseñada que funciona en una TTY sin Qt ni polkit. Interfaz web nueva y aplicación Android para controlar la placa desde el teléfono, con emparejamiento por QR y acciones de CPU, unidades de cómputo, GPU y ventiladores sin contraseña de forma opcional. Suspensión real (bc250-sleep) en beta para SteamOS, lectura de la memoria GDDR6 más fiable y arreglos a partir de los reportes recibidos.</p>
+      </description>
+    </release>
+    <release version="1.22.10" date="2026-11-21">
+      <description>
+        <p>Guía de errores conocidos dentro de la aplicación, ordenada por los errores más frecuentes. Sensores de alimentación y de memoria GDDR6 que se compilan en Arch, CachyOS y Manjaro, y las lecturas imposibles del regulador ya no se muestran. Selector de máscara de núcleos para placas que no son 0x77, HelixSR 3.4 y 3.3.0 vuelve a instalarse, botón para quitar juegos de la lista, estilo clásico para la pantalla de GPU y una nota del desarrollador. Incluye arreglos de SteamOS, pacman, Bazzite y Podman a partir de los reportes recibidos.</p>
+      </description>
+    </release>
+    <release version="1.22.9" date="2026-11-14">
+      <description>
+        <p>El uso de disco muestra cada disco montado, incluidos los externos. Nueva pantalla del governor de GPU con el rango de voltaje real de cada perfil. El desbloqueo permanente de núcleos funciona en Bazzite y SteamOS, se repara solo y avisa cuando hay una versión más nueva del servicio. Control de ventiladores v2 en la web, la TUI y Decky, y mejor contraste en modo oscuro.</p>
+      </description>
+    </release>
+    <release version="1.22.8" date="2026-11-12">
+      <description>
+        <p>HelixSR 3.3.0 ya no aparece como «Reparación requerida» después de instalarlo, y la ventana de actualización ya no falla con «'NoneType' object has no attribute 'channel'» al abrirla recién iniciada la aplicación. Los temas de la terminal se rehicieron para que cada uno se vea distinto: tres oscuros, tres claros y tres distintivos, con Rose, Lagoon, Phosphor y Dusk nuevos. Incluye limpieza de código para las revisiones automáticas.</p>
+      </description>
+    </release>
+    <release version="1.22.7" date="2026-11-12">
+      <description>
+        <p>HelixSR 3.3.0 vuelve a instalarse: el autor volvió a subir el archivo con la misma versión y ahora se acepta si coincide con la huella que publica GitHub. «Construir kernels Vulkan» solo se ofrece con versiones de HelixSR que lo soportan. La curva de voltaje de Cyan ya no se rechaza cuando la configuración no trae todos los puntos de Cyan, y en Arch/CachyOS se explica cómo quitar un bloqueo de pacman que dejó una actualización interrumpida.</p>
+      </description>
+    </release>
+    <release version="1.22.6" date="2026-11-12">
+      <description>
+        <p>Corrección de la instalación de DirectMesh, que fallaba al instante con «Missing sections in … DirectX-Headers.wrap» cuando reutilizaba una copia dañada del código descargada en un intento anterior: Control Center la revisa antes de instalar y la vuelve a descargar si está dañada.</p>
+      </description>
+    </release>
+    <release version="1.22.5" date="2026-11-11">
+      <description>
+        <p>Corrección de la instalación de DirectMesh en Bazzite y CachyOS, que se detenía con «command not found» por un error del instalador de upstream: Control Center instala ahora por su cuenta los paquetes de compilación antes de ejecutarlo. Las notas incluyen el resumen de la 1.22.4.</p>
+      </description>
+    </release>
+    <release version="1.22.4" date="2026-11-11">
+      <description>
+        <p>Ajustes rediseñados al estilo de un panel lateral, con temas para la terminal integrada, Memoria y swap con tabla y rieles de TTM y VRAM, Compatibilidad y Controladores por categorías, DirectMesh y HelixSR 3.3, Limine en Arch, temperaturas GDDR6 desde el módulo bc250_memory del kernel y varias correcciones de reportes.</p>
+      </description>
+    </release>
+    <release version="1.22.3" date="2026-11-06">
+      <description>
+        <p>Bazzite 45: las dependencias, el governor y las unidades de cómputo se preparan sin quedarse esperando a las actualizaciones automáticas, el async compute puede instalarse, y «Reparar dirección local» del acceso remoto funciona con el nsswitch.conf de authselect.</p>
+      </description>
+    </release>
+    <release version="1.22.2" date="2026-11-06">
+      <description>
+        <p>Emparejar un dispositivo por QR o con la clave de acceso da control de hardware permanente, la página de acceso remoto es más simple y se corrigen fallos reportados en Bazzite, CachyOS y Arch.</p>
+      </description>
+    </release>
+    <release version="1.22.1" date="2026-11-02">
+      <description>
+        <p>Corregida la preparación de dependencias cuando Cyan está activo sin D-Bus: se reinicia tras reparar su configuración, se comprueba su disponibilidad con tiempos de espera limitados y se restaura el rango anterior únicamente cuando pudo leerse y verificarse.</p>
+      </description>
+    </release>
+    <release version="1.22.0" date="2026-11-01">
+      <description>
+        <p>Nuevas interfaces de terminal y web: TUI para TTY o SSH, con teclado, ratón, consola integrada y temas recordados; web adaptable al móvil con controles de CPU, GPU, CU, ventiladores y gráficas.</p>
+        <p>Acceso remoto por HTTPS con QR, permisos y vencimiento por dispositivo, sesiones persistentes, diagnóstico de red y dirección local bc250cc.local. Caja negra integrada en escritorio, TUI y web.</p>
+        <p>Correcciones de dependencias, paquetes y helpers; recuperación de permisos inseguros en flujos de Mint; mejoras de SteamOS, Bazzite, Debian y OpenRC; preparación de herramientas de apagado de TV en Fedora.</p>
+      </description>
+    </release>
+    <release version="1.21.4" date="2026-10-28">
+      <description>
+        <p>Nuevo: opción para ocultar los mensajes de arranque del kernel (loglevel=0), que esconde el aviso de RDSEED de la CPU de la BC-250; se activa y se revierte en Ajustes adicionales, en Ubuntu, Debian, Arch, CachyOS, Fedora, Bazzite y SteamOS. Correcciones: SteamOS con kernel 7.2 ya no queda bloqueado al preparar el backend de amdgpu; el config de Cyan de una versión anterior ya no falla con [gpu-usage] declarado dos veces; las instalaciones de Bazzite sobre Ext4 pueden crear el swap en disco; el aviso de poco espacio en /var dice cuánto hace falta; el candado de preparación, la falta de espacio, un config de Cyan inválido y la desinstalación de Mesa que pide reiniciar ya no salen con el código de error equivocado; instalar el Mesa más nuevo funciona con apt en cualquier idioma; el bloqueo por puntos de Cyan sobre 2230 MHz sale como aviso y no como error.</p>
+      </description>
+    </release>
+    <release version="1.21.3" date="2026-10-27">
+      <description>
+        <p>Arch y CachyOS: la tarjeta del kernel BC-250 muestra qué kernel está en uso, si es el BC-250 y qué kernel anterior queda como respaldo de arranque, y explica que el Kernel Manager de CachyOS solo lista los repositorios de CachyOS (el kernel de MastaG no aparece ahí; se comprueba con uname -r). Nuevo: instalar y quitar Proton BC-250 (proton-cachyos-native-bc250, recomendado), Proton-GE BC-250 y Proton SLR BC-250 desde el repositorio de MastaG, con aviso de que sus paquetes no están firmados. Reportes: el formulario conserva el final de la salida de la terminal, asigna un ID de reporte, envía los archivos adjuntos como respuestas aparte y oculta el nombre del equipo, el usuario, la IP y la MAC. Los avisos que no son un fallo (Steam abierto, HelixSR sin Proton, falta de stress, Cyan sin instalar o parado, D-Bus de Cyan desactivado) salen como un aviso naranja y no como una ventana de error. Correcciones: quitar el servicio de unidades de cómputo, aviso de unidades de cómputo sin preparar, carga atómica del módulo nct6687, config.toml de Cyan completada (fix-freq, fix-metrics y [dbus]), espera de rpm-ostree en Bazzite antes de cada flujo, limpieza de un index.lock de git obsoleto, propiedad de la unidad de usuario de OpenLinkHub, Cyan de AUR que falla compila con la versión oficial, restauración de TTM sin cambios, transcripción de la terminal con secuencias de escape sin cerrar, decodificación HEVC omitida si no aplica, créditos mostrados una sola vez y estilo formal de la interfaz como valor por defecto (una sola vez).</p>
+      </description>
+    </release>
+    <release version="1.21.2" date="2026-10-17">
+      <description>
+        <p>Nueva tarjeta de gráficos del escritorio (Mesa): en Ubuntu, Linux Mint y derivadas, y en Fedora 43, avisa cuando el escritorio se dibuja con la CPU por tener un Mesa anterior a 26.1; en Ubuntu ofrece actualizarlo desde el PPA de kisak con la clave comprobada, y en Debian 13 el flujo de backports instala también Mesa. GPU Screen Recorder (Flatpak) ya reconoce el driver de vídeo por hardware. Detección de distribuciones corregida (Gentoo y derivadas de Ubuntu) y contenedores de Podman con el overlay del governor. El diagnóstico y el panel de Decky avisan de los cuelgues y reinicios de la GPU que aparecen en el registro del kernel, y el diagnóstico muestra el driver Vulkan en uso. Scripts: el laboratorio de voltaje funciona de nuevo, el mensaje de Python anterior a 3.11 es claro y varios scripts aceptan --help. Código más ordenado, con módulos grandes divididos y código sin uso eliminado; README reescrito. Escalado: selector de versión de HelixSR (1.8.1 recomendada; la 2.0.0 revisada, con el ajuste «Salida rápida», HelixSR Scaler por juego y generación de fotogramas DLSS; las 1.9 se ofrecen como no revisadas) y de OptiScaler Client, y el tour guiado presenta la pestaña. Cuando OptiScaler Client no puede restaurar un juego (por ejemplo, uno añadido por una carpeta enlazada como ~/.steam/steam), Control Center quita sus archivos de cualquier juego que el cliente tenga registrado, los guarda en una copia de seguridad con el registro del cliente y permite devolverlos; si los archivos ya no están, limpia el registro que impedía reinstalar el juego. La pestaña Escalado se reorganizó (tarjetas simétricas, acciones poco frecuentes en «Más», la opción de lanzamiento de Steam junto a la tabla de juegos, más contraste en el tema claro y diálogos más breves), y la tabla se actualiza al momento cuando OptiScaler Client o HelixSR cambian un juego. Control Center busca solo, dos veces al día y con el mismo interruptor que sus propias actualizaciones, versiones nuevas de HelixSR y OptiScaler Client, y las ofrece con un botón; «Actualizar todos los juegos» lleva HelixSR a la versión instalada, también en los juegos con HelixSR Scaler, que conservan la versión anterior para volver a ella. Los ajustes de HelixSR llegan ahora también a los juegos con HelixSR Scaler, que tienen su propio grupo (calidad de generación de fotogramas y QuickFlow), y un ajuste nuevo de una versión futura aparece en el formulario sin esperar a una nueva versión de Control Center. Reportes desde la app: el formulario de problemas e ideas se rellena y envía sin abrir el navegador, desde el pie del Panel de control, Ajustes › Diagnóstico o el botón «Reportar este problema» de cada ventana de error; adjunta solo el código, dónde ocurrió, el error crudo, las especificaciones y los errores recientes, que se pueden revisar antes de enviar, y si Google no responde abre el formulario en el navegador sin perder lo escrito. Ventanas de error rediseñadas: cada función de la app tiene un código de origen estable (por ejemplo GPU-0142) y la ventana muestra el código del error, la acción que lo mostró, la función que lo lanzó, la hora y el error crudo con su traza, sin la carpeta personal en las rutas. Alimentación: «Guía con fotos» explica paso a paso la modificación I2C (I2C_HEADER1 a TPMS1, sin soldar) con las fotos y la investigación de BC250-Telemetry, con sus créditos y un botón a la guía original. Las ventanas informativas ya no muestran el aviso «No se hará ningún cambio en el hardware». Ventiladores: el ventilador se puede ceder a otro programa (CoolerControl, fancontrol, fan2go) y la curva es continua entre puntos. Procesos y Rendimiento con pestañas como el resto de módulos, y cambiar de página es más fluido. El Panel de control enlaza también el grupo de Telegram de la comunidad. Un plugin de Decky instalado con la 1.21.0 o la 1.21.1 sigue funcionando tras actualizar. Gobernador Cyan: se usa tal como lo publica upstream (v0.4.14 oficial, sin parches propios); en Bazzite el Cyan del sistema ya sirve para cambiar la GPU desde el escritorio, y quien tenga el Cyan compilado por una versión anterior ve «Actualización disponible» para pasar al oficial. Temperatura de la memoria GDDR6: nueva versión del parche de pan-Rijovich, que deja de esperar a un chip que no contesta en lugar de bloquear la SMU, comprueba el firmware antes de instalarse y lee cuatro chips por mensaje; reemplaza al parche anterior sin apagar el equipo (salvo si BC250-Telemetry está instalado) y un chip que no contesta se indica en vez de mostrar una temperatura falsa. Tras actualizar, vuelve a preparar la copia del repositorio desde el panel. Con el driver bc250_memory del kernel de MastaG activado, Control Center lee sus sensores en lugar de parchear la SMU, sin necesitar esa copia.</p>
+      </description>
+    </release>
+    <release version="1.21.1" date="2026-10-09">
+      <description>
+        <p>Nueva pestaña Escalado con FSR4 INT8 (OptiScaler Client) y HelixSR (DLSS Model E en juegos con FSR 3.1), con sus ajustes de helixsr.ini, juegos con OptiScaler instalado a mano y opción de lanzamiento de Steam siempre visible. Vídeo por hardware (VA-API) en beta para Sunshine, OBS y Steam Remote Play. SteamOS: memoria, swap y límite de memoria de GPU (TTM), también desde Modo Juego. ACPI v1.1.1 sin el estado C3 y en Bazzite (beta). Kernels RC y BORE de MastaG reconocidos. Los desplegables ya no cambian con la rueda del ratón; los controladores de Corsair ya no abren los controles de mando; el botón de reportar destella y se puede apagar en Configuración.</p>
+      </description>
+    </release>
+    <release version="1.21.0" date="2026-10-04">
+      <description>
+        <p>SteamOS: se usa el toolkit bc250-steamos de keyboardspecialist sin modificar; con su módulo el GPU queda limitado a 2230 MHz y la app avisa antes de pasar ese límite; Mesa RADV 26.2.2; servicio BC-250 Telemetry disponible en SteamOS. Tarjeta de cómputo asíncrono más corta y traducida; la gráfica de cómputo asíncrono del monitor ahora siempre se mide. Rediseño del menú rápido de Decky, límite de memoria de GPU (TTM) y correcciones para Fedora, Bazzite y Debian.</p>
+      </description>
+    </release>
+    <release version="1.20.4" date="2026-09-30">
+      <description>
+        <p>Nueva sección Diagnóstico en Ajustes con tabla del sistema e historial de errores; accesorios de caja (pantalla Thermalright y ventiladores Corsair) en Controladores; avisos en el panel cuando algo instalado necesita atención; botón para reportar un problema o sugerir una idea. Correcciones en actualizaciones (Bazzite, instalaciones con script, ventana oculta), GPU governor, telemetría con 8 núcleos, firmware, preparación de dependencias y Ubuntu.</p>
+      </description>
+    </release>
+    <release version="1.20.3" date="2026-09-28">
+      <description>
+        <p>SteamOS: "Preparar dependencias" instala la base de datos de UMR aunque el repositorio incluya alias por enlace simbólico; el parche de kernel acepta el kernel 6.18 de SteamOS; se oculta el paso FSR4 por juego de GFX1013 en favor del cliente OptiScaler FSR INT8.</p>
+      </description>
+    </release>
+    <release version="1.20.2" date="2026-09-27">
+      <description>
+        <p>FSR4 (OptiScaler Client): se abre correctamente en Bazzite y demás Fedora Atomic, donde /home es un enlace a /var/home.</p>
+      </description>
+    </release>
+    <release version="1.20.1" date="2026-09-27">
+      <description>
+        <p>Firmware (BIOS): el USB ya no se expulsa al terminar; queda desmontado y listo para retirar.</p>
+      </description>
+    </release>
+    <release version="1.20.0" date="2026-09-26">
+      <description>
+        <p>Nuevo módulo Firmware (BIOS) con USB de actualización, dashboard y monitorización rediseñados, temas Claro/Oscuro/Azul noche con estilo Formal, perfiles por juego y async compute en Decky, persistencia y exportación de perfiles de ventiladores, GFX1013 en CachyOS y Fedora, FSR4 por juego y actualización desde la propia aplicación.</p>
+      </description>
+    </release>
+    <release version="1.19.0" date="2026-08-27">
+      <description>
+        <p>Rediseña el backend GPU de Cyan: separa rango solicitado, límite térmico y frecuencia observada; corrige el runtime SMU de Bazzite, conserva SMU/Kernel y fix-metrics/fix-freq como controles independientes, y habilita los safe-points experimentales superiores a 2000 MHz sin imponer un límite artificial.</p>
+      </description>
+    </release>
+    <release version="1.18.2" date="2026-07-30">
+      <description>
+        <p>Corrige la curva de voltaje del governor, restaura los valores originales del paquete y bloquea rangos de OC alto con perfiles incompletos.</p>
+      </description>
+    </release>
+    <release version="1.18.1" date="2026-07-30">
+      <description>
+        <p>Integra el desbloqueo experimental de nucleos de CPU mediante la herramienta upstream oficial, mejora los paneles de CPU y GPU, la persistencia de ventiladores y la navegacion con mando.</p>
+      </description>
+    </release>
+    <release version="1.17.23" date="2026-07-27">
+      <description>
+        <p>Mayor compatibilidad con mando, navegacion mas fluida e ingreso numerico en pantalla para flujos de control.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1" />
+</component>

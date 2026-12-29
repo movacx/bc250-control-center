@@ -10,22 +10,22 @@ from __future__ import annotations
 import json
 
 import pytest
+from bc250cc.infrastructure import diagnostic_journal as journal
+from bc250cc.infrastructure import system_snapshot as snapshot_module
+from bc250cc.infrastructure.terminal.terminal_repository import TerminalLaunchResult
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QApplication
 
-from bc250cc.infrastructure import diagnostic_journal as journal
-from bc250cc.infrastructure import system_snapshot as snapshot_module
-from bc250cc.infrastructure.terminal_repository import TerminalLaunchResult
-from frontends.desktop.components.widgets import InfoDialog
-from frontends.desktop.core import diagnostic_history
-from frontends.desktop.core.diagnostic_history import (
+from apps.desktop.components.widgets import InfoDialog
+from apps.desktop.core import diagnostic_history
+from apps.desktop.core.diagnostic_history import (
     diagnostic_report,
     record_terminal_failure,
     record_window_error,
 )
-from frontends.desktop.core.error_diagnostics import explain_code
-from frontends.desktop.pages import settings as settings_module
-from frontends.desktop.pages.settings import SettingsPage
+from apps.desktop.core.error_diagnostics import explain_code
+from apps.desktop.pages import settings as settings_module
+from apps.desktop.pages.settings import SettingsPage
 
 
 @pytest.fixture

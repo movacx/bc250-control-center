@@ -20,12 +20,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(".").resolve()
-SOURCE_TREES = (Path("src"), Path("frontends"))
-TERMINAL_REPOSITORY = Path("src/bc250cc/infrastructure/terminal_repository.py")
-TERMINAL_PLAN = Path("src/bc250cc/infrastructure/terminal_plan.py")
+SOURCE_TREES = (Path("sdk"), Path("apps"))
+TERMINAL_REPOSITORY = Path("sdk/bc250cc/infrastructure/terminal/terminal_repository.py")
+TERMINAL_PLAN = Path("sdk/bc250cc/infrastructure/terminal/terminal_plan.py")
 # The one deliberate exception: the console's own "Open terminal" button, which
 # hands the running workflow to a real window when the user asks for it.
-ESCAPE_HATCH = Path("frontends/desktop/app.py")
+ESCAPE_HATCH = Path("apps/desktop/app.py")
 
 # Every terminal emulator the planner knows how to start.
 EMULATORS = (
@@ -43,7 +43,8 @@ def _python_files() -> list[Path]:
         if not tree.is_dir():  # pragma: no cover - packaging layouts
             pytest.skip(f"{tree} is not present in this checkout")
         files.extend(
-            path for path in tree.rglob("*.py") if "__pycache__" not in path.parts
+            path for path in tree.rglob("*.py")
+            if not {"__pycache__", "node_modules", "dist"}.intersection(path.parts)
         )
     return sorted(files)
 
@@ -110,8 +111,8 @@ def test_only_the_terminal_repository_can_start_an_emulator():
 
 def test_the_two_modules_that_only_name_a_terminal_never_start_one():
     """Pins *why* the known mentions are safe, not merely that they exist."""
-    for name in ("src/bc250cc/infrastructure/process_inventory.py",
-                 "src/bc250cc/infrastructure/system_service.py"):
+    for name in ("sdk/bc250cc/infrastructure/telemetry/process_inventory.py",
+                 "sdk/bc250cc/infrastructure/ipc/system_service.py"):
         path = Path(name)
         text = path.read_text(encoding="utf-8")
         assert any(
@@ -186,7 +187,7 @@ def test_the_privileged_pipe_calls_are_not_workflows():
     terminal before this change either, and routing them into the console would
     show a window for work the user is not waiting to read.
     """
-    fan = Path("src/bc250cc/infrastructure/fan_repository.py").read_text(encoding="utf-8")
+    fan = Path("sdk/bc250cc/infrastructure/fan/fan_repository.py").read_text(encoding="utf-8")
     assert "subprocess.PIPE" in fan
     assert not any(f"'{name}'" in fan for name in EMULATORS)
 
@@ -206,11 +207,15 @@ def test_the_list_of_modules_that_even_mention_a_terminal_is_closed():
     # planner for candidates and run what it returns.
     expected = {
         # Builds the candidate list. Starts nothing itself.
-        "src/bc250cc/infrastructure/terminal_plan.py",
+        "sdk/bc250cc/infrastructure/terminal/terminal_plan.py",
         # Terminals the process inventory protects and shows under System.
-        "src/bc250cc/infrastructure/process_inventory.py",
+        "sdk/bc250cc/infrastructure/telemetry/process_inventory.py",
         # Processes that must never be offered for termination.
-        "src/bc250cc/infrastructure/system_service.py",
+        "sdk/bc250cc/infrastructure/ipc/system_service.py",
+        # Package registry includes a module named "terminal"; it starts nothing.
+        "sdk/bc250cc/infrastructure/__init__.py",
+        # Registry entry for the web black-box page, not the BlackBox terminal.
+        "apps/web/modules/__init__.py",
     }
     mentions = {
         str(path)

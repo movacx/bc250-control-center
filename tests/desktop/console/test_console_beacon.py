@@ -5,7 +5,7 @@ back: the panel only reappears when a workflow starts, and that one had
 already started.
 """
 
-from frontends.desktop.console.beacon import ConsoleBeacon, ConsoleCounter
+from apps.desktop.console.beacon import ConsoleBeacon, ConsoleCounter
 
 
 class FakeConsole:

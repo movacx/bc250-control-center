@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bc250cc.infrastructure.toolkit_conflicts import (
+from bc250cc.infrastructure.distros.common.toolkit_conflicts import (
     KNOWN_TOOLKITS,
     SHARED_CONFIGURATION,
 )

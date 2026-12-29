@@ -1,9 +1,10 @@
 from types import SimpleNamespace
 
+import pytest
+from bc250cc.infrastructure import dependencias_repository as repo_module
 from PyQt6.QtWidgets import QApplication
 
-from bc250cc.infrastructure import dependencias_repository as repo_module
-from frontends.desktop.components.dashboard_widgets import PreparationSidebar
+from apps.desktop.components.dashboard_widgets import PreparationSidebar
 
 _APP = QApplication.instance() or QApplication([])
 
@@ -71,6 +72,31 @@ def test_repository_upgrade_and_uninstall_platform(monkeypatch):
     assert "'family': 'bazzite'" in command and "'distro_id': 'bazzite'" in command
 
 
+@pytest.mark.parametrize(("family", "distro_id", "scope"), [
+    ("fedora", "nobara", "Fedora / Nobara"),
+    ("debian", "debian", "Debian / Ubuntu / Mint / Pop!_OS"),
+    ("ubuntu", "ubuntu", "Debian / Ubuntu / Mint / Pop!_OS"),
+    ("ubuntu", "linuxmint", "Debian / Ubuntu / Mint / Pop!_OS"),
+    ("ubuntu", "pop", "Debian / Ubuntu / Mint / Pop!_OS"),
+    ("unsupported", "opensuse-tumbleweed", "openSUSE"),
+])
+def test_native_card_is_enabled_for_its_distro_and_disabled_in_preview(family, distro_id, scope):
+    sidebar = PreparationSidebar(standalone=True)
+    sidebar.compatibility_filter.setCurrentIndex(sidebar.compatibility_filter.findData("detected"))
+    sidebar.set_state(SimpleNamespace(preparation_tools={
+        "os_family": family,
+        "os_id": distro_id,
+        "directmesh": {"platform": "host", "host_scope": scope, "supported": True},
+    }))
+    assert sidebar.directmesh_card.scope.text() == scope
+    assert not sidebar.directmesh_card.isHidden()
+    assert sidebar.directmesh_install_button.isEnabled()
+    sidebar.compatibility_filter.setCurrentIndex(sidebar.compatibility_filter.findData("arch"))
+    assert not sidebar.directmesh_install_button.isEnabled()
+    sidebar.compatibility_filter.setCurrentIndex(sidebar.compatibility_filter.findData("detected"))
+    assert sidebar.directmesh_install_button.isEnabled()
+
+
 def test_installed_tools_open_their_activation_details_once():
     """A launch option behind "Show details" is never found: once DirectMesh is
     installed, its row opens by itself, and a row the user closed stays closed."""
@@ -101,7 +127,9 @@ def test_the_gfx1013_row_opens_while_it_needs_a_launch_option():
 def test_the_arch_route_offers_its_own_launch_option_like_bazzite():
     """Arch/Fedora's patched RADV: installed but not in this session, the row
     opens with the per-game option and Bazzite's tip; active, it needs neither."""
-    from bc250cc.infrastructure.radv_async_compute import RADV_ASYNC_LAUNCH_OPTION
+    from bc250cc.infrastructure.gpu.stack.radv_async_compute import (
+        RADV_ASYNC_LAUNCH_OPTION,
+    )
 
     sidebar = PreparationSidebar(standalone=True)
     details = sidebar.compatibility_browser._rows[id(sidebar.gfx_card)].details

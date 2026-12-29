@@ -5,7 +5,7 @@ from __future__ import annotations
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QPushButton, QWidget
 
-from frontends.desktop.components.flow_layout import FlowLayout
+from apps.desktop.components.flow_layout import FlowLayout
 
 
 def test_items_that_do_not_fit_move_to_the_next_row(qtbot):

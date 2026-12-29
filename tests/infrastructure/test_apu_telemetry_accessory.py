@@ -7,7 +7,6 @@ sits with the two kernel drivers, in the same words as their cards.
 from __future__ import annotations
 
 import pytest
-
 from bc250cc.infrastructure import apu_telemetry_service as service
 
 

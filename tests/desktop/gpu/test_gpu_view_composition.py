@@ -10,10 +10,10 @@ heading of the Cyan kernel compatibility panel.
 
 import pytest
 
-from frontends.desktop.components.busy_spinner import BusyBadge
-from frontends.desktop.components.page_widgets import MetricTile
-from frontends.desktop.components.widgets import IconBadge
-from frontends.desktop.pages.gpu_governor_view import GpuGovernorView
+from apps.desktop.components.busy_spinner import BusyBadge
+from apps.desktop.components.page_widgets import MetricTile
+from apps.desktop.components.widgets import IconBadge
+from apps.desktop.pages.gpu_governor_view import GpuGovernorView
 
 
 def test_no_card_has_a_title_row_icon_or_badge(qtbot):
@@ -68,7 +68,7 @@ def test_a_kernel_ceiling_warning_wraps_on_its_own_line_and_leaves_the_subtitle_
     line. It now has a wrapped line of its own and is said once."""
     from dataclasses import replace
 
-    from frontends.desktop.pages.gpu_governor_view import GpuViewState
+    from apps.desktop.pages.gpu_governor_view import GpuViewState
 
     view = GpuGovernorView()
     qtbot.addWidget(view)
@@ -92,7 +92,7 @@ def test_the_profile_cards_show_the_voltage_range_from_config_toml(qtbot):
     """The mV line under each profile read a packaged table, so a curve raised
     in the voltage laboratory never showed there. It now reads the governor's
     own curve at both ends of the profile, +2000 MHz points included."""
-    from frontends.desktop.pages.gpu_governor_view import GpuProfile, GpuViewState
+    from apps.desktop.pages.gpu_governor_view import GpuProfile, GpuViewState
 
     curve = [
         (500, 715), (1000, 800), (1175, 850), (1500, 905), (1600, 915),
@@ -120,7 +120,7 @@ def test_the_profile_cards_show_the_voltage_range_from_config_toml(qtbot):
 
 @pytest.mark.parametrize('ceiling', [2**32 - 1, 2**63, -1, 0, True])
 def test_corrupt_hardware_ceiling_never_overflows_qt_or_expands_the_profile_range(qtbot, ceiling):
-    from frontends.desktop.pages.gpu_governor_view import (
+    from apps.desktop.pages.gpu_governor_view import (
         SAFE_CEILING,
         GpuProfile,
         ProfileCardEditable,

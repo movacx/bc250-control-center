@@ -1,14 +1,16 @@
 import subprocess
 from pathlib import Path
 
-from bc250cc.infrastructure.dependencias_repository import DependenciasRepository
-from bc250cc.infrastructure.gpu_repository import GPURepository
-from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+from bc250cc.infrastructure.distros.common.dependencies_repository import (
+    DependenciasRepository,
+)
+from bc250cc.infrastructure.gpu.gpu_repository import GPURepository
+from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 
 
 def test_cyan_installer_reloads_system_dbus_policy():
     source = Path(
-        'packaging/common/os-scripts/common/install-cyan-upstream-release.sh'
+        'platform/distros/common/install-cyan-upstream-release.sh'
     ).read_text(encoding='utf-8')
 
     marker = '<allow own="com.cyanskillfish.Governor"/>'
@@ -20,7 +22,7 @@ def test_cyan_installer_reloads_system_dbus_policy():
 def test_cyan_activation_repairs_dbus_before_start_and_requires_bus_name(tmp_path, monkeypatch):
     captured = {}
     monkeypatch.setattr(
-        "bc250cc.infrastructure.gpu_repository.detect_init_manager",
+        "bc250cc.infrastructure.gpu.gpu_repository.detect_init_manager",
         lambda: type("Init", (), {"kind": "systemd", "persistence_supported": True, "display_name": "systemd"})(),
     )
 
@@ -40,7 +42,7 @@ def test_cyan_activation_repairs_dbus_before_start_and_requires_bus_name(tmp_pat
             return command
 
     monkeypatch.setattr(
-        'bc250cc.infrastructure.gpu_repository.ensure_no_incompatible_governors',
+        'bc250cc.infrastructure.gpu.gpu_repository.ensure_no_incompatible_governors',
         lambda *_args, **_kwargs: [],
     )
 
@@ -60,7 +62,7 @@ def test_cyan_activation_repairs_dbus_before_start_and_requires_bus_name(tmp_pat
 
 def test_cyan_restart_also_repairs_dbus_policy(tmp_path, monkeypatch):
     monkeypatch.setattr(
-        "bc250cc.infrastructure.gpu_repository.detect_init_manager",
+        "bc250cc.infrastructure.gpu.gpu_repository.detect_init_manager",
         lambda: type("Init", (), {"kind": "systemd", "persistence_supported": True, "display_name": "systemd"})(),
     )
 
@@ -78,7 +80,7 @@ def test_cyan_restart_also_repairs_dbus_policy(tmp_path, monkeypatch):
             return command
 
     monkeypatch.setattr(
-        'bc250cc.infrastructure.gpu_repository.ensure_no_incompatible_governors',
+        'bc250cc.infrastructure.gpu.gpu_repository.ensure_no_incompatible_governors',
         lambda *_args, **_kwargs: [],
     )
     command = Repository().controlar_governor('reiniciar')
@@ -117,7 +119,7 @@ def test_full_steamos_install_reapplies_boot_policy_after_protected_install(tmp_
     repository._tool_dir = lambda: tmp_path
     command = repository._steamos_compatibility_stage_command(install=True)
 
-    build_call = command.rindex(f'/usr/bin/bash {tmp_path}/bc250-steamos/bc250-audio-fix/build.sh')
+    build_call = command.rindex(f'run-steamos-nofrl-compat.py build {tmp_path}/bc250-steamos/bc250-audio-fix')
     install_call = command.rindex('/install.sh')
     boot_repair = command.rindex('boot-config.sh install')
     final_status = command.rindex('patch-driver.sh status')
@@ -126,8 +128,8 @@ def test_full_steamos_install_reapplies_boot_policy_after_protected_install(tmp_
 
 
 def test_terminal_workflows_are_automatically_tee_logged():
-    repository = Path('src/bc250cc/infrastructure/terminal_repository.py').read_text(encoding='utf-8')
-    planner = Path('src/bc250cc/infrastructure/terminal_plan.py').read_text(encoding='utf-8')
+    repository = Path('sdk/bc250cc/infrastructure/terminal/terminal_repository.py').read_text(encoding='utf-8')
+    planner = Path('sdk/bc250cc/infrastructure/terminal/terminal_plan.py').read_text(encoding='utf-8')
     assert 'workflow-{run_id}.log' in repository
     assert 'comando, status_path, log_path, hold=hold, host_logs=host_logs' in repository
     assert '2>&1 | tee {log}' in planner
@@ -149,7 +151,7 @@ def test_both_terminal_paths_are_logged_through_the_same_wrapper():
     ``workflow_wrapper`` ever appears, one of the two paths is logging on its
     own terms and this fails.
     """
-    repository = Path('src/bc250cc/infrastructure/terminal_repository.py').read_text(encoding='utf-8')
+    repository = Path('sdk/bc250cc/infrastructure/terminal/terminal_repository.py').read_text(encoding='utf-8')
     assert repository.count('workflow_wrapper(') == 1
     assert repository.count('_write_launch_script(') == 3  # one writer, two callers
     embedded = repository.index('embedded = self._try_embedded_terminal')
@@ -159,7 +161,7 @@ def test_both_terminal_paths_are_logged_through_the_same_wrapper():
 
 def test_the_console_declining_still_opens_a_terminal_window():
     """The console is an addition, never a single point of failure."""
-    repository = Path('src/bc250cc/infrastructure/terminal_repository.py').read_text(encoding='utf-8')
+    repository = Path('sdk/bc250cc/infrastructure/terminal/terminal_repository.py').read_text(encoding='utf-8')
     # Only a console that took the workflow returns early (and tells the
     # window's workflow watcher); a declined one falls through to the
     # terminal emulators below.
@@ -172,7 +174,7 @@ def test_the_console_declining_still_opens_a_terminal_window():
 
 def test_a_workflow_shown_in_the_console_does_not_wait_for_a_key_press():
     """The prompt exists so a terminal window does not vanish; a panel stays."""
-    from bc250cc.infrastructure.terminal_plan import workflow_wrapper
+    from bc250cc.infrastructure.terminal.terminal_plan import workflow_wrapper
 
     held = workflow_wrapper('echo hi', Path('/tmp/s'), Path('/tmp/l'), hold=True)
     docked = workflow_wrapper('echo hi', Path('/tmp/s'), Path('/tmp/l'), hold=False)
@@ -186,7 +188,7 @@ def test_a_workflow_shown_in_the_console_does_not_wait_for_a_key_press():
 
 def test_steamos_nct6687_install_waits_before_reporting_load_error():
     source = Path(
-        'packaging/common/os-scripts/steamos/prepare-fan-pwm.sh'
+        'platform/distros/steamos/prepare-fan-pwm.sh'
     ).read_text(encoding='utf-8')
 
     assert 'bc250_wait_for_nct6687_ready()' in source
@@ -205,7 +207,7 @@ def test_steamos_nct6687_install_waits_before_reporting_load_error():
 def test_no_fan_script_pipes_lsmod_into_grep_q():
     # The SteamOS report showed nct6687 loaded and hwmon ready while the
     # script said it was not: grep -q closing the pipe killed lsmod.
-    for path in Path('packaging/common/os-scripts').rglob('*.sh'):
+    for path in Path('platform/distros').rglob('*.sh'):
         text = path.read_text(encoding='utf-8')
         assert 'lsmod | grep -q' not in text, path
         assert '"$LSMOD" | grep -q' not in text, path

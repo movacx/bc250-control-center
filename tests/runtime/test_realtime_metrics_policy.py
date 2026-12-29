@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from bc250cc.infrastructure.realtime_metrics_policy import (
+from bc250cc.infrastructure.telemetry.realtime_metrics_policy import (
     bounded_percent,
     disk_rates,
     network_rates,

@@ -2,8 +2,8 @@
 
 import pytest
 
-from frontends.tui.pages.dashboard import DashboardPage
-from frontends.tui.pages.extras import AdditionalSettingsPage
+from apps.tui.pages.dashboard import DashboardPage
+from apps.tui.pages.extras import AdditionalSettingsPage
 
 from .fakes import FakeService, FakeUI, make_context
 from .test_pages import render, text_of
@@ -36,6 +36,25 @@ def test_our_acpi_correction_is_offered_where_the_desktop_offers_it(family, stat
     assert ("CPU power management" in names_in(layout)) is shown
 
 
+@pytest.mark.parametrize("family, flags, expected", [
+    ("fedora", {}, ["Check status", "Open upstream project", "Build UMA module", "Install UMA module", "Uninstall"]),
+    ("debian", {}, ["Check status", "Open upstream project", "Build UMA module", "Install UMA module", "Uninstall"]),
+    ("bazzite", {"os_rpm_ostree": True}, ["Check status", "Open upstream project", "Build UMA module", "Install UMA module", "Uninstall"]),
+    ("steamos", {"os_immutable": True}, []),
+])
+def test_uma_module_choices_follow_the_booted_distribution(family, flags, expected):
+    layout, service, ui = page_for(family, **flags)
+    row = next((choice for choice in layout.choices if choice.label.startswith("Dynamic UMA (512 MiB)")), None)
+    if not expected:
+        assert row is None
+        return
+    assert row is not None
+    offered = []
+    ui.choose = lambda _title, options: offered.extend(label for _, label in options)
+    row.handler(ui)
+    assert offered == expected
+
+
 @pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "bazzite", "ubuntu", "debian", "alpine", "gentoo"])
 def test_steamos_rows_never_appear_elsewhere(family):
     toolkit = {"installed": True}
@@ -53,7 +72,9 @@ def test_steamos_gets_its_toolkit_and_not_our_copies_of_it():
     assert "rpf16rj" in text and "BC250 SteamOS diagnostics" in text
     assert "GFX1013 async compute" not in text and "MastaG" not in text
     drivers = names_in(page_for("steamos", "drivers", **tools)[0])
-    assert "Printing" not in drivers and "Dolby" not in drivers and "HDMI-CEC" not in drivers and "Thermalright" in drivers
+    assert "Printing" not in drivers and "Thermalright" in drivers
+    assert "Dolby Digital · AC-3" in drivers and "Television control · HDMI-CEC" in drivers
+    assert "Dolby" not in text and "HDMI-CEC" not in text
     # One of ours that is already installed stays manageable.
     tools["accessories"] = {"hdmi_ac3": {"state": "installed"}}
     assert "Dolby" in names_in(page_for("steamos", "drivers", **tools)[0])
@@ -121,7 +142,7 @@ def test_mesa_and_decky_appear_only_when_this_system_offers_them():
 def test_nothing_asked_from_the_terminal_interface_goes_through_polkit(monkeypatch, tmp_path):
     from bc250cc.infrastructure import polkit_session as auth
     from bc250cc.infrastructure.firmware.udisks import UDisksClient
-    from bc250cc.infrastructure.self_update import _rpm_ostree_install
+    from bc250cc.infrastructure.reports.self_update import _rpm_ostree_install
 
     monkeypatch.delenv(auth.WEB_SUDO_AUTH_ENV, raising=False)
     monkeypatch.setenv(auth.TERMINAL_AUTH_ENV, "1")
@@ -149,7 +170,7 @@ def test_no_service_names_pkexec_directly():
     from pathlib import Path
 
     found = []
-    for path in Path("src/bc250cc").rglob("*.py"):
+    for path in Path("sdk/bc250cc").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.List) and node.elts and isinstance(node.elts[0], ast.Constant) and node.elts[0].value == "pkexec" \
                     and len(node.elts) > 1:
@@ -165,7 +186,7 @@ def test_preparing_from_the_terminal_interface_needs_neither_polkit_nor_qt(tmp_p
 
     from bc250cc.application.preparation.component_engine import verification_shell
 
-    root = Path("packaging/common/os-scripts")
+    root = Path("platform/distros")
     for family in ("arch", "bazzite", "fedora", "steamos", "debian", "alpine", "gentoo"):
         text = (root / family / "prepare-dependencies.sh").read_text()
         assert "verify_command pkexec" not in text and "import PyQt6" not in text and "bc250_fit_packages_to_interface" in text, family
@@ -184,3 +205,35 @@ def test_preparing_from_the_terminal_interface_needs_neither_polkit_nor_qt(tmp_p
     for auth, status in (("1", 0), ("0", 34)):
         done = subprocess.run([bash, "-c", "; ".join(checks)], env={"PATH": str(tmp_path), "BC250_TERMINAL_AUTH": auth}, capture_output=True)
         assert done.returncode == status, done.stdout
+
+
+@pytest.mark.parametrize("info, index, operation", [
+    ({"state": "not-installed", "superkeka_available": True}, 1, "superkeka-install"),
+    ({"state": "installed", "provider": "superkeka", "mode": "s3", "hibernate_ready": True}, 2, "superkeka-mode-hibernate"),
+    ({"state": "installed", "provider": "superkeka", "mode": "hibernate", "s3_ready": False}, 2, "superkeka-poweroff-wake"),
+    ({"state": "broken", "provider": "superkeka", "reason": "Incomplete"}, 0, "superkeka-install"),
+    ({"state": "installed", "mode": "s3", "superkeka_switch": True}, 0, "install"),
+    ({"state": "installed", "provider": "superkeka", "installable": False, "reason": "Blocked"}, 1, "superkeka-remove"),
+])
+def test_sleep_menu_runs_only_the_selected_provider(info, index, operation):
+    layout, service, ui = page_for("bazzite", accessories={"real_sleep": info})
+    row = next(choice for choice in layout.choices if choice.label.startswith("Sleep ·"))
+    ui.choices = [index]
+    ui.confirm_answer = False
+    row.handler(ui)
+    assert not any(call[0] == "manage_accessory" for call in service.calls)
+    ui.choices = [index]
+    ui.confirm_answer = True
+    row.handler(ui)
+    assert service.calls[-1][:2] == ("manage_accessory", ("real_sleep", operation))
+    assert ui.refreshed == 1
+
+
+def test_sleep_conflict_in_tui_explains_why_no_actions_are_available():
+    layout, service, ui = page_for("steamos", accessories={"real_sleep": {
+        "state": "not-installed", "installable": False, "reason": "Lethe conflict",
+    }})
+    row = next(choice for choice in layout.choices if choice.label.startswith("Sleep ·"))
+    assert row.info.blocked == "Lethe conflict"
+    row.handler(ui)
+    assert not ui.ran and not ui.confirmations

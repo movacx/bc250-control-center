@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-HELPER = Path(__file__).resolve().parents[3] / "privileged" / "helpers" / "bc250-core-unlock-helper"
+HELPER = Path(__file__).resolve().parents[3] / "platform" / "provisioners" / "core-unlock" / "bc250-core-unlock-helper"
 GIT = Path("/usr/bin/git")
 
 SCRIPT = (

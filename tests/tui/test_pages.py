@@ -1,8 +1,8 @@
 import pytest
 
-from frontends.tui.layout import Glyphs, build_layout
-from frontends.tui.pages import build_pages, extras
-from frontends.tui.pages.extras import AdditionalSettingsPage
+from apps.tui.layout import Glyphs, build_layout
+from apps.tui.pages import build_pages, extras
+from apps.tui.pages.extras import AdditionalSettingsPage
 
 from .fakes import GPU_STATE, FakeService, FakeUI, make_context
 
@@ -382,7 +382,7 @@ def test_extras_drivers_tab_lists_network_printing_and_external_drivers():
 
 
 def test_every_extras_entry_targets_a_method_the_real_service_has():
-    from bc250cc.infrastructure.system_service import SistemaService
+    from bc250cc.infrastructure.ipc.system_service import SistemaService
 
     for method in [card[3] for card in extras.REBOOT_CARDS]:
         assert hasattr(SistemaService, method), method
@@ -392,10 +392,10 @@ def test_every_service_method_the_pages_call_exists_on_the_real_service():
     import ast
     from pathlib import Path
 
-    from bc250cc.infrastructure.system_service import SistemaService
+    from bc250cc.infrastructure.ipc.system_service import SistemaService
 
     allowed_missing = set()
-    for path in Path("frontends/tui/pages").glob("*.py"):
+    for path in Path("apps/tui/pages").glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
             if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
                     and node.value.id == "service" and not hasattr(SistemaService, node.attr)):
@@ -409,7 +409,7 @@ def test_settings_language_change_is_saved_and_applied():
     ctx.settings.save_local_config = saved.append
     page = build_pages()["settings"]
     layout = render(page, ctx, ui, "general")
-    from frontends.tui.i18n import current_language, set_language
+    from apps.tui.i18n import current_language, set_language
     try:
         choice(layout, "Language").handler(ui)
         assert saved == [{"tui_language": "es"}] and current_language() == "es"  # its own, not the desktop's
@@ -448,7 +448,7 @@ def test_pages_with_hardware_data_show_a_wait_note_before_the_first_load(key):
 
 
 def test_the_fan_curve_reaches_the_temperature_it_is_at():
-    from frontends.tui.pages.fans import plot
+    from apps.tui.pages.fans import plot
 
     rows = plot([[40, 30], [82, 100]], 97.0, duty_now=60)
     text = "\n".join("".join(part for part, _tone in row) for row in rows)

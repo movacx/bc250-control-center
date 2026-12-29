@@ -1,10 +1,10 @@
 """The dashboard's GDDR6 strip mirrors a reading; it never takes one."""
 
-from frontends.desktop.components.dashboard_widgets import (
+from apps.desktop.components.dashboard_widgets import (
     GDDR6_CHIP_COUNT,
     DashboardMemorySummary,
 )
-from frontends.desktop.pages.dashboard import DashboardPage
+from apps.desktop.pages.dashboard import DashboardPage
 
 READY_STATUS = {
     "hardware_detected": True,
@@ -243,7 +243,7 @@ def test_the_collectors_readings_are_shown_without_a_session_or_a_prompt(qtbot):
         "34.0 °C",
         "44.0 °C",
     ]
-    assert "BC250-Telemetry" in summary.detail.text()
+    assert summary.detail.text() == "Hotspot 44.0 °C"
     # Nothing to start: the readings arrive by themselves.
     assert summary.live_button.isHidden()
     assert summary.prepare_button.isHidden()
