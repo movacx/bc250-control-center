@@ -159,11 +159,21 @@ ssh -t user@board-ip bc250-control-center-tui
 
 ## Decky 插件
 
-![Decky 快速访问：菜单、GPU、电压、CPU、风扇、计算单元、内存、启动参数、监控、每个游戏配置文件和睡眠](../../assets/screenshots/decky/demo-decky.gif)
+![Decky Quick Access：菜单、GPU、电压、CPU、风扇、计算单元、内存、启动参数、监控、单游戏配置与睡眠](../../assets/screenshots/decky/demo-decky.gif)
 
-BC250 快速访问是 Steam 游戏模式中快速访问菜单的可选面板。它提供实时监控、GPU、计算单元、CPU、风扇、内存、启动参数（包括 `nvme.poll_queues=1`、动态 UMA 选择退出和实时 SMT）和本机睡眠控件、每个游戏的 GPU/风扇/社区配置文件、内置错误报告以及 **设置 › 外观** 下的手动语言选择器（以及自动 Steam 语言检测）。高级配置保留在桌面应用程序中。
+可选的 Steam 游戏模式面板，提供实时监控、GPU/CPU/CU/风扇/内存控制、启动参数、Native Sleep、单游戏预设、内置问题报告与手动语言选择（**设置 › 外观**）。
 
-从仪表板的 **Decky** 部分安装它。如果 Decky Loader 丢失，也会安装它；应用程序中的任何其他内容都不会安装 Decky。有关详细信息，请参阅[插件自述文件](../../apps/decky/README.md)。
+- **从桌面版安装（推荐）：** 在 **仪表盘 › Decky** 中安装（若缺少 Decky Loader 也会一并安装）。
+- **从终端安装（仅限已安装 Decky Loader）：**
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
+```
+
+如果 Decky 使用自定义插件目录，请设置 `DECKY_PLUGIN_ROOT=/path/to/plugins`。详见 [插件 README](../../apps/decky/README.md)。
 
 ## 网页界面
 

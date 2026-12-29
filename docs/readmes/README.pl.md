@@ -159,11 +159,21 @@ Dłuższe operacje działają w zintegrowanej konsoli (hasła administratora wpi
 
 ## Wtyczka Decky
 
-![Szybki dostęp do Decky: menu, karta graficzna, napięcie, procesor, wentylatory, jednostki obliczeniowe, pamięć, parametry rozruchu, monitorowanie, profile dla poszczególnych gier i tryb uśpienia](../../assets/screenshots/decky/demo-decky.gif)
+![Decky Quick Access: menu, GPU, napięcie, CPU, wentylatory, jednostki obliczeniowe, pamięć, parametry rozruchu, monitoring, profile gier i uśpienie](../../assets/screenshots/decky/demo-decky.gif)
 
-BC250 Szybki dostęp to opcjonalny panel menu szybkiego dostępu w trybie gry Steam. Zapewnia monitorowanie na żywo, procesor graficzny, jednostkę obliczeniową, procesor, wentylator, pamięć, parametry rozruchu (w tym `nvme.poll_queues=1`, rezygnację z dynamicznego UMA i SMT na żywo) oraz natywną kontrolę uśpienia, profile GPU/fanów/społeczności dla poszczególnych gier, wbudowane raporty o błędach i ręczny wybór języka w **Ustawienia › Wygląd** (wraz z automatycznym wykrywaniem języka Steam). Zaawansowana konfiguracja pozostaje w aplikacji desktopowej.
+Opcjonalny panel dla trybu gry Steam z monitoringiem na żywo, sterowaniem GPU/CPU/CU/wentylatorami/pamięcią, parametrami rozruchu, Native Sleep, profilami gier, wbudowanymi raportami i ręcznym wyborem języka (**Ustawienia › Wygląd**).
 
-Zainstaluj go z sekcji **Decky** na pulpicie nawigacyjnym. Decky Loader jest również zainstalowany, jeśli go brakuje; nic innego w aplikacji nie instaluje Decky'ego. Aby uzyskać szczegółowe informacje, zobacz [README wtyczki](../../apps/decky/README.md).
+- **Z aplikacji Desktop (zalecane):** zainstaluj w **Panel › Decky** (zainstaluje też Decky Loader, jeśli go brakuje).
+- **Z terminala (tylko gdy Decky Loader jest już zainstalowany):**
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
+```
+
+Ustaw `DECKY_PLUGIN_ROOT=/sciezka/do/plugins`, jeśli Decky używa innego katalogu. Szczegóły w [README wtyczki](../../apps/decky/README.md).
 
 ## Interfejs sieciowy
 

@@ -14,6 +14,7 @@ The menu groups every section into three blocks:
 |---|---|
 | **Monitoring** | Live telemetry filtered by `CPU`, `GPU`, or `All`. Displays board sensors, per-core frequencies/loads, memory/swap, VRM rails, and GDDR6 chip readings (default polling: `1 s`, configurable `0.5 s`, `1 s`, or `2 s`). |
 | **Per-game profiles** | Local GPU/fan overrides applied automatically when a game starts and restored when it exits, plus Proton MastaG & community Steam presets (launch options, `CompatToolMapping`, RADV `~/.drirc` overrides, variant picker, and backup/restore). Includes an optional **Launch Coach** prompt for compatible games. |
+| **Sleep (superkeka)** | The Sleep tab shows the active provider and refreshes every five seconds while open. On SteamOS, Bazzite and CachyOS, shows S3 and hibernation readiness, the available sleep modes and gamepad power-on when `bc250-sleep` is active. Use Steam’s Sleep button to suspend. |
 | **Sleep** | Controls for `bc250-native-sleep`: mode selector (`s3`, `hibernate`, `pause`), quick actions (Suspend, Quick Pause/Resume, Hibernate), S5 power-off behavior (`default`/`wake`), hibernate disk mode (`platform`/`shutdown`), and live boot readiness status (`ACPI S3`, `S4`, `bc250_pm`, CPU threads, detected problems). |
 | **GPU** | Cyan Skillfish frequency profiles, safe-points, high-frequency (>2000 MHz) toggle, voltage lab, Cyan compatibility settings (`set-method`, `usage-method`, `fix-metrics`, `fix-freq`, `temp_read`), governor service controls, and a read-only GPU hang counter from `journalctl -k`. |
 | **CPU** | Live core grid (shows 6-core locked positions or 8-core unlocked layouts), bounded `bc250-detect` tuning, manual scale test, and boot service install/remove. |
@@ -61,6 +62,19 @@ BC250 Quick Access is deployed from **BC250 Control Center** rather than as a st
 2. Scroll to the **Decky** section on the **Dashboard**.
 3. Click **Install Decky + Quick Access (Beta)** if Decky Loader is not installed, or **Install / repair BC250 Quick Access** if it already is.
 4. Reload Decky or restart Game Mode (`sudo systemctl restart plugin_loader.service` if updating manually).
+
+### Terminal install (existing Decky Loader only)
+
+If Decky Loader is already installed, you can deploy or update the plugin from a checkout:
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
+```
+
+Set `DECKY_PLUGIN_ROOT=/path/to/plugins` if Decky uses a non-default plugins directory.
 
 SteamOS is the primary target; Bazzite and CachyOS Game Mode are compatibility targets.
 

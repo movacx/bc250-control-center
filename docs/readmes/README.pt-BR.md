@@ -157,6 +157,51 @@ ssh -t user@board-ip bc250-control-center-tui
 
 Operações longas abrem no console integrado (senhas de administrador são digitadas ali, `Ctrl+C` interrompe e o caminho do log é mantido ao finalizar).
 
+## Plugin do Decky
+
+![Decky Quick Access: menu, GPU, tensão, CPU, ventoinhas, unidades de computação, memória, parâmetros de inicialização, monitoramento, perfis por jogo e suspensão](../../assets/screenshots/decky/demo-decky.gif)
+
+Painel opcional para o Modo Jogo do Steam com monitoramento ao vivo, controles de GPU/CPU/CU/ventoinhas/memória, parâmetros de boot, Native Sleep, perfis por jogo, relatórios integrados e seletor manual de idioma (**Configurações › Aparência**).
+
+- **Pelo Desktop (recomendado):** instale em **Painel › Decky** (também instala o Decky Loader se estiver ausente).
+- **Pelo terminal (somente com Decky Loader já instalado):**
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
+```
+
+Defina `DECKY_PLUGIN_ROOT=/caminho/para/plugins` se o Decky usar outra pasta. Veja o [README do plugin](../../apps/decky/README.md) para detalhes.
+
+## Interface web
+
+![Painel web em um navegador de desktop](../../assets/screenshots/web/web-dashboard.png)
+
+### Instalar e iniciar
+
+Clone o repositório e execute o instalador web como usuário normal:
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-web.sh
+```
+
+```bash
+# Iniciar ou reconfigurar o acesso web
+bc250-control-center web setup
+
+# Exibir endereço, chave de acesso e status
+bc250-control-center web status
+
+# Desinstalar instalação apenas web
+bash tools/install-web.sh --uninstall
+```
+
+Abra **Acesso remoto** no Desktop ou TUI e ative **Acessível na rede local** para conectar outros dispositivos por HTTPS via QR ou chave de acesso.
+
 ## Documentação
 
 - [Índice de documentação](../README.md) — visão geral de todos os guias e referências de hardware externo

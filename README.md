@@ -161,9 +161,19 @@ Long-running actions open inside the integrated console (administrator passwords
 
 ![Decky Quick Access: menu, GPU, voltage, CPU, fans, compute units, memory, boot parameters, monitoring, per-game profiles and sleep](assets/screenshots/decky/demo-decky.gif)
 
-BC250 Quick Access is an optional panel for the Quick Access menu in Steam's Game Mode. It provides live monitoring, GPU, Compute Unit, CPU, fan, memory, boot parameter (including `nvme.poll_queues=1`, Dynamic UMA opt-out and live SMT) and Native Sleep controls, per-game GPU/fan/community profiles, built-in error reports, and a manual language selector under **Settings › Appearance** (alongside automatic Steam language detection). Advanced configuration stays in the desktop application.
+Optional Steam Game Mode panel for live monitoring, GPU/CPU/CU/fan/memory controls, boot parameters, Native Sleep, per-game presets, built-in reports, and a manual language selector (**Settings › Appearance**).
 
-Install it from the **Decky** section of the Dashboard. Decky Loader is installed as well if it is missing; nothing else in the application installs Decky. See the [plugin README](apps/decky/README.md) for details.
+- **From Desktop (recommended):** install from **Dashboard › Decky** (also installs Decky Loader if missing).
+- **From a terminal (existing Decky Loader only):**
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
+```
+
+Set `DECKY_PLUGIN_ROOT=/path/to/plugins` if Decky uses a custom plugins directory. See the [plugin README](apps/decky/README.md) for full details.
 
 ## Web interface
 

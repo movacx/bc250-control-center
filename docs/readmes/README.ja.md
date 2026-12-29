@@ -157,13 +157,23 @@ ssh -t user@board-ip bc250-control-center-tui
 
 長時間処理は内蔵コンソール内で実行されます（管理者パスワードの入力、`Ctrl+C` による中断、終了後のログパス保持に対応）。
 
-## Deckyプラグイン
+## Decky プラグイン
 
-![Decky クイック アクセス: メニュー、GPU、電圧、CPU、ファン、計算ユニット、メモリ、ブート パラメータ、モニタリング、ゲームごとのプロファイル、スリープ](../../assets/screenshots/decky/demo-decky.gif)
+![Decky Quick Access: メニュー、GPU、電圧、CPU、ファン、CU、メモリ、起動パラメータ、監視、ゲーム別プロファイル、スリープ](../../assets/screenshots/decky/demo-decky.gif)
 
-BC250 クイック アクセスは、Steam のゲーム モードのクイック アクセス メニューのオプション パネルです。ライブ モニタリング、GPU、コンピューティング ユニット、CPU、ファン、メモリ、ブート パラメーター (`nvme.poll_queues=1`、ダイナミック UMA オプトアウト、ライブ SMT を含む)、ネイティブ スリープ コントロール、ゲームごとの GPU/ファン/コミュニティ プロファイル、組み込みエラー レポート、および **[設定] › [外観]** にある手動言語セレクター (自動 Steam 言語検出とともに) を提供します。高度な構成はデスクトップ アプリケーションに残ります。
+Steam ゲームモード向けの任意パネルです。ライブ監視、GPU/CPU/CU/ファン/メモリ制御、起動パラメータ、Native Sleep、ゲーム別プリセット、内蔵レポート送信、手動言語選択（**設定 › 外観**）に対応しています。
 
-ダッシュボードの **Decky** セクションからインストールします。 Decky Loader が存在しない場合は、Decky Loader もインストールされます。アプリケーション内の他のものは Decky をインストールしません。詳細については、[プラグインの README](../../apps/decky/README.md) を参照してください。
+- **デスクトップ版から（推奨）:** **ダッシュボード › Decky** からインストールします（未導入なら Decky Loader も導入されます）。
+- **ターミナルから（Decky Loader 導入済みの場合のみ）:**
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
+```
+
+カスタムのプラグインディレクトリを使う場合は `DECKY_PLUGIN_ROOT=/path/to/plugins` を指定してください。詳細は [プラグイン README](../../apps/decky/README.md) をご覧ください。
 
 ## Web インターフェース
 

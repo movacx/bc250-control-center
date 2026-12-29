@@ -157,90 +157,23 @@ ssh -t user@board-ip bc250-control-center-tui
 
 Les opérations longues s'exécutent dans la console intégrée (les mots de passe administrateur y sont saisis, `Ctrl+C` interrompt et le chemin du journal est conservé).
 
-## Plugin Decky
+## Extension Decky
 
-![Accès rapide Decky : menu, GPU, tension, CPU, ventilateurs, unités de calcul, mémoire, paramètres de démarrage, surveillance, profils par jeu et veille](../../assets/screenshots/decky/demo-decky.gif)
+![Decky Quick Access : menu, GPU, tension, CPU, ventilateurs, unités de calcul, mémoire, paramètres de démarrage, surveillance, profils par jeu et veille](../../assets/screenshots/decky/demo-decky.gif)
 
-BC250 Quick Access est un panneau optionnel pour le menu d'accès rapide du mode jeu de Steam. Il fournit une surveillance en direct, un GPU, une unité de calcul, un processeur, un ventilateur, une mémoire, un paramètre de démarrage (y compris `nvme.poll_queues=1`, la désactivation de l'UMA dynamique et un SMT en direct) et des commandes de veille native, des profils GPU/fan/communauté par jeu, des rapports d'erreur intégrés et un sélecteur de langue manuel sous **Paramètres > Apparence** (en plus de la détection automatique de la langue Steam). La configuration avancée reste dans l'application de bureau.
+Panneau optionnel pour le Mode Jeu Steam : surveillance en direct, contrôles GPU/CPU/CU/ventilateurs/mémoire, paramètres de démarrage, Native Sleep, profils par jeu, rapports intégrés et sélecteur manuel de langue (**Paramètres › Apparence**).
 
-Installez-le à partir de la section **Decky** du tableau de bord. Decky Loader est également installé s'il est manquant ; rien d'autre dans l'application n'installe Decky. Consultez le [plugin README](../../apps/decky/README.md) pour plus de détails.
-
-##Interface Web
-
-![Tableau de bord Web dans un navigateur de bureau](../../assets/screenshots/web/web-dashboard.png)
-
-### Installer et démarrer
-
-Clonez le référentiel et exécutez le programme d'installation Web uniquement en tant qu'utilisateur normal :
+- **Depuis Desktop (recommandé) :** installez depuis **Tableau de bord › Decky** (installe aussi Decky Loader si absent).
+- **Depuis le terminal (Decky Loader déjà installé uniquement) :**
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
 cd bc250-control-center
-bash tools/install-web.sh
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
 ```
 
-Cela prépare l'accès au Web sans PyQt6 ni bureau graphique et imprime le
-adresse locale, clé d'accès et QR d'appariement. Le serveur Web fonctionne séparément de
-la fenêtre du bureau.
-
-Démarrez, inspectez ou arrêtez le service Web à tout moment :
-
-```bash
-# Start or reconfigure web access
-bc250-control-center web setup
-
-# Show the current address, access key and status
-bc250-control-center web status
-```
-
-Pour supprimer une installation Web uniquement :
-
-```bash
-bash tools/install-web.sh --uninstall
-```
-
-### Se connecter depuis un autre appareil
-
-Ouvrez **Accès à distance** dans l'application de bureau ou TUI, démarrez l'accès Web et activez
-**Accessible depuis le réseau local** pour se connecter depuis un autre appareil. Choisissez le
-l'adresse qui y est indiquée ou scannez son QR visible. Conservez à la fois le nom local et le numéro numérique
-IP disponible : la résolution du nom dépend du client et du réseau.
-
-### Couplage et autorisations
-
-Scannez le QR affiché sur le tableau pour coupler un téléphone, ou tapez la **Clé d'accès à distance**
-affiché à côté de l’état dans un navigateur sur un ordinateur. Quoi qu'il en soit, l'appareil obtient
-contrôle du matériel et reste connecté. Le QR fonctionne une fois et se renouvelle tout seul ; le
-la clé reste la même jusqu'à ce que vous la remplaciez, alors gardez-la privée : toute personne qui la possède
-votre réseau obtient le contrôle matériel. Le contrôle matériel est distinct de Linux
-mot de passe administrateur requis par les opérations privilégiées. **Déconnecter** signe un
-l'appareil est sorti, mais seule **Nouvelle clé d'accès** empêche quelqu'un qui connaît la clé de
-reconnectez-vous et déconnectez chaque appareil.
-
-L'interface Web expose le tableau de bord, le processeur, les unités de calcul, le GPU, la tension
-laboratoire, Ventilateurs, Mémoire et swap, Paramètres de démarrage (tableau unifié à 4 colonnes),
-Performances, boîte noire et paramètres. Les performances incluent le CPU, le GPU, la mémoire,
-historiques de disque, de réseau et de capteur individuel. Les thèmes et la langue sont enregistrés
-par navigateur.
-
-### HTTPS sur votre réseau local
-
-L'accès au réseau local utilise HTTPS. Chaque installation crée une autorité de certification locale ;
-les navigateurs peuvent avertir jusqu'à ce que son certificat public soit approuvé sur cet appareil.
-Comparez l'empreinte digitale affichée avant de lui faire confiance. Avec l'accès LAN désactivé,
-seule la carte elle-même peut se connecter via un bouclage. L'application ne
-ouvrez les ports du routeur ou configurez un tunnel public.
-
-Les utilisateurs n'ont pas besoin de Node.js : les packages expédient les ressources Web créées.
-
-##Documents
-
-- [Index de la documentation](../README.md) — aperçu de tous les guides et références de matériel externe
-- [Guide de l'utilisateur](../USER_GUIDE.md) — Prérequis du BIOS, dimensionnement UMA, prise en charge de la distribution, gouverneurs, capteurs, veille native, paramètres de démarrage, Decky et Web
-- [Compatibilité et récupération SteamOS](../STEAMOS_COMPATIBILITY.md) — En-têtes du noyau Neptune/`nofrl`, limites de Real Toolkit et récupération des emplacements
-- [Architecture](../ARCHITECTURE.md) — limites des couches, démon `bc250d` IPC et assistants racine
-- [Guide de développement](../DEVELOPMENT.md) — tests, contrat privilégié, builds Web Kotlin/WASM, bundle Decky et vérifications de localisation
-- [Politique de sécurité](../SECURITY.md) — limites de privilèges et rapports de vulnérabilité privés
+Définissez `DECKY_PLUGIN_ROOT=/chemin/vers/plugins` si Decky utilise un autre dossier. Voir le [README du plugin](../../apps/decky/README.md).
 
 ## Application Android
 

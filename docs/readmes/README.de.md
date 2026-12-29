@@ -159,11 +159,21 @@ Längere Vorgänge laufen in der integrierten Konsole (Administratorpasswörter 
 
 ## Decky-Plugin
 
-![Decky-Schnellzugriff: Menü, GPU, Spannung, CPU, Lüfter, Recheneinheiten, Speicher, Startparameter, Überwachung, spielspezifische Profile und Ruhezustand](../../assets/screenshots/decky/demo-decky.gif)
+![Decky Quick Access: Menü, GPU, Spannung, CPU, Lüfter, Compute Units, Speicher, Bootparameter, Monitoring, Spielprofile und Ruhezustand](../../assets/screenshots/decky/demo-decky.gif)
 
-BC250 Quick Access ist ein optionales Panel für das Quick Access-Menü im Steam-Spielemodus. Es bietet Live-Überwachung, GPU, Recheneinheit, CPU, Lüfter, Speicher, Boot-Parameter (einschließlich `nvme.poll_queues=1`, dynamisches UMA-Opt-out und Live-SMT) und native Schlafsteuerung, GPU-/Lüfter-/Community-Profile pro Spiel, integrierte Fehlerberichte und eine manuelle Sprachauswahl unter **Einstellungen › Darstellung** (neben der automatischen Steam-Spracherkennung). Die erweiterte Konfiguration bleibt in der Desktop-Anwendung.
+Optionales Panel für den Steam Game Mode mit Live-Monitoring, GPU-/CPU-/CU-/Lüfter-/Speichersteuerung, Bootparametern, Native Sleep, spielbezogenen Profilen, integrierten Berichten und manueller Sprachwahl (**Einstellungen › Darstellung**).
 
-Installieren Sie es über den Abschnitt **Decky** des Dashboards. Decky Loader wird ebenfalls installiert, wenn er fehlt; Nichts anderes in der Anwendung installiert Decky. Weitere Informationen finden Sie in der [Plugin-README](../../apps/decky/README.md).
+- **Über Desktop (empfohlen):** unter **Dashboard › Decky** installieren (installiert Decky Loader bei Bedarf mit).
+- **Über das Terminal (nur bei vorhandenem Decky Loader):**
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-decky-quick-access.sh
+sudo systemctl restart plugin_loader.service
+```
+
+Mit `DECKY_PLUGIN_ROOT=/pfad/zu/plugins` lässt sich ein anderes Plugin-Verzeichnis angeben. Details im [Plugin-README](../../apps/decky/README.md).
 
 ## Weboberfläche
 
