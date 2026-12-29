@@ -39,6 +39,8 @@ fenêtre pour rester ouverte. Vous pouvez également installer [uniquement le TU
 et les navigateurs mobiles se connectent à ce service Web distinct ; le conseil fait le
 travail matériel.
 
+> **Priorité de support :** le développement et les tests se concentrent principalement sur **Desktop (PyQt6)** et **Decky Quick Access**. Les interfaces **TUI** et **Web / Android** ont été ajoutées à la demande de la communauté ; elles restent maintenues et leurs bogues sont corrigés au fur et à mesure des signalements.
+
 ## Fonctionnalités
 
 - Tableau de bord avec CPU, GPU, refroidissement, charge par cœur, température GDDR6 par puce, BIOS installé et rails d'alimentation (en utilisant le pilote de noyau `bc250_vrm` lorsqu'il est disponible, avec le démon de télémétrie modifié I²C en option comme solution de secours)

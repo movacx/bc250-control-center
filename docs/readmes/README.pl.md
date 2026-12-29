@@ -39,6 +39,8 @@ okno, aby pozostać otwarte. Możesz także zainstalować [tylko TUI](#terminal-
 i przeglądarki mobilne łączą się z tą oddzielną usługą internetową; zarząd to robi
 praca sprzętowa.
 
+> **Priorytet wsparcia:** główny rozwój i testy skupiają się na aplikacji **Desktop (PyQt6)** oraz **Decky Quick Access**. Interfejsy **TUI** i **Web / Android** dodano na prośbę społeczności; są nadal utrzymywane, a błędy poprawiane w miarę napływania zgłoszeń użytkowników.
+
 ## Funkcje
 
 - Panel kontrolny z procesorem, kartą graficzną, chłodzeniem, obciążeniem na rdzeń, temperaturą GDDR6 na chip, zainstalowanym BIOS-em i szynami zasilającymi (przy użyciu sterownika jądra `bc250_vrm`, jeśli jest dostępny, z opcjonalnym demonem telemetrii zmodyfikowanym I²C jako rozwiązaniem awaryjnym)

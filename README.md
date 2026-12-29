@@ -39,6 +39,8 @@ window to stay open. You can also install [only the TUI](#terminal-mode) or
 and mobile browsers connect to that separate web service; the board does the
 hardware work.
 
+> **Support priority:** Primary development and testing focus on **Desktop (PyQt6)** and **Decky Quick Access**. The **TUI** and **Web / Android** interfaces were added by community request; they remain maintained, and issues in them are addressed as user reports arrive.
+
 ## Features
 
 - Dashboard with CPU, GPU, cooling, per-core load, GDDR6 temperature per chip, installed BIOS and power rails (using the `bc250_vrm` kernel driver when available, with the optional I²C-modified telemetry daemon as a fallback)

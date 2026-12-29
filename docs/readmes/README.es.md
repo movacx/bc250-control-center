@@ -39,6 +39,8 @@ que la ventana gráfica permanezca abierta. También puedes instalar
 PyQt6 ni sesión gráfica. Android y los navegadores móviles se conectan a ese
 servicio web independiente; la placa ejecuta todo el trabajo de hardware.
 
+> **Prioridad de soporte:** el desarrollo y las pruebas principales se centran en la aplicación de **Escritorio (PyQt6)** y en **Decky Quick Access**. Las interfaces **TUI** y **Web / Android** se añadieron por sugerencia de la comunidad; siguen recibiendo mantenimiento y sus fallos se atienden conforme llegan reportes de los usuarios.
+
 ## Características
 
 - Panel de control con CPU, GPU, refrigeración, carga por núcleo, temperatura GDDR6 por chip, BIOS instalada y rieles de alimentación (usando `bc250_vrm` cuando está disponible, con el daemon opcional I²C como respaldo)

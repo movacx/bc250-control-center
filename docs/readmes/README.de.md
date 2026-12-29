@@ -39,6 +39,8 @@ Fenster bleibt offen. Sie können auch [nur die TUI](#terminal-mode) installiere
 und mobile Browser stellen eine Verbindung zu diesem separaten Webdienst her; Das macht der Vorstand
 Hardware-Arbeit.
 
+> **Support-Priorität:** Entwicklung und Tests konzentrieren sich vorrangig auf **Desktop (PyQt6)** und **Decky Quick Access**. Die Oberflächen **TUI** und **Web / Android** wurden auf Wunsch der Community ergänzt; sie werden weiter gepflegt und Fehler werden behoben, sobald Nutzerberichte eingehen.
+
 ## Funktionen
 
 - Dashboard mit CPU, GPU, Kühlung, Auslastung pro Kern, GDDR6-Temperatur pro Chip, installiertem BIOS und Stromschienen (unter Verwendung des Kerneltreibers `bc250_vrm`, sofern verfügbar, mit dem optionalen I²C-modifizierten Telemetrie-Daemon als Fallback)

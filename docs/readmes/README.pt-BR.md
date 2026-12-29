@@ -39,6 +39,8 @@ janela para permanecer aberta. Você também pode instalar [apenas a TUI](#termi
 e navegadores móveis se conectam a esse serviço web separado; a diretoria faz o
 trabalho de hardware.
 
+> **Prioridade de suporte:** o desenvolvimento e os testes principais concentram-se no aplicativo **Desktop (PyQt6)** e no **Decky Quick Access**. As interfaces **TUI** e **Web / Android** foram adicionadas a pedido da comunidade; continuam recebendo manutenção e seus problemas são corrigidos conforme chegam relatos dos usuários.
+
 ## Recursos
 
 - Painel com CPU, GPU, resfriamento, carga por núcleo, temperatura GDDR6 por chip, BIOS instalado e barramentos de alimentação (usando o driver de kernel `bc250_vrm` quando disponível, com o daemon de telemetria modificado por I²C opcional como substituto)
