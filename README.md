@@ -116,21 +116,17 @@ The `pacman-key` and `pacman -Syy` lines refresh the keyring and the package dat
 
 ![Terminal interface: dashboard, CPU tuning, compute units, GPU governor, fan control, performance and compatibility](assets/screenshots/tui/demo-tui.gif)
 
-The TUI runs in a terminal emulator, a Linux TTY or an SSH session. It shares
-the desktop application's hardware controls and monitoring services. Python
-3.11 or newer, `curses` and `psutil` are required; PyQt6 is not.
+Runs in any terminal, Linux TTY, or SSH session using the same hardware controls and telemetry as Desktop. Requires Python 3.11+, `curses`, and `psutil` (no PyQt6 required).
 
-### With the desktop application installed
-
-The regular package includes the TUI. Start it with:
+### Launch (with Desktop installed)
 
 ```bash
 bc250-control-center-tui
 ```
 
-### Terminal-only installation
+### Terminal-only install
 
-Clone the repository and run the installer as your normal user:
+Install into `~/.local` without PyQt6 or a desktop launcher. On Bazzite/Fedora Atomic, privileged helpers must still come from the RPM via `rpm-ostree` and a reboot.
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
@@ -138,43 +134,28 @@ cd bc250-control-center
 bash tools/install-tui.sh
 ```
 
-The installer places the application in `~/.local` and checks its Python
-dependencies. It requests administrator authorization to install missing
-packages and protected hardware helpers. It does not install PyQt6 or a desktop
-launcher. On Bazzite/Fedora Atomic, this script skips system helper installation;
-the helpers must be installed through the RPM with `rpm-ostree`, followed by a reboot.
-
-Start the interface:
-
 ```bash
+# Start (use bc250-control-center-tui if ~/.local/bin is in PATH)
 ~/.local/bin/bc250-control-center-tui
-```
 
-If `~/.local/bin` is already in your `PATH`, use `bc250-control-center-tui`.
-To update a source installation, run `git pull --ff-only` in the same checkout
-and rerun the installer. To remove it:
+# Update from the same checkout
+git pull --ff-only && bash tools/install-tui.sh
 
-```bash
+# Uninstall
 bash tools/install-tui.sh --uninstall
 ```
 
-Operations display their output in the integrated console. Administrator
-passwords are entered there when requested; `Ctrl+C` interrupts the running
-command. The console retains the result and log location after completion.
-
-To open a specific page or use monochrome output:
+### Options and SSH
 
 ```bash
+# Open a specific page or monochrome theme
 bc250-control-center-tui --page gpu --theme mono
-```
 
-For SSH, the board must have an SSH server enabled and reachable:
-
-```bash
+# Run over SSH
 ssh -t user@board-ip bc250-control-center-tui
 ```
 
-Replace `user` and `board-ip` with the board's Linux account and address.
+Long-running actions open inside the integrated console (administrator passwords are entered there, `Ctrl+C` interrupts, and the log path is kept when finished).
 
 ## Decky plugin
 
@@ -329,6 +310,7 @@ This project builds on the work of the BC-250 community. The projects below belo
 - [linux-cec](https://gitlab.steamos.cloud/holo/linux-cec): cecd, Valve's HDMI-CEC daemon
 
 **Power management**
+- [bc250-sleep](https://github.com/superkeka/bc250-sleep): optional sleep provider for SteamOS, Bazzite and CachyOS
 - [bc250-native-sleep](https://github.com/movacx/bc250-native-sleep): native ACPI S3 sleep, S4 hibernation, Quick Pause and S5 USB wake
 
 **Firmware**

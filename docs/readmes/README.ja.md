@@ -114,23 +114,19 @@ sudo steamos-readonly enable
 
 ## ターミナルモード
 
-![端末インターフェイス: ダッシュボード、CPU チューニング、計算ユニット、GPU ガバナー、ファン制御、パフォーマンスと互換性](../../assets/screenshots/tui/demo-tui.gif)
+![ターミナル画面: ダッシュボード、CPU、CU、GPU ガバナー、ファン、パフォーマンス、互換性](../../assets/screenshots/tui/demo-tui.gif)
 
-TUI は、ターミナル エミュレータ、Linux TTY、または SSH セッションで実行されます。共有します
-デスクトップ アプリケーションのハードウェア制御および監視サービス。パイソン
-3.11 以降では、`curses` および `psutil` が必要です。 PyQt6 はそうではありません。
+デスクトップ版と同じハードウェア制御とテレメトリを使用し、任意のターミナル、Linux TTY、または SSH セッションで動作します。Python 3.11+、`curses`、`psutil` が必要です（PyQt6 不要）。
 
-### デスクトップ アプリケーションがインストールされている場合
-
-通常のパッケージには TUI が含まれています。以下から始めてください:
+### 起動（デスクトップ版インストール済み）
 
 ```bash
 bc250-control-center-tui
 ```
 
-### 端末のみのインストール
+### ターミナル版のみインストール
 
-リポジトリのクローンを作成し、通常のユーザーとしてインストーラーを実行します。
+PyQt6 やデスクトップランチャーなしで `~/.local` にインストールします。Bazzite/Fedora Atomic では、特権ヘルパーは引き続き `rpm-ostree` で RPM をインストールして再起動する必要があります。
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
@@ -138,43 +134,28 @@ cd bc250-control-center
 bash tools/install-tui.sh
 ```
 
-インストーラーはアプリケーションを `~/.local` に配置し、その Python をチェックします。
-依存関係。不足しているものをインストールするには管理者の承認が必要です
-パッケージと保護されたハードウェア ヘルパー。 PyQt6 またはデスクトップはインストールされません
-ランチャー。 Bazzite/Fedora Atomic では、このスクリプトはシステム ヘルパーのインストールをスキップします。
-ヘルパーは、`rpm-ostree` を使用して RPM を介してインストールし、その後再起動する必要があります。
-
-インターフェースを開始します。
-
 ```bash
+# 起動（~/.local/bin が PATH にある場合は bc250-control-center-tui）
 ~/.local/bin/bc250-control-center-tui
-```
 
-`~/.local/bin` がすでに `PATH` にある場合は、`bc250-control-center-tui` を使用してください。
-ソース インストールを更新するには、同じチェックアウトで `git pull --ff-only` を実行します。
-そしてインストーラーを再実行します。削除するには:
+# 同じチェックアウトから更新
+git pull --ff-only && bash tools/install-tui.sh
 
-```bash
+# アンインストール
 bash tools/install-tui.sh --uninstall
 ```
 
-操作の出力は統合コンソールに表示されます。管理者
-要求された場合、パスワードがそこに入力されます。 `Ctrl+C` は実行を中断します
-コマンド。完了後、コンソールには結果とログの場所が保持されます。
-
-特定のページを開くか、モノクロ出力を使用するには:
+### オプションと SSH
 
 ```bash
+# 特定ページまたはモノクロテーマで開く
 bc250-control-center-tui --page gpu --theme mono
-```
 
-SSH の場合、ボードで SSH サーバーが有効になっていてアクセス可能である必要があります。
-
-```bash
+# SSH 経由で実行
 ssh -t user@board-ip bc250-control-center-tui
 ```
 
-`user` と `board-ip` をボードの Linux アカウントとアドレスに置き換えます。
+長時間処理は内蔵コンソール内で実行されます（管理者パスワードの入力、`Ctrl+C` による中断、終了後のログパス保持に対応）。
 
 ## Deckyプラグイン
 

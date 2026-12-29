@@ -114,15 +114,11 @@ Die Zeilen `pacman-key` und `pacman -Syy` aktualisieren den Schlüsselbund und d
 
 ## Terminalmodus
 
-![Terminalschnittstelle: Dashboard, CPU-Tuning, Recheneinheiten, GPU-Regler, Lüftersteuerung, Leistung und Kompatibilität](../../assets/screenshots/tui/demo-tui.gif)
+![Terminaloberfläche: Dashboard, CPU, Compute Units, GPU-Governor, Lüfter, Leistung und Kompatibilität](../../assets/screenshots/tui/demo-tui.gif)
 
-Die TUI läuft in einem Terminalemulator, einer Linux-TTY- oder einer SSH-Sitzung. Es teilt
-die Hardwaresteuerungs- und Überwachungsdienste der Desktop-Anwendung. Python
-3.11 oder neuer, `curses` und `psutil` sind erforderlich; PyQt6 ist nicht.
+Läuft in jedem Terminal, Linux-TTY oder einer SSH-Sitzung mit derselben Hardwaresteuerung und Telemetrie wie Desktop. Benötigt Python 3.11+, `curses` und `psutil` (kein PyQt6).
 
-### Mit installierter Desktop-Anwendung
-
-Im regulären Paket ist die TUI enthalten. Beginnen Sie mit:
+### Starten (mit installiertem Desktop)
 
 ```bash
 bc250-control-center-tui
@@ -130,7 +126,7 @@ bc250-control-center-tui
 
 ### Nur-Terminal-Installation
 
-Klonen Sie das Repository und führen Sie das Installationsprogramm als Ihr normaler Benutzer aus:
+Installiert nach `~/.local` ohne PyQt6 oder Desktop-Starter. Unter Bazzite/Fedora Atomic müssen die privilegierten Helper weiterhin über das RPM per `rpm-ostree` und Neustart installiert werden.
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
@@ -138,43 +134,28 @@ cd bc250-control-center
 bash tools/install-tui.sh
 ```
 
-Das Installationsprogramm platziert die Anwendung in `~/.local` und überprüft ihr Python
-Abhängigkeiten. Für die Installation wird keine Administratorberechtigung angefordert
-Pakete und geschützte Hardware-Helfer. Es installiert weder PyQt6 noch einen Desktop
-Launcher. Auf Bazzite/Fedora Atomic überspringt dieses Skript die Installation des Systemhilfsprogramms;
-Die Hilfsprogramme müssen über das RPM mit `rpm-ostree` installiert werden, gefolgt von einem Neustart.
-
-Starten Sie die Schnittstelle:
-
 ```bash
+# Starten (bc250-control-center-tui nutzen, falls ~/.local/bin im PATH liegt)
 ~/.local/bin/bc250-control-center-tui
-```
 
-Wenn `~/.local/bin` bereits in Ihrem `PATH` enthalten ist, verwenden Sie `bc250-control-center-tui`.
-Um eine Quellinstallation zu aktualisieren, führen Sie `git pull --ff-only` im selben Checkout aus
-und führen Sie das Installationsprogramm erneut aus. Um es zu entfernen:
+# Aus demselben Checkout aktualisieren
+git pull --ff-only && bash tools/install-tui.sh
 
-```bash
+# Deinstallieren
 bash tools/install-tui.sh --uninstall
 ```
 
-Operationen zeigen ihre Ausgabe in der integrierten Konsole an. Administrator
-Passwörter werden dort auf Anfrage eingegeben; `Ctrl+C` unterbricht den Lauf
-Befehl. Die Konsole behält das Ergebnis und den Protokollspeicherort nach Abschluss bei.
-
-So öffnen Sie eine bestimmte Seite oder verwenden die monochrome Ausgabe:
+### Optionen und SSH
 
 ```bash
+# Bestimmte Seite oder monochromes Theme öffnen
 bc250-control-center-tui --page gpu --theme mono
-```
 
-Für SSH muss auf dem Board ein SSH-Server aktiviert und erreichbar sein:
-
-```bash
+# Per SSH starten
 ssh -t user@board-ip bc250-control-center-tui
 ```
 
-Ersetzen Sie `user` und `board-ip` durch das Linux-Konto und die Linux-Adresse des Boards.
+Längere Vorgänge laufen in der integrierten Konsole (Administratorpasswörter werden dort eingegeben, `Ctrl+C` bricht ab, der Log-Pfad bleibt erhalten).
 
 ## Decky-Plugin
 

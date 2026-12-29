@@ -114,23 +114,19 @@ Les lignes `pacman-key` et `pacman -Syy` actualisent le trousseau de clés et le
 
 ## Mode terminal
 
-![Interface du terminal : tableau de bord, réglage du processeur, unités de calcul, gouverneur GPU, contrôle des ventilateurs, performances et compatibilité](../../assets/screenshots/tui/demo-tui.gif)
+![Interface terminal : tableau de bord, CPU, unités de calcul, gouverneur GPU, ventilateurs, performances et compatibilité](../../assets/screenshots/tui/demo-tui.gif)
 
-Le TUI s'exécute dans un émulateur de terminal, un TTY Linux ou une session SSH. Il partage
-les contrôles matériels et les services de surveillance de l'application de bureau. Python
-3.11 ou version ultérieure, `curses` et `psutil` sont requis ; PyQt6 ne l'est pas.
+Fonctionne dans tout terminal, TTY Linux ou session SSH avec les mêmes contrôles matériels et la même télémétrie que Desktop. Requiert Python 3.11+, `curses` et `psutil` (sans PyQt6).
 
-### Avec l'application de bureau installée
-
-Le forfait régulier comprend le TUI. Commencez-le avec :
+### Lancer (avec Desktop installé)
 
 ```bash
 bc250-control-center-tui
 ```
 
-### Installation sur terminal uniquement
+### Installation terminal seul
 
-Clonez le référentiel et exécutez le programme d'installation en tant qu'utilisateur normal :
+S'installe dans `~/.local` sans PyQt6 ni lanceur graphique. Sous Bazzite/Fedora Atomic, les assistants privilégiés doivent toujours provenir du RPM via `rpm-ostree` suivi d'un redémarrage.
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
@@ -138,43 +134,28 @@ cd bc250-control-center
 bash tools/install-tui.sh
 ```
 
-L'installateur place l'application dans `~/.local` et vérifie son Python
-dépendances. Il demande l'autorisation de l'administrateur pour installer les fichiers manquants
-packages et aides matérielles protégées. Il n'installe pas PyQt6 ni un bureau
-lanceur. Sur Bazzite/Fedora Atomic, ce script ignore l'installation de l'assistant système ;
-les assistants doivent être installés via le RPM avec `rpm-ostree`, suivi d'un redémarrage.
-
-Démarrez l'interface :
-
 ```bash
+# Lancer (utilisez bc250-control-center-tui si ~/.local/bin est dans PATH)
 ~/.local/bin/bc250-control-center-tui
-```
 
-Si `~/.local/bin` est déjà dans votre `PATH`, utilisez `bc250-control-center-tui`.
-Pour mettre à jour une installation source, exécutez `git pull --ff-only` dans la même extraction
-et réexécutez le programme d'installation. Pour le supprimer :
+# Mettre à jour depuis le même dépôt
+git pull --ff-only && bash tools/install-tui.sh
 
-```bash
+# Désinstaller
 bash tools/install-tui.sh --uninstall
 ```
 
-Les opérations affichent leur sortie dans la console intégrée. Administrateur
-les mots de passe y sont saisis sur demande ; `Ctrl+C` interrompt le fonctionnement
-commande. La console conserve le résultat et l'emplacement du journal une fois l'opération terminée.
-
-Pour ouvrir une page spécifique ou utiliser une sortie monochrome :
+### Options et SSH
 
 ```bash
+# Ouvrir une page précise ou le thème monochrome
 bc250-control-center-tui --page gpu --theme mono
-```
 
-Pour SSH, la carte doit avoir un serveur SSH activé et accessible :
-
-```bash
+# Lancer via SSH
 ssh -t user@board-ip bc250-control-center-tui
 ```
 
-Remplacez `user` et `board-ip` par le compte Linux et l'adresse de la carte.
+Les opérations longues s'exécutent dans la console intégrée (les mots de passe administrateur y sont saisis, `Ctrl+C` interrompt et le chemin du journal est conservé).
 
 ## Plugin Decky
 

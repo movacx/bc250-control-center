@@ -116,14 +116,9 @@ Las líneas `pacman-key` y `pacman -Syy` actualizan el llavero y las bases de da
 
 ![Interfaz de terminal: panel de control, CPU, unidades de cómputo, gobernador de GPU, ventiladores, rendimiento y compatibilidad](../../assets/screenshots/tui/demo-tui.gif)
 
-La TUI funciona en un emulador de terminal, un TTY de Linux o una sesión SSH.
-Comparte los mismos controles de hardware y servicios de monitoreo que la
-aplicación de escritorio. Requiere Python 3.11+, `curses` y `psutil`; no
-necesita PyQt6.
+Funciona en cualquier terminal, TTY de Linux o sesión SSH con los mismos controles de hardware y telemetría que Escritorio. Requiere Python 3.11+, `curses` y `psutil` (sin PyQt6).
 
-### Con la aplicación de escritorio instalada
-
-El paquete normal ya incluye la TUI. Iníciala con:
+### Iniciar (con Escritorio instalado)
 
 ```bash
 bc250-control-center-tui
@@ -131,7 +126,7 @@ bc250-control-center-tui
 
 ### Instalación solo de terminal
 
-Clona el repositorio y ejecuta el instalador como usuario normal:
+Se instala en `~/.local` sin PyQt6 ni lanzador de escritorio. En Bazzite/Fedora Atomic, los helpers privilegiados deben instalarse igualmente desde el RPM con `rpm-ostree` y reiniciar.
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
@@ -139,44 +134,28 @@ cd bc250-control-center
 bash tools/install-tui.sh
 ```
 
-El instalador coloca la aplicación en `~/.local` y comprueba sus dependencias
-de Python. Solicita autorización de administrador para instalar paquetes
-faltantes y helpers protegidos de hardware. No instala PyQt6 ni lanzador de
-escritorio. En Bazzite/Fedora Atomic, este script omite la instalación de
-helpers del sistema; deben instalarse mediante el RPM con `rpm-ostree` y
-reinicio posterior.
-
-Inicia la interfaz:
-
 ```bash
+# Iniciar (usa bc250-control-center-tui si ~/.local/bin está en PATH)
 ~/.local/bin/bc250-control-center-tui
-```
 
-Si `~/.local/bin` ya está en tu `PATH`, basta con `bc250-control-center-tui`.
-Para actualizar una instalación desde código fuente, ejecuta `git pull --ff-only`
-en la misma copia y vuelve a ejecutar el instalador. Para desinstalar:
+# Actualizar desde la misma copia
+git pull --ff-only && bash tools/install-tui.sh
 
-```bash
+# Desinstalar
 bash tools/install-tui.sh --uninstall
 ```
 
-Las operaciones muestran su salida en la consola integrada. Las contraseñas de
-administrador se introducen ahí cuando se solicitan; `Ctrl+C` interrumpe el
-comando en ejecución. Al finalizar se conserva el resultado y la ruta del log.
-
-Para abrir una página concreta o usar modo monocromo:
+### Opciones y SSH
 
 ```bash
+# Abrir una página concreta o tema monocromo
 bc250-control-center-tui --page gpu --theme mono
-```
 
-Por SSH, la placa debe tener un servidor SSH activo y accesible:
-
-```bash
+# Ejecutar por SSH
 ssh -t usuario@ip-de-la-placa bc250-control-center-tui
 ```
 
-Sustituye `usuario` e `ip-de-la-placa` por la cuenta y dirección Linux de la placa.
+Las operaciones largas se ejecutan en la consola integrada (las contraseñas de administrador se introducen ahí, `Ctrl+C` interrumpe y la ruta del log se conserva al terminar).
 
 ## Plugin de Decky
 
@@ -334,6 +313,7 @@ Este proyecto se apoya en el trabajo de la comunidad BC-250. Los proyectos sigui
 - [linux-cec](https://gitlab.steamos.cloud/holo/linux-cec): cecd, daemon HDMI-CEC de Valve
 
 **Gestión de energía**
+- [bc250-sleep](https://github.com/superkeka/bc250-sleep): alternativa de suspensión para SteamOS, Bazzite y CachyOS
 - [bc250-native-sleep](https://github.com/movacx/bc250-native-sleep): suspensión nativa ACPI S3, hibernación S4, Pausa rápida y encendido por USB (S5)
 
 **Firmware**

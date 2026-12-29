@@ -114,23 +114,19 @@ sudo steamos-readonly enable
 
 ## 终端模式
 
-![终端接口：仪表板、CPU 调优、计算单元、GPU 调速器、风扇控制、性能和兼容性](../../assets/screenshots/tui/demo-tui.gif)
+![终端界面：仪表盘、CPU、计算单元、GPU 调频器、风扇、性能与兼容性](../../assets/screenshots/tui/demo-tui.gif)
 
-TUI 在终端仿真器、Linux TTY 或 SSH 会话中运行。它分享
-桌面应用程序的硬件控制和监视服务。蟒蛇
-3.11 或更高版本，需要 `curses` 和 `psutil`； PyQt6 不是。
+可在任意终端、Linux TTY 或 SSH 会话中运行，与桌面版共享相同的硬件控制与遥测服务。需要 Python 3.11+、`curses` 和 `psutil`（无需 PyQt6）。
 
-### 安装桌面应用程序后
-
-常规套餐包含 TUI。开始：
+### 启动（已安装桌面版）
 
 ```bash
 bc250-control-center-tui
 ```
 
-### 仅终端安装
+### 仅安装终端版
 
-克隆存储库并以普通用户身份运行安装程序：
+安装到 `~/.local`，不包含 PyQt6 或桌面启动器。在 Bazzite/Fedora Atomic 上，特权助手仍须通过 `rpm-ostree` 安装 RPM 并重启。
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
@@ -138,43 +134,28 @@ cd bc250-control-center
 bash tools/install-tui.sh
 ```
 
-安装程序将应用程序放置在 `~/.local` 中并检查其 Python
-依赖关系。它需要管理员授权才能安装缺失的
-包和受保护的硬件助手。它不安装 PyQt6 或桌面
-发射器。在 Bazzite/Fedora Atomic 上，此脚本会跳过系统帮助程序安装；
-必须通过带有 `rpm-ostree` 的 RPM 安装帮助程序，然后重新启动。
-
-启动界面：
-
 ```bash
+# 启动（若 ~/.local/bin 已在 PATH 中，可直接使用 bc250-control-center-tui）
 ~/.local/bin/bc250-control-center-tui
-```
 
-如果 `~/.local/bin` 已在您的 `PATH` 中，请使用 `bc250-control-center-tui`。
-要更新源安装，请在同一结账中运行 `git pull --ff-only`
-并重新运行安装程序。要删除它：
+# 从同一仓库目录更新
+git pull --ff-only && bash tools/install-tui.sh
 
-```bash
+# 卸载
 bash tools/install-tui.sh --uninstall
 ```
 
-操作在集成控制台中显示其输出。管理员
-当要求时，密码被输入； `Ctrl+C` 中断运行
-命令。控制台在完成后保留结果和日志位置。
-
-要打开特定页面或使用单色输出：
+### 选项与 SSH
 
 ```bash
+# 打开指定页面或单色主题
 bc250-control-center-tui --page gpu --theme mono
-```
 
-对于 SSH，主板必须启用并可访问 SSH 服务器：
-
-```bash
+# 通过 SSH 运行
 ssh -t user@board-ip bc250-control-center-tui
 ```
 
-将 `user` 和 `board-ip` 替换为开发板的 Linux 帐户和地址。
+耗时操作会在内置控制台中运行（在此输入管理员密码，按 `Ctrl+C` 中断，结束后保留日志路径）。
 
 ## Decky 插件
 

@@ -114,23 +114,19 @@ As linhas `pacman-key` e `pacman -Syy` atualizam o chaveiro e os bancos de dados
 
 ## Modo terminal
 
-![Interface do terminal: painel, ajuste de CPU, unidades de computação, governador de GPU, controle de ventilador, desempenho e compatibilidade](../../assets/screenshots/tui/demo-tui.gif)
+![Interface de terminal: painel, CPU, unidades de computação, governador de GPU, ventoinhas, desempenho e compatibilidade](../../assets/screenshots/tui/demo-tui.gif)
 
-A TUI é executada em um emulador de terminal, um Linux TTY ou uma sessão SSH. Ele compartilha
-os controles de hardware e serviços de monitoramento do aplicativo de desktop. Pitão
-3.11 ou mais recente, `curses` e `psutil` são obrigatórios; PyQt6 não é.
+Funciona em qualquer terminal, TTY do Linux ou sessão SSH com os mesmos controles de hardware e telemetria do Desktop. Requer Python 3.11+, `curses` e `psutil` (sem PyQt6).
 
-### Com o aplicativo de desktop instalado
-
-O pacote regular inclui o TUI. Comece com:
+### Iniciar (com Desktop instalado)
 
 ```bash
 bc250-control-center-tui
 ```
 
-### Instalação somente terminal
+### Instalação apenas de terminal
 
-Clone o repositório e execute o instalador como seu usuário normal:
+Instala em `~/.local` sem PyQt6 nem lançador gráfico. No Bazzite/Fedora Atomic, os helpers privilegiados ainda devem vir do RPM via `rpm-ostree` com reinicialização.
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
@@ -138,119 +134,28 @@ cd bc250-control-center
 bash tools/install-tui.sh
 ```
 
-O instalador coloca o aplicativo em `~/.local` e verifica seu Python
-dependências. Ele solicita autorização do administrador para instalar arquivos ausentes
-pacotes e auxiliares de hardware protegidos. Não instala PyQt6 ou desktop
-lançador. No Bazzite/Fedora Atomic, este script ignora a instalação do auxiliar do sistema;
-os auxiliares devem ser instalados através do RPM com `rpm-ostree`, seguido de reinicialização.
-
-Inicie a interface:
-
 ```bash
+# Iniciar (use bc250-control-center-tui se ~/.local/bin estiver no PATH)
 ~/.local/bin/bc250-control-center-tui
-```
 
-Se `~/.local/bin` já estiver em seu `PATH`, use `bc250-control-center-tui`.
-Para atualizar uma instalação de origem, execute `git pull --ff-only` no mesmo checkout
-e execute novamente o instalador. Para removê-lo:
+# Atualizar a partir da mesma cópia
+git pull --ff-only && bash tools/install-tui.sh
 
-```bash
+# Desinstalar
 bash tools/install-tui.sh --uninstall
 ```
 
-As operações exibem seus resultados no console integrado. Administrador
-as senhas são inseridas lá quando solicitadas; `Ctrl+C` interrompe a execução
-comando. O console retém o resultado e a localização do log após a conclusão.
-
-Para abrir uma página específica ou usar saída monocromática:
+### Opções e SSH
 
 ```bash
+# Abrir uma página específica ou tema monocromático
 bc250-control-center-tui --page gpu --theme mono
-```
 
-Para SSH, a placa deve ter um servidor SSH habilitado e acessível:
-
-```bash
+# Executar via SSH
 ssh -t user@board-ip bc250-control-center-tui
 ```
 
-Substitua `user` e `board-ip` pela conta e endereço Linux da placa.
-
-##Plugin Decky
-
-![Acesso rápido ao Decky: menu, GPU, voltagem, CPU, ventiladores, unidades de computação, memória, parâmetros de inicialização, monitoramento, perfis por jogo e suspensão](../../assets/screenshots/decky/demo-decky.gif)
-
-BC250 Quick Access é um painel opcional para o menu de acesso rápido no modo de jogo do Steam. Ele fornece monitoramento ao vivo, GPU, unidade de computação, CPU, ventilador, memória, parâmetro de inicialização (incluindo `nvme.poll_queues=1`, desativação de UMA dinâmica e SMT ao vivo) e controles de suspensão nativos, perfis de GPU/ventilador/comunidade por jogo, relatórios de erros integrados e um seletor manual de idioma em **Configurações › Aparência** (juntamente com a detecção automática de idioma do Steam). A configuração avançada permanece no aplicativo de desktop.
-
-Instale-o na seção **Decky** do Dashboard. Decky Loader também está instalado se estiver faltando; nada mais no aplicativo instala o Decky. Consulte o [README do plug-in](../../apps/decky/README.md) para obter detalhes.
-
-##Interface web
-
-![Painel da Web em um navegador de desktop](../../assets/screenshots/web/web-dashboard.png)
-
-### Instale e inicie
-
-Clone o repositório e execute o instalador somente web como seu usuário normal:
-
-```bash
-git clone https://github.com/movacx/bc250-control-center.git
-cd bc250-control-center
-bash tools/install-web.sh
-```
-
-Isso prepara o acesso à web sem PyQt6 ou desktop gráfico e imprime o
-endereço local, chave de acesso e QR de emparelhamento. O servidor web é executado separadamente do
-a janela da área de trabalho.
-
-Inicie, inspecione ou interrompa o serviço web a qualquer momento:
-
-```bash
-# Start or reconfigure web access
-bc250-control-center web setup
-
-# Show the current address, access key and status
-bc250-control-center web status
-```
-
-Para remover uma instalação somente web:
-
-```bash
-bash tools/install-web.sh --uninstall
-```
-
-### Conecte-se de outro dispositivo
-
-Abra **Acesso remoto** no aplicativo de desktop ou TUI, inicie o acesso pela Web e ative
-**Acessível pela rede local** para conexão de outro dispositivo. Escolha o
-endereço mostrado lá ou escaneie seu QR visível. Mantenha o nome local e o numérico
-IP disponível: a resolução do nome depende do cliente e da rede.
-
-### Emparelhamento e permissões
-
-Digitalize o QR mostrado no quadro para emparelhar um telefone ou digite a **chave de acesso remoto**
-mostrado ao lado do status em um navegador em um computador. De qualquer forma, o dispositivo fica
-controle de hardware e permanece conectado. O QR funciona uma vez e se renova sozinho; o
-a chave permanece a mesma até você substituí-la, portanto, mantenha-a privada: qualquer pessoa que a tenha
-sua rede obtém controle de hardware. O controle de hardware é separado do Linux
-senha de administrador exigida por operações privilegiadas. **Desconectar** assina um
-dispositivo, mas apenas **Nova chave de acesso** impede alguém que conheça a chave
-fazendo login novamente e desconecta todos os dispositivos.
-
-A interface da web expõe Painel, CPU, Unidades de Computação, GPU, Tensão
-laboratório, Ventiladores, Memória e swap, Parâmetros de inicialização (tabela unificada de 4 colunas),
-Desempenho, caixa preta e configurações. O desempenho inclui CPU, GPU, memória,
-históricos de disco, rede e sensores individuais. Temas e idioma são salvos
-por navegador.
-
-### HTTPS na sua rede local
-
-O acesso à LAN usa HTTPS. Cada instalação cria uma autoridade de certificação local;
-os navegadores podem avisar até que seu certificado público seja confiável nesse dispositivo.
-Compare a impressão digital exibida antes de confiar nela. Com o acesso à LAN desativado,
-apenas a própria placa pode se conectar por meio de loopback. O aplicativo não
-abra portas do roteador ou configure um túnel público.
-
-Os usuários não precisam do Node.js: os pacotes enviam os ativos da web criados.
+Operações longas abrem no console integrado (senhas de administrador são digitadas ali, `Ctrl+C` interrompe e o caminho do log é mantido ao finalizar).
 
 ## Documentação
 

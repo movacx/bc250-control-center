@@ -114,23 +114,19 @@ Linie `pacman-key` i `pacman -Syy` odświeżają bazę kluczy i pakiety, co rese
 
 ## Tryb terminala
 
-![Interfejs terminala: pulpit nawigacyjny, strojenie procesora, jednostki obliczeniowe, regulator GPU, sterowanie wentylatorami, wydajność i kompatybilność](../../assets/screenshots/tui/demo-tui.gif)
+![Interfejs terminala: panel, CPU, jednostki obliczeniowe, zarządca GPU, wentylatory, wydajność i zgodność](../../assets/screenshots/tui/demo-tui.gif)
 
-TUI działa w emulatorze terminala, sesji Linux TTY lub SSH. Dzieli się
-kontrolę sprzętu i usługi monitorowania aplikacji komputerowej. Pyton
-3.11 lub nowszy, wymagane są `curses` i `psutil`; PyQt6 nie jest.
+Działa w dowolnym terminalu, TTY Linuksa lub sesji SSH z tą samą kontrolą sprzętu i telemetrią co Desktop. Wymaga Pythona 3.11+, `curses` i `psutil` (bez PyQt6).
 
-### Z zainstalowaną aplikacją komputerową
-
-Standardowy pakiet zawiera TUI. Zacznij od:
+### Uruchamianie (z zainstalowanym Desktop)
 
 ```bash
 bc250-control-center-tui
 ```
 
-### Instalacja wyłącznie na terminalu
+### Instalacja tylko terminala
 
-Sklonuj repozytorium i uruchom instalator jako zwykły użytkownik:
+Instaluje w `~/.local` bez PyQt6 i skrótu pulpitu. Na Bazzite/Fedora Atomic uprzywilejowane helpery nadal muszą pochodzić z pakietu RPM przez `rpm-ostree` i restart.
 
 ```bash
 git clone https://github.com/movacx/bc250-control-center.git
@@ -138,43 +134,28 @@ cd bc250-control-center
 bash tools/install-tui.sh
 ```
 
-Instalator umieszcza aplikację w `~/.local` i sprawdza jej język Python
-zależności. Żąda autoryzacji administratora do zainstalowania brakującego
-pakiety i chronione pomocniki sprzętowe. Nie instaluje PyQt6 ani pulpitu
-program uruchamiający. W Bazzite/Fedora Atomic ten skrypt pomija instalację pomocnika systemowego;
-pomocnicy muszą zostać zainstalowani poprzez RPM z `rpm-ostree`, po czym następuje ponowne uruchomienie.
-
-Uruchom interfejs:
-
 ```bash
+# Uruchomienie (użyj bc250-control-center-tui, jeśli ~/.local/bin jest w PATH)
 ~/.local/bin/bc250-control-center-tui
-```
 
-Jeśli `~/.local/bin` jest już w Twoim `PATH`, użyj `bc250-control-center-tui`.
-Aby zaktualizować instalację źródłową, uruchom `git pull --ff-only` w tej samej kasie
-i ponownie uruchom instalator. Aby go usunąć:
+# Aktualizacja z tej samej kopii
+git pull --ff-only && bash tools/install-tui.sh
 
-```bash
+# Odinstalowanie
 bash tools/install-tui.sh --uninstall
 ```
 
-Operacje wyświetlają swoje dane wyjściowe w zintegrowanej konsoli. Administrator
-hasła są tam wprowadzane na żądanie; `Ctrl+C` przerywa działanie
-polecenie. Konsola zachowuje wynik i lokalizację dziennika po zakończeniu.
-
-Aby otworzyć określoną stronę lub użyć wydruku monochromatycznego:
+### Opcje i SSH
 
 ```bash
+# Otwórz konkretną stronę lub motyw monochromatyczny
 bc250-control-center-tui --page gpu --theme mono
-```
 
-W przypadku SSH płyta musi mieć włączony i osiągalny serwer SSH:
-
-```bash
+# Uruchom przez SSH
 ssh -t user@board-ip bc250-control-center-tui
 ```
 
-Zastąp `user` i `board-ip` kontem i adresem Linux płyty.
+Dłuższe operacje działają w zintegrowanej konsoli (hasła administratora wpisuje się tam, `Ctrl+C` przerywa, a ścieżka logu zostaje zachowana).
 
 ## Wtyczka Decky
 
