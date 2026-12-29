@@ -948,7 +948,7 @@ ERROR_CODES: dict[str, tuple[str, str, str]] = {
     # Memory.
     "QUICK_ACCESS_VRAM": ("vramFailed", "vramAction", "BC250-VRAM-001"),
     "QUICK_ACCESS_TTM": ("ttmFailed", "ttmAction", "BC250-TTM-001"),
-    "QUICK_ACCESS_BOOT": ("bootParameters", "bootRecheck", "BC250-WORKFLOW-001"),
+    "QUICK_ACCESS_BOOT": ("bootParameters", "bootRecheck", "BC250-BOOT-001"),
     "QUICK_ACCESS_GDDR6": ("gddr6Failed", "gddr6Action", "BC250-WORKFLOW-001"),
     # Per-game profiles.
     "QUICK_ACCESS_GAME_PROFILES": ("gameProfilesFailed", "gameProfilesAction", "BC250-DECKY-900"),
