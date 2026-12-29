@@ -64,7 +64,7 @@
 - Arch Linux、CachyOS、Manjaro
 - 费多拉，野原
 - Bazzite 和其他 Fedora Atomic 变体
-- SteamOS (`keyboardspecialist` / `rpf16rj` Real Toolkit)
+- SteamOS ([`keyboardspecialist`](https://github.com/keyboardspecialist/bc250-steamos) / [`rpf16rj` Real Toolkit](https://github.com/rpf16rj/bc250-steamos-real-toolkit))
 - Ubuntu、Linux Mint、Debian 13
 
 需要 Python 3.11 或更高版本。其他发行版（包括 OpenRC 系统）会在可能的情况下进行检测和处理，但不会在每个版本上进行测试。

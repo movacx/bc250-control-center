@@ -64,7 +64,7 @@ servicio web independiente; la placa ejecuta todo el trabajo de hardware.
 - Arch Linux, CachyOS, Manjaro
 - Fedora, Nobara
 - Bazzite y otras variantes Fedora Atomic
-- SteamOS (`keyboardspecialist` / `rpf16rj` Real Toolkit)
+- SteamOS ([`keyboardspecialist`](https://github.com/keyboardspecialist/bc250-steamos) / [`rpf16rj` Real Toolkit](https://github.com/rpf16rj/bc250-steamos-real-toolkit))
 - Ubuntu, Linux Mint, Debian 13
 
 Se requiere Python 3.11 o superior. Otras distribuciones, incluidos sistemas con OpenRC, se detectan y gestionan cuando es posible, pero no se prueban en cada lanzamiento.

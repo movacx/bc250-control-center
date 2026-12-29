@@ -64,7 +64,7 @@ hardware work.
 - Arch Linux, CachyOS, Manjaro
 - Fedora, Nobara
 - Bazzite and other Fedora Atomic variants
-- SteamOS (`keyboardspecialist` / `rpf16rj` Real Toolkit)
+- SteamOS ([`keyboardspecialist`](https://github.com/keyboardspecialist/bc250-steamos) / [`rpf16rj` Real Toolkit](https://github.com/rpf16rj/bc250-steamos-real-toolkit))
 - Ubuntu, Linux Mint, Debian 13
 
 Python 3.11 or newer is required. Other distributions, including OpenRC systems, are detected and handled where possible but are not tested on every release.
