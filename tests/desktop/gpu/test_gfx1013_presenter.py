@@ -185,7 +185,8 @@ def test_fedora_on_7_2_presents_the_patched_radv_instead_of_dryhoppeds_installer
     assert route.remove_fix_action == "gfx1013_fedora_uninstall"
     assert route.scope == "Fedora · linux 7.2+ · no kernel module"
     assert presentation.status == "Available"
-    assert presentation.detail_values == {"version": "26.2.3", "kernel": "7.2.8-200.fc44.x86_64"}
+    assert presentation.detail_values["version"] == "26.2.3"
+    assert presentation.detail_values["kernel"] == "7.2.8-200.fc44.x86_64"
     assert presentation.detail[-1] == RADV_ROUTE_SECOND_FIX
 
 

@@ -15,7 +15,7 @@ def memory_driver(root, value=60000):
     return device
 
 
-def test_the_sensor_list_reads_the_memory_chips_every_fifteen_seconds(tmp_path, monkeypatch):
+def test_the_sensor_list_caches_memory_chips_between_samples(tmp_path, monkeypatch):
     device, now = memory_driver(tmp_path), [100.0]
     monkeypatch.setattr(sensor_inventory, "SMU_RUN_LOCK", tmp_path / "smu.lock")
     inventory = sensor_inventory.SensorInventory(hwmon_root=tmp_path, clock=lambda: now[0])
@@ -25,9 +25,9 @@ def test_the_sensor_list_reads_the_memory_chips_every_fifteen_seconds(tmp_path, 
 
     assert chip() == 60
     (device / "temp3_input").write_text("70000\n")
-    now[0] += 10
+    now[0] += 0.2
     assert chip() == 60
-    now[0] += 6
+    now[0] += 0.4
     assert chip() == 70
 
 

@@ -59,7 +59,7 @@ def test_the_creation_branch_uses_fallocate_on_ext4_and_mkswapfile_on_btrfs():
 
 
 @pytest.mark.parametrize("case,expected", [
-    ("legacy", 0), ("unknown", 66), ("foreign", 66),
+    ("legacy", 0), ("unknown", 0), ("unknown_size", 66), ("foreign", 66),
     ("wrong_target", 66), ("symlink", 66), ("wrong_size", 66),
     ("invalid_signature", 66), ("swap_symlink", 66),
 ])
@@ -78,7 +78,7 @@ def test_legacy_swap_recovery_preserves_the_file(tmp_path, case, expected):
         swap.rename(actual_swap)
         swap.symlink_to(actual_swap)
     target = '/var/swap/bc250-zswap.swap' if case != 'wrong_target' else '/var/swap/other.swap'
-    if case != 'unknown':
+    if case not in {'unknown', 'unknown_size'}:
         legacy.write_text('# Managed by BC250 Control Center\n[Swap]\nWhat=' + target + '\n')
     if case == 'foreign':
         unit.write_text('[Swap]\nWhat=/var/swap/other.swap\n')
@@ -99,7 +99,7 @@ def test_legacy_swap_recovery_preserves_the_file(tmp_path, case, expected):
     size = swap.stat().st_size
     fragment = '\n'.join(lines[start:end]).replace('/etc/systemd/system/bc250-swapfile.swap', str(legacy))
     prefix = (f'set -Eeuo pipefail\nswap_path={swap}\nswap_unit_path={unit}\n'
-              f'existing_bytes={size}\nswap_bytes={size + (case == "wrong_size")}\nbc250_var_fs=btrfs\n')
+              f'existing_bytes={size}\nswap_bytes={size + (case in {"wrong_size", "unknown_size"})}\nbc250_var_fs=btrfs\n')
     result = subprocess.run(['bash', '-c', prefix + fragment], capture_output=True, text=True,
                             env={'PATH': f'{bindir}:/usr/bin:/bin'})
     assert result.returncode == expected, result.stdout + result.stderr

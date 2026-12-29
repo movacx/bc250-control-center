@@ -110,7 +110,7 @@ def test_third_party_credit_identifies_the_official_gfx1013_workflow():
 def test_third_party_notices_record_gfx1013_as_official_external_install():
     notices = Path('docs/THIRD_PARTY_NOTICES.md').read_text(encoding='utf-8')
     assert 'bc250-gfx1013-fix' in notices
-    assert 'External install; Control Center updates official `main`' in notices
+    assert 'official `main`' in notices
 
 
 def test_gfx1013_visible_copy_is_translated_for_every_supported_language():

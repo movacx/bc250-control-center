@@ -399,7 +399,7 @@ def test_decky_screenshot_preview_opens_without_losing_component_selection(qtbot
     qtbot.wait(50)
     dialog = preparation._decky_screenshot_dialog
     assert dialog.isVisible()
-    assert not dialog.image.pixmap().isNull()
+    assert (dialog.image.movie() and dialog.image.movie().isValid()) or not dialog.image.pixmap().isNull()
     assert not hasattr(preparation, "_decky_preview_overlay")
     dialog.close()
     preparation.select_tab(0)

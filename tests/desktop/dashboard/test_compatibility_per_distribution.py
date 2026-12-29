@@ -57,12 +57,12 @@ def test_each_row_is_shown_only_where_the_distribution_can_use_it(os_id, label, 
     sidebar = _sidebar(os_id, label, family)
     assert (not sidebar.acpi_card.isHidden()) is acpi
     assert (not sidebar.steamos_proton_card.isHidden()) is proton
-    assert any((not card.isHidden()) is stack for card in sidebar.cachyos_cards)
-    # The governors are offered everywhere, and VA-API everywhere but SteamOS,
-    # where the Real Toolkit's own VA-API row replaces it (until one is installed).
+    # These actions wait for the hardware and package inventory.
+    assert all(card.isHidden() for card in sidebar.cachyos_cards)
+    # Governors are offered everywhere. VA-API waits for a capability probe.
     for card in (sidebar.cyan_card, sidebar.oberon_card):
         assert not card.isHidden()
-    assert sidebar.vaapi_card.isHidden() is (family == "steamos")
+    assert sidebar.vaapi_card.isHidden()
 
 
 def test_the_acpi_scope_names_the_distribution_it_was_validated_on():

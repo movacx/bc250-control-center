@@ -1,6 +1,7 @@
 """Settings actions shared by the terminal and web presentations."""
 from __future__ import annotations
 
+from bc250cc.application.preparation.advanced_tools import AI_CATEGORY as AI_CATEGORY
 from bc250cc.application.preparation.advanced_tools import (
     AI_GUIDES,
     AI_PROJECTS,
