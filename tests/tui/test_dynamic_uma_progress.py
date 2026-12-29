@@ -3,7 +3,9 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from bc250cc.application.preparation.dynamic_uma import dynamic_uma_progress
+from bc250cc.infrastructure.distros.common.dynamic_uma_progress import (
+    dynamic_uma_progress,
+)
 
 
 def test_staged_ostree_package_is_reported_without_running_a_workflow(tmp_path, monkeypatch):

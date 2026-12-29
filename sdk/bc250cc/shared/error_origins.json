@@ -4374,9 +4374,6 @@
    "dynamic_uma_route": "PREP-0190",
    "directmesh_offered": "PREP-0191"
   },
-  "bc250cc/application/preparation/dynamic_uma.py": {
-   "dynamic_uma_progress": "PREP-0194"
-  },
   "bc250cc/application/preparation/gpu_dependency_plan.py": {
    "GpuDependencyPlan.has_conflicts": "GPU-0402",
    "GpuDependencyPlan.include_pwm": "GPU-0403",
@@ -5218,6 +5215,7 @@
    "DependenciasRepository.gestionar_gfx1013_fedora": "CORE-0415",
    "DependenciasRepository.gestionar_gfx1013_bazzite": "CORE-0416",
    "DependenciasRepository._gfx1013_compute_state": "CORE-0417",
+   "DependenciasRepository.estado_dynamic_uma_progreso": "CORE-0690",
    "DependenciasRepository.gestionar_dynamic_uma": "CORE-0609",
    "DependenciasRepository.gestionar_gfx1013_source": "CORE-0418",
    "DependenciasRepository.gestionar_kernel_debian": "CORE-0419",
@@ -5251,6 +5249,9 @@
    "DependenciasRepository._clone_or_update_commit_with_archive_command": "CORE-0447",
    "DependenciasRepository._comando_instalar_stress": "CORE-0448",
    "DependenciasRepository.instalar_umr": "CORE-0449"
+  },
+  "bc250cc/infrastructure/distros/common/dynamic_uma_progress.py": {
+   "dynamic_uma_progress": "CORE-0691"
   },
   "bc250cc/infrastructure/distros/common/hardware_identity.py": {
    "_platform_text_identity": "SYS-0363",
@@ -6462,6 +6463,7 @@
    "SistemaService.gestionar_gfx1013_fedora": "SYS-0461",
    "SistemaService.gestionar_gfx1013_bazzite": "SYS-0462",
    "SistemaService.gestionar_gfx1013_source": "SYS-0463",
+   "SistemaService.estado_dynamic_uma_progreso": "SYS-0646",
    "SistemaService.gestionar_dynamic_uma": "SYS-0629",
    "SistemaService.gestionar_kernel_debian": "SYS-0464",
    "SistemaService.gestionar_radv_async": "SYS-0465",
@@ -9061,6 +9063,7 @@
   "PREP-0153",
   "PREP-0154",
   "PREP-0163",
+  "PREP-0194",
   "PROC-0001",
   "PROC-0005",
   "PROC-0006",
