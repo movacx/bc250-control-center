@@ -1730,7 +1730,7 @@ class SettingsPage(QWidget):
             ("console", "Terminal and controls", "terminal_window_gray"),
             ("hardware", "GPU governor", "gpu_blue"),
             ("telemetry", "Telemetry", "metrics_blue"),
-            ("support", "Support", "info_blue"),
+            ("support", "Support", "support_headset"),
             ("about", "About", "info_blue"),
         ]
         self.section_order = [key for key, _text, _icon in sections]
@@ -3201,6 +3201,7 @@ class SettingsPage(QWidget):
         btn_row.setContentsMargins(0, 0, 0, 0)
         btn_row.setSpacing(8)
         prev_version = _PlainButton(tr("Previous version"))
+        prev_version.setProperty("ghostAction", True)
         prev_version.setCursor(Qt.CursorShape.PointingHandCursor)
         prev_version.setFixedHeight(36)
         prev_version.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
