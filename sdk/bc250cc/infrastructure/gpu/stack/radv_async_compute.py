@@ -40,6 +40,12 @@ RADV_ASYNC_MESA_VERSION = "26.2.3"
 SCRIPT = Path(__file__).resolve().parents[5] / "tools" / "system" / "bc250-async-compute-radv.sh"
 PREFIX_ROOT = Path("/opt/bc250cc-radv")
 CONF_DIR = Path("/etc/bc250cc-radv")
+_DEFAULT_CONF_DIR = CONF_DIR
+SYSTEM_LIB_DIRS: tuple[Path, ...] = (
+    Path("/usr/lib64"),
+    Path("/usr/lib/x86_64-linux-gnu"),
+    Path("/usr/lib"),
+)
 GFX1013_RUN_DIR = Path("/run/bc250cc-gfx1013")
 PROC_CMDLINE = Path("/proc/cmdline")
 #: The boot marker of DryhoppedIPA's Fedora installer (its patched entry).
@@ -58,6 +64,27 @@ RADV_ASYNC_LAUNCH_OPTION = "bc250cc-async-compute run %command%"
 def _kernel_version(kernel: str) -> tuple[int, int] | None:
     match = re.match(r"^(\d+)\.(\d+)", str(kernel or ""))
     return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def _mesa_series(version: str) -> tuple[int, int] | None:
+    match = re.match(r"^(\d+)\.(\d+)", str(version or "").strip())
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def _detected_system_mesa(lib_dirs: tuple[Path, ...] | None = None) -> str:
+    dirs = lib_dirs if lib_dirs is not None else (
+        SYSTEM_LIB_DIRS if CONF_DIR == _DEFAULT_CONF_DIR else ()
+    )
+    for directory in dirs:
+        try:
+            candidates = sorted(directory.glob("libgallium-*.so"))
+        except OSError:
+            continue
+        for candidate in candidates:
+            raw = candidate.name.removeprefix("libgallium-").removesuffix(".so")
+            if _mesa_series(raw) is not None:
+                return raw.split("-", 1)[0]
+    return ""
 
 
 def _read(path: Path) -> str:
@@ -120,6 +147,16 @@ def radv_async_state(
         _read(GFX1013_RUN_DIR / "loaded") == "patched"
         or DRYHOPPED_BOOT_MARKER in _read(PROC_CMDLINE).split()
     )
+    system_mesa = _detected_system_mesa()
+    radv_series = _mesa_series(version)
+    sys_series = _mesa_series(system_mesa)
+    mesa_mismatch = bool(
+        installed
+        and driver_present
+        and radv_series is not None
+        and sys_series is not None
+        and sys_series != radv_series
+    )
     if not installed:
         state = "not-installed"
     elif not driver_present:
@@ -128,6 +165,8 @@ def radv_async_state(
         state = "active"
     elif deferred:
         state = "deferred"
+    elif mesa_mismatch and enabled:
+        state = "mesa-mismatch"
     elif enabled:
         state = "relogin-required"
     else:
@@ -139,6 +178,8 @@ def radv_async_state(
         "enabled": enabled,
         "version": version,
         "expected_version": RADV_ASYNC_MESA_VERSION,
+        "system_mesa": system_mesa,
+        "system_mesa_mismatch": mesa_mismatch,
         "outdated": bool(installed and version and version != RADV_ASYNC_MESA_VERSION),
         "kernel": running,
         "session_active": session_active,

@@ -50,6 +50,54 @@ function detectedLanguage(): unknown {
   return globalThis.navigator?.language ?? "en";
 }
 
-export const quickAccessLanguage = normalizeQuickAccessLanguage(detectedLanguage());
-export const text = catalogs[quickAccessLanguage];
+export type QuickAccessLanguageSetting = "auto" | QuickAccessLocale;
+const LANGUAGE_STORAGE_KEY = "bc250-quick-access:language";
+
+function storedLanguageSetting(): QuickAccessLanguageSetting {
+  try {
+    const raw = globalThis.localStorage?.getItem(LANGUAGE_STORAGE_KEY) ?? "auto";
+    return raw === "auto" || Object.prototype.hasOwnProperty.call(catalogs, raw) ? raw as QuickAccessLanguageSetting : "auto";
+  } catch { return "auto"; }
+}
+
+let quickAccessLanguageSetting = storedLanguageSetting();
+export let quickAccessLanguage: QuickAccessLocale = quickAccessLanguageSetting === "auto"
+  ? normalizeQuickAccessLanguage(detectedLanguage()) : quickAccessLanguageSetting;
+// One object the whole panel reads at render time: switching languages
+// rewrites it in place, so already-imported references follow.
+export const text: Record<QuickAccessTextKey, string> = Object.assign({}, catalogs.en, catalogs[quickAccessLanguage]);
+const languageListeners = new Set<(locale: QuickAccessLocale) => void>();
+
+function applyQuickAccessLanguage(locale: QuickAccessLocale) {
+  if (locale === quickAccessLanguage) return;
+  quickAccessLanguage = locale;
+  Object.assign(text, catalogs.en, catalogs[locale]);
+  languageListeners.forEach((listener) => listener(locale));
+}
+
+export function subscribeQuickAccessLanguage(listener: (locale: QuickAccessLocale) => void): () => void {
+  languageListeners.add(listener);
+  return () => { languageListeners.delete(listener); };
+}
+
+export function getQuickAccessLanguageSetting(): QuickAccessLanguageSetting { return quickAccessLanguageSetting; }
+
+export function setQuickAccessLanguageSetting(setting: QuickAccessLanguageSetting) {
+  quickAccessLanguageSetting = setting;
+  try { globalThis.localStorage?.setItem(LANGUAGE_STORAGE_KEY, setting); } catch { /* best-effort only */ }
+  applyQuickAccessLanguage(setting === "auto" ? normalizeQuickAccessLanguage(detectedLanguage()) : setting);
+}
+
+// Game Mode answers GetCurrentLanguage with a Promise: follow it once it settles.
+try {
+  const pending = (globalThis as SteamLanguageGlobals).SteamClient?.Settings?.GetCurrentLanguage?.() as unknown;
+  if (pending && typeof (pending as Promise<unknown>).then === "function") {
+    (pending as Promise<unknown>).then((value) => {
+      if (quickAccessLanguageSetting === "auto" && typeof value === "string" && value.trim()) {
+        applyQuickAccessLanguage(normalizeQuickAccessLanguage(value));
+      }
+    }, () => undefined);
+  }
+} catch { /* Steam API unavailable */ }
+
 export const qa = (key: QuickAccessTextKey): string => text[key] ?? catalogs.en[key];

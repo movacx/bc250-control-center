@@ -170,6 +170,30 @@ def _governor() -> str:
     return ", ".join(running) if running else "None running"
 
 
+def _native_sleep() -> str:
+    """Compact passive bc250-native-sleep status without privileges."""
+    binary = Path("/usr/local/bin/bc250-native-sleep")
+    boot_unit = Path("/etc/systemd/system/bc250-native-sleep-boot.service")
+    dropin = Path("/etc/systemd/system/systemd-suspend.service.d/bc250-native-sleep.conf")
+    footprint = (binary.is_file(), boot_unit.is_file(), dropin.is_file())
+    if not any(footprint):
+        return "Not installed"
+    if not all(footprint):
+        return "Incomplete"
+    mode = _read("/etc/bc250-native-sleep/mode") or "s3"
+    pm_loaded = Path("/sys/module/bc250_pm").is_dir()
+    mem_sleep = _read("/sys/power/mem_sleep")
+    s3_ready = "[deep]" in mem_sleep or "deep" in mem_sleep.split()
+    parts = [
+        f"Installed ({mode})",
+        f"S3 {'ready' if s3_ready else 'inactive'}",
+        f"bc250_pm {'loaded' if pm_loaded else 'not loaded'}",
+    ]
+    if Path("/etc/systemd/system/systemd-poweroff.service.d/bc250-native-sleep.conf").is_file():
+        parts.append("S5 wake")
+    return " · ".join(parts)
+
+
 def _session() -> str:
     desktop = os.environ.get("XDG_CURRENT_DESKTOP") or os.environ.get("DESKTOP_SESSION") or UNKNOWN
     kind = os.environ.get("XDG_SESSION_TYPE") or ""
@@ -201,6 +225,7 @@ def system_snapshot(project_root: Path | None = None) -> list[tuple[str, str]]:
         ("Vulkan driver", _vulkan_driver),
         ("GPU governor", _governor),
         ("GPU resets", _gpu_resets),
+        ("Native sleep", _native_sleep),
         ("Session", _session),
         ("Python", lambda: platform.python_version()),
     ]

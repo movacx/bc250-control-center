@@ -138,6 +138,7 @@ def describir_panel(panel):
                           "detail": sin_alcance(fila.label, info.get("summary", "")), "risk": info.get("risk", ""),
                           "undo": info.get("undo", ""), "blocked": info.get("blocked", ""),
                           "enabled": fila.enabled, "on": getattr(fila, "encendida", None),
+                          "argument": getattr(fila, "argument", ""),
                           "actions": acciones, "links": enlaces(fila.label, getattr(fila, "scope", "")),
                           "scope": getattr(fila, "scope", "") or alcance(fila.label),
                           "launch_option": getattr(fila, "launch_option", ""),

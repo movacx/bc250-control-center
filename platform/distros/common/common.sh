@@ -322,7 +322,19 @@ bc250_nct6687_dkms_install() {
     [[ -n "$old" && "$old" != "$version" ]] || continue
     as_root dkms uninstall "$name/$old" -k "$kernel" || true
   done < <(as_root dkms status "$name" -k "$kernel" 2>/dev/null | sed -nE "s#^$name(/|, )([^,: ]+), $kernel,.*: installed.*#\2#p")
-  as_root dkms install "$name/$version" -k "$kernel"
+  as_root dkms install "$name/$version" -k "$kernel" || return $?
+  local root tree other declared
+  while IFS= read -r root; do
+    [[ -d "$root" ]] || continue
+    for tree in "$root"/*/build; do
+      [[ -f "$tree/Makefile" ]] || continue
+      other="$(basename "$(dirname "$tree")")"
+      [[ -n "$other" && "$other" != "$kernel" ]] || continue
+      declared="$(bc250_kernel_release_from_tree "$tree")"
+      [[ -z "$declared" || "$declared" == "$other" ]] || continue
+      as_root dkms install "$name/$version" -k "$other" >/dev/null 2>&1 || true
+    done
+  done < <(bc250_kernel_module_roots)
 }
 
 bc250_nct6687_already_usable() {

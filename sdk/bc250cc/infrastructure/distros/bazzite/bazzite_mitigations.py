@@ -38,7 +38,7 @@ def probe_bazzite_mitigations(
             check=False,
             capture_output=True,
             text=True,
-            timeout=3,
+            timeout=20,
             env={**os.environ, "LANG": "C", "LC_ALL": "C"},
         )
         configured = bool(

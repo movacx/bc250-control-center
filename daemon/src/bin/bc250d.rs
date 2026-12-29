@@ -86,8 +86,8 @@ fn handle_client(stream: UnixStream, router: Arc<CommandRouter>) {
         Err(_) => return,
     };
     let peer_start_time = read_pid_start_time(peer.pid);
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(120)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(15)));
     let mut writer = match stream.try_clone() {
         Ok(s) => s,
         Err(_) => return,

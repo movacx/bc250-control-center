@@ -18,7 +18,8 @@ from pathlib import Path
 from ._shared import shell_header
 
 UPSTREAM = "https://github.com/movacx/bc250-native-sleep"
-BRANCH = "desarrollo/bc250-native-sleep"
+BRANCH = "main"
+REVIEWED_REVISION = "ee3de2a64456d53f4ddf2b24ca825905ce0271d0"
 VERSION = "0.1.0"
 
 ARCH_FAMILIES = frozenset({"arch", "cachyos", "manjaro", "endeavouros", "garuda"})
@@ -125,7 +126,7 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
 
     directory = root / DIRECTORY.lstrip("/")
     mode = _read(directory / "mode") or "s3"
-    s3_supported = _read(root / "sys/class/dmi/id/bios_version") == "P3.00"
+    s3_supported = _read(root / "sys/class/dmi/id/bios_version").lower() in {"p3.0", "p3.00"}
     footprint = [(root / path.lstrip("/")).is_file() for path in (BINARY, BOOT_UNIT, DROPIN)]
     state, reason = "not-installed", ""
 
@@ -174,7 +175,10 @@ def _mode_check(mode: str) -> list[str]:
     if mode not in {"s3", "hibernate"}:
         raise ValueError("Sleep mode must be s3 or hibernate.")
     if mode == "s3":
-        return ['[ "$(cat /sys/class/dmi/id/bios_version)" = P3.00 ] || { echo "ERROR: S3 requires BIOS P3.00."; exit 65; }']
+        return [
+            'bc250_bios="$(cat /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
+            'case "${bc250_bios,,}" in p3.0|p3.00) ;; *) echo "ERROR: S3 requires BIOS P3.00."; exit 65 ;; esac',
+        ]
     probe = "import re\nfrom pathlib import Path\n" + "\n".join(
         inspect.getsource(function) for function in (_read, resume_ready)
     )
@@ -194,24 +198,42 @@ def _checkout(family: str) -> list[str]:
         'bc250_stage="$(umask 077; mktemp -d "${HOME}/.bc250-native-sleep.XXXXXX")"',
         'chmod 700 "$bc250_stage"',
         "trap 'rm -rf -- \"$bc250_stage\"' EXIT",
-        f'git -c core.hooksPath=/dev/null clone --depth 1 --branch {shlex.quote(BRANCH)} {shlex.quote(UPSTREAM)} "$bc250_stage/source"',
+        f'git -c core.hooksPath=/dev/null clone --branch {shlex.quote(BRANCH)} {shlex.quote(UPSTREAM)} "$bc250_stage/source"',
         'cd "$bc250_stage/source"',
+        f'git -c core.hooksPath=/dev/null checkout --detach {shlex.quote(REVIEWED_REVISION)}',
         '[ -f Cargo.toml ] || { echo "ERROR: Cargo.toml not found in bc250-native-sleep."; exit 29; }',
     ]
 
 
-def _ensure_rust_toolchain(family: str) -> list[str]:
+def _build_binary_commands(family: str) -> list[str]:
     fam = str(family or "").strip().lower()
+    if fam in IMAGE_FAMILIES:
+        return [
+            'if command -v cargo >/dev/null 2>&1; then',
+            '    cargo build --release',
+            'elif command -v podman >/dev/null 2>&1; then',
+            '    echo "Building bc250-native-sleep inside a temporary Rust container (podman)..."',
+            '    podman run --rm --userns=keep-id -v "$PWD:/work:Z" -w /work docker.io/library/rust:1.90-slim-bookworm cargo build --release',
+            'elif [ "' + fam + '" = "steamos" ] && command -v pacman >/dev/null 2>&1; then',
+            '    bc250_ro="$(steamos-readonly status 2>/dev/null || true)"',
+            '    [ "$bc250_ro" = "enabled" ] && sudo steamos-readonly disable',
+            '    sudo pacman -S --needed --noconfirm rust',
+            '    [ "$bc250_ro" = "enabled" ] && sudo steamos-readonly enable',
+            '    cargo build --release',
+            'else',
+            '    echo "ERROR: cargo (Rust) or podman is required to build bc250-native-sleep on this immutable image." >&2',
+            '    exit 1',
+            'fi',
+        ]
     if fam in ARCH_FAMILIES:
         install_cmd = "sudo pacman -S --needed --noconfirm rust"
     elif fam in FEDORA_FAMILIES:
         install_cmd = "sudo dnf install -y cargo rust"
-    elif fam in DEBIAN_FAMILIES:
-        install_cmd = "sudo apt-get update && sudo apt-get install -y cargo rustc"
     else:
-        install_cmd = 'echo "ERROR: cargo (Rust) is required to build bc250-native-sleep on this immutable image." >&2; exit 1'
+        install_cmd = "sudo apt-get update && sudo apt-get install -y cargo rustc"
     return [
         f'if ! command -v cargo >/dev/null 2>&1; then\n    {install_cmd}\nfi',
+        "cargo build --release",
     ]
 
 
@@ -242,9 +264,8 @@ def install_command(family: str, *, mode: str = "s3", core_mask: int | None = No
     probe += '    raise SystemExit("ERROR: " + (info["reason"] or "Resolve sleep conflicts before installing."))\n'
     commands += [f"python3 - <<'BC250_PREFLIGHT'\n{probe}\nBC250_PREFLIGHT"]
     commands += _checkout(norm_family)
-    commands += _ensure_rust_toolchain(norm_family)
+    commands += _build_binary_commands(norm_family)
     commands += [
-        "cargo build --release",
         "sudo ./target/release/bc250-native-sleep install .",
         f"if ! grep -Exq 's3|hibernate|pause' {mode_file} 2>/dev/null; then sudo {BINARY} mode {mode}; fi",
         "echo 'OK: bc250-native-sleep installed. Reboot once so the ACPI table and boot parameters take effect before using Sleep.'",

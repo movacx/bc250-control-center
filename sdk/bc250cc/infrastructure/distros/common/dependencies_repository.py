@@ -509,7 +509,8 @@ class DependenciasRepository(SteamosDependenciesMixin):
         if family == 'bazzite':
             raise RuntimeError('Kernel boot options are managed differently on this system.')
         if family == 'steamos' and set(options) - {
-            'mitigations=off', 'nosmt', 'loglevel=0', MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION,
+            'mitigations=off', 'nosmt', 'loglevel=0', 'nvme.poll_queues=1',
+            MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION,
         }:
             # SteamOS's boot menu takes everything here except the CU unlock.
             raise RuntimeError('Only mitigations=off, nosmt, loglevel=0 and the GDDR6 module options can be managed on SteamOS.')

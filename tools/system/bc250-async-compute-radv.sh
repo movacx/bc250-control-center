@@ -389,7 +389,9 @@ TOOL
 #!/bin/sh
 $MARKER
 # Offer the patched RADV to desktop sessions only while it is switched on, the
-# running kernel is ${MIN_MAJOR}.${MIN_MINOR} or newer and amdgpu is loaded.
+# running kernel is ${MIN_MAJOR}.${MIN_MINOR} or newer, amdgpu is loaded, and
+# the installed driver matches the system Mesa major.minor series (preventing
+# Gamescope / Wayland GBM+Vulkan compositor hangs after rolling Mesa upgrades).
 # BC250CC_TEST_ROOT and BC250CC_TEST_KERNEL exist only for the test suite.
 R="\${BC250CC_TEST_ROOT:-}"
 [ -f "\$R$CONF_DIR/enabled" ] || exit 0
@@ -400,6 +402,8 @@ grep -qw 'bc250.async=0' "\$R/proc/cmdline" 2>/dev/null && exit 0
 [ "\$(cat "\$R/run/bc250cc-gfx1013/loaded" 2>/dev/null)" = patched ] && exit 0
 grep -qw 'bc250.gfx1013_v33=1' "\$R/proc/cmdline" 2>/dev/null && exit 0
 release="\${BC250CC_TEST_KERNEL:-\$(uname -r)}"
+# MastaG's BC-250 kernels ship their own matched Mesa/RADV route.
+case "\$release" in *bc250*|*BC250*) exit 0 ;; esac
 major=\${release%%.*}; rest=\${release#*.}; minor=\${rest%%[!0-9]*}
 case "\$major:\$minor" in *[!0-9:]*|:*|*:) exit 0 ;; esac
 [ "\$major" -gt $MIN_MAJOR ] || { [ "\$major" -eq $MIN_MAJOR ] && [ "\$minor" -ge $MIN_MINOR ]; } || exit 0
@@ -407,6 +411,33 @@ case "\$major:\$minor" in *[!0-9:]*|:*|*:) exit 0 ;; esac
 case "\${VERSION:-}" in *[!0-9A-Za-z._-]*|'') exit 0 ;; esac
 icd="$PREFIX_ROOT/\$VERSION/share/vulkan/icd.d/radeon_icd.x86_64.json"
 [ -r "\$R\$icd" ] || exit 0
+lib="$PREFIX_ROOT/\$VERSION/lib/libvulkan_radeon.so"
+if [ -z "\$R" ]; then
+    [ -r "\$lib" ] || exit 0
+    if command -v ldd >/dev/null 2>&1 && ldd "\$lib" 2>/dev/null | grep -q 'not found'; then
+        exit 0
+    fi
+fi
+radv_maj="\${VERSION%%.*}"
+radv_rest="\${VERSION#*.}"
+radv_min="\${radv_rest%%[!0-9]*}"
+for g in "\$R"/usr/lib64/libgallium-*.so "\$R"/usr/lib/x86_64-linux-gnu/libgallium-*.so "\$R"/usr/lib/libgallium-*.so; do
+    [ -e "\$g" ] || continue
+    gv="\${g##*/libgallium-}"
+    gv="\${gv%.so}"
+    sys_maj="\${gv%%.*}"
+    sys_rest="\${gv#*.}"
+    sys_min="\${sys_rest%%[!0-9]*}"
+    case "\$radv_maj:\$radv_min:\$sys_maj:\$sys_min" in
+        *[!0-9:]*|:*|*:) ;;
+        *)
+            if [ "\$sys_maj" -ne "\$radv_maj" ] || [ "\$sys_min" -ne "\$radv_min" ]; then
+                exit 0
+            fi
+            break
+            ;;
+    esac
+done
 files="\$icd"
 for other in /usr/share/vulkan/icd.d/radeon_icd.i686.json /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; do
     [ -r "\$R\$other" ] && files="\$files:\$other"

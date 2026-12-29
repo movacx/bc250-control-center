@@ -191,6 +191,7 @@ class NativeDaemonClient:
         self._timeout = timeout
         self._sock: socket.socket | None = None
         self._rfile = None
+        self._last_used: float = 0.0
         self._lock = threading.Lock()
 
     def close(self) -> None:
@@ -210,6 +211,32 @@ class NativeDaemonClient:
             except OSError:
                 pass
             self._sock = None
+        self._last_used = 0.0
+
+    def _probe_alive_unlocked(self) -> bool:
+        """Verify an idle persistent socket is still open before sending a mutating request."""
+        if self._sock is None or self._rfile is None:
+            return False
+        prev_timeout = self._sock.gettimeout()
+        try:
+            self._sock.settimeout(min(2.0, self._timeout))
+            self._sock.sendall(b'{"op":"ping"}\n')
+            line = self._rfile.readline()
+            if not line:
+                return False
+            data = json.loads(line)
+            if isinstance(data, dict) and data.get("ok") is True:
+                self._last_used = time.monotonic()
+                return True
+            return False
+        except (OSError, ValueError):
+            return False
+        finally:
+            if self._sock is not None:
+                try:
+                    self._sock.settimeout(prev_timeout)
+                except OSError:
+                    pass
 
     def request(self, op: str, **kwargs: Any) -> dict[str, Any] | None:
         """Send one finite request over persistent socket; returns None if daemon unavailable."""
@@ -217,6 +244,9 @@ class NativeDaemonClient:
         encoded = payload.encode("utf-8")
         read_only = op in {"ping", "qam-sensors", "cpu-telemetry", "cu-status", "gddr6-sensors", "gpu-resets"}
         with self._lock:
+            if not read_only and self._sock is not None and (time.monotonic() - self._last_used > 2.0):
+                if not self._probe_alive_unlocked():
+                    self._reset_unlocked()
             for attempt in range(2):
                 reused = self._sock is not None
                 if self._sock is None:
@@ -254,6 +284,7 @@ class NativeDaemonClient:
                         if not read_only:
                             raise DaemonOutcomeUnknown(f"No response to {op}; check its state before retrying.")
                         continue
+                    self._last_used = time.monotonic()
                     data = json.loads(line)
                     if isinstance(data, dict):
                         return data

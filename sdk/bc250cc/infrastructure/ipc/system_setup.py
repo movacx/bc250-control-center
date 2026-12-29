@@ -34,6 +34,8 @@ CH7218_VRR_OPTION = "amdgpu.bc250_ch7218_vrr=1"
 PCON_FORCE_DSC_OPTION = "amdgpu.bc250_pcon_force_dsc=1"
 RELINK_AT_BOOT_OPTION = "amdgpu.cs_relink_at_boot=1"
 DYNAMIC_UMA_OPTION = "amdgpu.bc250_dynamic_uma=1"
+DYNAMIC_UMA_OPTOUT_OPTION = "amdgpu.cyan_skillfish_dynamic_uma=0"
+NVME_POLL_QUEUES_OPTION = "nvme.poll_queues=1"
 MASTAG_VALUE_OPTIONS = {
     "wgp-mask": "amdgpu.bc250_cc_wgp_mask",
     "hdr10plus": "amdgpu.bc250_hdr10plus_vsif",
@@ -45,9 +47,9 @@ MEMORY_SMU_GUARD_OPTION = "modprobe.blacklist=bc250_memory"
 #: The only kernel boot options the helper manages.
 KERNEL_OPTIONS = (
     "mitigations=off", "nosmt", CU_UNLOCK_OPTION, HIDE_BOOT_MESSAGES_OPTION,
-    SCHED_POLICY_OPTION, HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
+    SCHED_POLICY_OPTION, NVME_POLL_QUEUES_OPTION, HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
     CH7218_QUIRK_OPTION, CH7218_VRR_OPTION, PCON_FORCE_DSC_OPTION, RELINK_AT_BOOT_OPTION,
-    MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION, DYNAMIC_UMA_OPTION,
+    MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION, DYNAMIC_UMA_OPTION, DYNAMIC_UMA_OPTOUT_OPTION,
 )
 
 

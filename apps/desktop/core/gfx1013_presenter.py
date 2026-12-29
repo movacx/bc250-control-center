@@ -45,6 +45,13 @@ RADV_ROUTE_COPY: dict[str, tuple[str, str, str]] = {
         "Kernel-side fix in use", "orange",
         "The GFX1013 kernel-side fix is loaded on this boot and brings its own RADV. On this kernel it is not needed: remove it to use this one.",
     ),
+    "mesa-mismatch": (
+        "Mesa updated · bypassed", "orange",
+        "System Mesa moved to {system_mesa}, while this RADV build is {version}. "
+        "Session-wide activation is bypassed automatically so Gamescope and Wayland "
+        "compositors do not hang on a GBM/RADV version mismatch; games can still use "
+        "bc250cc-async-compute run %command% individually.",
+    ),
     "invalid": (
         "Repair needed", "orange",
         "Some files of the patched RADV are missing. Build and install it again.",
@@ -104,6 +111,7 @@ def present_radv_route(
         values={
             "version": str(radv.get("expected_version") or radv.get("version") or ""),
             "kernel": str(radv.get("kernel") or ""),
+            "system_mesa": str(radv.get("system_mesa") or ""),
         },
         scope=(
             "Fedora · linux 7.2+ · no kernel module"

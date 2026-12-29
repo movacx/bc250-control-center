@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -31,7 +33,9 @@ import org.bc250.controlcenter.componentes.Boton
 import org.bc250.controlcenter.componentes.ClaseBoton
 import org.bc250.controlcenter.componentes.LineaDivisoria
 import org.bc250.controlcenter.componentes.Texto
+import org.bc250.controlcenter.componentes.estiloTexto
 import org.bc250.controlcenter.componentes.marco
+import org.bc250.controlcenter.componentes.pulsable
 import org.bc250.controlcenter.datos.logico
 import org.bc250.controlcenter.recursos.Res
 import org.bc250.controlcenter.recursos.chevron_down_gray
@@ -56,6 +60,12 @@ internal fun colorExtras(tono: String): Color {
 @Composable
 internal fun PanelExtras(estado: EstadoExtras, pestana: String, panel: JsonObject) {
     val paleta = ColoresActuales.current
+    val filas = panel.objetos("rows")
+    val lecturas = panel.objetos("readings")
+    if (pestana == "boot" && filas.isNotEmpty() && lecturas.isEmpty()) {
+        TablaArranqueExtras(estado, pestana, filas)
+        return
+    }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(start = 6.dp, end = 2.dp, top = 14.dp, bottom = 2.dp)) {
             Texto(panel.texto("title"), tamano = 14, peso = 750, modifier = Modifier.weight(1f))
@@ -64,8 +74,6 @@ internal fun PanelExtras(estado: EstadoExtras, pestana: String, panel: JsonObjec
         if (panel.texto("detail").isNotEmpty()) {
             Texto(panel.texto("detail"), tamano = 12, color = paleta.apagado)
         }
-        val filas = panel.objetos("rows")
-        val lecturas = panel.objetos("readings")
         if (filas.isNotEmpty() || lecturas.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().marco(paleta.panelElevado, paleta.borde, Medidas.radioPanel).padding(horizontal = 1.dp, vertical = 3.dp)) {
                 lecturas.forEach { lectura ->
@@ -77,6 +85,129 @@ internal fun PanelExtras(estado: EstadoExtras, pestana: String, panel: JsonObjec
                 filas.forEachIndexed { indice, fila ->
                     if (indice > 0) LineaDivisoria()
                     FilaExtras(estado, pestana, fila)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TablaArranqueExtras(estado: EstadoExtras, pestana: String, filas: List<JsonObject>) {
+    val paleta = ColoresActuales.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val movil = maxWidth < 760.dp
+        Column(
+            Modifier.fillMaxWidth().marco(paleta.panelElevado, paleta.borde, Medidas.radioPanel).padding(1.dp),
+        ) {
+            if (!movil) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(horizontal = 16.dp, vertical = 7.dp),
+                    Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Texto(t("Option"), tamano = 12, peso = 650, color = paleta.apagado, modifier = Modifier.weight(5f))
+                    Texto(t("Kernel argument"), tamano = 12, peso = 650, color = paleta.apagado, modifier = Modifier.weight(4f))
+                    Box(Modifier.width(124.dp))
+                    Box(Modifier.width(188.dp))
+                }
+                LineaDivisoria()
+            }
+            filas.forEachIndexed { indice, fila ->
+                if (indice > 0) LineaDivisoria()
+                FilaTablaArranque(estado, pestana, fila, movil)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilaTablaArranque(estado: EstadoExtras, pestana: String, fila: JsonObject, movil: Boolean) {
+    val paleta = ColoresActuales.current
+    val acciones = fila.objetos("actions")
+    val principal = acciones.firstOrNull()
+    val argumento = fila.texto("argument")
+    val estadoTexto = fila.texto("value").trim()
+    val esDesplegableOcultas = argumento.isEmpty() && principal != null &&
+        (fila.texto("title").startsWith("+ ") || fila.texto("title").startsWith("- "))
+    if (esDesplegableOcultas) {
+        val puede = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre && principal.logico("enabled", true)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 40.dp).pulsable(puede) { estado.pulsar(pestana, fila, principal) }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Texto(fila.texto("title"), tamano = 12, peso = 600, color = paleta.apagado)
+        }
+        return
+    }
+    val botonClase = if (principal != null && principal.logico("danger")) ClaseBoton.PELIGRO_SUAVE else ClaseBoton.CONTORNO
+    val puedePrincipal = principal != null && estado.aplicacion.puedeControlar &&
+        estado.aplicacion.trabajo.libre && principal.logico("enabled", true)
+    if (movil) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
+            Texto(fila.texto("title"), tamano = 13, peso = 650)
+            if (argumento.isNotEmpty()) {
+                BasicText(
+                    text = argumento,
+                    style = estiloTexto(12, 400, paleta.apagado, deConsola = true),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (estadoTexto.isNotEmpty()) {
+                Texto(estadoTexto, tamano = 12, peso = 600, color = colorExtras(fila.texto("tone")))
+            }
+            if (acciones.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    acciones.forEach { op ->
+                        val puedeOp = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre && op.logico("enabled", true)
+                        val claseOp = if (op.logico("danger")) ClaseBoton.PELIGRO_SUAVE else ClaseBoton.CONTORNO
+                        Boton(op.texto("label"), { estado.pulsar(pestana, fila, op) }, Modifier.weight(1f),
+                            clase = claseOp, activo = puedeOp, alto = 31.dp, tamano = 12, peso = 650)
+                    }
+                }
+            } else if (fila.texto("blocked").isNotEmpty()) {
+                Boton(fila.texto("blocked"), {}, Modifier.fillMaxWidth(),
+                    clase = ClaseBoton.CONTORNO, activo = false, alto = 31.dp, tamano = 12, peso = 650)
+            }
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+            Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Texto(fila.texto("title"), tamano = 13, peso = 650, lineas = 1, modifier = Modifier.weight(5f))
+            Box(Modifier.weight(4f)) {
+                BasicText(
+                    text = argumento,
+                    style = estiloTexto(12, 400, paleta.apagado, deConsola = true),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(Modifier.width(124.dp), contentAlignment = Alignment.CenterEnd) {
+                if (estadoTexto.isNotEmpty()) {
+                    Texto(estadoTexto, tamano = 12, peso = 600, alineado = TextAlign.End,
+                        color = colorExtras(fila.texto("tone")), lineas = 1)
+                }
+            }
+            Box(Modifier.width(188.dp), contentAlignment = Alignment.CenterEnd) {
+                if (acciones.size > 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        acciones.take(2).forEach { op ->
+                            val puedeOp = estado.aplicacion.puedeControlar && estado.aplicacion.trabajo.libre && op.logico("enabled", true)
+                            val claseOp = if (op.logico("danger")) ClaseBoton.PELIGRO_SUAVE else ClaseBoton.CONTORNO
+                            Boton(op.texto("label"), { estado.pulsar(pestana, fila, op) },
+                                clase = claseOp, activo = puedeOp, alto = 31.dp, tamano = 12, peso = 650)
+                        }
+                    }
+                } else if (principal != null) {
+                    Boton(principal.texto("label"), { estado.pulsar(pestana, fila, principal) }, Modifier.fillMaxWidth(),
+                        clase = botonClase, activo = puedePrincipal, alto = 31.dp, tamano = 12, peso = 650)
+                } else if (fila.texto("blocked").isNotEmpty()) {
+                    Boton(fila.texto("blocked"), {}, Modifier.fillMaxWidth(),
+                        clase = ClaseBoton.CONTORNO, activo = false, alto = 31.dp, tamano = 12, peso = 650)
                 }
             }
         }

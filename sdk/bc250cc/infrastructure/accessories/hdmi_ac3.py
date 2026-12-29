@@ -128,11 +128,29 @@ _SELECT = r"""bc250_cards=""
 # would kill pactl with SIGPIPE and the whole selection with it.
 bc250_read_cards() { bc250_cards="$(pactl list cards 2>/dev/null || true)"; }
 bc250_card() {
-  awk '
+  local detected=""
+  detected="$(awk '
     /^Card #/ { name = "" }
     /^[[:space:]]+Name:/ { name = $2 }
-    /device.product.id = "0x13ff"/ && name != "" && found == "" { found = name }
-    END { if (found != "") print found }' <<<"$bc250_cards"
+    (tolower($0) ~ /device\.product\.id = "(0x)?13ff"/ || tolower($0) ~ /alsa\.components = "hda:1002aa01/) && name != "" && found == "" { found = name }
+    END { if (found != "") print found }' <<<"$bc250_cards")"
+  if [ -n "$detected" ]; then
+    printf '%s\n' "$detected"
+    return 0
+  fi
+  # Fallback via sysfs PCI IDs (1002:13ff) matched against alsa_card.pci-<bdf>
+  local pci bdf
+  for pci in /sys/bus/pci/devices/*; do
+    if [ "$(cat "$pci/vendor" 2>/dev/null || true)" = "0x1002" ] && \
+       [ "$(cat "$pci/device" 2>/dev/null || true)" = "0x13ff" ]; then
+      bdf="$(basename "$pci" | tr ':.' '_')"
+      detected="$(awk -v want="alsa_card.pci-$bdf" '/^[[:space:]]+Name:/ && $2 == want { print $2; exit }' <<<"$bc250_cards")"
+      if [ -n "$detected" ]; then
+        printf '%s\n' "$detected"
+        return 0
+      fi
+    fi
+  done
 }
 bc250_active_profile() {
   awk -v target="$1" '

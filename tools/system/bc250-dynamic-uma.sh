@@ -46,10 +46,17 @@ else
 fi
 
 build_requirements() {
-  local tool
+  local tool need_compiler=0
   for tool in "$@"; do
+    if [[ "$tool" == gcc ]]; then
+      need_compiler=1
+      continue
+    fi
     command -v "$tool" >/dev/null || printf 'Missing tool: %s\n' "$tool"
   done
+  if [[ "$need_compiler" == 1 ]] && ! command -v gcc >/dev/null && ! command -v clang >/dev/null; then
+    printf 'Missing tool: gcc (or clang)\n'
+  fi
   if [[ ! -d "/lib/modules/$kernel/build" ]]; then
     printf 'Missing kernel build headers for %s (%s).\n' "$kernel" "/lib/modules/$kernel/build"
     if [[ -r "/lib/modules/$kernel/pkgbase" ]]; then
@@ -100,8 +107,38 @@ if [[ "$action" == status ]]; then
       echo "Building a kmod package requires rpmbuild or Podman."
     rpm-ostree status
   elif [[ "$route" == dkms ]]; then
+    built_ko="$state/out/amdgpu-$kernel.ko"
+    dkms_installed=0
+    for candidate in \
+      "/var/lib/dkms/amdgpu-bc250-512mb/1.0.0/$kernel" \
+      "/lib/modules/$kernel/updates/dkms/amdgpu.ko" \
+      "/lib/modules/$kernel/updates/dkms/amdgpu.ko.zst" \
+      "/lib/modules/$kernel/updates/dkms/amdgpu.ko.xz" \
+      "/usr/lib/modules/$kernel/updates/dkms/amdgpu.ko" \
+      "/usr/lib/modules/$kernel/updates/dkms/amdgpu.ko.zst" \
+      "/usr/lib/modules/$kernel/updates/dkms/amdgpu.ko.xz"; do
+      if [[ -e "$candidate" ]]; then dkms_installed=1; break; fi
+    done
+    echo
+    echo "== Steps (DKMS) =="
+    if [[ -f "$built_ko" || "$dkms_installed" == 1 || -e "$parameter" ]]; then
+      echo "[DONE]    1. Build UMA module (${built_ko})"
+    else
+      echo "[PENDING] 1. Build UMA module"
+    fi
+    if [[ "$dkms_installed" == 1 || -e "$parameter" ]]; then
+      echo "[DONE]    2. Install UMA module (DKMS amdgpu-bc250-512mb/1.0.0 + initramfs)"
+    else
+      echo "[PENDING] 2. Install UMA module"
+    fi
+    if [[ -e "$parameter" ]]; then
+      echo "[DONE]    3. Reboot (patch active: cyan_skillfish_dynamic_uma=$(cat "$parameter" 2>/dev/null || echo '?'))"
+    else
+      echo "[PENDING] 3. Reboot to activate the patched amdgpu module"
+    fi
+    echo
     if command -v dkms >/dev/null; then
-      dkms status amdgpu-bc250-512mb/1.0.0
+      dkms status amdgpu-bc250-512mb/1.0.0 || true
     else
       echo "Missing tool: dkms"
     fi
@@ -140,7 +177,12 @@ if [[ "$route" == dkms ]]; then
       if [[ -e "$parameter" && "$active_module" != */updates/* ]]; then
         die "The current kernel already supplies the patch."
       fi
-      sudo bash "$upstream/dkms/install-dkms.sh"
+      built_ko="$state/out/amdgpu-$kernel.ko"
+      if [[ -f "$built_ko" ]]; then
+        sudo env KVER="$kernel" BC250_PREBUILT_AMDGPU_KO="$built_ko" bash "$upstream/dkms/install-dkms.sh"
+      else
+        sudo env KVER="$kernel" bash "$upstream/dkms/install-dkms.sh"
+      fi
       ;;
     remove)
       command -v dkms >/dev/null || die "Install DKMS to remove the registered module."

@@ -148,14 +148,21 @@ class AdditionalSettingsPage(Page):
     def _boot_options(self, ctx, data, family):
         service, tools = ctx.service, data.get("tools") or {}
         setup = tools.get("system_setup") or {}
-        options = compat.kernel_options(service, setup, ctx.state(self.key))
+        options = compat.kernel_options(service, setup, ctx.state(self.key), bazzite_tools=tools)
         live = compat.live_smt(service, setup)
         if live is not None:
             if options is None:
                 options = Panel(tr("Kernel boot options"), [live])
             else:
-                options.blocks = [*options.blocks, live]
-        out = [options] if options else []
+                # Insert SMT right now before any "+ Not available here" toggle row so it matches Desktop.
+                missing_idx = next(
+                    (idx for idx, blk in enumerate(options.blocks) if getattr(blk, "id", "") == "missing"),
+                    len(options.blocks),
+                )
+                options.blocks = [*options.blocks[:missing_idx], live, *options.blocks[missing_idx:]]
+        if options is not None:
+            return [options]
+        out = []
         reboot = []
         for key, title, detail, method, disable, restore in REBOOT_CARDS:
             option = tools.get(key) or {}

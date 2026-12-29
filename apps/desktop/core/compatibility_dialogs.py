@@ -105,19 +105,19 @@ DECKY_BOOTSTRAP = "Decky Loader is an external third-party root-plugin service. 
 DYNAMIC_UMA_DKMS = {
     "detail": "Prepare the BC-250 scanout patch for your kernel with DKMS.",
     "scope": "DKMS",
-    "build": "Build the UMA module with DKMS for the running kernel.",
-    "install": "Install the UMA module with DKMS for the running kernel. Follow the terminal instructions for initramfs and reboot.",
+    "build": "Step 1/3: Build the UMA module for the running kernel.",
+    "install": "Step 2/3: Install the UMA module with DKMS for the running kernel and regenerate the initramfs. Reboot afterwards (Step 3/3) to activate it.",
     "install_local": "Stage a local UMA kmod built for the running kernel on an rpm-ostree deployment.",
-    "remove": "Remove the UMA module installed with DKMS. Follow the terminal instructions to return to the distribution driver.",
+    "remove": "Remove the UMA module installed with DKMS and regenerate the initramfs. Reboot afterwards to return to the distribution driver.",
 }
 
 DYNAMIC_UMA_OSTREE = {
     "detail": "Prepare the BC-250 scanout patch for this rpm-ostree system.",
     "scope": "rpm-ostree",
-    "build": "Build a local UMA kmod RPM for the running kernel on this rpm-ostree system.",
-    "install": "Install the local UMA kmod previously built on this rpm-ostree system. Follow the terminal instructions for initramfs and reboot.",
+    "build": "Step 1/3: Build a local UMA kmod RPM for the running kernel on this rpm-ostree system.",
+    "install": "Step 2/3: Install the local UMA kmod previously built on this rpm-ostree system and regenerate the initramfs. Reboot afterwards (Step 3/3) to activate it.",
     "install_local": "Stage a local UMA kmod built for the running kernel on an rpm-ostree deployment.",
-    "remove": "Remove the UMA module installed with rpm-ostree. Follow the terminal instructions to return to the distribution driver.",
+    "remove": "Remove the UMA module installed with rpm-ostree. Reboot afterwards to return to the distribution driver.",
 }
 
 

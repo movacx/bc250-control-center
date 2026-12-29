@@ -75,6 +75,9 @@ class Driver:
     #: check after each one stops the install if the line it expects is not
     #: where it was; a condition limits it to the machines that need it.
     patches: tuple[tuple[str, ...], ...] = field(default=())
+    #: Write /etc/modules-load.d/bc250-control-center-<package>.conf so the
+    #: module loads reliably on every boot even if DMI coldplug already ran.
+    autoload: bool = False
 
     @property
     def build_id(self) -> str:
@@ -450,6 +453,20 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         f'echo "== Installing {driver.module} and running distribution post-install hooks =="',
         'echo "DKMS may regenerate the initramfs here; this step is separate from compilation."',
         f'sudo dkms install {driver.package}/{driver.version} -k "$bc250_kernel"',
+        'for bc250_tree in /usr/lib/modules/*/build/Makefile /lib/modules/*/build/Makefile; do',
+        '  [ -f "$bc250_tree" ] || continue',
+        '  bc250_other="$(basename "$(dirname "$(dirname "$bc250_tree")")")"',
+        '  [ -n "$bc250_other" ] && [ "$bc250_other" != "$bc250_kernel" ] || continue',
+        '  bc250_rel="$(cat "$(dirname "$bc250_tree")/include/config/kernel.release" 2>/dev/null || true)"',
+        '  [ -z "$bc250_rel" ] || [ "$bc250_rel" = "$bc250_other" ] || continue',
+        f'  sudo dkms install {driver.package}/{driver.version} -k "$bc250_other" >/dev/null 2>&1 || true',
+        'done',
+        *([
+            'sudo install -d -m 0755 /etc/modules-load.d',
+            f"printf '%s\\n' '# Managed by BC250 Control Center' {shlex.quote(driver.module)} "
+            f"| sudo tee /etc/modules-load.d/bc250-control-center-{driver.package}.conf >/dev/null",
+            f"sudo chmod 0644 /etc/modules-load.d/bc250-control-center-{driver.package}.conf",
+        ] if driver.autoload else []),
         *(['if $bc250_defer_load; then echo "OK: the driver is installed for on-demand use."; exit 0; fi']
           if defer_load else []),
         f'echo "== Loading {driver.module} and checking the first reading =="',
@@ -621,6 +638,7 @@ def remove_command(driver: Driver, family: str, *, after: Iterable[str] = ()) ->
     commands = shell_header(f"{driver.title} · remove {driver.package}")
     commands += [
         'export PATH="$PATH:/usr/sbin:/sbin"',
+        f"sudo rm -f -- /etc/modules-load.d/bc250-control-center-{driver.package}.conf",
         f"sudo modprobe -r {driver.module} 2>/dev/null || true",
         f"if dkms status {driver.package}/{driver.version} 2>/dev/null | grep -q .; then "
         f"sudo dkms remove {driver.package}/{driver.version} --all; fi",

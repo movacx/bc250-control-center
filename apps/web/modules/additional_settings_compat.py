@@ -104,6 +104,7 @@ class Fila(Choice):
     acciones: list[Action] | None = None
     encendida: bool | None = None
     scope: str = ""
+    argument: str = ""
     launch_option: str = ""
     game_id: str = ""
     game_name: str = ""
@@ -111,9 +112,9 @@ class Fila(Choice):
 
 
 def component(title: str, status: str, tone: str, detail: str, actions: list[Action], *, risk: str = "", undo: str = "",
-              blocked: str = "", on: bool | None = None, scope: str = "", launch_option: str = "") -> Fila:
+              blocked: str = "", on: bool | None = None, scope: str = "", argument: str = "", launch_option: str = "") -> Fila:
     return Fila(label=title, badge=status, badge_tone=tone, info=Info(detail, risk, undo, blocked),
-                enabled=bool(actions), acciones=actions, encendida=on, scope=scope, launch_option=launch_option)
+                enabled=bool(actions), acciones=actions, encendida=on, scope=scope, argument=argument, launch_option=launch_option)
 
 
 def more(title: str, detail: str, actions: list[Action]) -> Choice:
@@ -242,10 +243,92 @@ TITLED = (kernel_option_rows.CU_UNLOCK_OPTION, kernel_option_rows.CH7218_QUIRK_O
           kernel_option_rows.DYNAMIC_UMA_OPTION)
 
 
-def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | None:
+def _bazzite_kernel_options_state(tools: dict) -> dict | None:
+    from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import EXTRAS
+
+    base_map = (
+        ("mitigations=off", tools.get("bazzite_mitigations") or {}),
+        ("nosmt", tools.get("bazzite_smt") or {}),
+        ("loglevel=0", tools.get("bazzite_boot_messages") or {}),
+    )
+    extra = tools.get("bazzite_extra") or {}
+    if not any(item.get("available") for _, item in base_map) and not any(
+        (extra.get(spec.key) or {}).get("available") for spec in EXTRAS
+    ):
+        return None
+    arguments: dict[str, dict] = {}
+    parameters: dict[str, dict] = {}
+    allowed: list[str] = []
+    for arg, item in base_map:
+        if not item.get("available"):
+            continue
+        managed, configured = bool(item.get("managed")), bool(item.get("configured"))
+        active = bool(item.get("active"))
+        if item.get("reboot_required") and active == configured:
+            active = not configured
+        arguments[arg] = {
+            "managed": managed,
+            "configured": configured,
+            "active": active,
+            "external": configured and not managed,
+        }
+        allowed.append(arg)
+    for spec in EXTRAS:
+        arg = spec.spec.argument
+        item = extra.get(spec.key) or {}
+        if not item.get("available"):
+            continue
+        managed, configured = bool(item.get("managed")), bool(item.get("configured"))
+        active = bool(item.get("active"))
+        if item.get("reboot_required") and active == configured:
+            active = not configured
+        arguments[arg] = {
+            "managed": managed,
+            "configured": configured,
+            "active": active,
+            "external": bool(item.get("external", configured and not managed)),
+        }
+        parameters[arg] = {"supported": bool(item.get("supported"))}
+        allowed.append(arg)
+    return {
+        "available": bool(allowed),
+        "backend": "rpm-ostree",
+        "distro": "bazzite",
+        "allowed": allowed,
+        "arguments": arguments,
+        "parameters": parameters,
+        "cu_unlock": {
+            "supported": bool((parameters.get(kernel_option_rows.CU_UNLOCK_OPTION) or {}).get("supported")),
+            "mode": "",
+        },
+        "values": {},
+    }
+
+
+def _bazzite_toggle_work(service, option: str, on: bool):
+    from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import EXTRAS
+
+    if option == "mitigations=off":
+        return lambda: service.gestionar_mitigaciones_bazzite("restore" if on else "disable")
+    if option == "nosmt":
+        return lambda: service.gestionar_smt_bazzite("restore" if on else "disable")
+    if option == "loglevel=0":
+        return lambda: service.gestionar_mensajes_arranque_bazzite("restore" if on else "hide")
+    by_arg = {spec.spec.argument: spec.key for spec in EXTRAS}
+    key = by_arg.get(option)
+    if key:
+        return lambda k=key, a=("restore" if on else "enable"): service.gestionar_karg_bazzite(k, a)
+    return None
+
+
+def kernel_options(service, setup: dict, mine: dict | None = None, *, bazzite_tools: dict | None = None) -> Panel | None:
     state = setup.get("kernel_options") or {}
     if not (setup.get("helper_available") and state.get("available")):
-        return None
+        synthesized = _bazzite_kernel_options_state(bazzite_tools or {}) if bazzite_tools else None
+        if synthesized is None:
+            return None
+        state = synthesized
+    is_rpm_ostree = state.get("backend") == "rpm-ostree"
     arguments = state.get("arguments") or {}
     allowed = set(state.get("allowed") or (row[0] for row in kernel_option_rows.ROWS))
     managed = {key for key, value in arguments.items() if (value or {}).get("managed")}
@@ -269,10 +352,19 @@ def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | No
         wanted = tuple(sorted(managed - {option} if on else managed | {option}))
         name, text, button, weight = kernel_option_rows.CONFIRMATIONS.get(option, kernel_option_rows.CONFIRMATIONS["nosmt"])
         question = "" if on else tr(text)
-        actions = [] if item.get("external") or not offered else [Action(tr(restore if on else add), lambda w=wanted: service.gestionar_opciones_kernel(w),
-                                                          question, not on and weight == "red", confirm=not on)]
-        row = component(tr(title if option in TITLED or not offered else add), "" if status in ("Enabled", "Disabled") else tr(status), tone,
-                        f"{tr(title)} · {tr('Kernel argument')}: {option}\n\n{tr(text)}", actions, undo=tr(restore), on=bool(item.get("configured")) if offered else None,
+        is_danger = not on and (weight == "red" or option not in kernel_option_rows.NEUTRAL)
+        work = (
+            _bazzite_toggle_work(service, option, on)
+            if is_rpm_ostree
+            else (lambda w=wanted: service.gestionar_opciones_kernel(w))
+        )
+        restore_label = "Restore SMT" if (is_rpm_ostree and option == "nosmt") else restore
+        actions = [] if item.get("external") or not offered or work is None else [
+            Action(tr(restore_label if on else add), work, question, is_danger, confirm=not on)
+        ]
+        row = component(tr(title), "" if status in ("Enabled", "Disabled") else tr(status), tone,
+                        f"{tr(title)} · {tr('Kernel argument')}: {option}\n\n{tr(text)}", actions, undo=tr(restore_label),
+                        on=bool(item.get("configured")) if offered else None, argument=option,
                         blocked=tr("Set outside Control Center") if item.get("external") else
                         "" if offered else tr("Not available here"))
         (rows if offered else missing).append(row)
@@ -295,7 +387,8 @@ def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | No
         if item.get("managed"):
             actions.append(Action(tr("Restore"), lambda k=key: service.gestionar_valor_kernel_mastag(k, ""), tr("Restore"), True))
         rows.append(component(tr(title), tr(status), "accent" if external else "warn" if configured != active else "dim",
-                              f"{argument}\n{tr(hint)}", actions, blocked=tr("Set outside Control Center") if external else ""))
+                              f"{argument}\n{tr(hint)}", actions, argument=argument,
+                              blocked=tr("Set outside Control Center") if external else ""))
     if missing:  # what this kernel or board cannot offer is there to look up, not to scroll past
         mine = {} if mine is None else mine
         shown = bool(mine.get("missing"))
@@ -317,7 +410,8 @@ def live_smt(service, setup: dict) -> Choice | None:
                      tr("The CPU runs one thread per core until you turn it back on or restart: some games run "
                         "smoother, others slower. Nothing is saved: the next boot starts as the kernel boot options say."),
                      [Action(tr("Turn SMT off now" if now else "Turn SMT on now"),
-                             lambda: service.gestionar_smt_vivo("off" if now else "on"))], on=now)
+                             lambda: service.gestionar_smt_vivo("off" if now else "on"))],
+                     on=now, argument=tr("Current session"))
 
 
 # -- Graphics ---------------------------------------------------------------------------------------

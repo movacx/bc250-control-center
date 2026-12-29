@@ -876,12 +876,22 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
         gpu_temperature = self.temperatura_chip('amdgpu', 'edge')
         vrm_temperature = auxiliary_temperatures.get('vrm_temperature_c')
         board_temperature = auxiliary_temperatures.get('board_temperature_c')
+        cpu_voltage = self.voltaje_chip('amdgpu', 'vddnb')
+        if cpu_voltage is None and auxiliary_temperatures.get('vrm_cpu_voltage_v') is not None:
+            cpu_voltage = voltage_mv(auxiliary_temperatures['vrm_cpu_voltage_v'] * 1000)
+        gpu_voltage = self.voltaje_chip('amdgpu', 'vddgfx')
+        if gpu_voltage is None and auxiliary_temperatures.get('vrm_gpu_voltage_v') is not None:
+            gpu_voltage = voltage_mv(auxiliary_temperatures['vrm_gpu_voltage_v'] * 1000)
+        gpu_power_w = potencia.get('gpu_w')
+        vrm_gpu_w = auxiliary_temperatures.get('vrm_gpu_power_w')
+        if vrm_gpu_w is not None and vrm_gpu_w > 0 and (gpu_power_w is None or gpu_power_w == 0):
+            gpu_power_w = vrm_gpu_w
         return {
             'cpu': psutil.cpu_percent(interval=None),
             'hilos': psutil.cpu_percent(interval=None, percpu=True),
             'cpu_freq': cpu_freq.current if cpu_freq else None,
-            'cpu_voltage': self.voltaje_chip('amdgpu', 'vddnb'),
-            'gpu_voltage': self.voltaje_chip('amdgpu', 'vddgfx'),
+            'cpu_voltage': cpu_voltage,
+            'gpu_voltage': gpu_voltage,
             'gpu_busy': gpu_busy,
             'memoria_porcentaje': memoria.percent,
             'memoria_disponible': memoria.available,
@@ -924,7 +934,7 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
                 )
                 if value is not None
             },
-            'gpu_power': potencia.get('gpu_w'),
+            'gpu_power': gpu_power_w,
             'power_w': potencia.get('value_w'),
             'power_scope': potencia.get('scope'),
             'power_label': potencia.get('label'),
@@ -1448,6 +1458,20 @@ class SistemaRepository(PrivilegeRepository, TerminalRepository, DependenciasRep
             # its I2C sample for 1 s, which bounds bus traffic while keeping
             # the displayed rails responsive.
             sensors = self.temperaturas_auxiliares(max_age=1.0)
+            if cpu.get('voltage_mv') is None:
+                vddnb = self.voltaje_chip('amdgpu', 'vddnb')
+                if vddnb is not None:
+                    cpu['voltage_mv'] = vddnb
+                elif sensors.get('vrm_cpu_voltage_v') is not None:
+                    cpu['voltage_mv'] = voltage_mv(sensors['vrm_cpu_voltage_v'] * 1000)
+            if gpu.get('voltage_mv') is None and sensors.get('vrm_gpu_voltage_v') is not None:
+                gpu['voltage_mv'] = voltage_mv(sensors['vrm_gpu_voltage_v'] * 1000)
+            vrm_gpu_w = sensors.get('vrm_gpu_power_w')
+            if vrm_gpu_w is not None and vrm_gpu_w > 0 and (gpu.get('power_w') is None or gpu.get('power_w') == 0):
+                gpu['power_w'] = vrm_gpu_w
+                potencia['gpu_w'] = vrm_gpu_w
+                if potencia.get('scope') == 'gpu_soc':
+                    potencia.update(value_w=None, scope='unavailable', label='Power sensor unavailable', source='')
 
             self._metricas_rt_time = ahora
             return {

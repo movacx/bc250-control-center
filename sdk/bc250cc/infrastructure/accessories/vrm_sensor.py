@@ -102,6 +102,7 @@ DRIVER = _dkms.Driver(
         "The voltage regulator did not answer through the fan chip. Send a report from Support with "
         "these lines; the rest of the board is not affected."
     ),
+    autoload=True,
 )
 DKMS_CONF = DRIVER.dkms_conf()
 

@@ -2927,7 +2927,30 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
     def _request_kernel_option(self, option: str) -> None:
         arguments = _mapping(self._kernel_options_state.get("arguments"))
         managed = {key for key, value in arguments.items() if _mapping(value).get("managed")}
-        wanted = managed - {option} if option in managed else managed | {option}
+        is_managed = option in managed
+        if self._kernel_options_state.get("backend") == "rpm-ostree":
+            from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import EXTRAS
+
+            bazzite_actions = {
+                "mitigations=off": "bazzite_mitigations_restore" if is_managed else "bazzite_mitigations_disable",
+                "nosmt": "bazzite_smt_restore" if is_managed else "bazzite_smt_disable",
+                "loglevel=0": "bazzite_boot_messages_restore" if is_managed else "bazzite_boot_messages_hide",
+                **{
+                    spec.spec.argument: f"bazzite_karg_{spec.key}_{'restore' if is_managed else 'enable'}"
+                    for spec in EXTRAS
+                },
+            }
+            bazzite_action = bazzite_actions.get(option)
+            if bazzite_action:
+                self.dependency_action_requested.emit(
+                    {
+                        "action": bazzite_action,
+                        "governor": "",
+                        "selected_components": self.selected_components,
+                    }
+                )
+                return
+        wanted = managed - {option} if is_managed else managed | {option}
         self.dependency_action_requested.emit(
             {
                 "action": "kernel_options_set",
@@ -2938,8 +2961,80 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
             }
         )
 
-    def _update_kernel_options_control(self, tools: Mapping[str, object]) -> None:
+    @staticmethod
+    def _synthesized_bazzite_setup(tools: Mapping[str, object]) -> dict[str, object] | None:
+        if not is_bazzite_host(tools):
+            return None
+        from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import EXTRAS
+
+        base_map = (
+            ("mitigations=off", _mapping(tools.get("bazzite_mitigations"))),
+            ("nosmt", _mapping(tools.get("bazzite_smt"))),
+            ("loglevel=0", _mapping(tools.get("bazzite_boot_messages"))),
+        )
+        extra = _mapping(tools.get("bazzite_extra"))
+        if not any(item.get("available") for _, item in base_map) and not any(
+            _mapping(extra.get(spec.key)).get("available") for spec in EXTRAS
+        ):
+            return None
+        arguments: dict[str, dict[str, object]] = {}
+        parameters: dict[str, dict[str, object]] = {}
+        allowed: list[str] = []
+        for arg, item in base_map:
+            if not item.get("available"):
+                continue
+            managed, configured, active = (bool(item.get(k)) for k in ("managed", "configured", "active"))
+            arguments[arg] = {
+                "managed": managed,
+                "configured": configured,
+                "active": active,
+                "external": configured and not managed,
+            }
+            allowed.append(arg)
+        for spec in EXTRAS:
+            arg = spec.spec.argument
+            item = _mapping(extra.get(spec.key))
+            if not item.get("available"):
+                continue
+            managed, configured, active = (bool(item.get(k)) for k in ("managed", "configured", "active"))
+            arguments[arg] = {
+                "managed": managed,
+                "configured": configured,
+                "active": active,
+                "external": bool(item.get("external", configured and not managed)),
+            }
+            parameters[arg] = {"supported": bool(item.get("supported"))}
+            allowed.append(arg)
+        return {
+            "helper_available": True,
+            "kernel_options": {
+                "available": bool(allowed),
+                "backend": "rpm-ostree",
+                "distro": "bazzite",
+                "allowed": allowed,
+                "arguments": arguments,
+                "parameters": parameters,
+                "cu_unlock": {
+                    "supported": bool(_mapping(parameters.get(CU_UNLOCK_OPTION)).get("supported")),
+                    "mode": "",
+                },
+                "values": {},
+            },
+        }
+
+    def _effective_boot_setup(self, tools: Mapping[str, object]) -> Mapping[str, object]:
         setup = _mapping(tools.get("system_setup"))
+        state = _mapping(setup.get("kernel_options"))
+        if setup.get("helper_available") and state.get("available"):
+            return setup
+        if self._standalone:
+            synthesized = self._synthesized_bazzite_setup(tools)
+            if synthesized is not None:
+                return synthesized
+        return setup
+
+    def _update_kernel_options_control(self, tools: Mapping[str, object]) -> None:
+        setup = self._effective_boot_setup(tools)
         state = _mapping(setup.get("kernel_options"))
         self._kernel_options_state = dict(state)
         available = bool(setup.get("helper_available") and state.get("available"))
@@ -3511,12 +3606,27 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
 
     def _update_boot_controls(self, tools: Mapping[str, object], *, actionable: bool) -> None:
         self._boot_status_known = "system_setup" in tools
-        self._update_mitigation_control(tools, actionable=actionable)
-        self._update_boot_messages_control(tools, actionable=actionable)
-        self._update_smt_boot_control(tools, actionable=actionable)
-        self._update_extra_boot_controls(tools, actionable=actionable)
+        unified_bazzite = bool(
+            self._standalone
+            and actionable
+            and _mapping(self._effective_boot_setup(tools).get("kernel_options")).get("available")
+        )
+        legacy_actionable = actionable and not unified_bazzite
+        self._update_mitigation_control(tools, actionable=legacy_actionable)
+        self._update_boot_messages_control(tools, actionable=legacy_actionable)
+        self._update_smt_boot_control(tools, actionable=legacy_actionable)
+        self._update_extra_boot_controls(tools, actionable=legacy_actionable)
         self._update_kernel_options_control(tools)
         self._update_mastag_boot_controls(tools)
+        if unified_bazzite:
+            for legacy_panel in (
+                getattr(self, "mitigations_panel", None),
+                getattr(self, "boot_messages_panel", None),
+                getattr(self, "smt_panel", None),
+                *(st.get("panel") for st in getattr(self, "_extra_boot", {}).values()),
+            ):
+                if legacy_panel is not None:
+                    legacy_panel.hide()
         self._refresh_boot_summary()
 
     def _update_memory_controls(self, tools: Mapping[str, object]) -> None:

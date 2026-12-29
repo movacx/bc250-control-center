@@ -750,10 +750,18 @@ def boot_parameters_action(action: str, option: str = "", value: str = "") -> in
         arguments = ["kernel-option-toggle", f"--kernel-option={option}", f"--kernel-option-state={value}"]
     elif action == "boot-value":
         arguments = ["kernel-mastag-value", f"--mastag-option={option}", f"--mastag-value={value}"]
+    elif action == "boot-smt-live" and option == "smt" and value in {"on", "off"}:
+        try:
+            _system_setup_json(["smt-live", f"--smt={value}"], timeout=30)
+            result = _system_setup_json(["kernel-options-status"], timeout=45)
+        except RuntimeError as error:
+            return fail(str(error), 51)
+        print(json.dumps({"ok": True, "boot": result}))
+        return 0
     else:
         return fail("QUICK_ACCESS_BOOT: Invalid boot parameter action.", 2)
     try:
-        result = _system_setup_json(arguments, timeout=20 if action == "boot-status" else 350)
+        result = _system_setup_json(arguments, timeout=45 if action == "boot-status" else 350)
     except RuntimeError as error:
         return fail(str(error), 51)
     print(json.dumps({"ok": True, "boot": result}))

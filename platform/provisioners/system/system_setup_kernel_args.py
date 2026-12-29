@@ -85,6 +85,8 @@ CH7218_VRR = "amdgpu.bc250_ch7218_vrr=1"
 PCON_FORCE_DSC = "amdgpu.bc250_pcon_force_dsc=1"
 RELINK_AT_BOOT = "amdgpu.cs_relink_at_boot=1"
 DYNAMIC_UMA = "amdgpu.bc250_dynamic_uma=1"
+DYNAMIC_UMA_OPTOUT = "amdgpu.cyan_skillfish_dynamic_uma=0"
+NVME_POLL_QUEUES = "nvme.poll_queues=1"
 PARAMETER_DIRECTORY = "/sys/module/amdgpu/parameters/"
 #: Hexxeh's GDDR6 memory driver, shipped (unloaded) with MastaG's kernel.
 #: systemd-modules-load reads ``modules-load=`` from the command line, so the
@@ -108,13 +110,18 @@ KERNEL_PARAMETERS = {
     PCON_FORCE_DSC: "bc250_pcon_force_dsc",
     RELINK_AT_BOOT: "cs_relink_at_boot",
     DYNAMIC_UMA: "bc250_dynamic_uma",
+    DYNAMIC_UMA_OPTOUT: "cyan_skillfish_dynamic_uma",
 }
 ARGUMENTS = (
-    "mitigations=off", "nosmt", CU_UNLOCK, HIDE_BOOT_MESSAGES, SCHED_POLICY, HDMI21_OFF, RELINK_OFF,
-    CH7218_QUIRK, CH7218_VRR, PCON_FORCE_DSC, RELINK_AT_BOOT, MEMORY_SENSOR, MEMORY_SMU_GUARD, DYNAMIC_UMA,
+    "mitigations=off", "nosmt", CU_UNLOCK, HIDE_BOOT_MESSAGES, SCHED_POLICY, NVME_POLL_QUEUES,
+    HDMI21_OFF, RELINK_OFF,
+    CH7218_QUIRK, CH7218_VRR, PCON_FORCE_DSC, RELINK_AT_BOOT, MEMORY_SENSOR, MEMORY_SMU_GUARD,
+    DYNAMIC_UMA, DYNAMIC_UMA_OPTOUT,
 )
 #: What SteamOS's boot menu takes among the switches.
-STEAMOS_ARGUMENTS = ("mitigations=off", "nosmt", HIDE_BOOT_MESSAGES, MEMORY_SENSOR, MEMORY_SMU_GUARD)
+STEAMOS_ARGUMENTS = (
+    "mitigations=off", "nosmt", HIDE_BOOT_MESSAGES, NVME_POLL_QUEUES, MEMORY_SENSOR, MEMORY_SMU_GUARD,
+)
 #: Arguments that carry a value, and the only values each may have.
 WGP_MASK = "amdgpu.bc250_cc_wgp_mask"
 HDR10PLUS = "amdgpu.bc250_hdr10plus_vsif"

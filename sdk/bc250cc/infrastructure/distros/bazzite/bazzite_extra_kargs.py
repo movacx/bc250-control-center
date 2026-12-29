@@ -89,8 +89,10 @@ def _extra(
 EXTRAS: tuple[ExtraKarg, ...] = (
     _extra("sched_policy", "amdgpu.sched_policy=2", "GPU scheduler policy (non-HWS)",
            "Switches amdgpu to the software (non-HWS) GPU scheduler. Required for ROCm/KFD and smoother in "
-           "certain games; applies on next boot.", "Use non-HWS scheduling", "Restore default scheduling",
-           "sched_policy"),
+           "certain games; applies on next boot.", "Use non-HWS scheduling", "Restore default scheduling"),
+    _extra("nvme_poll_queues", "nvme.poll_queues=1", "NVMe polling queues (S3 sleep stability)",
+           "Adds one dedicated NVMe polling queue to stabilize NVMe SSD resume from ACPI S3 sleep on the BC-250. "
+           "Applies on next boot.", "Enable NVMe poll queues", "Restore default NVMe queues"),
     _extra("cu_unlock", "amdgpu.bc250_cc_write_mode=3", "Compute Units unlock (kernel)",
            "Unlocks all 40 GPU compute units through the BC-250 kernel at boot without umr. Turn off the live CU "
            "service first; applies on next boot.", "Unlock all 40 CUs", "Restore CU lock",
@@ -130,6 +132,10 @@ EXTRAS: tuple[ExtraKarg, ...] = (
     _extra("dynamic_uma", "amdgpu.bc250_dynamic_uma=1", "Dynamic UMA (MastaG kernel)",
            "Enables the kernel scanout fix on boards configured with up to 1 GiB of reserved UMA VRAM. "
            "Applies on next boot.", "Enable Dynamic UMA", "Disable Dynamic UMA", "bc250_dynamic_uma"),
+    _extra("dynamic_uma_optout", "amdgpu.cyan_skillfish_dynamic_uma=0", "Dynamic UMA 512 MiB patch opt-out",
+           "Temporarily bypasses the 512 MiB Dynamic UMA scanout patch without uninstalling the patched amdgpu "
+           "module. Applies on next boot.", "Disable 512 MiB UMA patch", "Re-enable 512 MiB UMA patch",
+           "cyan_skillfish_dynamic_uma"),
 )
 BY_KEY = {item.key: item for item in EXTRAS}
 
@@ -250,7 +256,7 @@ def probe_bazzite_extra(
 ) -> dict[str, dict[str, object]]:
     """State of every extra option; ``rpm-ostree kargs`` is asked only once."""
     try:
-        result = runner(("rpm-ostree", "kargs"), check=False, capture_output=True, text=True, timeout=3,
+        result = runner(("rpm-ostree", "kargs"), check=False, capture_output=True, text=True, timeout=20,
                         env={**os.environ, "LANG": "C", "LC_ALL": "C"})
         staged = result.stdout.split() if result.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):

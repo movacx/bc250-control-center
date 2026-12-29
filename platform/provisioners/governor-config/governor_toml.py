@@ -719,6 +719,11 @@ class GovernorTomlEditor:
     def _read(self) -> str:
         try:
             metadata = self.path.lstat()
+        except FileNotFoundError as error:
+            raise GovernorTomlError(
+                f"Governor configuration was not found at {self.path}. "
+                "Prepare or reinstall the Cyan GPU governor in System preparation before changing its configuration."
+            ) from error
         except OSError as error:
             raise GovernorTomlError(
                 f"Governor configuration is unavailable: {error}"

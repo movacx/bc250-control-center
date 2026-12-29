@@ -9,13 +9,14 @@ type BootState = {
   available: boolean;
   backend: string;
   distro: string;
+  smt?: { control: string; supported: boolean };
   allowed: string[];
   arguments: Record<string, BootItem<boolean>>;
   parameters: Record<string, { supported: boolean }>;
   values: Record<string, BootItem<string | null>>;
 };
 type BootResult = { ok: boolean; boot?: BootState; error?: string };
-type ParameterKind = "switch" | "value";
+type ParameterKind = "switch" | "value" | "smt-live";
 
 const readBootParameters = callable<[], BootResult>("boot_parameters");
 const writeBootParameter = callable<[ParameterKind, string, string], BootResult>("set_boot_parameter");
@@ -25,10 +26,12 @@ const switches: { argument: string; label: QuickAccessTextKey; mastag?: boolean;
   { argument: "nosmt", label: "bootDisableSmt" },
   { argument: "loglevel=0", label: "bootMuteMessages" },
   { argument: "amdgpu.sched_policy=2", label: "bootNonHws" },
+  { argument: "nvme.poll_queues=1", label: "bootNvmePollQueues" },
   { argument: "modules-load=bc250_memory", label: "bootGddr6", warning: "bootGddr6Warning" },
   { argument: "modprobe.blacklist=bc250_memory", label: "bootSmuGuard" },
   { argument: "amdgpu.bc250_cc_write_mode=3", label: "bootUnlockCu", mastag: true, warning: "bootCuWarning" },
   { argument: "amdgpu.bc250_dynamic_uma=1", label: "bootDynamicUma", mastag: true },
+  { argument: "amdgpu.cyan_skillfish_dynamic_uma=0", label: "bootDynamicUmaOptout" },
   { argument: "amdgpu.bc250_hdmi21=0", label: "bootDisableHdmi21", mastag: true },
   { argument: "amdgpu.cs_relink_ms=0", label: "bootDisableRelink", mastag: true },
   { argument: "amdgpu.bc250_ch7218_quirk=1", label: "bootCh7218Fix", mastag: true },
@@ -94,10 +97,12 @@ export function BootParameters({ busy }: { busy: boolean }) {
 
   const blocked = busy || loading || (Boolean(error) && !boot);
   const confirm = (kind: ParameterKind, argument: string, value: string, label: string, warning?: string) => {
+    const desc = kind === "smt-live" ? text.bootSmtLiveNote : [warning, text.bootAfterRestart].filter(Boolean).join(" ");
+    const okLabel = kind === "smt-live" ? text.apply : (value === "" || value === "off" ? text.bootRestoreDefault : text.apply);
     showModal(<ConfirmModal
       strTitle={label}
-      strDescription={[warning, text.bootAfterRestart].filter(Boolean).join(" ")}
-      strOKButtonText={value === "" || value === "off" ? text.bootRestoreDefault : text.apply}
+      strDescription={desc}
+      strOKButtonText={okLabel}
       bDestructiveWarning={Boolean(warning)}
       onOK={() => {
         setEditor(null);
@@ -111,7 +116,7 @@ export function BootParameters({ busy }: { busy: boolean }) {
     const item = boot.arguments[spec.argument];
     if (!item || !boot.allowed.includes(spec.argument)) return [];
     const supported = boot.parameters[spec.argument]?.supported ?? true;
-    if (!supported && !item.managed && item.configured === item.active) return [];
+    if (!supported && !item.managed && !item.configured && !item.active) return [];
     const enable = !item.managed;
     return [<SwitchRow key={spec.argument}
       label={text[spec.label]} checked={item.configured}
@@ -169,6 +174,13 @@ export function BootParameters({ busy }: { busy: boolean }) {
     {error ? <p className="bc250-note bc250-game-details" role="alert">{error}</p> : null}
     {boot && !boot.available ? <p className="bc250-note">{text.bootUnsupported}</p> : null}
     {switchRows(false)}
+    {boot?.available && boot.smt?.supported ? <SwitchRow
+      key="smt-live"
+      label={text.bootSmtLive}
+      checked={boot.smt.control === "on"}
+      description={text.bootSmtLiveNote}
+      disabled={blocked}
+      onChange={() => confirm("smt-live", "smt", boot.smt?.control === "on" ? "off" : "on", text.bootSmtLive)} /> : null}
     {mastagRows.length || advancedRows.length ? <section className="bc250-settings-section">
       <h3>{text.bootMastag}</h3>
       {mastagRows}

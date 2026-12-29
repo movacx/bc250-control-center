@@ -25,7 +25,8 @@ const SMU_RUN_LOCK: &str = "/run/bc250-smu-run.lock";
 const O_NOFOLLOW: i32 = 0x20000;
 const O_NONBLOCK: i32 = 0o4000;
 // Keep these limits aligned with the passive SDK validators.
-const BC250_GPU_CLOCK_MAX_MHZ: i32 = 3000;
+const BC250_GPU_CLOCK_MAX_MHZ: i32 = 2450;
+const BC250_GPU_STOCK_MAX_MHZ: i32 = 2000;
 const BC250_VOLTAGE_MV: std::ops::RangeInclusive<i32> = 400..=1400;
 
 #[derive(Clone, Copy)]
@@ -209,12 +210,19 @@ impl HardwareCollector {
             *flags |= 1 << 0; // bc250_present
         }
 
+        let raw_sclk = self
+            .amdgpu_dev
+            .as_ref()
+            .and_then(|dev| parse_dpm_active(&dev.join("pp_dpm_sclk")));
+        let smu_metrics_shifted = self.is_bc250
+            && raw_sclk.is_some_and(|v| v > BC250_GPU_CLOCK_MAX_MHZ);
+
         // GPU sysfs clocks & memory
         // When an 8-core / BIOS SMU patch shifts amdgpu's SmuMetrics_t layout,
         // pp_dpm_sclk reads GPU temperature in centi-degrees (e.g. 5050-5500 MHz)
-        // and pp_dpm_{mclk,socclk,fclk} read garbage (< 200 MHz), whereas
-        // hwmon/amdgpu/freq1_input (overlaid by cyan-skillfish-governor-smu's
-        // fix-freq=true) carries the real GPU core clock.
+        // and un-overlaid hwmon/amdgpu/freq1_input reads shifted struct bytes
+        // (e.g. 2230-2550 MHz), whereas freq1_input overlaid on tmpfs by
+        // cyan-skillfish-governor-smu's fix-freq=true carries the real GPU clock.
         if let Some(hw) = &self.amdgpu_hwmon {
             if let Some(t) = read_i32(&hw.join("temp1_input")) {
                 p.gpu_temp_millic = t;
@@ -224,19 +232,25 @@ impl HardwareCollector {
                     p.gpu_voltage_mv = v;
                 }
             }
-            if let Some(hz) = read_u64(&hw.join("freq1_input")) {
-                if let Ok(mhz) = i32::try_from(hz / 1_000_000) {
-                    if !self.is_bc250 || (100..=BC250_GPU_CLOCK_MAX_MHZ).contains(&mhz) {
-                        p.gpu_core_mhz = mhz;
+            let freq1_path = hw.join("freq1_input");
+            let freq1_overlaid = is_bind_mounted_overlay(&freq1_path, &hw.join("name"));
+            {
+                if let Some(hz) = read_u64(&freq1_path) {
+                    if let Ok(mhz) = i32::try_from(hz / 1_000_000) {
+                        // With a shifted layout, an un-overlaid reading above the
+                        // stock 2000 MHz ceiling is struct garbage (2230-2550 MHz).
+                        let trusted = !smu_metrics_shifted
+                            || freq1_overlaid
+                            || mhz <= BC250_GPU_STOCK_MAX_MHZ;
+                        if trusted && (!self.is_bc250 || (100..=BC250_GPU_CLOCK_MAX_MHZ).contains(&mhz)) {
+                            p.gpu_core_mhz = mhz;
+                        }
                     }
                 }
             }
         }
 
         if let Some(dev) = &self.amdgpu_dev {
-            let raw_sclk = parse_dpm_active(&dev.join("pp_dpm_sclk"));
-            let smu_metrics_shifted = self.is_bc250
-                && raw_sclk.is_some_and(|v| v > BC250_GPU_CLOCK_MAX_MHZ);
             if p.gpu_core_mhz == I32_UNAVAILABLE || !self.is_bc250 {
                 if let Some(mhz) = raw_sclk {
                     if !self.is_bc250 || (100..=BC250_GPU_CLOCK_MAX_MHZ).contains(&mhz) {
@@ -603,6 +617,13 @@ fn read_i32(path: &Path) -> Option<i32> {
 
 fn read_u64(path: &Path) -> Option<u64> {
     fs::read_to_string(path).ok()?.trim().parse::<u64>().ok()
+}
+
+fn is_bind_mounted_overlay(path: &Path, anchor: &Path) -> bool {
+    match (fs::metadata(path), fs::metadata(anchor)) {
+        (Ok(a), Ok(b)) => a.dev() != b.dev(),
+        _ => false,
+    }
 }
 
 fn parse_dpm_active(path: &Path) -> Option<i32> {

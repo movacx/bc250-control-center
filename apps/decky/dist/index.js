@@ -1401,6 +1401,13 @@ var de = {
 	reportsSend: reportsSend$7,
 	reportsSendAll: reportsSendAll$7,
 	reportsSent: reportsSent$7,
+	bootDynamicUmaOptout: "512-MiB-Dynamic-UMA-Patch deaktivieren",
+	bootNvmePollQueues: "NVMe-Polling-Warteschlangen (S3-Ruhezustand)",
+	bootSmtLive: "SMT jetzt (aktuelle Sitzung)",
+	bootSmtLiveNote: "Schaltet Simultaneous Multithreading sofort ohne Neustart um; wird beim nächsten Start zurückgesetzt.",
+	language: "Sprache",
+	reportRecorded: "Erfasst am",
+	reportTarget: "Aktion / Ziel",
 	reportsTab: reportsTab$7,
 	requestAction: requestAction$7,
 	requestFailed: requestFailed$7,
@@ -2366,6 +2373,13 @@ var en = {
 	reportsSend: reportsSend$6,
 	reportsSendAll: reportsSendAll$6,
 	reportsSent: reportsSent$6,
+	bootDynamicUmaOptout: "Disable 512 MiB Dynamic UMA patch",
+	bootNvmePollQueues: "NVMe polling queues (S3 sleep)",
+	bootSmtLive: "SMT right now (current session)",
+	bootSmtLiveNote: "Toggles simultaneous multithreading immediately without rebooting; resets on next boot.",
+	language: "Language",
+	reportRecorded: "Recorded at",
+	reportTarget: "Action / target",
 	reportsTab: reportsTab$6,
 	requestAction: requestAction$6,
 	requestFailed: requestFailed$6,
@@ -3331,6 +3345,13 @@ var es = {
 	reportsSend: reportsSend$5,
 	reportsSendAll: reportsSendAll$5,
 	reportsSent: reportsSent$5,
+	bootDynamicUmaOptout: "Desactivar parche UMA dinámica 512 MiB",
+	bootNvmePollQueues: "Colas de sondeo NVMe (suspensión S3)",
+	bootSmtLive: "SMT ahora (sesión actual)",
+	bootSmtLiveNote: "Cambia el multihilo simultáneo al instante sin reiniciar; vuelve al ajuste de arranque en el próximo inicio.",
+	language: "Idioma",
+	reportRecorded: "Registrado el",
+	reportTarget: "Acción / destino",
 	reportsTab: reportsTab$5,
 	requestAction: requestAction$5,
 	requestFailed: requestFailed$5,
@@ -5261,6 +5282,13 @@ var pl = {
 	reportsSend: reportsSend$3,
 	reportsSendAll: reportsSendAll$3,
 	reportsSent: reportsSent$3,
+	bootDynamicUmaOptout: "Wyłącz łatkę dynamicznej UMA 512 MiB",
+	bootNvmePollQueues: "Kolejki odpytywania NVMe (uśpienie S3)",
+	bootSmtLive: "SMT teraz (bieżąca sesja)",
+	bootSmtLiveNote: "Przełącza wielowątkowość SMT natychmiast bez restartu; wraca do ustawień rozruchu przy kolejnym starcie.",
+	language: "Język",
+	reportRecorded: "Zapisano",
+	reportTarget: "Akcja / cel",
 	reportsTab: reportsTab$3,
 	requestAction: requestAction$3,
 	requestFailed: requestFailed$3,
@@ -6226,6 +6254,13 @@ var pt = {
 	reportsSend: reportsSend$2,
 	reportsSendAll: reportsSendAll$2,
 	reportsSent: reportsSent$2,
+	bootDynamicUmaOptout: "Desativar patch UMA dinâmica 512 MiB",
+	bootNvmePollQueues: "Filas de sondagem NVMe (suspensão S3)",
+	bootSmtLive: "SMT agora (sessão atual)",
+	bootSmtLiveNote: "Alterna o multithreading simultâneo imediatamente sem reiniciar; repõe no próximo arranque.",
+	language: "Idioma",
+	reportRecorded: "Registado em",
+	reportTarget: "Ação / destino",
 	reportsTab: reportsTab$2,
 	requestAction: requestAction$2,
 	requestFailed: requestFailed$2,
@@ -7191,6 +7226,13 @@ var ru = {
 	reportsSend: reportsSend$1,
 	reportsSendAll: reportsSendAll$1,
 	reportsSent: reportsSent$1,
+	bootDynamicUmaOptout: "Отключить патч динамической UMA 512 МиБ",
+	bootNvmePollQueues: "Очереди опроса NVMe (сон S3)",
+	bootSmtLive: "SMT сейчас (текущая сессия)",
+	bootSmtLiveNote: "Мгновенно переключает многопоточность SMT без перезагрузки; сбрасывается при следующем запуске.",
+	language: "Язык",
+	reportRecorded: "Записано",
+	reportTarget: "Действие / цель",
 	reportsTab: reportsTab$1,
 	requestAction: requestAction$1,
 	requestFailed: requestFailed$1,
@@ -8156,6 +8198,13 @@ var uk = {
 	reportsSend: reportsSend,
 	reportsSendAll: reportsSendAll,
 	reportsSent: reportsSent,
+	bootDynamicUmaOptout: "Вимкнути патч динамічної UMA 512 МіБ",
+	bootNvmePollQueues: "Черги опитування NVMe (сон S3)",
+	bootSmtLive: "SMT зараз (поточна сесія)",
+	bootSmtLiveNote: "Миттєво перемикає багатопотоковість SMT без перезавантаження; скидається під час наступного запуску.",
+	language: "Мова",
+	reportRecorded: "Записано",
+	reportTarget: "Дія / ціль",
 	reportsTab: reportsTab,
 	requestAction: requestAction,
 	requestFailed: requestFailed,
@@ -8312,8 +8361,56 @@ function detectedLanguage() {
         return steamLanguage;
     return globalThis.navigator?.language ?? "en";
 }
-const quickAccessLanguage = normalizeQuickAccessLanguage(detectedLanguage());
-const text = catalogs[quickAccessLanguage];
+const LANGUAGE_STORAGE_KEY = "bc250-quick-access:language";
+function storedLanguageSetting() {
+    try {
+        const raw = globalThis.localStorage?.getItem(LANGUAGE_STORAGE_KEY) ?? "auto";
+        return raw === "auto" || Object.prototype.hasOwnProperty.call(catalogs, raw) ? raw : "auto";
+    }
+    catch {
+        return "auto";
+    }
+}
+let quickAccessLanguageSetting = storedLanguageSetting();
+let quickAccessLanguage = quickAccessLanguageSetting === "auto"
+    ? normalizeQuickAccessLanguage(detectedLanguage()) : quickAccessLanguageSetting;
+// One object the whole panel reads at render time: switching languages
+// rewrites it in place, so already-imported references follow.
+const text = Object.assign({}, catalogs.en, catalogs[quickAccessLanguage]);
+const languageListeners = new Set();
+function applyQuickAccessLanguage(locale) {
+    if (locale === quickAccessLanguage)
+        return;
+    quickAccessLanguage = locale;
+    Object.assign(text, catalogs.en, catalogs[locale]);
+    languageListeners.forEach((listener) => listener(locale));
+}
+function subscribeQuickAccessLanguage(listener) {
+    languageListeners.add(listener);
+    return () => { languageListeners.delete(listener); };
+}
+function getQuickAccessLanguageSetting() {
+    return quickAccessLanguageSetting;
+}
+function setQuickAccessLanguageSetting(setting) {
+    quickAccessLanguageSetting = setting;
+    try {
+        globalThis.localStorage?.setItem(LANGUAGE_STORAGE_KEY, setting);
+    }
+    catch { /* best-effort only */ }
+    applyQuickAccessLanguage(setting === "auto" ? normalizeQuickAccessLanguage(detectedLanguage()) : setting);
+}
+// Game Mode answers GetCurrentLanguage with a Promise: follow it once it settles.
+try {
+    const pending = globalThis.SteamClient?.Settings?.GetCurrentLanguage?.();
+    if (pending && typeof pending.then === "function") {
+        pending.then((value) => {
+            if (quickAccessLanguageSetting === "auto" && typeof value === "string" && value.trim())
+                applyQuickAccessLanguage(normalizeQuickAccessLanguage(value));
+        }, () => { });
+    }
+}
+catch { /* Steam API unavailable */ }
 
 const readBootParameters = callable("boot_parameters");
 const writeBootParameter = callable("set_boot_parameter");
@@ -8322,10 +8419,12 @@ const switches = [
     { argument: "nosmt", label: "bootDisableSmt" },
     { argument: "loglevel=0", label: "bootMuteMessages" },
     { argument: "amdgpu.sched_policy=2", label: "bootNonHws" },
+    { argument: "nvme.poll_queues=1", label: "bootNvmePollQueues" },
     { argument: "modules-load=bc250_memory", label: "bootGddr6", warning: "bootGddr6Warning" },
     { argument: "modprobe.blacklist=bc250_memory", label: "bootSmuGuard" },
     { argument: "amdgpu.bc250_cc_write_mode=3", label: "bootUnlockCu", mastag: true, warning: "bootCuWarning" },
     { argument: "amdgpu.bc250_dynamic_uma=1", label: "bootDynamicUma", mastag: true },
+    { argument: "amdgpu.cyan_skillfish_dynamic_uma=0", label: "bootDynamicUmaOptout" },
     { argument: "amdgpu.bc250_hdmi21=0", label: "bootDisableHdmi21", mastag: true },
     { argument: "amdgpu.cs_relink_ms=0", label: "bootDisableRelink", mastag: true },
     { argument: "amdgpu.bc250_ch7218_quirk=1", label: "bootCh7218Fix", mastag: true },
@@ -8394,7 +8493,7 @@ function BootParameters({ busy }) {
     }, [busy, request]);
     const blocked = busy || loading || (Boolean(error) && !boot);
     const confirm = (kind, argument, value, label, warning) => {
-        DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: label, strDescription: [warning, text.bootAfterRestart].filter(Boolean).join(" "), strOKButtonText: value === "" || value === "off" ? text.bootRestoreDefault : text.apply, bDestructiveWarning: Boolean(warning), onOK: () => {
+        DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: label, strDescription: kind === "smt-live" ? text.bootSmtLiveNote : [warning, text.bootAfterRestart].filter(Boolean).join(" "), strOKButtonText: kind === "smt-live" ? text.apply : (value === "" || value === "off" ? text.bootRestoreDefault : text.apply), bDestructiveWarning: Boolean(warning), onOK: () => {
                 setEditor(null);
                 void request(() => writeBootParameter(kind, argument, value));
             } }));
@@ -8408,7 +8507,7 @@ function BootParameters({ busy }) {
         if (!item || !boot.allowed.includes(spec.argument))
             return [];
         const supported = boot.parameters[spec.argument]?.supported ?? true;
-        if (!supported && !item.managed && item.configured === item.active)
+        if (!supported && !item.managed && !item.configured && !item.active)
             return [];
         const enable = !item.managed;
         return [SP_JSX.jsx(SwitchRow, { label: text[spec.label], checked: item.configured, description: !supported && item.managed ? text.bootIsUnsupported : item.external || item.configured !== item.active ? parameterStatus(item, item.configured ? text.enabled : text.disabled) : undefined, danger: item.configured !== item.active, disabled: blocked || (item.external && !item.managed) || (!supported && enable), onChange: () => confirm("switch", spec.argument, enable ? "on" : "off", text[spec.label], enable && spec.warning ? text[spec.warning] : undefined) }, spec.argument)];
@@ -8433,7 +8532,7 @@ function BootParameters({ busy }) {
                             setEditor(open ? null : spec.argument);
                         } }), open ? SP_JSX.jsxs("div", { className: "bc250-drawer", children: [canEdit ? SP_JSX.jsx(DFL.TextField, { label: text[spec.label], description: text[spec.format], value: draft, disabled: blocked, focusOnMount: true, onChange: (event) => setDraft(event.target.value) }) : null, canEdit && draft && !valid ? SP_JSX.jsx("p", { className: "bc250-note", children: text.bootInvalidValue }) : null, SP_JSX.jsxs(ActionRow, { children: [canEdit ? SP_JSX.jsx(Action, { label: text.apply, disabled: blocked || !valid || value === item.configured, onActivate: () => confirm("value", spec.argument, value, text[spec.label]) }) : null, item.managed ? SP_JSX.jsx(Action, { label: text.bootRestoreDefault, disabled: blocked, onActivate: () => confirm("value", spec.argument, "", text[spec.label]) }) : null] })] }) : null] }, spec.argument)];
     }) : [];
-    return SP_JSX.jsxs("section", { className: "bc250-compact-section", children: [SP_JSX.jsx("div", { className: "bc250-heading", children: SP_JSX.jsx("h2", { children: text.bootParameters }) }), boot?.distro ? SP_JSX.jsx(Reading, { label: text.bootDistro, value: boot.distro }) : null, boot ? SP_JSX.jsx(Reading, { label: text.bootLoader, value: bootLoaderNames[boot.backend] ?? text.unavailable }) : null, loading ? SP_JSX.jsx("p", { className: "bc250-note", role: "status", children: text.bootLoading }) : null, error ? SP_JSX.jsx("p", { className: "bc250-note bc250-game-details", role: "alert", children: error }) : null, boot && !boot.available ? SP_JSX.jsx("p", { className: "bc250-note", children: text.bootUnsupported }) : null, switchRows(false), mastagRows.length || advancedRows.length ? SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.bootMastag }), mastagRows, advancedRows] }) : null, SP_JSX.jsx(Action, { label: text.bootRecheck, disabled: busy || loading, onActivate: () => void request(readBootParameters) })] });
+    return SP_JSX.jsxs("section", { className: "bc250-compact-section", children: [SP_JSX.jsx("div", { className: "bc250-heading", children: SP_JSX.jsx("h2", { children: text.bootParameters }) }), boot?.distro ? SP_JSX.jsx(Reading, { label: text.bootDistro, value: boot.distro }) : null, boot ? SP_JSX.jsx(Reading, { label: text.bootLoader, value: bootLoaderNames[boot.backend] ?? text.unavailable }) : null, loading ? SP_JSX.jsx("p", { className: "bc250-note", role: "status", children: text.bootLoading }) : null, error ? SP_JSX.jsx("p", { className: "bc250-note bc250-game-details", role: "alert", children: error }) : null, boot && !boot.available ? SP_JSX.jsx("p", { className: "bc250-note", children: text.bootUnsupported }) : null, switchRows(false), boot?.available && boot.smt?.supported ? SP_JSX.jsx(SwitchRow, { label: text.bootSmtLive, checked: boot.smt.control === "on", description: text.bootSmtLiveNote, disabled: blocked, onChange: () => confirm("smt-live", "smt", boot.smt?.control === "on" ? "off" : "on", text.bootSmtLive) }, "smt-live") : null, mastagRows.length || advancedRows.length ? SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.bootMastag }), mastagRows, advancedRows] }) : null, SP_JSX.jsx(Action, { label: text.bootRecheck, disabled: busy || loading, onActivate: () => void request(readBootParameters) })] });
 }
 
 const fields = ["launch_options", "compat_tool"];
@@ -11021,17 +11120,17 @@ function MemoryTab({ state, busy, execute }) {
                 ] }), memoryView === "usage" ? SP_JSX.jsxs(DFL.Focusable, { "flow-children": "down", children: [SP_JSX.jsxs(ScrollStop, { children: [SP_JSX.jsx(SectionTitle, { title: "RAM" }), SP_JSX.jsx(UsageBar, { label: text.usage, used: ramUsed, total: ramTotal, color: tokens.colors.green }), SP_JSX.jsx(Reading, { label: text.memoryFree, value: formatBytes(ramAvailable) })] }), SP_JSX.jsxs(ScrollStop, { children: [SP_JSX.jsx(SectionTitle, { title: "Swap" }), SP_JSX.jsx(UsageBar, { label: text.usage, used: swapUsed, total: swapTotal, color: tokens.colors.amber }), SP_JSX.jsx(Reading, { label: "zram", value: formatBytes(state.memory_zram_total_bytes) }), SP_JSX.jsx(Reading, { label: "zswap", value: compression }), SP_JSX.jsx(Reading, { label: text.memoryBackingSwap, value: formatBytes(state.memory_backing_swap_total_bytes) })] }), SP_JSX.jsxs(ScrollStop, { children: [SP_JSX.jsx(SectionTitle, { title: text.storage }), SP_JSX.jsx(UsageBar, { label: text.usage, used: state.storage_used_bytes ?? null, total: state.storage_total_bytes ?? null, color: tokens.colors.blue })] })] }) : null, memoryView === "graphics" ? SP_JSX.jsxs(DFL.Focusable, { "flow-children": "down", children: [SP_JSX.jsxs(ScrollStop, { children: [SP_JSX.jsx(SectionTitle, { title: text.memoryVideo }), SP_JSX.jsx(UsageBar, { label: "VRAM", used: mib(state.gpu_vram_used_mib), total: mib(state.gpu_vram_total_mib), color: tokens.colors.cyan }), SP_JSX.jsx(UsageBar, { label: "GTT", used: mib(state.gpu_gtt_used_mib), total: mib(state.gpu_gtt_total_mib), color: tokens.colors.blue }), SP_JSX.jsx(Reading, { label: text.ttmLimit, value: formatBytes(state.memory_ttm_limit_bytes) })] }), SP_JSX.jsxs(ScrollStop, { children: [SP_JSX.jsx(SectionTitle, { title: text.gpuDetails }), SP_JSX.jsx(Reading, { label: text.gpuMemoryClock, value: mhz(state.gpu_memory_clock_mhz) }), SP_JSX.jsx(Reading, { label: text.gpuSocClock, value: mhz(state.gpu_soc_clock_mhz) }), SP_JSX.jsx(Reading, { label: text.gpuFabricClock, value: mhz(state.gpu_fabric_clock_mhz) }), SP_JSX.jsx(Reading, { label: "PCIe", value: state.gpu_pcie_link || "—" }), SP_JSX.jsx(Reading, { label: "VBIOS", value: state.gpu_vbios_version || "—" })] }), SP_JSX.jsx(Gddr6Panel, { state: state })] }) : null, memoryView === "allocation" ? SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs("section", { className: "bc250-compact-section", children: [SP_JSX.jsx(SectionTitle, { title: text.vramPartition }), SP_JSX.jsx(Reading, { label: text.vramCurrentSize, value: vram?.active_mb != null ? vramSizeLabel(vram.active_mb) : vram?.uma_size_mb != null ? vramSizeLabel(vram.uma_size_mb) : "—" }), vramRebootPending ? SP_JSX.jsx(Reading, { label: text.vramPending, value: `${vramSizeLabel(pendingSize)} · ${text.vramRebootRequired}`, tone: tokens.colors.amber }) : null, !vramSupported ? SP_JSX.jsx("p", { className: "bc250-note", children: vram?.reason || text.vramUnavailable }) : SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(Choice, { label: text.vramPartition, value: String(vramTarget), disabled: busy, options: vramPresets.map((mb) => ({ key: String(mb), label: vramSizeLabel(mb) })), onChange: (value) => setVramIndex(vramPresets.indexOf(Number(value))) }), SP_JSX.jsx("div", { className: "bc250-profile-actions", children: SP_JSX.jsx(ActionRow, { children: SP_JSX.jsx(Action, { label: text.vramApply, primary: true, disabled: busy || vramUnchanged, onActivate: confirmVram }) }) })] })] }), SP_JSX.jsxs("section", { children: [SP_JSX.jsx(SectionTitle, { title: text.ttmTitle }), SP_JSX.jsx(GpuMemoryLimit, { ttm: ttm, error: ttmError, busy: busy, execute: execute, onState: (next) => { setTtm(next); setTtmError(null); } })] }), SP_JSX.jsx(CouchMemory, { busy: busy })] }) : null] });
 }
 const panelPages = [
-    { key: "monitor", label: text.monitoring, icon: SP_JSX.jsx(LuActivity, {}) },
-    { key: "game", label: text.perGameProfiles, icon: SP_JSX.jsx(LuGamepad2, {}) },
-    { key: "sleep", label: text.sleepTab, icon: SP_JSX.jsx(LuMoon, {}) },
+    { key: "monitor", get label() { return text.monitoring; }, icon: SP_JSX.jsx(LuActivity, {}) },
+    { key: "game", get label() { return text.perGameProfiles; }, icon: SP_JSX.jsx(LuGamepad2, {}) },
+    { key: "sleep", get label() { return text.sleepTab; }, icon: SP_JSX.jsx(LuMoon, {}) },
     { key: "gpu", label: "GPU", separated: true, icon: SP_JSX.jsx(LuMicrochip, {}) },
     { key: "cpu", label: "CPU", icon: SP_JSX.jsx(LuCpu, {}) },
-    { key: "fan", label: text.fans, icon: SP_JSX.jsx(LuFan, {}) },
-    { key: "cu", label: text.compute, icon: SP_JSX.jsx(LuGrid3X3, {}) },
-    { key: "memory", label: text.memoryAndVideo, icon: SP_JSX.jsx(LuMemoryStick, {}) },
-    { key: "boot", label: text.bootParameters, icon: SP_JSX.jsx(LuListStart, {}) },
-    { key: "reports", label: text.reportsTab, separated: true, icon: SP_JSX.jsx(LuTriangleAlert, {}) },
-    { key: "settings", label: text.settingsTab, icon: SP_JSX.jsx(LuSettings, {}) },
+    { key: "fan", get label() { return text.fans; }, icon: SP_JSX.jsx(LuFan, {}) },
+    { key: "cu", get label() { return text.compute; }, icon: SP_JSX.jsx(LuGrid3X3, {}) },
+    { key: "memory", get label() { return text.memoryAndVideo; }, icon: SP_JSX.jsx(LuMemoryStick, {}) },
+    { key: "boot", get label() { return text.bootParameters; }, icon: SP_JSX.jsx(LuListStart, {}) },
+    { key: "reports", get label() { return text.reportsTab; }, separated: true, icon: SP_JSX.jsx(LuTriangleAlert, {}) },
+    { key: "settings", get label() { return text.settingsTab; }, icon: SP_JSX.jsx(LuSettings, {}) },
 ];
 // Remember the last page for users who choose to resume where they left off.
 let rememberedPage = "home";
@@ -11040,6 +11139,8 @@ function PanelMenu({ previous, restoreFocus, open }) {
     return SP_JSX.jsx("nav", { "aria-label": text.panelQuick, children: SP_JSX.jsx(DFL.Focusable, { "flow-children": "down", className: "bc250-menu", navEntryPreferPosition: DFL.NavEntryPositionPreferences.PREFERRED_CHILD, children: panelPages.map(({ key, label, icon, separated }) => SP_JSX.jsx(ListButton, { label: label, icon: icon, className: separated ? "bc250-menu-button bc250-menu-start" : "bc250-menu-button", detail: key === "game" ? game?.name : undefined, preferredFocus: key === previous, focusOnMount: restoreFocus && key === previous, onActivate: () => open(key) }, key)) }) });
 }
 function Content() {
+    const [, setLanguageTick] = SP_REACT.useState(0);
+    SP_REACT.useEffect(() => subscribeQuickAccessLanguage(() => setLanguageTick((n) => n + 1)), []);
     const [state, setState] = SP_REACT.useState({});
     const [settings, setSettingsState] = SP_REACT.useState(() => loadSettings());
     const setSettings = SP_REACT.useCallback((next) => { setSettingsState(next); saveSettings(next); }, []);
@@ -11975,11 +12076,17 @@ function ReportsTab() {
         workingRef.current = true;
         setWorking(true);
         try {
-            const reply = await withTimeout(sendDiagnosticReport(index, at), 20_000);
+            const reply = await withTimeout(sendDiagnosticReport(index, at), 60_000);
             if (reply.ok === false) {
-                toaster.toast({ title: text.reportsTab, body: failureLine(reply) });
+                const reason = reply.error ? String(reply.error).replace(/^(?:ERR\s+)?QUICK_ACCESS_[A-Z0-9_]+:\s*/, "") : failureLine(reply);
+                toaster.toast({ title: text.reportsTab, body: reason });
+                if (mountedRef.current)
+                    setError(reason);
             }
-            else {
+            else if (mountedRef.current) {
+                setError("");
+            }
+            if (reply.ok !== false) {
                 toaster.toast({
                     title: text.reportsTab,
                     body: text.reportsSent.replace("{id}", String(reply.id || "OK")),
@@ -12021,14 +12128,29 @@ function ReportsTab() {
                             const code = item.code || "BC250-GENERAL-001";
                             const when = typeof item.at === "number" ? new Date(item.at * 1000).toLocaleString() : "";
                             const shortDate = typeof item.at === "number" ? new Date(item.at * 1000).toLocaleDateString() : undefined;
-                            return SP_JSX.jsxs(CollapsibleSection, { label: item.module ? `${item.module} · ${code}` : code, value: shortDate, open: openIndex === index, onToggle: () => setOpenIndex(openIndex === index ? null : index), children: [item.target ? SP_JSX.jsx(Reading, { label: text.target, value: item.target }) : null, when ? SP_JSX.jsx(Reading, { label: text.details, value: when }) : null, item.error ? SP_JSX.jsx("p", { className: "bc250-note", style: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, children: item.error }) : null, SP_JSX.jsx(ActionRow, { children: SP_JSX.jsx(Action, { label: text.reportsSend, primary: true, disabled: working, onActivate: () => void send(index, item.at ?? -1) }) })] }, `${item.at ?? index}-${index}`);
+                            return SP_JSX.jsxs(CollapsibleSection, { label: item.module ? `${item.module} · ${code}` : code, value: shortDate, open: openIndex === index, onToggle: () => setOpenIndex(openIndex === index ? null : index), children: [item.target ? SP_JSX.jsx(Reading, { label: text.reportTarget, value: item.target }) : null, when ? SP_JSX.jsx(Reading, { label: text.reportRecorded, value: when }) : null, item.error ? SP_JSX.jsx("p", { className: "bc250-note", style: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" }, children: item.error }) : null, SP_JSX.jsx(ActionRow, { children: SP_JSX.jsx(Action, { label: text.reportsSend, primary: true, disabled: working, onActivate: () => void send(index, item.at ?? -1) }) })] }, `${item.at ?? index}-${index}`);
                         }) })] });
 }
+const LANGUAGE_CHOICES = [
+    { key: "en", label: "English" },
+    { key: "es", label: "Español (España)" },
+    { key: "es-419", label: "Español (Latinoamérica)" },
+    { key: "pt", label: "Português" },
+    { key: "ru", label: "Русский" },
+    { key: "pl", label: "Polski" },
+    { key: "de", label: "Deutsch" },
+    { key: "uk", label: "Українська" },
+];
+const accentLabel = (key) => ({
+    blue: text.accentBlue, orange: text.accentOrange, cyan: text.accentCyan,
+    white: text.accentWhite, purple: text.accentPurple, green: text.accentGreen,
+}[key]);
 function SettingsTab({ settings, setSettings }) {
+    const [langSetting, setLangSetting] = SP_REACT.useState(() => getQuickAccessLanguageSetting());
     const restoreAppearance = () => setSettings({
         ...settings, accent: DEFAULT_SETTINGS.accent, sensorLayout: DEFAULT_SETTINGS.sensorLayout,
     });
-    return SP_JSX.jsxs("section", { className: "bc250-settings", children: [SP_JSX.jsx(SectionTitle, { title: text.settingsTab }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.panelAppearance }), SP_JSX.jsx(Choice, { label: text.accentColor, value: settings.accent, options: ACCENT_KEYS.map((key) => ({ key, label: ACCENT_SWATCHES[key].label, swatch: ACCENT_SWATCHES[key].focus })), onChange: (accent) => setSettings({ ...settings, accent: accent }) }), SP_JSX.jsx(ListButton, { label: text.panelResetAppearance, onActivate: restoreAppearance, disabled: settings.accent === DEFAULT_SETTINGS.accent && settings.sensorLayout === DEFAULT_SETTINGS.sensorLayout })] }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.panelQuick }), SP_JSX.jsx(Choice, { label: text.panelEntryView, value: settings.entryView, options: ENTRY_VIEW_OPTIONS, onChange: (entryView) => setSettings({ ...settings, entryView: entryView }) }), SP_JSX.jsx(SwitchRow, { label: text.launchCoach, description: text.launchCoachHint, checked: settings.launchCoach, onChange: (launchCoach) => setSettings({ ...settings, launchCoach }) })] }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.monitoring }), SP_JSX.jsx(SensorLayoutSelector, { value: settings.sensorLayout, onChange: (sensorLayout) => setSettings({ ...settings, sensorLayout }) }), SP_JSX.jsx(Choice, { label: text.panelDefaultMonitor, value: settings.monitorSection, options: MONITOR_SECTIONS, onChange: (monitorSection) => setSettings({ ...settings, monitorSection: monitorSection }) }), SP_JSX.jsx(Choice, { label: text.refreshInterval, description: text.refreshIntervalHint, value: String(settings.refreshIntervalMs), options: REFRESH_INTERVAL_OPTIONS.map((ms) => ({ key: String(ms), label: `${ms / 1000} s` })), onChange: (ms) => setSettings({ ...settings, refreshIntervalMs: Number(ms) }) }), SP_JSX.jsx(Choice, { label: text.panelMemoryTimeout, value: String(settings.gddr6Minutes), options: GDDR6_TIMEOUT_OPTIONS.map((minutes) => ({ key: String(minutes), label: `${minutes} min` })), onChange: (minutes) => setSettings({ ...settings, gddr6Minutes: Number(minutes) }) })] })] });
+    return SP_JSX.jsxs("section", { className: "bc250-settings", children: [SP_JSX.jsx(SectionTitle, { title: text.settingsTab }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.panelAppearance }), SP_JSX.jsx(Choice, { label: text.language, value: langSetting, options: [{ key: "auto", label: text.automatic }, ...LANGUAGE_CHOICES], onChange: (next) => { setLangSetting(next); setQuickAccessLanguageSetting(next); } }), SP_JSX.jsx(Choice, { label: text.accentColor, value: settings.accent, options: ACCENT_KEYS.map((key) => ({ key, label: accentLabel(key), swatch: ACCENT_SWATCHES[key].focus })), onChange: (accent) => setSettings({ ...settings, accent: accent }) }), SP_JSX.jsx(ListButton, { label: text.panelResetAppearance, onActivate: restoreAppearance, disabled: settings.accent === DEFAULT_SETTINGS.accent && settings.sensorLayout === DEFAULT_SETTINGS.sensorLayout })] }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.panelQuick }), SP_JSX.jsx(Choice, { label: text.panelEntryView, value: settings.entryView, options: [{ key: "home", label: text.panelHome }, { key: "last", label: text.panelLastView }, { key: "monitor", label: text.monitoring }], onChange: (entryView) => setSettings({ ...settings, entryView: entryView }) }), SP_JSX.jsx(SwitchRow, { label: text.launchCoach, description: text.launchCoachHint, checked: settings.launchCoach, onChange: (launchCoach) => setSettings({ ...settings, launchCoach }) })] }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.monitoring }), SP_JSX.jsx(SensorLayoutSelector, { value: settings.sensorLayout, onChange: (sensorLayout) => setSettings({ ...settings, sensorLayout }) }), SP_JSX.jsx(Choice, { label: text.panelDefaultMonitor, value: settings.monitorSection, options: [{ key: "cpu", label: "CPU" }, { key: "gpu", label: "GPU" }, { key: "all", label: text.allSensors }], onChange: (monitorSection) => setSettings({ ...settings, monitorSection: monitorSection }) }), SP_JSX.jsx(Choice, { label: text.refreshInterval, description: text.refreshIntervalHint, value: String(settings.refreshIntervalMs), options: REFRESH_INTERVAL_OPTIONS.map((ms) => ({ key: String(ms), label: `${ms / 1000} s` })), onChange: (ms) => setSettings({ ...settings, refreshIntervalMs: Number(ms) }) }), SP_JSX.jsx(Choice, { label: text.panelMemoryTimeout, value: String(settings.gddr6Minutes), options: GDDR6_TIMEOUT_OPTIONS.map((minutes) => ({ key: String(minutes), label: `${minutes} min` })), onChange: (minutes) => setSettings({ ...settings, gddr6Minutes: Number(minutes) }) })] })] });
 }
 const offeredLaunchCoaches = new Set();
 let launchCoachEvent = 0;

@@ -31,7 +31,13 @@ import { BootParameters } from "./boot_parameters";
 import { activeAccount, changeSteamPreset, mastagGraphicsOption, presetStatus, selectedSteamProton, type PresetChoice, type PresetRPC, type SteamValues } from "./steam_presets";
 // Generated from sdk/bc250cc/shared/error_catalog.py; rollup inlines it.
 import errorCatalog from "./generated/error_catalog.json";
-import { text } from "./i18n";
+import {
+  type QuickAccessLanguageSetting,
+  getQuickAccessLanguageSetting,
+  setQuickAccessLanguageSetting,
+  subscribeQuickAccessLanguage,
+  text,
+} from "./i18n";
 
 type CpuProfile = { frequency: number; scale: number; temperature: number };
 type CpuDetectedProfile = CpuProfile & {
@@ -1995,18 +2001,18 @@ function MemoryTab({ state, busy, execute }: { state: Status; busy: boolean; exe
 
 type PanelPage = "home" | "monitor" | "gpu" | "cpu" | "cu" | "fan" | "game" | "sleep" | "memory" | "boot" | "reports" | "settings";
 
-const panelPages: { key: Exclude<PanelPage, "home">; label: string; icon: ReactNode; separated?: boolean }[] = [
-  { key: "monitor", label: text.monitoring, icon: <LuActivity /> },
-  { key: "game", label: text.perGameProfiles, icon: <LuGamepad2 /> },
-  { key: "sleep", label: text.sleepTab, icon: <LuMoon /> },
+const panelPages: { readonly key: Exclude<PanelPage, "home">; readonly label: string; readonly icon: ReactNode; readonly separated?: boolean }[] = [
+  { key: "monitor", get label() { return text.monitoring; }, icon: <LuActivity /> },
+  { key: "game", get label() { return text.perGameProfiles; }, icon: <LuGamepad2 /> },
+  { key: "sleep", get label() { return text.sleepTab; }, icon: <LuMoon /> },
   { key: "gpu", label: "GPU", separated: true, icon: <LuMicrochip /> },
   { key: "cpu", label: "CPU", icon: <LuCpu /> },
-  { key: "fan", label: text.fans, icon: <LuFan /> },
-  { key: "cu", label: text.compute, icon: <LuGrid3X3 /> },
-  { key: "memory", label: text.memoryAndVideo, icon: <LuMemoryStick /> },
-  { key: "boot", label: text.bootParameters, icon: <LuListStart /> },
-  { key: "reports", label: text.reportsTab, separated: true, icon: <LuTriangleAlert /> },
-  { key: "settings", label: text.settingsTab, icon: <LuSettings /> },
+  { key: "fan", get label() { return text.fans; }, icon: <LuFan /> },
+  { key: "cu", get label() { return text.compute; }, icon: <LuGrid3X3 /> },
+  { key: "memory", get label() { return text.memoryAndVideo; }, icon: <LuMemoryStick /> },
+  { key: "boot", get label() { return text.bootParameters; }, icon: <LuListStart /> },
+  { key: "reports", get label() { return text.reportsTab; }, separated: true, icon: <LuTriangleAlert /> },
+  { key: "settings", get label() { return text.settingsTab; }, icon: <LuSettings /> },
 ];
 
 // Remember the last page for users who choose to resume where they left off.
@@ -2029,6 +2035,8 @@ function PanelMenu({ previous, restoreFocus, open }: {
 }
 
 function Content() {
+  const [, setLanguageTick] = useState(0);
+  useEffect(() => subscribeQuickAccessLanguage(() => setLanguageTick((n) => n + 1)), []);
   const [state, setState] = useState<Status>({});
   const [settings, setSettingsState] = useState<QuickAccessSettings>(() => loadSettings());
   const setSettings = useCallback((next: QuickAccessSettings) => { setSettingsState(next); saveSettings(next); }, []);
@@ -3217,10 +3225,14 @@ function ReportsTab() {
     workingRef.current = true;
     setWorking(true);
     try {
-      const reply = await withTimeout(sendDiagnosticReport(index, at), 20_000);
+      const reply = await withTimeout(sendDiagnosticReport(index, at), 60_000);
       if (reply.ok === false) {
-        toaster.toast({ title: text.reportsTab, body: failureLine(reply) });
+        // The helper's own sentence, not the generic "could not be verified".
+        const reason = reply.error ? String(reply.error).replace(/^(?:ERR\s+)?QUICK_ACCESS_[A-Z0-9_]+:\s*/, "") : failureLine(reply);
+        toaster.toast({ title: text.reportsTab, body: reason });
+        if (mountedRef.current) setError(reason);
       } else {
+        if (mountedRef.current) setError("");
         toaster.toast({
           title: text.reportsTab,
           body: text.reportsSent.replace("{id}", String(reply.id || "OK")),
@@ -3276,8 +3288,8 @@ function ReportsTab() {
             open={openIndex === index}
             onToggle={() => setOpenIndex(openIndex === index ? null : index)}
           >
-            {item.target ? <Reading label={text.target} value={item.target} /> : null}
-            {when ? <Reading label={text.details} value={when} /> : null}
+            {item.target ? <Reading label={text.reportTarget} value={item.target} /> : null}
+            {when ? <Reading label={text.reportRecorded} value={when} /> : null}
             {item.error ? <p className="bc250-note" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.error}</p> : null}
             <ActionRow>
               <Action label={text.reportsSend} primary disabled={working} onActivate={() => void send(index, item.at ?? -1)} />
@@ -3288,9 +3300,26 @@ function ReportsTab() {
   </section>;
 }
 
+const LANGUAGE_CHOICES: { key: QuickAccessLanguageSetting; label: string }[] = [
+  { key: "en", label: "English" },
+  { key: "es", label: "Español (España)" },
+  { key: "es-419", label: "Español (Latinoamérica)" },
+  { key: "pt", label: "Português" },
+  { key: "ru", label: "Русский" },
+  { key: "pl", label: "Polski" },
+  { key: "de", label: "Deutsch" },
+  { key: "uk", label: "Українська" },
+];
+
+const accentLabel = (key: AccentKey): string => ({
+  blue: text.accentBlue, orange: text.accentOrange, cyan: text.accentCyan,
+  white: text.accentWhite, purple: text.accentPurple, green: text.accentGreen,
+}[key]);
+
 function SettingsTab({ settings, setSettings }: {
   settings: QuickAccessSettings; setSettings: (next: QuickAccessSettings) => void;
 }) {
+  const [langSetting, setLangSetting] = useState<QuickAccessLanguageSetting>(() => getQuickAccessLanguageSetting());
   const restoreAppearance = () => setSettings({
     ...settings, accent: DEFAULT_SETTINGS.accent, sensorLayout: DEFAULT_SETTINGS.sensorLayout,
   });
@@ -3298,15 +3327,27 @@ function SettingsTab({ settings, setSettings }: {
     <SectionTitle title={text.settingsTab} />
     <section className="bc250-settings-section">
       <h3>{text.panelAppearance}</h3>
+      <Choice label={text.language} value={langSetting}
+        options={[{ key: "auto", label: text.automatic }, ...LANGUAGE_CHOICES]}
+        onChange={(next) => {
+          const chosen = next as QuickAccessLanguageSetting;
+          setLangSetting(chosen);
+          setQuickAccessLanguageSetting(chosen);
+        }} />
       <Choice label={text.accentColor} value={settings.accent}
-        options={ACCENT_KEYS.map((key) => ({ key, label: ACCENT_SWATCHES[key].label, swatch: ACCENT_SWATCHES[key].focus }))}
+        options={ACCENT_KEYS.map((key) => ({ key, label: accentLabel(key), swatch: ACCENT_SWATCHES[key].focus }))}
         onChange={(accent) => setSettings({ ...settings, accent: accent as AccentKey })} />
       <ListButton label={text.panelResetAppearance} onActivate={restoreAppearance}
         disabled={settings.accent === DEFAULT_SETTINGS.accent && settings.sensorLayout === DEFAULT_SETTINGS.sensorLayout} />
     </section>
     <section className="bc250-settings-section">
       <h3>{text.panelQuick}</h3>
-      <Choice label={text.panelEntryView} value={settings.entryView} options={ENTRY_VIEW_OPTIONS}
+      <Choice label={text.panelEntryView} value={settings.entryView}
+        options={[
+          { key: "home", label: text.panelHome },
+          { key: "last", label: text.panelLastView },
+          { key: "monitor", label: text.monitoring },
+        ]}
         onChange={(entryView) => setSettings({ ...settings, entryView: entryView as EntryView })} />
       <SwitchRow label={text.launchCoach} description={text.launchCoachHint} checked={settings.launchCoach}
         onChange={(launchCoach) => setSettings({ ...settings, launchCoach })} />
@@ -3314,7 +3355,12 @@ function SettingsTab({ settings, setSettings }: {
     <section className="bc250-settings-section">
       <h3>{text.monitoring}</h3>
       <SensorLayoutSelector value={settings.sensorLayout} onChange={(sensorLayout) => setSettings({ ...settings, sensorLayout })} />
-      <Choice label={text.panelDefaultMonitor} value={settings.monitorSection} options={MONITOR_SECTIONS}
+      <Choice label={text.panelDefaultMonitor} value={settings.monitorSection}
+        options={[
+          { key: "cpu", label: "CPU" },
+          { key: "gpu", label: "GPU" },
+          { key: "all", label: text.allSensors },
+        ]}
         onChange={(monitorSection) => setSettings({ ...settings, monitorSection: monitorSection as MonitorSection })} />
       <Choice label={text.refreshInterval} description={text.refreshIntervalHint}
         value={String(settings.refreshIntervalMs)}

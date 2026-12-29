@@ -9,10 +9,12 @@ from bc250cc.infrastructure.ipc.system_setup import (
     CH7218_VRR_OPTION,
     CU_UNLOCK_OPTION,
     DYNAMIC_UMA_OPTION,
+    DYNAMIC_UMA_OPTOUT_OPTION,
     HDMI21_OFF_OPTION,
     HIDE_BOOT_MESSAGES_OPTION,
     MEMORY_SENSOR_OPTION,
     MEMORY_SMU_GUARD_OPTION,
+    NVME_POLL_QUEUES_OPTION,
     PCON_FORCE_DSC_OPTION,
     RELINK_AT_BOOT_OPTION,
     RELINK_OFF_OPTION,
@@ -39,6 +41,7 @@ ROWS = (
     (CU_UNLOCK_OPTION, "Compute Units unlock (kernel)", "Unlock all 40 CUs", "Restore CU lock"),
     (HIDE_BOOT_MESSAGES_OPTION, "Boot messages (hides the RDSEED warning)", "Hide boot messages", "Show boot messages"),
     (SCHED_POLICY_OPTION, "GPU scheduler policy (non-HWS)", "Use non-HWS scheduling", "Restore default scheduling"),
+    (NVME_POLL_QUEUES_OPTION, "NVMe polling queues (S3 sleep stability)", "Enable NVMe poll queues", "Restore default NVMe queues"),
     (HDMI21_OFF_OPTION, "HDMI 2.1 and DSC negotiation", "Turn HDMI 2.1 off", "Turn HDMI 2.1 on"),
     (RELINK_OFF_OPTION, "Picture recovery after a mode change", "Turn recovery off", "Turn recovery on"),
     # Opt-in fixes of MastaG's kernel, each for one symptom; off by default there.
@@ -50,6 +53,7 @@ ROWS = (
     (MEMORY_SENSOR_OPTION, "GDDR6 temperature from the kernel (bc250_memory)", "Load at boot", "Stop loading at boot"),
     (MEMORY_SMU_GUARD_OPTION, "SMU protection for GDDR6", "Enable SMU protection", "Disable SMU protection"),
     (DYNAMIC_UMA_OPTION, "Dynamic UMA (MastaG kernel)", "Enable Dynamic UMA", "Disable Dynamic UMA"),
+    (DYNAMIC_UMA_OPTOUT_OPTION, "Dynamic UMA 512 MiB patch opt-out", "Disable 512 MiB UMA patch", "Re-enable 512 MiB UMA patch"),
 )
 #: Options only the BC-250 kernel has a parameter for: offered where the
 #: kernel reports it (or where one is already staged, to take it back).
@@ -59,14 +63,17 @@ PARAMETER_OPTIONS = frozenset({
     MEMORY_SENSOR_OPTION,
     MEMORY_SMU_GUARD_OPTION,
     DYNAMIC_UMA_OPTION,
+    DYNAMIC_UMA_OPTOUT_OPTION,
 })
 #: Options that give something up, and so are drawn as a warning. Unlocking
 #: compute units gives nothing up: it is the BC-250 kernel's own method.
 #: Hiding boot messages risks nothing for the board; it is explained in its
 #: confirmation, not painted red.
 NEUTRAL = frozenset({
-    CU_UNLOCK_OPTION, HIDE_BOOT_MESSAGES_OPTION, SCHED_POLICY_OPTION, HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
+    CU_UNLOCK_OPTION, HIDE_BOOT_MESSAGES_OPTION, SCHED_POLICY_OPTION, NVME_POLL_QUEUES_OPTION,
+    HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
     CH7218_QUIRK_OPTION, CH7218_VRR_OPTION, PCON_FORCE_DSC_OPTION, RELINK_AT_BOOT_OPTION,
+    DYNAMIC_UMA_OPTOUT_OPTION,
 })
 
 #: Concise hover tooltips shown on each boot parameter's action button.
@@ -90,6 +97,10 @@ TOOLTIPS = {
     SCHED_POLICY_OPTION: (
         "Switches amdgpu to the software (non-HWS) GPU scheduler. "
         "Required for ROCm/KFD and smoother in certain games; applies on next boot."
+    ),
+    NVME_POLL_QUEUES_OPTION: (
+        "Adds one dedicated NVMe polling queue to stabilize NVMe SSD resume from ACPI S3 sleep "
+        "on the BC-250. Applies on next boot."
     ),
     HDMI21_OFF_OPTION: (
         "Disables HDMI 2.1 and DSC negotiation over DisplayPort adapters. "
@@ -126,6 +137,10 @@ TOOLTIPS = {
         "Enables MastaG's kernel scanout fix on boards configured with up to 1 GiB "
         "of reserved UMA VRAM. Applies on next boot."
     ),
+    DYNAMIC_UMA_OPTOUT_OPTION: (
+        "Temporarily bypasses the 512 MiB Dynamic UMA scanout patch without uninstalling "
+        "the patched amdgpu module. Applies on next boot."
+    ),
 }
 
 #: What is asked before one is added: (title, text, button, tone). Restoring needs no question.
@@ -142,6 +157,18 @@ CONFIRMATIONS = {
         "Enable Dynamic UMA",
         "Uses MastaG's built-in scanout fix on boards with up to 1 GiB of reserved VRAM. The change applies after reboot.",
         "Enable Dynamic UMA",
+        "orange",
+    ),
+    DYNAMIC_UMA_OPTOUT_OPTION: (
+        "Disable 512 MiB Dynamic UMA patch",
+        "Bypasses the patched amdgpu 512 MiB Dynamic UMA scanout behavior from the next boot without removing the module.",
+        "Disable 512 MiB UMA patch",
+        "orange",
+    ),
+    NVME_POLL_QUEUES_OPTION: (
+        "Enable NVMe polling queues",
+        "Sets nvme.poll_queues=1 on the kernel command line, which avoids NVMe controller timeouts when waking from ACPI S3 sleep on the BC-250. The change applies after reboot and can be restored from Control Center.",
+        "Enable NVMe poll queues",
         "orange",
     ),
     CU_UNLOCK_OPTION: ("Unlock all 40 compute units with the kernel", (

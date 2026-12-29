@@ -197,6 +197,10 @@ detect_source() {
     if [[ "${KVER}" =~ -ogc([0-9]+) ]]; then
       GIT_TAG="v${base_ver}-ogc${BASH_REMATCH[1]}"
     else
+      # Mainline stable releases use vX.Y, not vX.Y.0.
+      if [[ "${REPO_URL}" == "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git" && "${base_ver}" == *.0 ]]; then
+        base_ver="${base_ver%.0}"
+      fi
       GIT_TAG="v${base_ver}"
     fi
   fi
@@ -209,12 +213,17 @@ check_prereqs() {
     echo "Install kernel-devel matching ${KVER} first." >&2
     exit 1
   }
-  for cmd in git make gcc modinfo; do
+  for cmd in git make modinfo; do
     command -v "${cmd}" >/dev/null 2>&1 || { echo "ERROR: Missing required tool: ${cmd}" >&2; exit 1; }
   done
+  command -v gcc >/dev/null 2>&1 || command -v clang >/dev/null 2>&1 || {
+    echo "ERROR: Missing required compiler: gcc or clang" >&2
+    exit 1
+  }
 }
 
 build_module() {
+  source_override="$REPO_URL$GIT_TAG"
   detect_source
   check_prereqs
 
@@ -222,23 +231,41 @@ build_module() {
   mkdir -p "${WORK_DIR}" "${OUT_DIR}"
 
   echo "==> Target kernel : ${KVER}"
-  echo "==> Source repo   : ${REPO_URL}"
-  echo "==> Source tag    : ${GIT_TAG}"
   echo "==> Work dir      : ${WORK_DIR}"
 
-  if [[ ! -d "${src_dir}/.git" ]]; then
-    echo "==> Fetching drivers/gpu/drm/amd (sparse shallow clone)..."
-    git clone --depth 1 --filter=blob:none --sparse --branch "${GIT_TAG}" "${REPO_URL}" "${src_dir}"
-    git -C "${src_dir}" sparse-checkout set drivers/gpu/drm/amd
+  ubuntu_make_args=()
+  source "${SCRIPT_DIR}/dkms/ubuntu-source.sh"
+  if [[ -z "$source_override" ]] && use_ubuntu_source; then
+    src_dir+=".ubuntu"
+    ubuntu_uma_source "$src_dir" "$PATCH_FILE"
+    echo "==> Applied UMA to Ubuntu sources."
   else
-    echo "==> Reusing existing source tree in ${src_dir} (resetting cleanly)..."
-    git -C "${src_dir}" reset --hard -q
-    git -C "${src_dir}" clean -fdx -q
-  fi
+    echo "==> Source repo   : ${REPO_URL}"
+    echo "==> Source tag    : ${GIT_TAG}"
+    if [[ ! -d "${src_dir}/.git" ]]; then
+      echo "==> Fetching drivers/gpu/drm/amd (sparse shallow clone)..."
+      git clone --depth 1 --filter=blob:none --sparse --branch "${GIT_TAG}" "${REPO_URL}" "${src_dir}"
+      git -C "${src_dir}" sparse-checkout set drivers/gpu/drm/amd
+    else
+      echo "==> Reusing existing source tree in ${src_dir} (resetting cleanly)..."
+      git -C "${src_dir}" reset --hard -q
+      git -C "${src_dir}" clean -fdx -q
+    fi
 
-  echo "==> Applying BC-250 512MB dynamic UMA patch (zero fuzz via git apply)..."
-  git -C "${src_dir}" apply --check "${PATCH_FILE}"
-  git -C "${src_dir}" apply "${PATCH_FILE}"
+    echo "==> Applying BC-250 512MB dynamic UMA patch (zero fuzz via git apply)..."
+    local patch_to_apply="${PATCH_FILE}"
+    if ! git -C "${src_dir}" apply --check "${patch_to_apply}" 2>/dev/null; then
+      sed 's/Failed to pin framebuffer: %pe\\n", ERR_PTR(r)/Failed to pin framebuffer with error %d\\n", r/' "${PATCH_FILE}" > "${WORK_DIR}/uma-compat.patch"
+      if git -C "${src_dir}" apply --check "${WORK_DIR}/uma-compat.patch" 2>/dev/null; then
+        patch_to_apply="${WORK_DIR}/uma-compat.patch"
+      fi
+    fi
+    if ! git -C "${src_dir}" apply --check "${patch_to_apply}"; then
+      echo "ERROR: The dynamic UMA patch is incompatible with ${GIT_TAG}. No module was built; matching distribution kernel sources and a compatible patch are required." >&2
+      exit 1
+    fi
+    git -C "${src_dir}" apply "${patch_to_apply}"
+  fi
 
   # Ensure out-of-tree Kbuild finds amdgpu_trace.h via -I$(FULL_AMD_PATH)/amdgpu
   # (in-tree uses ../../drivers/gpu/drm/amd/amdgpu relative to include/trace/)
@@ -246,10 +273,15 @@ build_module() {
   sed -i 's|^#define TRACE_INCLUDE_PATH ../../drivers/gpu/drm/amd/amdgpu$|#define TRACE_INCLUDE_PATH .|' \
     "${amdgpu_dir}/amdgpu_trace.h"
 
+  local llvm_args=()
+  if grep -qs '^CONFIG_CC_IS_CLANG=y' "${KBUILD_DIR}/.config" 2>/dev/null; then
+    llvm_args=(LLVM=1)
+  fi
+
   echo "==> Compiling amdgpu.ko with $(nproc) threads..."
   make -C "${KBUILD_DIR}" \
     M="${amdgpu_dir}" \
-    CONFIG_DRM_AMDGPU=m \
+    CONFIG_DRM_AMDGPU=m "${llvm_args[@]}" "${ubuntu_make_args[@]}" \
     -j"$(nproc)" \
     modules
 

@@ -34,31 +34,68 @@ if [[ -z "${GIT_TAG}" ]]; then
   if [[ "${KVER}" =~ -ogc([0-9]+) ]]; then
     GIT_TAG="v${BASE_VER}-ogc${BASH_REMATCH[1]}"
   else
-    GIT_TAG="v${BASE_VER}"
+    if [[ "${REPO_URL}" == "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git" && "${BASE_VER}" == *.0 ]]; then
+      GIT_TAG="v${BASE_VER%.0}"
+    else
+      GIT_TAG="v${BASE_VER}"
+    fi
   fi
 fi
 
 mkdir -p "${BUILD_DIR}" "${OUT_DIR}"
-SRC_DIR="${BUILD_DIR}/linux"
 
-if [[ ! -d "${SRC_DIR}/.git" ]]; then
-  git clone --depth 1 --filter=blob:none --sparse --branch "${GIT_TAG}" "${REPO_URL}" "${SRC_DIR}"
-  git -C "${SRC_DIR}" sparse-checkout set drivers/gpu/drm/amd
-else
-  git -C "${SRC_DIR}" reset --hard -q
-  git -C "${SRC_DIR}" clean -fdx -q
+# Reuse a verified module already compiled in Step 1 (Build UMA module) for this exact kernel.
+if [[ -n "${BC250_PREBUILT_AMDGPU_KO:-}" && -f "${BC250_PREBUILT_AMDGPU_KO}" ]] && command -v modinfo >/dev/null 2>&1; then
+  PREBUILT_VERMAGIC="$(modinfo -F vermagic "${BC250_PREBUILT_AMDGPU_KO}" 2>/dev/null || true)"
+  if [[ "${PREBUILT_VERMAGIC}" == "${KVER} "* ]] && modinfo -p "${BC250_PREBUILT_AMDGPU_KO}" 2>/dev/null | grep -q '^cyan_skillfish_dynamic_uma:'; then
+    echo "==> Using pre-built verified UMA module for ${KVER}: ${BC250_PREBUILT_AMDGPU_KO}"
+    cp -f "${BC250_PREBUILT_AMDGPU_KO}" "${OUT_DIR}/amdgpu.ko"
+    exit 0
+  fi
 fi
 
-git -C "${SRC_DIR}" apply --check "${PATCH_FILE}"
-git -C "${SRC_DIR}" apply "${PATCH_FILE}"
+SRC_DIR="${BUILD_DIR}/linux"
+ubuntu_make_args=()
+if [[ -f "${HERE}/ubuntu-source.sh" ]]; then
+  # shellcheck disable=SC1091
+  source "${HERE}/ubuntu-source.sh"
+fi
+
+if [[ -z "${BC250_KERNEL_REPO:-}${BC250_KERNEL_TAG:-}" ]] && declare -F use_ubuntu_source >/dev/null && use_ubuntu_source; then
+  SRC_DIR+=".ubuntu"
+  ubuntu_uma_source "${SRC_DIR}" "${PATCH_FILE}"
+else
+  if [[ ! -d "${SRC_DIR}/.git" ]]; then
+    git clone --depth 1 --filter=blob:none --sparse --branch "${GIT_TAG}" "${REPO_URL}" "${SRC_DIR}"
+    git -C "${SRC_DIR}" sparse-checkout set drivers/gpu/drm/amd
+  else
+    git -C "${SRC_DIR}" reset --hard -q
+    git -C "${SRC_DIR}" clean -fdx -q
+  fi
+
+  PATCH_TO_APPLY="${PATCH_FILE}"
+  if ! git -C "${SRC_DIR}" apply --check "${PATCH_TO_APPLY}" 2>/dev/null; then
+    sed 's/Failed to pin framebuffer: %pe\\n", ERR_PTR(r)/Failed to pin framebuffer with error %d\\n", r/' "${PATCH_FILE}" > "${BUILD_DIR}/uma-compat.patch"
+    if git -C "${SRC_DIR}" apply --check "${BUILD_DIR}/uma-compat.patch" 2>/dev/null; then
+      PATCH_TO_APPLY="${BUILD_DIR}/uma-compat.patch"
+    fi
+  fi
+  git -C "${SRC_DIR}" apply --check "${PATCH_TO_APPLY}"
+  git -C "${SRC_DIR}" apply "${PATCH_TO_APPLY}"
+fi
 
 AMDGPU_DIR="${SRC_DIR}/drivers/gpu/drm/amd/amdgpu"
 sed -i 's|^#define TRACE_INCLUDE_PATH ../../drivers/gpu/drm/amd/amdgpu$|#define TRACE_INCLUDE_PATH .|' \
   "${AMDGPU_DIR}/amdgpu_trace.h"
 
+llvm_args=()
+if grep -qs '^CONFIG_CC_IS_CLANG=y' "${KBUILD_DIR}/.config" 2>/dev/null; then
+  llvm_args=(LLVM=1)
+fi
+
 make -C "${KBUILD_DIR}" \
   M="${AMDGPU_DIR}" \
-  CONFIG_DRM_AMDGPU=m \
+  CONFIG_DRM_AMDGPU=m "${llvm_args[@]}" "${ubuntu_make_args[@]}" \
   -j"$(nproc)" \
   modules
 

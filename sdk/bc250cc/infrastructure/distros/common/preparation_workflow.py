@@ -441,20 +441,24 @@ def _board_sensor_commands(family: str) -> list[str]:
             defer_load=memory_autoload.SHELL_DEFER_LOAD,
         )
         return [
-            'echo "== Preparing the power sensor (Bazzite per-kernel build) =="',
-            '(\n' + vrm_cmd + '\n)',
-            'echo "== Power sensor preparation finished. Checking VRAM support =="',
-            'bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
+            'if [ "${BC250_REBOOT_REQUIRED:-0}" = 1 ] && { ! command -v git >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1 || { ! command -v gcc >/dev/null 2>&1 && ! command -v clang >/dev/null 2>&1; }; }; then',
+            '  echo "PENDING: power and VRAM kernel sensors will be built after the Bazzite reboot activates the staged build tools."',
+            'else',
+            '  echo "== Preparing the power sensor (Bazzite per-kernel build) =="',
+            '  (\n' + vrm_cmd + '\n  )',
+            '  echo "== Power sensor preparation finished. Checking VRAM support =="',
+            '  bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
             (
-                'if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'
-                '  echo "== Preparing the VRAM temperature sensor (Bazzite per-kernel build) =="\n'
-                '  (\n'
+                '  if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'
+                '    echo "== Preparing the VRAM temperature sensor (Bazzite per-kernel build) =="\n'
+                '    (\n'
                 + vram_cmd
-                + '\n  )\n'
-                'else\n'
-                '  echo "SKIPPED: power readings are prepared; GDDR6 temperature needs the reviewed P3.00 BIOS."\n'
-                'fi'
+                + '\n    )\n'
+                '  else\n'
+                '    echo "SKIPPED: power readings are prepared; GDDR6 temperature needs the reviewed P3.00 BIOS."\n'
+                '  fi'
             ),
+            'fi',
         ]
     if family not in _dkms.FAMILIES:
         # Immutable hosts may already ship the drivers with their kernel.

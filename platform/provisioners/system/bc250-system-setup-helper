@@ -102,11 +102,16 @@ def main():
                 memory_status["swap_targets"] = memory.candidate_swap_targets(host)
                 return memory_status
 
+            is_bazzite = host.os_release().get("ID") == "bazzite"
             result = {
                 "memory": section(memory_section),
                 "acpi": section(lambda: acpi.status(host)),
                 "telemetry": section(lambda: telemetry.status(host)),
-                "kernel_options": section(lambda: kernel_args.status(host)),
+                "kernel_options": (
+                    section(lambda: bazzite_boot.status(host))
+                    if is_bazzite
+                    else section(lambda: kernel_args.status(host))
+                ),
                 "vram": section(lambda: vram.status(host)),
                 # Without root: no rpm-ostree probe and no CMOS read.
                 "ttm": section(lambda: ttm.status(host, probe=False)),
@@ -167,7 +172,11 @@ def main():
             elif args.action == "kernel-mastag-value":
                 if args.mastag_option not in kernel_args.MASTA_VALUE_ARGUMENTS:
                     raise SetupError("Select a MastaG kernel option")
-                result = kernel_args.set_value(host, args.mastag_option, args.mastag_value or None)
+                result = (
+                    bazzite_boot.set_value(host, args.mastag_option, args.mastag_value or None)
+                    if host.os_release().get("ID") == "bazzite"
+                    else kernel_args.set_value(host, args.mastag_option, args.mastag_value or None)
+                )
             elif args.action == "vram-read":
                 result = vram.read(host)
             elif args.action == "vram-apply":

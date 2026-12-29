@@ -65,6 +65,7 @@ required=(
   platform/kernel-patches/dynamic-uma/0001-drm-amdgpu-cyan-skillfish-fix-512mb-dynamic-uma-scanout.patch
   platform/kernel-patches/dynamic-uma/LICENSE
   platform/kernel-patches/dynamic-uma/build-and-test-bc250.sh
+  platform/kernel-patches/dynamic-uma/dkms/ubuntu-source.sh
   platform/kernel-patches/dynamic-uma/dkms/dkms.conf
   platform/kernel-patches/dynamic-uma/dkms/dkms-build.sh
   platform/kernel-patches/dynamic-uma/dkms/install-dkms.sh
@@ -168,6 +169,7 @@ for relative in \
   tools/dev/run.sh tools/qa/validate-install-source.sh tools/qa/smoke-install-layout.sh \
   tools/system/steamos-root.sh tools/system/bc250-dynamic-uma.sh \
   platform/kernel-patches/dynamic-uma/build-and-test-bc250.sh \
+  platform/kernel-patches/dynamic-uma/dkms/ubuntu-source.sh \
   platform/kernel-patches/dynamic-uma/dkms/dkms-build.sh \
   platform/kernel-patches/dynamic-uma/dkms/install-dkms.sh \
   tools/lib/user-paths.sh \

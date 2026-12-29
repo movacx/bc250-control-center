@@ -34,10 +34,11 @@ def clock_mhz(value):
     return round(number) if number is not None else None
 
 
-#: The widest BC-250 GPU clock range any kernel offers is 350-2230 MHz. A
-#: metrics table read in the wrong layout reported 3882 and 4764 MHz, which
-#: the generic 5 GHz clock ceiling let through as live readings.
-BC250_GPU_CLOCK_MAX_MHZ = 3000
+#: The widest BC-250 GPU clock range any kernel or governor offers is
+#: 350-2400 MHz. A metrics table read in the wrong layout (e.g. 8-core BIOS
+#: without matched SMU metrics) reports shifted bytes such as 2500, 3882 or
+#: 5200 MHz, which a wider clock ceiling let through as live readings.
+BC250_GPU_CLOCK_MAX_MHZ = 2450
 
 
 def gpu_clock_mhz(value):

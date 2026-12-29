@@ -2247,17 +2247,18 @@ class Plugin:
         return self._record_action("ttm", normalized, result)
 
     async def boot_parameters(self) -> dict:
-        return await asyncio.to_thread(self._run, "boot-status", timeout=30)
+        return await asyncio.to_thread(self._run, "boot-status", timeout=55)
 
     async def set_boot_parameter(self, kind: str, option: str, value: str) -> dict:
         if (
-            not isinstance(kind, str) or kind not in {"switch", "value"}
+            not isinstance(kind, str) or kind not in {"switch", "value", "smt-live"}
             or not isinstance(option, str) or not re.fullmatch(r"[a-zA-Z0-9_.=-]{1,80}", option)
             or not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9,]{0,64}", value)
-            or (kind == "switch" and value not in {"on", "off"})
+            or (kind in {"switch", "smt-live"} and value not in {"on", "off"})
+            or (kind == "smt-live" and option != "smt")
         ):
             return _failure("QUICK_ACCESS_INVALID_REQUEST", "Invalid boot parameter.")
-        action = "boot-option" if kind == "switch" else "boot-value"
+        action = "boot-smt-live" if kind == "smt-live" else ("boot-option" if kind == "switch" else "boot-value")
         result = await self._run_single_operation(action, option, value, timeout=400)
         return self._record_action("boot-parameters", option, result)
 
@@ -2682,6 +2683,7 @@ class Plugin:
         items = await asyncio.to_thread(self._read_diagnostics)
         if not items:
             return _failure("QUICK_ACCESS_INVALID_REQUEST", "No diagnostic errors recorded.")
+        send_all = index < 0 and at < 0
         selected = items[0]
         if at >= 0:
             match = next((entry for entry in items if entry.get("at") == at), None)
@@ -2694,6 +2696,7 @@ class Plugin:
 
         def _send():
             import gzip
+            import platform
             import secrets
             import urllib.error
             import urllib.request
@@ -2703,8 +2706,17 @@ class Plugin:
             code = str(selected.get("code") or "BC250-GENERAL-001")
             module = str(selected.get("module") or "decky")
             target = str(selected.get("target") or "")
-            error_text = str(selected.get("error") or "")
-            summary = f"Decky Quick Access · {module} ({code})"
+            if send_all and len(items) > 1:
+                error_text = "\n\n---\n\n".join(
+                    f"[{idx + 1}/{len(items)}] {entry.get('module') or 'decky'} · "
+                    f"{entry.get('code') or 'BC250-GENERAL-001'} ({entry.get('target') or '-'}):\n"
+                    f"{entry.get('error') or ''}"
+                    for idx, entry in enumerate(items[:20])
+                )
+                summary = f"Decky Quick Access · {len(items)} errors ({module}: {code})"
+            else:
+                error_text = str(selected.get("error") or "")
+                summary = f"Decky Quick Access · {module} ({code})"
             where = f"{module}:{target}".strip(":")
             history = [
                 {
@@ -2716,13 +2728,16 @@ class Plugin:
                 }
                 for entry in items[:40]
             ]
+            os_rel = _decky_os_release()
+            fw_info = _decky_firmware_info()
+            sys_info = _decky_system_snapshot(os_rel, fw_info)
             try:
                 plugin_version = str(json.loads((PLUGIN_ROOT / "package.json").read_text(encoding="utf-8")).get("version") or "2.0.0")
             except (OSError, ValueError):
                 plugin_version = "2.0.0"
             try:
                 from bc250cc.infrastructure.reports.problem_report import (
-                    ErrorDetails,
+                    ErrorEvidence,
                     Report,
                     ReportError,
                     payload,
@@ -2737,7 +2752,7 @@ class Plugin:
                         version=plugin_version,
                         opened_from="decky-quick-access",
                         area=module,
-                        error=ErrorDetails(
+                        error=ErrorEvidence(
                             code=code,
                             title=summary,
                             what=error_text[:280],
@@ -2745,56 +2760,187 @@ class Plugin:
                             raw=error_text,
                         ),
                         history=history,
-                        system={"platform": sys.platform},
+                        system=sys_info,
+                        os_release=os_rel,
+                        firmware=fw_info,
                     )
                 )
                 try:
                     post_report(document)
-                except ReportError as exc:
-                    return _failure("QUICK_ACCESS_OPERATION_FAILED", str(exc))
-                return {"ok": True, "id": report_id}
+                    return {"ok": True, "id": report_id}
+                except ReportError:
+                    # Fall through to CA-aware / curl transport below (Decky Loader's
+                    # bundled PyInstaller OpenSSL often lacks default CA bundle paths).
+                    pass
             except ImportError:
-                pass
-            document = {
-                "schema": 2,
-                "id": report_id,
-                "kind": "problem",
-                "sent_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-                "summary": summary,
-                "app": {
-                    "version": plugin_version,
-                    "opened_from": "decky-quick-access",
-                },
-                "problem": {"area": module},
-                "error": {
-                    "code": code,
-                    "title": summary,
-                    "what": error_text[:280],
-                    "where": where,
-                    "raw": error_text,
-                },
-                "history": history,
-                "system": {"platform": sys.platform},
-            }
+                document = {
+                    "schema": 2,
+                    "id": report_id,
+                    "kind": "problem",
+                    "sent_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                    "summary": summary,
+                    "app": {
+                        "version": plugin_version,
+                        "opened_from": "decky-quick-access",
+                    },
+                    "problem": {"area": module},
+                    "error": {
+                        "code": code,
+                        "title": summary,
+                        "what": error_text[:280],
+                        "where": where,
+                        "raw": error_text,
+                    },
+                    "history": history,
+                    "system": sys_info,
+                    "os_release": os_rel,
+                    "firmware": fw_info,
+                }
             url = "https://bc250-reports.report-endpoint.workers.dev/v1/reports"
             body = gzip.compress(json.dumps(document, ensure_ascii=False).encode("utf-8"))
             req = urllib.request.Request(url, data=body, method="POST")
             req.add_header("Content-Type", "application/json")
             req.add_header("User-Agent", "BC250-Control-Center")
+            raw_answer = ""
             try:
-                with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310
-                    answer = json.loads(resp.read(65536).decode("utf-8", "replace"))
+                with urllib.request.urlopen(req, timeout=20, context=_https_ssl_context()) as resp:  # nosec B310
+                    raw_answer = resp.read(65536).decode("utf-8", "replace")
             except urllib.error.HTTPError as exc:
-                msg = "The report service is busy. Wait a minute and try again." if exc.code == 429 else "The report service refused the report."
+                msg = "The report service is busy. Wait a minute and try again." if exc.code == 429 else f"The report service refused the report (HTTP {exc.code})."
                 return _failure("QUICK_ACCESS_OPERATION_FAILED", msg)
             except (urllib.error.URLError, TimeoutError, OSError):
-                return _failure("QUICK_ACCESS_OPERATION_FAILED", "The report service could not be reached.")
+                curl_ok, curl_out = _curl_post_gzip(url, body, timeout=20)
+                if not curl_ok:
+                    return _failure("QUICK_ACCESS_OPERATION_FAILED", "The report service could not be reached. Check your network connection.")
+                raw_answer = curl_out
+            try:
+                answer = json.loads(raw_answer)
             except ValueError:
                 return _failure("QUICK_ACCESS_OPERATION_FAILED", "The report service returned an unreadable response.")
             if not (isinstance(answer, dict) and answer.get("ok") and answer.get("id") == report_id):
                 return _failure("QUICK_ACCESS_OPERATION_FAILED", "The report service did not confirm the report.")
             return {"ok": True, "id": report_id}
         return await asyncio.to_thread(_send)
+
+
+_CA_BUNDLE_CANDIDATES = (
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+    "/etc/ssl/ca-bundle.pem",
+    "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+    "/etc/ssl/cert.pem",
+)
+
+
+def _https_ssl_context():
+    """Return an SSLContext backed by the host OS CA bundle (fixes Decky PyInstaller OpenSSL)."""
+    import ssl
+
+    for cafile in _CA_BUNDLE_CANDIDATES:
+        if os.path.isfile(cafile):
+            try:
+                return ssl.create_default_context(cafile=cafile)
+            except (OSError, ssl.SSLError):
+                continue
+    return ssl.create_default_context()
+
+
+def _curl_post_gzip(url: str, body: bytes, *, timeout: int = 20) -> tuple[bool, str]:
+    """Fallback HTTPS POST via system curl when Decky's bundled Python SSL cannot connect."""
+    curl_bin = "/usr/bin/curl" if os.path.isfile("/usr/bin/curl") else "curl"
+    try:
+        completed = subprocess.run(
+            [
+                curl_bin, "-fsS", "--max-time", str(timeout),
+                "-X", "POST",
+                "-H", "Content-Type: application/json",
+                "-H", "User-Agent: BC250-Control-Center",
+                "--data-binary", "@-",
+                url,
+            ],
+            input=body,
+            capture_output=True,
+            timeout=timeout + 5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False, ""
+    if completed.returncode != 0:
+        return False, ""
+    return True, completed.stdout[:65536].decode("utf-8", "replace")
+
+
+def _decky_read_text(path: str, limit: int = 16384) -> str:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as stream:
+            return stream.read(limit).strip()
+    except OSError:
+        return ""
+
+
+def _decky_os_release() -> dict[str, str]:
+    info: dict[str, str] = {}
+    raw = _decky_read_text("/etc/os-release") or _decky_read_text("/usr/lib/os-release")
+    for line in raw.splitlines():
+        key, sep, val = line.partition("=")
+        if sep and key.strip() in {"ID", "ID_LIKE", "NAME", "PRETTY_NAME", "VERSION_ID", "VARIANT", "VARIANT_ID", "BUILD_ID"}:
+            info[key.strip()] = val.strip().strip('"').strip("'")
+    return info
+
+
+def _decky_firmware_info() -> dict[str, str]:
+    fw: dict[str, str] = {}
+    for key, path in (
+        ("board", "/sys/class/dmi/id/board_name"),
+        ("vendor", "/sys/class/dmi/id/bios_vendor"),
+        ("version", "/sys/class/dmi/id/bios_version"),
+        ("date", "/sys/class/dmi/id/bios_date"),
+    ):
+        val = _decky_read_text(path, 256)
+        if val:
+            fw[key] = val
+    return fw
+
+
+def _decky_native_sleep_summary() -> str:
+    binary = pathlib.Path("/usr/local/bin/bc250-native-sleep")
+    boot_unit = pathlib.Path("/etc/systemd/system/bc250-native-sleep-boot.service")
+    dropin = pathlib.Path("/etc/systemd/system/systemd-suspend.service.d/bc250-native-sleep.conf")
+    footprint = (binary.is_file(), boot_unit.is_file(), dropin.is_file())
+    if not any(footprint):
+        return "Not installed"
+    if not all(footprint):
+        return "Incomplete"
+    mode = _decky_read_text("/etc/bc250-native-sleep/mode", 64).strip() or "s3"
+    pm_loaded = pathlib.Path("/sys/module/bc250_pm").is_dir()
+    mem_sleep = _decky_read_text("/sys/power/mem_sleep", 128)
+    s3_ready = "[deep]" in mem_sleep or "deep" in mem_sleep.split()
+    parts = [
+        f"Installed ({mode})",
+        f"S3 {'ready' if s3_ready else 'inactive'}",
+        f"bc250_pm {'loaded' if pm_loaded else 'not loaded'}",
+    ]
+    if pathlib.Path("/etc/systemd/system/systemd-poweroff.service.d/bc250-native-sleep.conf").is_file():
+        parts.append("S5 wake")
+    return " · ".join(parts)
+
+
+def _decky_system_snapshot(os_rel: dict[str, str], fw_info: dict[str, str]) -> dict[str, str]:
+    import platform
+
+    private_opt = re.compile(r"^(?:root|resume|cryptdevice|rd\.luks\.[a-z]+|luks\.[a-z]+|cryptkey|BOOT_IMAGE|initrd)=", re.I)
+    cmdline_opts = " ".join(tok for tok in _decky_read_text("/proc/cmdline", 4096).split() if not private_opt.match(tok))
+    threads = os.cpu_count() or 0
+    return {
+        "Operating system": os_rel.get("PRETTY_NAME") or os_rel.get("NAME") or os_rel.get("ID") or sys.platform,
+        "Kernel": platform.release(),
+        "Kernel options": cmdline_opts or "—",
+        "BIOS": " · ".join(filter(None, (fw_info.get("version"), fw_info.get("date"), fw_info.get("board")))) or "—",
+        "Processor": f"AMD BC-250 · {threads} threads" if threads else "AMD BC-250",
+        "Native sleep": _decky_native_sleep_summary(),
+        "Session": "Steam Game Mode (Decky)",
+        "Python": platform.python_version(),
+    }
 
 
 _MASTAG_PRESETS_URL = (
@@ -2963,7 +3109,7 @@ def _refresh_community_catalogs(home: pathlib.Path | None = None) -> list[str]:
         temporary: pathlib.Path | None = None
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "BC250-Quick-Access/2.0"})
-            with urllib.request.urlopen(req, timeout=8) as response:
+            with urllib.request.urlopen(req, timeout=8, context=_https_ssl_context()) as response:
                 blob = response.read(_COMMUNITY_MAX_BYTES + 1)
             _parse_community_blob(blob, compressed=compressed)
             with tempfile.NamedTemporaryFile(dir=folder, delete=False) as stream:

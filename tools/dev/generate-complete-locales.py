@@ -106,7 +106,7 @@ def protected_terms_preserved(source: str, translated: str) -> bool:
 
 def canonical_sources() -> list[str]:
     sources = set(i18n._EXACT)
-    sources.update(str(value) for value in i18n.BASE_TRANSLATIONS.get("en", {}).values())
+    sources.update(str(value) for value in getattr(i18n, "BASE_TRANSLATIONS", {}).get("en", {}).values())
     sources.add(i18n.PROJECT_OVERVIEW["en"])
     sources.add(i18n.DAEMON_DETAILS["en"])
     sources.update(i18n.HISTORY_DYNAMIC_SOURCES)

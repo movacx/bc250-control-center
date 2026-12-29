@@ -13,9 +13,8 @@ The patch is GPL-2.0-only. The upstream scripts and documentation are MIT.
 The patch redirects some userspace allocations to GTT, keeps local scanout
 buffers in VRAM, and reserves display headroom. The GEM redirect covers UMA
 sizes up to 1 GiB. The headroom change can apply to larger UMA configurations
-too. The DCN 2.0.1 display GPUVM change remains active even if the optional
-dynamic UMA behavior is disabled with the module parameter. A stock module
-or deployment is the rollback for the complete patch.
+too. The patch keeps local framebuffers in VRAM after pinning. The kernel
+controls display GPUVM separately.
 
 ## Source verification
 
@@ -58,9 +57,17 @@ route, required tools and kernel headers.
   After installing or removing through DKMS, follow the terminal's initramfs
   instructions for your distribution and reboot.
 
-Both build paths require matching headers and compatible kernel source. The
-original scripts select the Linux stable or OpenGamingCollective source and
-check the patch before compiling. The patch source, builder and DKMS files
-are bundled in `platform/kernel-patches/dynamic-uma/` at the upstream
-revision above. Set the 512 MiB UMA mode separately through your firmware
-or memory configuration tools and use **Check status** after reboot.
+Both build paths require matching headers and compatible kernel source.
+Ubuntu and Ubuntu derivatives with a generic kernel use the source package
+and version recorded in the installed headers. For Ubuntu 26.04.1
+`7.0.0-56-generic`, the builder verifies both archives against the
+[Ubuntu source manifest](https://archive.ubuntu.com/ubuntu/pool/main/l/linux/linux_7.0.0-56.56.dsc)
+using SHA-256. This path requires curl. Other Ubuntu generic builds require
+APT source indexes for the exact version and dpkg-source.
+
+The Ubuntu builder checks the original patch first. For Linux 7.0 it can
+adjust the context around the framebuffer error message and check the full
+patch again. The changes to the driver are identical. The Ubuntu build
+keeps DWARF for symbol versioning and skips BTF. Explicit source overrides use the Git
+workflow. Set the 512 MiB UMA mode separately through firmware or memory
+configuration tools and use **Check status** after reboot.
