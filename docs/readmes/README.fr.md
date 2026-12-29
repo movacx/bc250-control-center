@@ -175,6 +175,42 @@ sudo systemctl restart plugin_loader.service
 
 Définissez `DECKY_PLUGIN_ROOT=/chemin/vers/plugins` si Decky utilise un autre dossier. Voir le [README du plugin](../../apps/decky/README.md).
 
+## Interface web
+
+![Tableau de bord web dans un navigateur de bureau](../../assets/screenshots/web/web-dashboard.png)
+
+### Installer et démarrer
+
+Clonez le dépôt et lancez l'installateur web en tant qu'utilisateur normal :
+
+```bash
+git clone https://github.com/movacx/bc250-control-center.git
+cd bc250-control-center
+bash tools/install-web.sh
+```
+
+```bash
+# Démarrer ou reconfigurer l'accès web
+bc250-control-center web setup
+
+# Afficher l'adresse, la clé d'accès et le statut
+bc250-control-center web status
+
+# Désinstaller l'installation web seule
+bash tools/install-web.sh --uninstall
+```
+
+Ouvrez **Accès distant** dans Desktop ou TUI et activez **Accessible depuis le réseau local** pour connecter d'autres appareils en HTTPS via QR ou clé d'accès.
+
+## Documentation
+
+- [Index de la documentation](../README.md) — vue d'ensemble de tous les guides et références matérielles externes
+- [Guide utilisateur](../USER_GUIDE.md) — prérequis BIOS, taille UMA, distributions, gouverneurs, capteurs, veille native, paramètres de démarrage, Decky et Web
+- [Compatibilité et récupération SteamOS](../STEAMOS_COMPATIBILITY.md) — en-têtes Neptune/`nofrl`, limites Real Toolkit et récupération de slot
+- [Architecture](../ARCHITECTURE.md) — frontières de couches, IPC du démon `bc250d` et assistants root
+- [Guide de développement](../DEVELOPMENT.md) — tests, contrat privilégié, compilation Kotlin/WASM, bundle Decky et vérifications de langue
+- [Politique de sécurité](../SECURITY.md) — frontières de privilèges et signalement privé de vulnérabilités
+
 ## Application Android
 
 L'application Android utilise la même présentation de téléphone que le Web mobile : tableau de bord, processeur,
