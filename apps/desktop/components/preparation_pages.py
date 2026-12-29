@@ -1806,6 +1806,12 @@ class PreparationPagesMixin:
                 "upstream": card.add_action("Open upstream project", {"accessory": key, "op": "upstream"}),
             }
             if key == "real_sleep":
+                buttons["alternative"] = card.add_action(
+                    "Install superkeka/bc250-sleep", {"accessory": key, "op": "superkeka-install"},
+                )
+                buttons["sleep_status"] = card.add_action(
+                    "Check sleep status", {"accessory": key, "op": "superkeka-status"},
+                )
                 buttons["poweroff"] = card.add_action(
                     "Normal power off", {"accessory": key, "op": "poweroff-default"},
                 )

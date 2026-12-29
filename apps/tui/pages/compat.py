@@ -167,40 +167,77 @@ def kernel_headers(service, state: dict) -> Choice | None:
 
 
 def real_sleep(service, info: dict) -> Choice | None:
+    return sleep_row(service, info, Action, component)
+
+
+def sleep_row(service, info: dict, action, make_row, *, web=False) -> Choice | None:
+    """Keep the provider, available operations and warnings identical in TUI and Web."""
     state = info.get("state")
-    words = {"installed": ("Installed", "accent"), "broken": ("Incomplete", "warn"), "not-installed": ("Not installed", "dim")}
+    words = {"installed": ("Installed", "accent"), "broken": ("Incomplete", "warn"),
+             "not-installed": ("Not installed", "dim"), "error": ("Could not check", "warn")}
     if state not in words:
         return None
-    reason = str(info.get("reason") or "") if state == "not-installed" else ""
-    hibernate = info.get("mode") == "hibernate"
-    note = ("Hibernation needs a swap file or partition on the disk; there is only compressed memory now."
-            if info.get("needs_swap") and (hibernate or not info.get("s3_supported")) else
-            "Only S3 (memory) here: this system's initramfs does not bring a hibernated session back."
-            if info.get("hibernate_ready") is False else "")
+    alternative = info.get("provider") == "superkeka"
+    prefix = "superkeka-" if alternative else ""
+    title = tr("Sleep · superkeka/bc250-sleep" if alternative else "Sleep · bc250-native-sleep")
+    detail = accessory_rows.SUPERKEKA_DETAIL if alternative else SLEEP_DETAIL
+    install = accessory_rows.SUPERKEKA_INSTALL if alternative else accessory_rows.REAL_SLEEP_INSTALL
+    remove = accessory_rows.SUPERKEKA_REMOVE if alternative else accessory_rows.REAL_SLEEP_REMOVE
+    allowed = info.get("installable", True)
+    if state == "not-installed" and info.get("reason"):
+        allowed = False
+    reason = str(info.get("reason") or "") if not allowed or state == "broken" else ""
+    if state == "error":
+        return make_row(tr("Sleep"), tr("Could not check"), "warn", "", [], blocked=tr("Unavailable"))
 
-    def manage(action):
-        return lambda: service.manage_accessory("real_sleep", action)
+    hibernate = info.get("mode") == "hibernate"
+    note = ""
+    if alternative and state == "installed":
+        mode = "S4" if hibernate else "S3"
+        s3 = tr("Ready" if info.get("s3_ready") else "Unavailable")
+        s4 = tr("Ready" if info.get("hibernate_ready") else "Unavailable")
+        note = tr_format("Selected mode: {mode} · S3: {s3} · S4: {s4}", mode=mode, s3=s3, s4=s4)
+    elif info.get("superkeka_switch"):
+        note = accessory_rows.SUPERKEKA_SWITCH
+    elif info.get("superkeka_available"):
+        note = accessory_rows.SUPERKEKA_DETAIL
+    elif info.get("needs_swap") and (hibernate or not info.get("s3_supported")):
+        note = "Hibernation needs a swap file or partition on the disk; there is only compressed memory now."
+    elif info.get("hibernate_ready") is False:
+        note = "Only S3 (memory) here: this system's initramfs does not bring a hibernated session back."
+
+    def manage(operation):
+        return lambda: service.manage_accessory("real_sleep", prefix + operation)
 
     actions = []
-    if not reason and info.get("installable", True):
-        actions.append(Action(tr("Reinstall" if state == "installed" else "Install"), manage("install"), "\n\n".join(
-            (tr(accessory_rows.REAL_SLEEP_INSTALL), tr(accessory_rows.REAL_SLEEP_POWER_OFF))), True))
+    if allowed:
+        warning = tr(install) if alternative else "\n\n".join((tr(install), tr(accessory_rows.REAL_SLEEP_POWER_OFF)))
+        actions.append(action(tr("Install" if state == "not-installed" else "Reinstall"), manage("install"), warning, True))
+    if info.get("superkeka_available") and state == "not-installed" and not reason:
+        actions.append(action(tr("Install superkeka/bc250-sleep"), manage("superkeka-install"),
+                              tr(accessory_rows.SUPERKEKA_INSTALL), True))
     if state == "installed":
-        if (info.get("s3_supported") if hibernate
-                else info.get("hibernate_ready") is not False and info.get("hibernate_supported", True)):
-            actions.append(Action(tr("Use S3 (memory)" if hibernate else "Use hibernation"),
-                                  manage("mode-s3" if hibernate else "mode-hibernate")))
-        wake = info.get("power_off") == "wake"
-        actions.append(Action(tr("Normal power off" if wake else "Turn on with a gamepad"),
-                              manage("poweroff-default" if wake else "poweroff-wake")))
+        if alternative:
+            if web:
+                actions.append(action(tr("Check sleep status"), show=lambda ui: ui.show_text(title, note)))
+            else:
+                actions.append(action(tr("Check sleep status"), manage("status"), confirm=False))
+        if allowed:
+            can_s3 = info.get("s3_supported") and info.get("s3_ready", True)
+            can_hibernate = info.get("hibernate_ready") is not False and info.get("hibernate_supported", True)
+            can_switch = can_s3 if hibernate else can_hibernate
+            if can_switch:
+                actions.append(action(tr("Use S3 (memory)" if hibernate else "Use hibernation"),
+                                      manage("mode-s3" if hibernate else "mode-hibernate")))
+            wake = info.get("power_off") == "wake"
+            actions.append(action(tr("Normal power off" if wake else "Turn on with a gamepad"),
+                                  manage("poweroff-default" if wake else "poweroff-wake")))
     if state in ("installed", "broken"):
-        actions.append(Action(tr("Remove"), manage("remove"), tr(accessory_rows.REAL_SLEEP_REMOVE), True))
-    if not actions:
-        return None
+        actions.append(action(tr("Remove"), manage("remove"), tr(remove), True))
     status, tone = words[state]
-    return component(f"Sleep · bc250-native-sleep · {tr(accessory_rows.REAL_SLEEP_TAG)}", tr(status), tone, " ".join(filter(None, (tr(SLEEP_DETAIL), tr(note)))),
-                     actions, risk=tr(accessory_rows.REAL_SLEEP_INSTALL), undo=tr(accessory_rows.REAL_SLEEP_REMOVE),
-                     blocked=tr(reason))
+    return make_row(f"{title} · {tr(accessory_rows.REAL_SLEEP_TAG)}", tr(status), tone,
+                    " ".join(filter(None, (tr(detail), tr(note)))), actions,
+                    risk=tr(install), undo=tr(remove), blocked=tr(reason))
 
 
 def accessory(service, key: str, title: str, detail: str, info: dict) -> Choice | None:

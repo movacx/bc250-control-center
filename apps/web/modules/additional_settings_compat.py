@@ -50,7 +50,6 @@ ACCESSORIES = (
      "OpenLinkHub replaces iCUE on Linux for Corsair hubs, AIOs, fans and lighting, with its own control panel. The "
      "NexGen3D Steam Machine PRO case uses it for its Commander Duo."),
 )
-SLEEP_DETAIL = accessory_rows.REAL_SLEEP_DETAIL
 LOCK_DETAIL = ("pacman keeps a lock file while it changes packages. An update that was cut off (power loss, a closed "
                "terminal) leaves it behind, and every later install fails with \"unable to lock database\".")
 LOCK_QUESTION = ("No package manager is running, so the lock was left behind by an interrupted update. This removes it "
@@ -157,40 +156,9 @@ def kernel_headers(service, state: dict) -> Choice | None:
 
 
 def real_sleep(service, info: dict) -> Choice | None:
-    state = info.get("state")
-    words = {"installed": ("Installed", "accent"), "broken": ("Incomplete", "warn"), "not-installed": ("Not installed", "dim")}
-    if state not in words:
-        return None
-    reason = str(info.get("reason") or "") if state == "not-installed" else ""
-    hibernate = info.get("mode") == "hibernate"
-    note = ("Hibernation needs a swap file or partition on the disk; there is only compressed memory now."
-            if info.get("needs_swap") and (hibernate or not info.get("s3_supported")) else
-            "Only S3 (memory) here: this system's initramfs does not bring a hibernated session back."
-            if info.get("hibernate_ready") is False else "")
+    from apps.tui.pages.compat import sleep_row
 
-    def manage(action):
-        return lambda: service.manage_accessory("real_sleep", action)
-
-    actions = []
-    if not reason and info.get("installable", True):
-        actions.append(Action(tr("Reinstall" if state == "installed" else "Install"), manage("install"), "\n\n".join(
-            (tr(accessory_rows.REAL_SLEEP_INSTALL), tr(accessory_rows.REAL_SLEEP_POWER_OFF))), True))
-    if state == "installed":
-        if (info.get("s3_supported") if hibernate
-                else info.get("hibernate_ready") is not False and info.get("hibernate_supported", True)):
-            actions.append(Action(tr("Use S3 (memory)" if hibernate else "Use hibernation"),
-                                  manage("mode-s3" if hibernate else "mode-hibernate")))
-        wake = info.get("power_off") == "wake"
-        actions.append(Action(tr("Normal power off" if wake else "Turn on with a gamepad"),
-                              manage("poweroff-default" if wake else "poweroff-wake")))
-    if state in ("installed", "broken"):
-        actions.append(Action(tr("Remove"), manage("remove"), tr(accessory_rows.REAL_SLEEP_REMOVE), True))
-    if not actions:
-        return None
-    status, tone = words[state]
-    return component(f"Sleep · bc250-native-sleep · {tr(accessory_rows.REAL_SLEEP_TAG)}", tr(status), tone, " ".join(filter(None, (tr(SLEEP_DETAIL), tr(note)))),
-                     actions, risk=tr(accessory_rows.REAL_SLEEP_INSTALL), undo=tr(accessory_rows.REAL_SLEEP_REMOVE),
-                     blocked=tr(reason))
+    return sleep_row(service, info, Action, component, web=True)
 
 
 def accessory(service, key: str, title: str, detail: str, info: dict) -> Choice | None:

@@ -587,6 +587,7 @@ var bootDisableRelink$7 = "Bildwiederherstellung deaktivieren";
 var bootDisableSmt$7 = "SMT deaktivieren";
 var bootDistro$7 = "Distribution";
 var bootDynamicUma$7 = "Dynamisches UMA";
+var bootDynamicUmaOptout$7 = "512-MiB-Dynamic-UMA-Patch deaktivieren";
 var bootExternal$7 = "Außerhalb von Control Center festgelegt";
 var bootForceDsc$7 = "DSC am VMM7100 erzwingen";
 var bootGddr6$7 = "GDDR6-Sensor beim Start laden";
@@ -601,11 +602,14 @@ var bootMastag$7 = "Optionen des MastaG-Kernels";
 var bootMitigationsWarning$7 = "Das Deaktivieren der Maßnahmen verringert den Schutz vor Prozessor-Schwachstellen.";
 var bootMuteMessages$7 = "Startmeldungen ausblenden";
 var bootNonHws$7 = "GPU-Scheduler ohne HWS verwenden";
+var bootNvmePollQueues$7 = "NVMe-Polling-Warteschlangen (S3-Ruhezustand)";
 var bootParameters$7 = "Startparameter";
 var bootPendingRestart$7 = "Neustart ausstehend";
 var bootRecheck$7 = "Startoptionen aktualisieren";
 var bootRelink$7 = "Bild beim Start wiederherstellen";
 var bootRestoreDefault$7 = "Standard wiederherstellen";
+var bootSmtLive$7 = "SMT jetzt (aktuelle Sitzung)";
+var bootSmtLiveNote$7 = "Schaltet Simultaneous Multithreading sofort ohne Neustart um; wird beim nächsten Start zurückgesetzt.";
 var bootSmuGuard$7 = "SMU beim Start schützen";
 var bootUnlockCu$7 = "40 Compute Units freischalten";
 var bootUnsupported$7 = "Diese Startkonfiguration wird hier nicht unterstützt. Prüfe die Startoptionen im Desktop-Modus.";
@@ -850,6 +854,7 @@ var installExactProfile$7 = "Es wird nur das genaue Profil installiert, das wäh
 var internalAction$7 = "Versuchen Sie es einmal erneut; wiederholt es sich, kopieren Sie die Details für den Support.";
 var internalFailed$7 = "Der Helfer wurde unerwartet beendet.";
 var keep$7 = "Ziel behalten";
+var language$7 = "Sprache";
 var launchCoach$7 = "Assistent für den ersten Spielstart";
 var launchCoachHint$7 = "Bietet beim ersten Start eines kompatiblen Spiels dessen Konfiguration an.";
 var launchCoachNeedsProton$7 = "Wähle ein installiertes MastaG-Proton, um diese Grafikoptionen zu verwenden.";
@@ -914,6 +919,8 @@ var refreshInterval$7 = "Aktualisierungsintervall";
 var refreshIntervalHint$7 = "Legt fest, wie oft der Überwachungstab und die GDDR6-Sensoren aktualisiert werden. Die Geschwindigkeit beim Anwenden einer Änderung wird dadurch nicht beeinflusst.";
 var remove$7 = "Dienst entfernen";
 var removeGame$7 = "Entfernen";
+var reportRecorded$7 = "Erfasst am";
+var reportTarget$7 = "Aktion / Ziel";
 var reportsClear$7 = "Leeren";
 var reportsEmpty$7 = "Keine Fehler protokolliert.";
 var reportsSend$7 = "Bericht senden";
@@ -955,13 +962,13 @@ var sleepHibernateNow$7 = "Ruhezustand (S4)";
 var sleepHibernateStatus$7 = "S4-Ruhezustand";
 var sleepInstallHint$7 = "Installiere es über BC250 Control Center → Zusätzliche Einstellungen → Kompatibilität → System.";
 var sleepInstant$7 = "Sofort";
-var sleepLoading$7 = "bc250-native-sleep wird geprüft…";
+var sleepLoading$7 = "Ruhezustand wird geprüft…";
 var sleepMode$7 = "MODUS DER STANDBY-TASTE";
 var sleepModePause$7 = "Pause";
 var sleepModeS3$7 = "S3";
 var sleepModeS4$7 = "S4";
 var sleepModule$7 = "Modul bc250_pm";
-var sleepNotInstalled$7 = "bc250-native-sleep ist nicht installiert";
+var sleepNotInstalled$7 = "Kein Dienst für den Ruhezustand installiert";
 var sleepNow$7 = "Jetzt in Standby";
 var sleepOff$7 = "Aus";
 var sleepPauseNow$7 = "Schnellpause";
@@ -972,6 +979,7 @@ var sleepShutdownDefault$7 = "Normal";
 var sleepShutdownDefaultDesc$7 = "Normales Ausschalten (S5) mit deaktiviertem Aufwecken per GPE, um unbeabsichtigtes Einschalten zu verhindern.";
 var sleepShutdownWake$7 = "Aufwecken per USB";
 var sleepShutdownWakeDesc$7 = "Verwendet S4 mit zram (~5 W). Ein kabelgebundenes Gamepad oder ein 2,4-GHz-Empfänger an einem blauen USB-3.0-Anschluss kann das Board einschalten.";
+var sleepRefresh$7 = "Status aktualisieren";
 var sleepStatus$7 = "BEREITSCHAFT BEIM SYSTEMSTART";
 var sleepTab$7 = "Ruhezustand";
 var sleepThreads$7 = "CPU-Threads";
@@ -1069,6 +1077,7 @@ var de = {
 	bootDisableSmt: bootDisableSmt$7,
 	bootDistro: bootDistro$7,
 	bootDynamicUma: bootDynamicUma$7,
+	bootDynamicUmaOptout: bootDynamicUmaOptout$7,
 	bootExternal: bootExternal$7,
 	bootForceDsc: bootForceDsc$7,
 	bootGddr6: bootGddr6$7,
@@ -1083,11 +1092,14 @@ var de = {
 	bootMitigationsWarning: bootMitigationsWarning$7,
 	bootMuteMessages: bootMuteMessages$7,
 	bootNonHws: bootNonHws$7,
+	bootNvmePollQueues: bootNvmePollQueues$7,
 	bootParameters: bootParameters$7,
 	bootPendingRestart: bootPendingRestart$7,
 	bootRecheck: bootRecheck$7,
 	bootRelink: bootRelink$7,
 	bootRestoreDefault: bootRestoreDefault$7,
+	bootSmtLive: bootSmtLive$7,
+	bootSmtLiveNote: bootSmtLiveNote$7,
 	bootSmuGuard: bootSmuGuard$7,
 	bootUnlockCu: bootUnlockCu$7,
 	bootUnsupported: bootUnsupported$7,
@@ -1332,6 +1344,7 @@ var de = {
 	internalAction: internalAction$7,
 	internalFailed: internalFailed$7,
 	keep: keep$7,
+	language: language$7,
 	launchCoach: launchCoach$7,
 	launchCoachHint: launchCoachHint$7,
 	launchCoachNeedsProton: launchCoachNeedsProton$7,
@@ -1396,18 +1409,13 @@ var de = {
 	refreshIntervalHint: refreshIntervalHint$7,
 	remove: remove$7,
 	removeGame: removeGame$7,
+	reportRecorded: reportRecorded$7,
+	reportTarget: reportTarget$7,
 	reportsClear: reportsClear$7,
 	reportsEmpty: reportsEmpty$7,
 	reportsSend: reportsSend$7,
 	reportsSendAll: reportsSendAll$7,
 	reportsSent: reportsSent$7,
-	bootDynamicUmaOptout: "512-MiB-Dynamic-UMA-Patch deaktivieren",
-	bootNvmePollQueues: "NVMe-Polling-Warteschlangen (S3-Ruhezustand)",
-	bootSmtLive: "SMT jetzt (aktuelle Sitzung)",
-	bootSmtLiveNote: "Schaltet Simultaneous Multithreading sofort ohne Neustart um; wird beim nächsten Start zurückgesetzt.",
-	language: "Sprache",
-	reportRecorded: "Erfasst am",
-	reportTarget: "Aktion / Ziel",
 	reportsTab: reportsTab$7,
 	requestAction: requestAction$7,
 	requestFailed: requestFailed$7,
@@ -1461,6 +1469,7 @@ var de = {
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$7,
 	sleepShutdownWake: sleepShutdownWake$7,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$7,
+	sleepRefresh: sleepRefresh$7,
 	sleepStatus: sleepStatus$7,
 	sleepTab: sleepTab$7,
 	sleepThreads: sleepThreads$7,
@@ -1559,6 +1568,7 @@ var bootDisableRelink$6 = "Disable picture recovery";
 var bootDisableSmt$6 = "Disable SMT";
 var bootDistro$6 = "Distribution";
 var bootDynamicUma$6 = "Dynamic UMA";
+var bootDynamicUmaOptout$6 = "Disable 512 MiB Dynamic UMA patch";
 var bootExternal$6 = "Set outside Control Center";
 var bootForceDsc$6 = "Force DSC on VMM7100";
 var bootGddr6$6 = "Load the GDDR6 sensor at boot";
@@ -1573,11 +1583,14 @@ var bootMastag$6 = "MastaG kernel options";
 var bootMitigationsWarning$6 = "Disabling CPU mitigations reduces protection against processor vulnerabilities.";
 var bootMuteMessages$6 = "Hide boot messages";
 var bootNonHws$6 = "Use the non-HWS GPU scheduler";
+var bootNvmePollQueues$6 = "NVMe polling queues (S3 sleep)";
 var bootParameters$6 = "Boot parameters";
 var bootPendingRestart$6 = "Pending restart";
 var bootRecheck$6 = "Refresh boot options";
 var bootRelink$6 = "Recover picture at boot";
 var bootRestoreDefault$6 = "Restore default";
+var bootSmtLive$6 = "SMT right now (current session)";
+var bootSmtLiveNote$6 = "Toggles simultaneous multithreading immediately without rebooting; resets on next boot.";
 var bootSmuGuard$6 = "Protect the SMU at boot";
 var bootUnlockCu$6 = "Unlock 40 compute units";
 var bootUnsupported$6 = "This boot configuration is not supported here. Check boot options in Desktop Mode.";
@@ -1822,6 +1835,7 @@ var installExactProfile$6 = "Only the exact profile applied and verified during 
 var internalAction$6 = "Retry once; if it repeats, copy the details for support.";
 var internalFailed$6 = "The helper stopped unexpectedly.";
 var keep$6 = "Keep target";
+var language$6 = "Language";
 var launchCoach$6 = "First-launch assistant";
 var launchCoachHint$6 = "Offer game settings the first time you launch a compatible game.";
 var launchCoachNeedsProton$6 = "Choose an installed MastaG Proton to use these graphics options.";
@@ -1886,6 +1900,8 @@ var refreshInterval$6 = "Refresh interval";
 var refreshIntervalHint$6 = "Controls how often the Monitor tab and GDDR6 sensors refresh. It does not slow down applying a change.";
 var remove$6 = "Remove service";
 var removeGame$6 = "Remove";
+var reportRecorded$6 = "Recorded at";
+var reportTarget$6 = "Action / target";
 var reportsClear$6 = "Clear";
 var reportsEmpty$6 = "No errors recorded.";
 var reportsSend$6 = "Send report";
@@ -1927,13 +1943,13 @@ var sleepHibernateNow$6 = "Hibernate (S4)";
 var sleepHibernateStatus$6 = "S4 hibernation";
 var sleepInstallHint$6 = "Install it from BC250 Control Center → Additional Settings → Compatibility → System.";
 var sleepInstant$6 = "Instant";
-var sleepLoading$6 = "Checking bc250-native-sleep…";
+var sleepLoading$6 = "Checking sleep…";
 var sleepMode$6 = "SLEEP BUTTON MODE";
 var sleepModePause$6 = "Pause";
 var sleepModeS3$6 = "S3";
 var sleepModeS4$6 = "S4";
 var sleepModule$6 = "bc250_pm module";
-var sleepNotInstalled$6 = "bc250-native-sleep is not installed";
+var sleepNotInstalled$6 = "No sleep provider installed";
 var sleepNow$6 = "Sleep Now";
 var sleepOff$6 = "Off";
 var sleepPauseNow$6 = "Quick Pause";
@@ -1944,6 +1960,7 @@ var sleepShutdownDefault$6 = "Normal";
 var sleepShutdownDefaultDesc$6 = "Standard S5 power off with GPE wake disabled (prevents spontaneous wakeups).";
 var sleepShutdownWake$6 = "USB Wake";
 var sleepShutdownWakeDesc$6 = "Uses S4-zram path (~5 W) so a wired or 2.4 GHz gamepad in a blue USB 3.0 port powers the board on.";
+var sleepRefresh$6 = "Refresh status";
 var sleepStatus$6 = "BOOT READINESS";
 var sleepTab$6 = "Sleep";
 var sleepThreads$6 = "CPU threads";
@@ -2041,6 +2058,7 @@ var en = {
 	bootDisableSmt: bootDisableSmt$6,
 	bootDistro: bootDistro$6,
 	bootDynamicUma: bootDynamicUma$6,
+	bootDynamicUmaOptout: bootDynamicUmaOptout$6,
 	bootExternal: bootExternal$6,
 	bootForceDsc: bootForceDsc$6,
 	bootGddr6: bootGddr6$6,
@@ -2055,11 +2073,14 @@ var en = {
 	bootMitigationsWarning: bootMitigationsWarning$6,
 	bootMuteMessages: bootMuteMessages$6,
 	bootNonHws: bootNonHws$6,
+	bootNvmePollQueues: bootNvmePollQueues$6,
 	bootParameters: bootParameters$6,
 	bootPendingRestart: bootPendingRestart$6,
 	bootRecheck: bootRecheck$6,
 	bootRelink: bootRelink$6,
 	bootRestoreDefault: bootRestoreDefault$6,
+	bootSmtLive: bootSmtLive$6,
+	bootSmtLiveNote: bootSmtLiveNote$6,
 	bootSmuGuard: bootSmuGuard$6,
 	bootUnlockCu: bootUnlockCu$6,
 	bootUnsupported: bootUnsupported$6,
@@ -2304,6 +2325,7 @@ var en = {
 	internalAction: internalAction$6,
 	internalFailed: internalFailed$6,
 	keep: keep$6,
+	language: language$6,
 	launchCoach: launchCoach$6,
 	launchCoachHint: launchCoachHint$6,
 	launchCoachNeedsProton: launchCoachNeedsProton$6,
@@ -2368,18 +2390,13 @@ var en = {
 	refreshIntervalHint: refreshIntervalHint$6,
 	remove: remove$6,
 	removeGame: removeGame$6,
+	reportRecorded: reportRecorded$6,
+	reportTarget: reportTarget$6,
 	reportsClear: reportsClear$6,
 	reportsEmpty: reportsEmpty$6,
 	reportsSend: reportsSend$6,
 	reportsSendAll: reportsSendAll$6,
 	reportsSent: reportsSent$6,
-	bootDynamicUmaOptout: "Disable 512 MiB Dynamic UMA patch",
-	bootNvmePollQueues: "NVMe polling queues (S3 sleep)",
-	bootSmtLive: "SMT right now (current session)",
-	bootSmtLiveNote: "Toggles simultaneous multithreading immediately without rebooting; resets on next boot.",
-	language: "Language",
-	reportRecorded: "Recorded at",
-	reportTarget: "Action / target",
 	reportsTab: reportsTab$6,
 	requestAction: requestAction$6,
 	requestFailed: requestFailed$6,
@@ -2433,6 +2450,7 @@ var en = {
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$6,
 	sleepShutdownWake: sleepShutdownWake$6,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$6,
+	sleepRefresh: sleepRefresh$6,
 	sleepStatus: sleepStatus$6,
 	sleepTab: sleepTab$6,
 	sleepThreads: sleepThreads$6,
@@ -2531,6 +2549,7 @@ var bootDisableRelink$5 = "Desactivar recuperación de imagen";
 var bootDisableSmt$5 = "Desactivar SMT";
 var bootDistro$5 = "Distribución";
 var bootDynamicUma$5 = "UMA dinámica";
+var bootDynamicUmaOptout$5 = "Desactivar parche UMA dinámica 512 MiB";
 var bootExternal$5 = "Configurado fuera de Control Center";
 var bootForceDsc$5 = "Forzar DSC en VMM7100";
 var bootGddr6$5 = "Cargar el sensor GDDR6 al arrancar";
@@ -2545,11 +2564,14 @@ var bootMastag$5 = "Opciones del kernel de MastaG";
 var bootMitigationsWarning$5 = "Desactivar las mitigaciones reduce la protección contra vulnerabilidades del procesador.";
 var bootMuteMessages$5 = "Ocultar mensajes de arranque";
 var bootNonHws$5 = "Usar el planificador de GPU non-HWS";
+var bootNvmePollQueues$5 = "Colas de sondeo NVMe (suspensión S3)";
 var bootParameters$5 = "Parámetros de arranque";
 var bootPendingRestart$5 = "Pendiente de reinicio";
 var bootRecheck$5 = "Actualizar parámetros de arranque";
 var bootRelink$5 = "Recuperar imagen al arrancar";
 var bootRestoreDefault$5 = "Restaurar valor predeterminado";
+var bootSmtLive$5 = "SMT ahora (sesión actual)";
+var bootSmtLiveNote$5 = "Cambia el multihilo simultáneo al instante sin reiniciar; vuelve al ajuste de arranque en el próximo inicio.";
 var bootSmuGuard$5 = "Proteger el SMU al arrancar";
 var bootUnlockCu$5 = "Desbloquear 40 unidades de cómputo";
 var bootUnsupported$5 = "Esta configuración de arranque no es compatible aquí. Consulta los parámetros de arranque en Escritorio.";
@@ -2794,6 +2816,7 @@ var installExactProfile$5 = "Se instalará exactamente el perfil aplicado y veri
 var internalAction$5 = "Inténtalo una vez más; si se repite, copia los detalles para soporte.";
 var internalFailed$5 = "El helper se detuvo de forma inesperada.";
 var keep$5 = "Conservar objetivo";
+var language$5 = "Idioma";
 var launchCoach$5 = "Asistente de primer arranque";
 var launchCoachHint$5 = "Ofrece configurar un juego compatible la primera vez que lo inicias.";
 var launchCoachNeedsProton$5 = "Elige un Proton de MastaG instalado para usar estas opciones gráficas.";
@@ -2858,6 +2881,8 @@ var refreshInterval$5 = "Intervalo de actualización";
 var refreshIntervalHint$5 = "Controla cada cuánto se actualizan la pestaña Monitorización y los sensores GDDR6. No afecta la velocidad al aplicar un cambio.";
 var remove$5 = "Eliminar servicio";
 var removeGame$5 = "Quitar";
+var reportRecorded$5 = "Registrado el";
+var reportTarget$5 = "Acción / destino";
 var reportsClear$5 = "Limpiar";
 var reportsEmpty$5 = "No hay errores registrados.";
 var reportsSend$5 = "Enviar reporte";
@@ -2899,13 +2924,13 @@ var sleepHibernateNow$5 = "Hibernar (S4)";
 var sleepHibernateStatus$5 = "Hibernación S4";
 var sleepInstallHint$5 = "Instálalo desde BC250 Control Center → Ajustes adicionales → Compatibilidad → Sistema.";
 var sleepInstant$5 = "Instantánea";
-var sleepLoading$5 = "Comprobando bc250-native-sleep…";
+var sleepLoading$5 = "Comprobando la suspensión…";
 var sleepMode$5 = "MODO DEL BOTÓN SUSPENDER";
 var sleepModePause$5 = "Pausa";
 var sleepModeS3$5 = "S3";
 var sleepModeS4$5 = "S4";
 var sleepModule$5 = "Módulo bc250_pm";
-var sleepNotInstalled$5 = "bc250-native-sleep no está instalado";
+var sleepNotInstalled$5 = "No hay ningún proveedor de suspensión instalado";
 var sleepNow$5 = "Suspender";
 var sleepOff$5 = "Inactivo";
 var sleepPauseNow$5 = "Pausa rápida";
@@ -2916,6 +2941,7 @@ var sleepShutdownDefault$5 = "Normal";
 var sleepShutdownDefaultDesc$5 = "Apagado S5 normal con GPE desactivado (evita encendidos espontáneos).";
 var sleepShutdownWake$5 = "Activación por USB";
 var sleepShutdownWakeDesc$5 = "Usa S4 con zram (~5 W). Puedes encender la placa con un mando con cable o un receptor de 2,4 GHz en un puerto azul USB 3.0.";
+var sleepRefresh$5 = "Actualizar estado";
 var sleepStatus$5 = "ESTADO DEL ARRANQUE";
 var sleepTab$5 = "Suspensión";
 var sleepThreads$5 = "Hilos de CPU";
@@ -3013,6 +3039,7 @@ var es = {
 	bootDisableSmt: bootDisableSmt$5,
 	bootDistro: bootDistro$5,
 	bootDynamicUma: bootDynamicUma$5,
+	bootDynamicUmaOptout: bootDynamicUmaOptout$5,
 	bootExternal: bootExternal$5,
 	bootForceDsc: bootForceDsc$5,
 	bootGddr6: bootGddr6$5,
@@ -3027,11 +3054,14 @@ var es = {
 	bootMitigationsWarning: bootMitigationsWarning$5,
 	bootMuteMessages: bootMuteMessages$5,
 	bootNonHws: bootNonHws$5,
+	bootNvmePollQueues: bootNvmePollQueues$5,
 	bootParameters: bootParameters$5,
 	bootPendingRestart: bootPendingRestart$5,
 	bootRecheck: bootRecheck$5,
 	bootRelink: bootRelink$5,
 	bootRestoreDefault: bootRestoreDefault$5,
+	bootSmtLive: bootSmtLive$5,
+	bootSmtLiveNote: bootSmtLiveNote$5,
 	bootSmuGuard: bootSmuGuard$5,
 	bootUnlockCu: bootUnlockCu$5,
 	bootUnsupported: bootUnsupported$5,
@@ -3276,6 +3306,7 @@ var es = {
 	internalAction: internalAction$5,
 	internalFailed: internalFailed$5,
 	keep: keep$5,
+	language: language$5,
 	launchCoach: launchCoach$5,
 	launchCoachHint: launchCoachHint$5,
 	launchCoachNeedsProton: launchCoachNeedsProton$5,
@@ -3340,18 +3371,13 @@ var es = {
 	refreshIntervalHint: refreshIntervalHint$5,
 	remove: remove$5,
 	removeGame: removeGame$5,
+	reportRecorded: reportRecorded$5,
+	reportTarget: reportTarget$5,
 	reportsClear: reportsClear$5,
 	reportsEmpty: reportsEmpty$5,
 	reportsSend: reportsSend$5,
 	reportsSendAll: reportsSendAll$5,
 	reportsSent: reportsSent$5,
-	bootDynamicUmaOptout: "Desactivar parche UMA dinámica 512 MiB",
-	bootNvmePollQueues: "Colas de sondeo NVMe (suspensión S3)",
-	bootSmtLive: "SMT ahora (sesión actual)",
-	bootSmtLiveNote: "Cambia el multihilo simultáneo al instante sin reiniciar; vuelve al ajuste de arranque en el próximo inicio.",
-	language: "Idioma",
-	reportRecorded: "Registrado el",
-	reportTarget: "Acción / destino",
 	reportsTab: reportsTab$5,
 	requestAction: requestAction$5,
 	requestFailed: requestFailed$5,
@@ -3405,6 +3431,7 @@ var es = {
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$5,
 	sleepShutdownWake: sleepShutdownWake$5,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$5,
+	sleepRefresh: sleepRefresh$5,
 	sleepStatus: sleepStatus$5,
 	sleepTab: sleepTab$5,
 	sleepThreads: sleepThreads$5,
@@ -3503,6 +3530,7 @@ var bootDisableRelink$4 = "Desactivar recuperación de imagen";
 var bootDisableSmt$4 = "Desactivar SMT";
 var bootDistro$4 = "Distribución";
 var bootDynamicUma$4 = "UMA dinámica";
+var bootDynamicUmaOptout$4 = "Desactivar parche UMA dinámica 512 MiB";
 var bootExternal$4 = "Configurado fuera de Control Center";
 var bootForceDsc$4 = "Forzar DSC en VMM7100";
 var bootGddr6$4 = "Cargar el sensor GDDR6 al arrancar";
@@ -3517,11 +3545,14 @@ var bootMastag$4 = "Opciones del kernel de MastaG";
 var bootMitigationsWarning$4 = "Desactivar las mitigaciones reduce la protección contra vulnerabilidades del procesador.";
 var bootMuteMessages$4 = "Ocultar mensajes de arranque";
 var bootNonHws$4 = "Usar el planificador de GPU non-HWS";
+var bootNvmePollQueues$4 = "Colas de sondeo NVMe (suspensión S3)";
 var bootParameters$4 = "Parámetros de arranque";
 var bootPendingRestart$4 = "Pendiente de reinicio";
 var bootRecheck$4 = "Actualizar parámetros de arranque";
 var bootRelink$4 = "Recuperar imagen al arrancar";
 var bootRestoreDefault$4 = "Restaurar valor predeterminado";
+var bootSmtLive$4 = "SMT ahora (sesión actual)";
+var bootSmtLiveNote$4 = "Cambia el multihilo simultáneo al instante sin reiniciar; vuelve al ajuste de arranque en el próximo inicio.";
 var bootSmuGuard$4 = "Proteger el SMU al arrancar";
 var bootUnlockCu$4 = "Desbloquear 40 unidades de cómputo";
 var bootUnsupported$4 = "Esta configuración de arranque no es compatible aquí. Consulta los parámetros de arranque en Escritorio.";
@@ -3766,6 +3797,7 @@ var installExactProfile$4 = "Se instalará exactamente el perfil aplicado y veri
 var internalAction$4 = "Inténtalo una vez más; si se repite, copia los detalles para soporte.";
 var internalFailed$4 = "El helper se detuvo de forma inesperada.";
 var keep$4 = "Conservar objetivo";
+var language$4 = "Idioma";
 var launchCoach$4 = "Asistente de primer arranque";
 var launchCoachHint$4 = "Ofrece configurar un juego compatible la primera vez que lo inicias.";
 var launchCoachNeedsProton$4 = "Elige un Proton de MastaG instalado para usar estas opciones gráficas.";
@@ -3830,6 +3862,8 @@ var refreshInterval$4 = "Intervalo de actualización";
 var refreshIntervalHint$4 = "Controla cada cuánto se actualizan la pestaña Monitorización y los sensores GDDR6. No afecta la velocidad al aplicar un cambio.";
 var remove$4 = "Eliminar servicio";
 var removeGame$4 = "Quitar";
+var reportRecorded$4 = "Registrado el";
+var reportTarget$4 = "Acción / destino";
 var reportsClear$4 = "Limpiar";
 var reportsEmpty$4 = "No hay errores registrados.";
 var reportsSend$4 = "Enviar reporte";
@@ -3871,13 +3905,13 @@ var sleepHibernateNow$4 = "Hibernar (S4)";
 var sleepHibernateStatus$4 = "Hibernación S4";
 var sleepInstallHint$4 = "Instálalo desde BC250 Control Center → Ajustes adicionales → Compatibilidad → Sistema.";
 var sleepInstant$4 = "Instantánea";
-var sleepLoading$4 = "Comprobando bc250-native-sleep…";
+var sleepLoading$4 = "Comprobando la suspensión…";
 var sleepMode$4 = "MODO DEL BOTÓN SUSPENDER";
 var sleepModePause$4 = "Pausa";
 var sleepModeS3$4 = "S3";
 var sleepModeS4$4 = "S4";
 var sleepModule$4 = "Módulo bc250_pm";
-var sleepNotInstalled$4 = "bc250-native-sleep no está instalado";
+var sleepNotInstalled$4 = "No hay ningún proveedor de suspensión instalado";
 var sleepNow$4 = "Suspender";
 var sleepOff$4 = "Inactivo";
 var sleepPauseNow$4 = "Pausa rápida";
@@ -3888,6 +3922,7 @@ var sleepShutdownDefault$4 = "Normal";
 var sleepShutdownDefaultDesc$4 = "Apagado S5 normal con GPE desactivado (evita encendidos espontáneos).";
 var sleepShutdownWake$4 = "Activación por USB";
 var sleepShutdownWakeDesc$4 = "Usa S4 con zram (~5 W). Puedes encender la placa con un mando con cable o un receptor de 2,4 GHz en un puerto azul USB 3.0.";
+var sleepRefresh$4 = "Actualizar estado";
 var sleepStatus$4 = "ESTADO DEL ARRANQUE";
 var sleepTab$4 = "Suspensión";
 var sleepThreads$4 = "Hilos de CPU";
@@ -3985,6 +4020,7 @@ var es419 = {
 	bootDisableSmt: bootDisableSmt$4,
 	bootDistro: bootDistro$4,
 	bootDynamicUma: bootDynamicUma$4,
+	bootDynamicUmaOptout: bootDynamicUmaOptout$4,
 	bootExternal: bootExternal$4,
 	bootForceDsc: bootForceDsc$4,
 	bootGddr6: bootGddr6$4,
@@ -3999,11 +4035,14 @@ var es419 = {
 	bootMitigationsWarning: bootMitigationsWarning$4,
 	bootMuteMessages: bootMuteMessages$4,
 	bootNonHws: bootNonHws$4,
+	bootNvmePollQueues: bootNvmePollQueues$4,
 	bootParameters: bootParameters$4,
 	bootPendingRestart: bootPendingRestart$4,
 	bootRecheck: bootRecheck$4,
 	bootRelink: bootRelink$4,
 	bootRestoreDefault: bootRestoreDefault$4,
+	bootSmtLive: bootSmtLive$4,
+	bootSmtLiveNote: bootSmtLiveNote$4,
 	bootSmuGuard: bootSmuGuard$4,
 	bootUnlockCu: bootUnlockCu$4,
 	bootUnsupported: bootUnsupported$4,
@@ -4248,6 +4287,7 @@ var es419 = {
 	internalAction: internalAction$4,
 	internalFailed: internalFailed$4,
 	keep: keep$4,
+	language: language$4,
 	launchCoach: launchCoach$4,
 	launchCoachHint: launchCoachHint$4,
 	launchCoachNeedsProton: launchCoachNeedsProton$4,
@@ -4312,6 +4352,8 @@ var es419 = {
 	refreshIntervalHint: refreshIntervalHint$4,
 	remove: remove$4,
 	removeGame: removeGame$4,
+	reportRecorded: reportRecorded$4,
+	reportTarget: reportTarget$4,
 	reportsClear: reportsClear$4,
 	reportsEmpty: reportsEmpty$4,
 	reportsSend: reportsSend$4,
@@ -4370,6 +4412,7 @@ var es419 = {
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$4,
 	sleepShutdownWake: sleepShutdownWake$4,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$4,
+	sleepRefresh: sleepRefresh$4,
 	sleepStatus: sleepStatus$4,
 	sleepTab: sleepTab$4,
 	sleepThreads: sleepThreads$4,
@@ -4468,6 +4511,7 @@ var bootDisableRelink$3 = "Wyłącz odzyskiwanie obrazu";
 var bootDisableSmt$3 = "Wyłącz SMT";
 var bootDistro$3 = "Dystrybucja";
 var bootDynamicUma$3 = "Dynamiczne UMA";
+var bootDynamicUmaOptout$3 = "Wyłącz łatkę dynamicznej UMA 512 MiB";
 var bootExternal$3 = "Ustawiono poza Control Center";
 var bootForceDsc$3 = "Wymuś DSC na VMM7100";
 var bootGddr6$3 = "Załaduj czujnik GDDR6 przy rozruchu";
@@ -4482,11 +4526,14 @@ var bootMastag$3 = "Opcje jądra MastaG";
 var bootMitigationsWarning$3 = "Wyłączenie zabezpieczeń zmniejsza ochronę przed lukami procesora.";
 var bootMuteMessages$3 = "Ukryj komunikaty rozruchu";
 var bootNonHws$3 = "Użyj planisty GPU bez HWS";
+var bootNvmePollQueues$3 = "Kolejki odpytywania NVMe (uśpienie S3)";
 var bootParameters$3 = "Parametry rozruchu";
 var bootPendingRestart$3 = "Oczekuje na ponowne uruchomienie";
 var bootRecheck$3 = "Odśwież opcje rozruchu";
 var bootRelink$3 = "Odzyskaj obraz przy rozruchu";
 var bootRestoreDefault$3 = "Przywróć ustawienie domyślne";
+var bootSmtLive$3 = "SMT teraz (bieżąca sesja)";
+var bootSmtLiveNote$3 = "Przełącza wielowątkowość SMT natychmiast bez restartu; wraca do ustawień rozruchu przy kolejnym starcie.";
 var bootSmuGuard$3 = "Chroń SMU przy rozruchu";
 var bootUnlockCu$3 = "Odblokuj 40 jednostek obliczeniowych";
 var bootUnsupported$3 = "Ta konfiguracja rozruchu nie jest tutaj obsługiwana. Sprawdź opcje w trybie pulpitu.";
@@ -4731,6 +4778,7 @@ var installExactProfile$3 = "Zainstalowany zostanie tylko dokładnie ten profil,
 var internalAction$3 = "Spróbuj jeszcze raz; jeśli to się powtórzy, skopiuj szczegóły dla wsparcia.";
 var internalFailed$3 = "Pomocnik zatrzymał się nieoczekiwanie.";
 var keep$3 = "Utrzymuj cel";
+var language$3 = "Język";
 var launchCoach$3 = "Asystent pierwszego uruchomienia";
 var launchCoachHint$3 = "Oferuje konfigurację zgodnej gry przy pierwszym uruchomieniu.";
 var launchCoachNeedsProton$3 = "Wybierz zainstalowany Proton MastaG, aby użyć tych opcji graficznych.";
@@ -4795,6 +4843,8 @@ var refreshInterval$3 = "Częstotliwość odświeżania";
 var refreshIntervalHint$3 = "Określa, jak często odświeżana jest karta Monitorowanie i czujniki GDDR6. Nie wpływa na szybkość zastosowania zmiany.";
 var remove$3 = "Usuń usługę";
 var removeGame$3 = "Usuń";
+var reportRecorded$3 = "Zapisano";
+var reportTarget$3 = "Akcja / cel";
 var reportsClear$3 = "Wyczyść";
 var reportsEmpty$3 = "Brak zapisanych błędów.";
 var reportsSend$3 = "Wyślij raport";
@@ -4836,13 +4886,13 @@ var sleepHibernateNow$3 = "Hibernuj (S4)";
 var sleepHibernateStatus$3 = "Hibernacja S4";
 var sleepInstallHint$3 = "Zainstaluj go w BC250 Control Center → Ustawienia dodatkowe → Zgodność → System.";
 var sleepInstant$3 = "Natychmiast";
-var sleepLoading$3 = "Sprawdzanie bc250-native-sleep…";
+var sleepLoading$3 = "Sprawdzanie uśpienia…";
 var sleepMode$3 = "TRYB PRZYCISKU UŚPIENIA";
 var sleepModePause$3 = "Pauza";
 var sleepModeS3$3 = "S3";
 var sleepModeS4$3 = "S4";
 var sleepModule$3 = "Moduł bc250_pm";
-var sleepNotInstalled$3 = "Pakiet bc250-native-sleep nie jest zainstalowany";
+var sleepNotInstalled$3 = "Nie zainstalowano usługi uśpienia";
 var sleepNow$3 = "Uśpij teraz";
 var sleepOff$3 = "Wyłączone";
 var sleepPauseNow$3 = "Szybka pauza";
@@ -4853,6 +4903,7 @@ var sleepShutdownDefault$3 = "Normalne";
 var sleepShutdownDefaultDesc$3 = "Standardowe wyłączenie S5 z wyłączonym wybudzaniem przez GPE, aby zapobiec samoczynnemu włączaniu.";
 var sleepShutdownWake$3 = "Wybudzanie przez USB";
 var sleepShutdownWakeDesc$3 = "Korzysta z S4 z zram (~5 W). Przewodowy pad lub odbiornik 2,4 GHz w niebieskim porcie USB 3.0 może włączyć płytę.";
+var sleepRefresh$3 = "Odśwież stan";
 var sleepStatus$3 = "GOTOWOŚĆ PO URUCHOMIENIU";
 var sleepTab$3 = "Uśpienie";
 var sleepThreads$3 = "Wątki CPU";
@@ -4950,6 +5001,7 @@ var pl = {
 	bootDisableSmt: bootDisableSmt$3,
 	bootDistro: bootDistro$3,
 	bootDynamicUma: bootDynamicUma$3,
+	bootDynamicUmaOptout: bootDynamicUmaOptout$3,
 	bootExternal: bootExternal$3,
 	bootForceDsc: bootForceDsc$3,
 	bootGddr6: bootGddr6$3,
@@ -4964,11 +5016,14 @@ var pl = {
 	bootMitigationsWarning: bootMitigationsWarning$3,
 	bootMuteMessages: bootMuteMessages$3,
 	bootNonHws: bootNonHws$3,
+	bootNvmePollQueues: bootNvmePollQueues$3,
 	bootParameters: bootParameters$3,
 	bootPendingRestart: bootPendingRestart$3,
 	bootRecheck: bootRecheck$3,
 	bootRelink: bootRelink$3,
 	bootRestoreDefault: bootRestoreDefault$3,
+	bootSmtLive: bootSmtLive$3,
+	bootSmtLiveNote: bootSmtLiveNote$3,
 	bootSmuGuard: bootSmuGuard$3,
 	bootUnlockCu: bootUnlockCu$3,
 	bootUnsupported: bootUnsupported$3,
@@ -5213,6 +5268,7 @@ var pl = {
 	internalAction: internalAction$3,
 	internalFailed: internalFailed$3,
 	keep: keep$3,
+	language: language$3,
 	launchCoach: launchCoach$3,
 	launchCoachHint: launchCoachHint$3,
 	launchCoachNeedsProton: launchCoachNeedsProton$3,
@@ -5277,18 +5333,13 @@ var pl = {
 	refreshIntervalHint: refreshIntervalHint$3,
 	remove: remove$3,
 	removeGame: removeGame$3,
+	reportRecorded: reportRecorded$3,
+	reportTarget: reportTarget$3,
 	reportsClear: reportsClear$3,
 	reportsEmpty: reportsEmpty$3,
 	reportsSend: reportsSend$3,
 	reportsSendAll: reportsSendAll$3,
 	reportsSent: reportsSent$3,
-	bootDynamicUmaOptout: "Wyłącz łatkę dynamicznej UMA 512 MiB",
-	bootNvmePollQueues: "Kolejki odpytywania NVMe (uśpienie S3)",
-	bootSmtLive: "SMT teraz (bieżąca sesja)",
-	bootSmtLiveNote: "Przełącza wielowątkowość SMT natychmiast bez restartu; wraca do ustawień rozruchu przy kolejnym starcie.",
-	language: "Język",
-	reportRecorded: "Zapisano",
-	reportTarget: "Akcja / cel",
 	reportsTab: reportsTab$3,
 	requestAction: requestAction$3,
 	requestFailed: requestFailed$3,
@@ -5342,6 +5393,7 @@ var pl = {
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$3,
 	sleepShutdownWake: sleepShutdownWake$3,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$3,
+	sleepRefresh: sleepRefresh$3,
 	sleepStatus: sleepStatus$3,
 	sleepTab: sleepTab$3,
 	sleepThreads: sleepThreads$3,
@@ -5440,6 +5492,7 @@ var bootDisableRelink$2 = "Desativar recuperação de imagem";
 var bootDisableSmt$2 = "Desativar SMT";
 var bootDistro$2 = "Distribuição";
 var bootDynamicUma$2 = "UMA dinâmica";
+var bootDynamicUmaOptout$2 = "Desativar patch UMA dinâmica 512 MiB";
 var bootExternal$2 = "Definido fora do Control Center";
 var bootForceDsc$2 = "Forçar DSC no VMM7100";
 var bootGddr6$2 = "Carregar o sensor GDDR6 na inicialização";
@@ -5454,11 +5507,14 @@ var bootMastag$2 = "Opções do kernel de MastaG";
 var bootMitigationsWarning$2 = "Desativar as mitigações reduz a proteção contra vulnerabilidades do processador.";
 var bootMuteMessages$2 = "Ocultar mensagens de inicialização";
 var bootNonHws$2 = "Usar o escalonador de GPU non-HWS";
+var bootNvmePollQueues$2 = "Filas de sondagem NVMe (suspensão S3)";
 var bootParameters$2 = "Parâmetros de inicialização";
 var bootPendingRestart$2 = "Reinicialização pendente";
 var bootRecheck$2 = "Atualizar opções de inicialização";
 var bootRelink$2 = "Recuperar imagem na inicialização";
 var bootRestoreDefault$2 = "Restaurar padrão";
+var bootSmtLive$2 = "SMT agora (sessão atual)";
+var bootSmtLiveNote$2 = "Alterna o multithreading simultâneo imediatamente sem reiniciar; repõe no próximo arranque.";
 var bootSmuGuard$2 = "Proteger a SMU na inicialização";
 var bootUnlockCu$2 = "Desbloquear 40 unidades de computação";
 var bootUnsupported$2 = "Esta configuração não é compatível aqui. Consulte as opções de inicialização no modo Desktop.";
@@ -5703,6 +5759,7 @@ var installExactProfile$2 = "Somente o perfil exato aplicado e verificado durant
 var internalAction$2 = "Tente mais uma vez; se repetir, copie os detalhes para o suporte.";
 var internalFailed$2 = "O auxiliar parou inesperadamente.";
 var keep$2 = "Mantenha a meta";
+var language$2 = "Idioma";
 var launchCoach$2 = "Assistente da primeira execução";
 var launchCoachHint$2 = "Oferece a configuração de um jogo compatível na primeira vez que é iniciado.";
 var launchCoachNeedsProton$2 = "Escolha um Proton do MastaG instalado para usar estas opções gráficas.";
@@ -5767,6 +5824,8 @@ var refreshInterval$2 = "Intervalo de atualização";
 var refreshIntervalHint$2 = "Controla a frequência de atualização da aba Monitorização e dos sensores GDDR6. Não afeta a velocidade ao aplicar uma mudança.";
 var remove$2 = "Remover serviço";
 var removeGame$2 = "Remover";
+var reportRecorded$2 = "Registado em";
+var reportTarget$2 = "Ação / destino";
 var reportsClear$2 = "Limpar";
 var reportsEmpty$2 = "Nenhum erro registrado.";
 var reportsSend$2 = "Enviar relatório";
@@ -5808,13 +5867,13 @@ var sleepHibernateNow$2 = "Hibernar (S4)";
 var sleepHibernateStatus$2 = "Hibernação S4";
 var sleepInstallHint$2 = "Instale em BC250 Control Center → Configurações adicionais → Compatibilidade → Sistema.";
 var sleepInstant$2 = "Imediata";
-var sleepLoading$2 = "Verificando bc250-native-sleep…";
+var sleepLoading$2 = "Verificando a suspensão…";
 var sleepMode$2 = "MODO DO BOTÃO SUSPENDER";
 var sleepModePause$2 = "Pausa";
 var sleepModeS3$2 = "S3";
 var sleepModeS4$2 = "S4";
 var sleepModule$2 = "Módulo bc250_pm";
-var sleepNotInstalled$2 = "bc250-native-sleep não está instalado";
+var sleepNotInstalled$2 = "Nenhum provedor de suspensão instalado";
 var sleepNow$2 = "Suspender";
 var sleepOff$2 = "Inativo";
 var sleepPauseNow$2 = "Pausa rápida";
@@ -5825,6 +5884,7 @@ var sleepShutdownDefault$2 = "Normal";
 var sleepShutdownDefaultDesc$2 = "Desligamento S5 padrão com ativação por GPE desabilitada para evitar que a placa ligue sozinha.";
 var sleepShutdownWake$2 = "Ativação por USB";
 var sleepShutdownWakeDesc$2 = "Usa S4 com zram (~5 W). É possível ligar a placa com um controle com fio ou um receptor de 2,4 GHz em uma porta azul USB 3.0.";
+var sleepRefresh$2 = "Atualizar estado";
 var sleepStatus$2 = "ESTADO DA INICIALIZAÇÃO";
 var sleepTab$2 = "Suspensão";
 var sleepThreads$2 = "Threads da CPU";
@@ -5922,6 +5982,7 @@ var pt = {
 	bootDisableSmt: bootDisableSmt$2,
 	bootDistro: bootDistro$2,
 	bootDynamicUma: bootDynamicUma$2,
+	bootDynamicUmaOptout: bootDynamicUmaOptout$2,
 	bootExternal: bootExternal$2,
 	bootForceDsc: bootForceDsc$2,
 	bootGddr6: bootGddr6$2,
@@ -5936,11 +5997,14 @@ var pt = {
 	bootMitigationsWarning: bootMitigationsWarning$2,
 	bootMuteMessages: bootMuteMessages$2,
 	bootNonHws: bootNonHws$2,
+	bootNvmePollQueues: bootNvmePollQueues$2,
 	bootParameters: bootParameters$2,
 	bootPendingRestart: bootPendingRestart$2,
 	bootRecheck: bootRecheck$2,
 	bootRelink: bootRelink$2,
 	bootRestoreDefault: bootRestoreDefault$2,
+	bootSmtLive: bootSmtLive$2,
+	bootSmtLiveNote: bootSmtLiveNote$2,
 	bootSmuGuard: bootSmuGuard$2,
 	bootUnlockCu: bootUnlockCu$2,
 	bootUnsupported: bootUnsupported$2,
@@ -6185,6 +6249,7 @@ var pt = {
 	internalAction: internalAction$2,
 	internalFailed: internalFailed$2,
 	keep: keep$2,
+	language: language$2,
 	launchCoach: launchCoach$2,
 	launchCoachHint: launchCoachHint$2,
 	launchCoachNeedsProton: launchCoachNeedsProton$2,
@@ -6249,18 +6314,13 @@ var pt = {
 	refreshIntervalHint: refreshIntervalHint$2,
 	remove: remove$2,
 	removeGame: removeGame$2,
+	reportRecorded: reportRecorded$2,
+	reportTarget: reportTarget$2,
 	reportsClear: reportsClear$2,
 	reportsEmpty: reportsEmpty$2,
 	reportsSend: reportsSend$2,
 	reportsSendAll: reportsSendAll$2,
 	reportsSent: reportsSent$2,
-	bootDynamicUmaOptout: "Desativar patch UMA dinâmica 512 MiB",
-	bootNvmePollQueues: "Filas de sondagem NVMe (suspensão S3)",
-	bootSmtLive: "SMT agora (sessão atual)",
-	bootSmtLiveNote: "Alterna o multithreading simultâneo imediatamente sem reiniciar; repõe no próximo arranque.",
-	language: "Idioma",
-	reportRecorded: "Registado em",
-	reportTarget: "Ação / destino",
 	reportsTab: reportsTab$2,
 	requestAction: requestAction$2,
 	requestFailed: requestFailed$2,
@@ -6314,6 +6374,7 @@ var pt = {
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$2,
 	sleepShutdownWake: sleepShutdownWake$2,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$2,
+	sleepRefresh: sleepRefresh$2,
 	sleepStatus: sleepStatus$2,
 	sleepTab: sleepTab$2,
 	sleepThreads: sleepThreads$2,
@@ -6412,6 +6473,7 @@ var bootDisableRelink$1 = "Отключить восстановление из�
 var bootDisableSmt$1 = "Отключить SMT";
 var bootDistro$1 = "Дистрибутив";
 var bootDynamicUma$1 = "Динамическая UMA";
+var bootDynamicUmaOptout$1 = "Отключить патч динамической UMA 512 МиБ";
 var bootExternal$1 = "Задано вне Control Center";
 var bootForceDsc$1 = "Принудительный DSC на VMM7100";
 var bootGddr6$1 = "Загружать датчик GDDR6 при старте";
@@ -6426,11 +6488,14 @@ var bootMastag$1 = "Параметры ядра MastaG";
 var bootMitigationsWarning$1 = "Отключение защитных мер снижает защиту от уязвимостей процессора.";
 var bootMuteMessages$1 = "Скрыть сообщения загрузки";
 var bootNonHws$1 = "Использовать планировщик GPU без HWS";
+var bootNvmePollQueues$1 = "Очереди опроса NVMe (сон S3)";
 var bootParameters$1 = "Параметры загрузки";
 var bootPendingRestart$1 = "Ожидает перезагрузки";
 var bootRecheck$1 = "Обновить параметры загрузки";
 var bootRelink$1 = "Восстановить изображение при загрузке";
 var bootRestoreDefault$1 = "Восстановить значение по умолчанию";
+var bootSmtLive$1 = "SMT сейчас (текущая сессия)";
+var bootSmtLiveNote$1 = "Мгновенно переключает многопоточность SMT без перезагрузки; сбрасывается при следующем запуске.";
 var bootSmuGuard$1 = "Защита SMU при загрузке";
 var bootUnlockCu$1 = "Разблокировать 40 вычислительных блоков";
 var bootUnsupported$1 = "Эта конфигурация загрузки здесь не поддерживается. Проверьте параметры в режиме рабочего стола.";
@@ -6675,6 +6740,7 @@ var installExactProfile$1 = "Будет установлен только тот
 var internalAction$1 = "Повторите попытку один раз; если ошибка повторится, скопируйте подробности для поддержки.";
 var internalFailed$1 = "Помощник неожиданно остановился.";
 var keep$1 = "Держите цель";
+var language$1 = "Язык";
 var launchCoach$1 = "Помощник первого запуска";
 var launchCoachHint$1 = "Предлагает настроить совместимую игру при первом запуске.";
 var launchCoachNeedsProton$1 = "Чтобы использовать эти параметры графики, выберите установленный Proton от MastaG.";
@@ -6739,6 +6805,8 @@ var refreshInterval$1 = "Интервал обновления";
 var refreshIntervalHint$1 = "Определяет, как часто обновляются вкладка мониторинга и датчики GDDR6. Не влияет на скорость применения изменений.";
 var remove$1 = "Удалить службу";
 var removeGame$1 = "Удалить";
+var reportRecorded$1 = "Записано";
+var reportTarget$1 = "Действие / цель";
 var reportsClear$1 = "Очистить";
 var reportsEmpty$1 = "Ошибок не записано.";
 var reportsSend$1 = "Отправить отчёт";
@@ -6780,13 +6848,13 @@ var sleepHibernateNow$1 = "Гибернация (S4)";
 var sleepHibernateStatus$1 = "Гибернация S4";
 var sleepInstallHint$1 = "Установите его через BC250 Control Center → Дополнительные настройки → Совместимость → Система.";
 var sleepInstant$1 = "Мгновенно";
-var sleepLoading$1 = "Проверка bc250-native-sleep…";
+var sleepLoading$1 = "Проверка режима сна…";
 var sleepMode$1 = "РЕЖИМ КНОПКИ СНА";
 var sleepModePause$1 = "Пауза";
 var sleepModeS3$1 = "S3";
 var sleepModeS4$1 = "S4";
 var sleepModule$1 = "Модуль bc250_pm";
-var sleepNotInstalled$1 = "bc250-native-sleep не установлен";
+var sleepNotInstalled$1 = "Служба сна не установлена";
 var sleepNow$1 = "Перейти в сон";
 var sleepOff$1 = "Выключено";
 var sleepPauseNow$1 = "Быстрая пауза";
@@ -6797,6 +6865,7 @@ var sleepShutdownDefault$1 = "Обычное";
 var sleepShutdownDefaultDesc$1 = "Обычное выключение S5 с отключённым пробуждением по GPE, чтобы избежать самопроизвольного включения.";
 var sleepShutdownWake$1 = "Пробуждение по USB";
 var sleepShutdownWakeDesc$1 = "Использует S4 с zram (~5 Вт). Плату можно включить проводным геймпадом или через приёмник 2,4 ГГц в синем порту USB 3.0.";
+var sleepRefresh$1 = "Обновить статус";
 var sleepStatus$1 = "ГОТОВНОСТЬ ПОСЛЕ ЗАГРУЗКИ";
 var sleepTab$1 = "Сон";
 var sleepThreads$1 = "Потоки ЦП";
@@ -6894,6 +6963,7 @@ var ru = {
 	bootDisableSmt: bootDisableSmt$1,
 	bootDistro: bootDistro$1,
 	bootDynamicUma: bootDynamicUma$1,
+	bootDynamicUmaOptout: bootDynamicUmaOptout$1,
 	bootExternal: bootExternal$1,
 	bootForceDsc: bootForceDsc$1,
 	bootGddr6: bootGddr6$1,
@@ -6908,11 +6978,14 @@ var ru = {
 	bootMitigationsWarning: bootMitigationsWarning$1,
 	bootMuteMessages: bootMuteMessages$1,
 	bootNonHws: bootNonHws$1,
+	bootNvmePollQueues: bootNvmePollQueues$1,
 	bootParameters: bootParameters$1,
 	bootPendingRestart: bootPendingRestart$1,
 	bootRecheck: bootRecheck$1,
 	bootRelink: bootRelink$1,
 	bootRestoreDefault: bootRestoreDefault$1,
+	bootSmtLive: bootSmtLive$1,
+	bootSmtLiveNote: bootSmtLiveNote$1,
 	bootSmuGuard: bootSmuGuard$1,
 	bootUnlockCu: bootUnlockCu$1,
 	bootUnsupported: bootUnsupported$1,
@@ -7157,6 +7230,7 @@ var ru = {
 	internalAction: internalAction$1,
 	internalFailed: internalFailed$1,
 	keep: keep$1,
+	language: language$1,
 	launchCoach: launchCoach$1,
 	launchCoachHint: launchCoachHint$1,
 	launchCoachNeedsProton: launchCoachNeedsProton$1,
@@ -7221,18 +7295,13 @@ var ru = {
 	refreshIntervalHint: refreshIntervalHint$1,
 	remove: remove$1,
 	removeGame: removeGame$1,
+	reportRecorded: reportRecorded$1,
+	reportTarget: reportTarget$1,
 	reportsClear: reportsClear$1,
 	reportsEmpty: reportsEmpty$1,
 	reportsSend: reportsSend$1,
 	reportsSendAll: reportsSendAll$1,
 	reportsSent: reportsSent$1,
-	bootDynamicUmaOptout: "Отключить патч динамической UMA 512 МиБ",
-	bootNvmePollQueues: "Очереди опроса NVMe (сон S3)",
-	bootSmtLive: "SMT сейчас (текущая сессия)",
-	bootSmtLiveNote: "Мгновенно переключает многопоточность SMT без перезагрузки; сбрасывается при следующем запуске.",
-	language: "Язык",
-	reportRecorded: "Записано",
-	reportTarget: "Действие / цель",
 	reportsTab: reportsTab$1,
 	requestAction: requestAction$1,
 	requestFailed: requestFailed$1,
@@ -7286,6 +7355,7 @@ var ru = {
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$1,
 	sleepShutdownWake: sleepShutdownWake$1,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$1,
+	sleepRefresh: sleepRefresh$1,
 	sleepStatus: sleepStatus$1,
 	sleepTab: sleepTab$1,
 	sleepThreads: sleepThreads$1,
@@ -7384,6 +7454,7 @@ var bootDisableRelink = "Вимкнути відновлення зображе�
 var bootDisableSmt = "Вимкнути SMT";
 var bootDistro = "Дистрибутив";
 var bootDynamicUma = "Динамічна UMA";
+var bootDynamicUmaOptout = "Вимкнути патч динамічної UMA 512 МіБ";
 var bootExternal = "Налаштовано поза Control Center";
 var bootForceDsc = "Примусовий DSC на VMM7100";
 var bootGddr6 = "Завантажувати датчик GDDR6 під час запуску";
@@ -7398,11 +7469,14 @@ var bootMastag = "Параметри ядра MastaG";
 var bootMitigationsWarning = "Вимкнення захисних заходів знижує захист від вразливостей процесора.";
 var bootMuteMessages = "Приховати повідомлення завантаження";
 var bootNonHws = "Використовувати планувальник GPU без HWS";
+var bootNvmePollQueues = "Черги опитування NVMe (сон S3)";
 var bootParameters = "Параметри завантаження";
 var bootPendingRestart = "Очікує на перезавантаження";
 var bootRecheck = "Оновити параметри завантаження";
 var bootRelink = "Відновити зображення під час завантаження";
 var bootRestoreDefault = "Відновити типове значення";
+var bootSmtLive = "SMT зараз (поточна сесія)";
+var bootSmtLiveNote = "Миттєво перемикає багатопотоковість SMT без перезавантаження; скидається під час наступного запуску.";
 var bootSmuGuard = "Захистити SMU під час завантаження";
 var bootUnlockCu = "Розблокувати 40 обчислювальних блоків";
 var bootUnsupported = "Ця конфігурація завантаження тут не підтримується. Перевірте параметри в режимі робочого столу.";
@@ -7647,6 +7721,7 @@ var installExactProfile = "Буде встановлено лише точний
 var internalAction = "Повторіть спробу один раз; якщо помилка повториться, скопіюйте подробиці для підтримки.";
 var internalFailed = "Помічник несподівано зупинився.";
 var keep = "Тримайте ціль";
+var language = "Мова";
 var launchCoach = "Помічник першого запуску";
 var launchCoachHint = "Пропонує налаштувати сумісну гру під час першого запуску.";
 var launchCoachNeedsProton = "Щоб скористатися цими графічними параметрами, виберіть встановлений Proton від MastaG.";
@@ -7711,6 +7786,8 @@ var refreshInterval = "Інтервал оновлення";
 var refreshIntervalHint = "Визначає, як часто оновлюються вкладка моніторингу та датчики GDDR6. Не впливає на швидкість застосування змін.";
 var remove = "Видалити службу";
 var removeGame = "Видалити";
+var reportRecorded = "Записано";
+var reportTarget = "Дія / ціль";
 var reportsClear = "Очистити";
 var reportsEmpty = "Помилок не записано.";
 var reportsSend = "Надіслати звіт";
@@ -7752,13 +7829,13 @@ var sleepHibernateNow = "Гібернація (S4)";
 var sleepHibernateStatus = "Гібернація S4";
 var sleepInstallHint = "Встановіть його через BC250 Control Center → Додаткові налаштування → Сумісність → Система.";
 var sleepInstant = "Миттєво";
-var sleepLoading = "Перевірка bc250-native-sleep…";
+var sleepLoading = "Перевірка режиму сну…";
 var sleepMode = "РЕЖИМ КНОПКИ СНУ";
 var sleepModePause = "Пауза";
 var sleepModeS3 = "S3";
 var sleepModeS4 = "S4";
 var sleepModule = "Модуль bc250_pm";
-var sleepNotInstalled = "bc250-native-sleep не встановлено";
+var sleepNotInstalled = "Службу сну не встановлено";
 var sleepNow = "Перейти в сон";
 var sleepOff = "Вимкнено";
 var sleepPauseNow = "Швидка пауза";
@@ -7769,6 +7846,7 @@ var sleepShutdownDefault = "Звичайне";
 var sleepShutdownDefaultDesc = "Звичайне вимкнення S5 з вимкненим пробудженням через GPE, щоб запобігти самовільному ввімкненню.";
 var sleepShutdownWake = "Пробудження через USB";
 var sleepShutdownWakeDesc = "Використовує S4 із zram (~5 Вт). Плату можна ввімкнути дротовим геймпадом або приймачем 2,4 ГГц у синьому порту USB 3.0.";
+var sleepRefresh = "Оновити стан";
 var sleepStatus = "ГОТОВНІСТЬ ПІСЛЯ ЗАВАНТАЖЕННЯ";
 var sleepTab = "Сон";
 var sleepThreads = "Потоки ЦП";
@@ -7866,6 +7944,7 @@ var uk = {
 	bootDisableSmt: bootDisableSmt,
 	bootDistro: bootDistro,
 	bootDynamicUma: bootDynamicUma,
+	bootDynamicUmaOptout: bootDynamicUmaOptout,
 	bootExternal: bootExternal,
 	bootForceDsc: bootForceDsc,
 	bootGddr6: bootGddr6,
@@ -7880,11 +7959,14 @@ var uk = {
 	bootMitigationsWarning: bootMitigationsWarning,
 	bootMuteMessages: bootMuteMessages,
 	bootNonHws: bootNonHws,
+	bootNvmePollQueues: bootNvmePollQueues,
 	bootParameters: bootParameters,
 	bootPendingRestart: bootPendingRestart,
 	bootRecheck: bootRecheck,
 	bootRelink: bootRelink,
 	bootRestoreDefault: bootRestoreDefault,
+	bootSmtLive: bootSmtLive,
+	bootSmtLiveNote: bootSmtLiveNote,
 	bootSmuGuard: bootSmuGuard,
 	bootUnlockCu: bootUnlockCu,
 	bootUnsupported: bootUnsupported,
@@ -8129,6 +8211,7 @@ var uk = {
 	internalAction: internalAction,
 	internalFailed: internalFailed,
 	keep: keep,
+	language: language,
 	launchCoach: launchCoach,
 	launchCoachHint: launchCoachHint,
 	launchCoachNeedsProton: launchCoachNeedsProton,
@@ -8193,18 +8276,13 @@ var uk = {
 	refreshIntervalHint: refreshIntervalHint,
 	remove: remove,
 	removeGame: removeGame,
+	reportRecorded: reportRecorded,
+	reportTarget: reportTarget,
 	reportsClear: reportsClear,
 	reportsEmpty: reportsEmpty,
 	reportsSend: reportsSend,
 	reportsSendAll: reportsSendAll,
 	reportsSent: reportsSent,
-	bootDynamicUmaOptout: "Вимкнути патч динамічної UMA 512 МіБ",
-	bootNvmePollQueues: "Черги опитування NVMe (сон S3)",
-	bootSmtLive: "SMT зараз (поточна сесія)",
-	bootSmtLiveNote: "Миттєво перемикає багатопотоковість SMT без перезавантаження; скидається під час наступного запуску.",
-	language: "Мова",
-	reportRecorded: "Записано",
-	reportTarget: "Дія / ціль",
 	reportsTab: reportsTab,
 	requestAction: requestAction,
 	requestFailed: requestFailed,
@@ -8258,6 +8336,7 @@ var uk = {
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc,
 	sleepShutdownWake: sleepShutdownWake,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc,
+	sleepRefresh: sleepRefresh,
 	sleepStatus: sleepStatus,
 	sleepTab: sleepTab,
 	sleepThreads: sleepThreads,
@@ -8389,9 +8468,7 @@ function subscribeQuickAccessLanguage(listener) {
     languageListeners.add(listener);
     return () => { languageListeners.delete(listener); };
 }
-function getQuickAccessLanguageSetting() {
-    return quickAccessLanguageSetting;
-}
+function getQuickAccessLanguageSetting() { return quickAccessLanguageSetting; }
 function setQuickAccessLanguageSetting(setting) {
     quickAccessLanguageSetting = setting;
     try {
@@ -8405,9 +8482,10 @@ try {
     const pending = globalThis.SteamClient?.Settings?.GetCurrentLanguage?.();
     if (pending && typeof pending.then === "function") {
         pending.then((value) => {
-            if (quickAccessLanguageSetting === "auto" && typeof value === "string" && value.trim())
+            if (quickAccessLanguageSetting === "auto" && typeof value === "string" && value.trim()) {
                 applyQuickAccessLanguage(normalizeQuickAccessLanguage(value));
-        }, () => { });
+            }
+        }, () => undefined);
     }
 }
 catch { /* Steam API unavailable */ }
@@ -8493,7 +8571,9 @@ function BootParameters({ busy }) {
     }, [busy, request]);
     const blocked = busy || loading || (Boolean(error) && !boot);
     const confirm = (kind, argument, value, label, warning) => {
-        DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: label, strDescription: kind === "smt-live" ? text.bootSmtLiveNote : [warning, text.bootAfterRestart].filter(Boolean).join(" "), strOKButtonText: kind === "smt-live" ? text.apply : (value === "" || value === "off" ? text.bootRestoreDefault : text.apply), bDestructiveWarning: Boolean(warning), onOK: () => {
+        const desc = kind === "smt-live" ? text.bootSmtLiveNote : [warning, text.bootAfterRestart].filter(Boolean).join(" ");
+        const okLabel = kind === "smt-live" ? text.apply : (value === "" || value === "off" ? text.bootRestoreDefault : text.apply);
+        DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: label, strDescription: desc, strOKButtonText: okLabel, bDestructiveWarning: Boolean(warning), onOK: () => {
                 setEditor(null);
                 void request(() => writeBootParameter(kind, argument, value));
             } }));
@@ -11970,21 +12050,42 @@ function SleepTab() {
         mountedRef.current = true;
         return () => { mountedRef.current = false; };
     }, []);
+    const request = SP_REACT.useRef(0);
+    const checking = SP_REACT.useRef(false);
     const load = SP_REACT.useCallback(async () => {
+        const id = ++request.current;
+        checking.current = true;
         try {
             const next = await withTimeout(getSleepStatus(), STATUS_TIMEOUT_MS);
-            if (mountedRef.current)
+            if (mountedRef.current && id === request.current)
                 setSleep(next);
         }
         catch (error) {
-            if (mountedRef.current)
+            if (mountedRef.current && id === request.current) {
                 setSleep({ available: false, installed: false, error: failureLine(failed(error)), problems: [] });
+            }
+        }
+        finally {
+            if (id === request.current)
+                checking.current = false;
         }
     }, []);
-    SP_REACT.useEffect(() => { void load(); }, [load]);
+    SP_REACT.useEffect(() => {
+        void load();
+        const timer = globalThis.setInterval(() => {
+            if (!workingRef.current && !checking.current)
+                void load();
+        }, 5000);
+        return () => {
+            globalThis.clearInterval(timer);
+            request.current++;
+        };
+    }, [load]);
+    SP_REACT.useEffect(() => setOpenDrawer(null), [sleep?.provider]);
     const act = async (title, op) => {
         if (workingRef.current)
             return;
+        request.current++;
         workingRef.current = true;
         setWorking(true);
         try {
@@ -12002,16 +12103,23 @@ function SleepTab() {
         }
     };
     const confirmAction = (title, op) => {
-        DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: title, strDescription: text.sleepTitle, strOKButtonText: title, onOK: () => void act(title, op) }));
+        DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: title, strDescription: "movacx/bc250-native-sleep", strOKButtonText: title, onOK: () => void act(title, op) }));
     };
     if (!sleep) {
-        return SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { title: text.sleepTitle }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 13, padding: "6px 2px" }, children: text.sleepLoading })] });
+        return SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { title: text.sleepTab }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 13, padding: "6px 2px" }, children: text.sleepLoading })] });
     }
     if (sleep.error) {
-        return SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { title: text.sleepTitle }), SP_JSX.jsx("p", { className: "bc250-note", role: "alert", style: { color: tokens.colors.red }, children: sleep.error }), SP_JSX.jsx(ActionRow, { children: SP_JSX.jsx(Action, { label: text.bootRecheck, disabled: working, onActivate: () => void load() }) })] });
+        return SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { title: text.sleepTab }), SP_JSX.jsx("p", { className: "bc250-note", role: "alert", style: { color: tokens.colors.red }, children: sleep.error }), SP_JSX.jsx(ActionRow, { children: SP_JSX.jsx(Action, { label: text.sleepRefresh, disabled: working, onActivate: () => void load() }) })] });
     }
     if (!sleep.available || !sleep.installed) {
-        return SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { title: text.sleepTitle }), SP_JSX.jsxs("div", { style: { padding: "10px 10px" }, children: [SP_JSX.jsx("div", { style: { color: tokens.colors.text, fontSize: 13, fontWeight: 650, marginBottom: 4 }, children: text.sleepNotInstalled }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.4 }, children: text.sleepInstallHint })] })] });
+        return SP_JSX.jsxs("section", { style: { marginBottom: 12 }, children: [SP_JSX.jsx(SectionTitle, { title: text.sleepTab }), SP_JSX.jsxs("div", { style: { padding: "10px 10px" }, children: [SP_JSX.jsx("div", { style: { color: tokens.colors.text, fontSize: 13, fontWeight: 650, marginBottom: 4 }, children: text.sleepNotInstalled }), SP_JSX.jsx("div", { style: { color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.4 }, children: text.sleepInstallHint }), SP_JSX.jsx(ActionRow, { children: SP_JSX.jsx(Action, { label: text.sleepRefresh, disabled: working, onActivate: () => void load() }) })] })] });
+    }
+    if (sleep.provider === "superkeka") {
+        const modes = [
+            ...(sleep.s3_ready ? [{ key: "s3", label: text.sleepModeS3 }] : []),
+            ...(sleep.hibernate_ready ? [{ key: "hibernate", label: text.sleepModeS4 }] : []),
+        ];
+        return SP_JSX.jsxs("section", { style: { marginBottom: 8 }, children: [SP_JSX.jsx(SectionTitle, { title: "superkeka/bc250-sleep" }), SP_JSX.jsx(StatusRow, { label: "ACPI S3", value: sleep.s3_ready ? text.sleepReady : text.sleepOff, active: Boolean(sleep.s3_ready) }), SP_JSX.jsx(StatusRow, { label: text.sleepHibernateStatus, value: sleep.hibernate_ready ? text.sleepReady : text.sleepOff, active: Boolean(sleep.hibernate_ready) }), modes.length > 0 && SP_JSX.jsx(Choice, { label: text.sleepMode, value: sleep.mode ?? "s3", disabled: working, options: modes, onChange: (next) => void act(text.sleepTab, () => setSleepMode(next)) }), SP_JSX.jsx(Choice, { label: text.sleepPowerOff, value: sleep.shutdown_mode ?? "default", disabled: working, options: [{ key: "default", label: text.sleepShutdownDefault }, { key: "wake", label: text.sleepShutdownWake }], onChange: (next) => void act(text.sleepPowerOff, () => setSleepShutdownMode(next)) }), SP_JSX.jsx(ActionRow, { children: SP_JSX.jsx(Action, { label: text.sleepRefresh, disabled: working, onActivate: () => void load() }) })] });
     }
     const mode = sleep.mode ?? "s3";
     const shutdownMode = sleep.shutdown_mode ?? "default";
@@ -12021,7 +12129,7 @@ function SleepTab() {
     const statusSummary = problems.length ? `${problems.length}` : sleep.s3_ready ? text.sleepReady : text.sleepOff;
     const statusTone = sleep.pause_active ? tokens.colors.amber : sleep.s3_ready ? tokens.colors.green : tokens.colors.red;
     const headerStatus = sleep.pause_active ? text.sleepModePause : sleep.bios ? `BIOS ${sleep.bios}` : statusSummary;
-    return SP_JSX.jsxs("section", { style: { marginBottom: 8 }, children: [SP_JSX.jsx(SectionTitle, { title: text.sleepTitle, trailing: SP_JSX.jsx("small", { style: { color: statusTone }, children: headerStatus }) }), SP_JSX.jsx(Choice, { label: text.sleepMode, value: mode, disabled: working, options: [
+    return SP_JSX.jsxs("section", { style: { marginBottom: 8 }, children: [SP_JSX.jsx(SectionTitle, { title: "movacx/bc250-native-sleep", trailing: SP_JSX.jsx("small", { style: { color: statusTone }, children: headerStatus }) }), SP_JSX.jsx(Choice, { label: text.sleepMode, value: mode, disabled: working, options: [
                     { key: "s3", label: `${text.sleepModeS3} · ACPI` },
                     { key: "hibernate", label: `${text.sleepModeS4} · ${text.sleepDiskStorage}` },
                     { key: "pause", label: `${text.sleepModePause} · ${sleep.unlocked_8_cores ? text.sleepEightCores : text.sleepInstant}` },
@@ -12078,15 +12186,15 @@ function ReportsTab() {
         try {
             const reply = await withTimeout(sendDiagnosticReport(index, at), 60_000);
             if (reply.ok === false) {
+                // The helper's own sentence, not the generic "could not be verified".
                 const reason = reply.error ? String(reply.error).replace(/^(?:ERR\s+)?QUICK_ACCESS_[A-Z0-9_]+:\s*/, "") : failureLine(reply);
                 toaster.toast({ title: text.reportsTab, body: reason });
                 if (mountedRef.current)
                     setError(reason);
             }
-            else if (mountedRef.current) {
-                setError("");
-            }
-            if (reply.ok !== false) {
+            else {
+                if (mountedRef.current)
+                    setError("");
                 toaster.toast({
                     title: text.reportsTab,
                     body: text.reportsSent.replace("{id}", String(reply.id || "OK")),
@@ -12150,7 +12258,19 @@ function SettingsTab({ settings, setSettings }) {
     const restoreAppearance = () => setSettings({
         ...settings, accent: DEFAULT_SETTINGS.accent, sensorLayout: DEFAULT_SETTINGS.sensorLayout,
     });
-    return SP_JSX.jsxs("section", { className: "bc250-settings", children: [SP_JSX.jsx(SectionTitle, { title: text.settingsTab }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.panelAppearance }), SP_JSX.jsx(Choice, { label: text.language, value: langSetting, options: [{ key: "auto", label: text.automatic }, ...LANGUAGE_CHOICES], onChange: (next) => { setLangSetting(next); setQuickAccessLanguageSetting(next); } }), SP_JSX.jsx(Choice, { label: text.accentColor, value: settings.accent, options: ACCENT_KEYS.map((key) => ({ key, label: accentLabel(key), swatch: ACCENT_SWATCHES[key].focus })), onChange: (accent) => setSettings({ ...settings, accent: accent }) }), SP_JSX.jsx(ListButton, { label: text.panelResetAppearance, onActivate: restoreAppearance, disabled: settings.accent === DEFAULT_SETTINGS.accent && settings.sensorLayout === DEFAULT_SETTINGS.sensorLayout })] }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.panelQuick }), SP_JSX.jsx(Choice, { label: text.panelEntryView, value: settings.entryView, options: [{ key: "home", label: text.panelHome }, { key: "last", label: text.panelLastView }, { key: "monitor", label: text.monitoring }], onChange: (entryView) => setSettings({ ...settings, entryView: entryView }) }), SP_JSX.jsx(SwitchRow, { label: text.launchCoach, description: text.launchCoachHint, checked: settings.launchCoach, onChange: (launchCoach) => setSettings({ ...settings, launchCoach }) })] }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.monitoring }), SP_JSX.jsx(SensorLayoutSelector, { value: settings.sensorLayout, onChange: (sensorLayout) => setSettings({ ...settings, sensorLayout }) }), SP_JSX.jsx(Choice, { label: text.panelDefaultMonitor, value: settings.monitorSection, options: [{ key: "cpu", label: "CPU" }, { key: "gpu", label: "GPU" }, { key: "all", label: text.allSensors }], onChange: (monitorSection) => setSettings({ ...settings, monitorSection: monitorSection }) }), SP_JSX.jsx(Choice, { label: text.refreshInterval, description: text.refreshIntervalHint, value: String(settings.refreshIntervalMs), options: REFRESH_INTERVAL_OPTIONS.map((ms) => ({ key: String(ms), label: `${ms / 1000} s` })), onChange: (ms) => setSettings({ ...settings, refreshIntervalMs: Number(ms) }) }), SP_JSX.jsx(Choice, { label: text.panelMemoryTimeout, value: String(settings.gddr6Minutes), options: GDDR6_TIMEOUT_OPTIONS.map((minutes) => ({ key: String(minutes), label: `${minutes} min` })), onChange: (minutes) => setSettings({ ...settings, gddr6Minutes: Number(minutes) }) })] })] });
+    return SP_JSX.jsxs("section", { className: "bc250-settings", children: [SP_JSX.jsx(SectionTitle, { title: text.settingsTab }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.panelAppearance }), SP_JSX.jsx(Choice, { label: text.language, value: langSetting, options: [{ key: "auto", label: text.automatic }, ...LANGUAGE_CHOICES], onChange: (next) => {
+                            const chosen = next;
+                            setLangSetting(chosen);
+                            setQuickAccessLanguageSetting(chosen);
+                        } }), SP_JSX.jsx(Choice, { label: text.accentColor, value: settings.accent, options: ACCENT_KEYS.map((key) => ({ key, label: accentLabel(key), swatch: ACCENT_SWATCHES[key].focus })), onChange: (accent) => setSettings({ ...settings, accent: accent }) }), SP_JSX.jsx(ListButton, { label: text.panelResetAppearance, onActivate: restoreAppearance, disabled: settings.accent === DEFAULT_SETTINGS.accent && settings.sensorLayout === DEFAULT_SETTINGS.sensorLayout })] }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.panelQuick }), SP_JSX.jsx(Choice, { label: text.panelEntryView, value: settings.entryView, options: [
+                            { key: "home", label: text.panelHome },
+                            { key: "last", label: text.panelLastView },
+                            { key: "monitor", label: text.monitoring },
+                        ], onChange: (entryView) => setSettings({ ...settings, entryView: entryView }) }), SP_JSX.jsx(SwitchRow, { label: text.launchCoach, description: text.launchCoachHint, checked: settings.launchCoach, onChange: (launchCoach) => setSettings({ ...settings, launchCoach }) })] }), SP_JSX.jsxs("section", { className: "bc250-settings-section", children: [SP_JSX.jsx("h3", { children: text.monitoring }), SP_JSX.jsx(SensorLayoutSelector, { value: settings.sensorLayout, onChange: (sensorLayout) => setSettings({ ...settings, sensorLayout }) }), SP_JSX.jsx(Choice, { label: text.panelDefaultMonitor, value: settings.monitorSection, options: [
+                            { key: "cpu", label: "CPU" },
+                            { key: "gpu", label: "GPU" },
+                            { key: "all", label: text.allSensors },
+                        ], onChange: (monitorSection) => setSettings({ ...settings, monitorSection: monitorSection }) }), SP_JSX.jsx(Choice, { label: text.refreshInterval, description: text.refreshIntervalHint, value: String(settings.refreshIntervalMs), options: REFRESH_INTERVAL_OPTIONS.map((ms) => ({ key: String(ms), label: `${ms / 1000} s` })), onChange: (ms) => setSettings({ ...settings, refreshIntervalMs: Number(ms) }) }), SP_JSX.jsx(Choice, { label: text.panelMemoryTimeout, value: String(settings.gddr6Minutes), options: GDDR6_TIMEOUT_OPTIONS.map((minutes) => ({ key: String(minutes), label: `${minutes} min` })), onChange: (minutes) => setSettings({ ...settings, gddr6Minutes: Number(minutes) }) })] })] });
 }
 const offeredLaunchCoaches = new Set();
 let launchCoachEvent = 0;

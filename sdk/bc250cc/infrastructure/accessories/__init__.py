@@ -47,7 +47,7 @@ def accessory_inventory(family: str, tool_dir: Path, *, distro_id: str = "", imm
         "hdmi_cec": lambda: hdmi_cec.inventory(family, tool_dir),
         "vram_sensor": lambda: vram_sensor.inventory(family),
         "vrm_sensor": lambda: vrm_sensor.inventory(family),
-        "real_sleep": lambda: real_sleep.inventory(distro_id if distro_id in real_sleep.FAMILIES else family),
+        "real_sleep": lambda: real_sleep.sleep_inventory(family, distro_id=distro_id),
         "apu_telemetry": lambda: accessory_state(family=family, distro_id=distro_id, immutable=immutable),
     }
     states = {}
@@ -60,7 +60,7 @@ def accessory_inventory(family: str, tool_dir: Path, *, distro_id: str = "", imm
     return states
 
 
-def accessory_command(component: str, action: str, *, family: str, tool_dir: Path) -> str:
+def accessory_command(component: str, action: str, *, family: str, tool_dir: Path, distro_id: str = "") -> str:
     """The terminal workflow for ``action`` (``install`` or ``remove``)."""
     if component == "hdmi_cec" and action in CEC_AUTOMATION:
         family = str(family or "").strip().lower()
@@ -70,6 +70,9 @@ def accessory_command(component: str, action: str, *, family: str, tool_dir: Pat
             "poweroff-install": lambda: hdmi_cec.poweroff_install_command(family),
             "poweroff-remove": lambda: hdmi_cec.poweroff_remove_command(family),
         }[action]()
+    if component == "real_sleep" and action.startswith("superkeka-"):
+        identity = distro_id or family
+        return real_sleep.superkeka_command("cachyos" if identity == "cachy" else identity, action.removeprefix("superkeka-"))
     if component == "real_sleep" and action in {"mode-s3", "mode-hibernate"}:
         return real_sleep.set_mode_command(action.removeprefix("mode-"))
     if component == "real_sleep" and action in {"poweroff-default", "poweroff-wake"}:

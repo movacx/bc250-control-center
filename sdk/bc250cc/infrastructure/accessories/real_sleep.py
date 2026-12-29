@@ -1,10 +1,7 @@
-"""Native sleep integration via movacx/bc250-native-sleep (GPL-2.0-only).
+"""BC-250 sleep providers with independent installation and removal workflows.
 
-Builds and invokes bc250-native-sleep across all supported distributions
-(SteamOS, Bazzite, Arch, CachyOS, Manjaro, EndeavourOS, Garuda, Fedora,
-Debian, Ubuntu and derivatives). BIOS backup/restore on P3.00, ACPI SSDT
-packaging, bc250_pm module build, and systemd drop-ins are handled natively by
-bc250-native-sleep itself. No command in this module requests a sleep or reboot.
+Movacx is the default. Superkeka is available only on the three distributions
+listed in its README. Neither workflow requests a sleep or reboot.
 """
 
 from __future__ import annotations
@@ -33,6 +30,8 @@ REASON_TOOLS = (
     "It needs the compiler and the headers of the running kernel. Install them first: the Kernel headers row "
     "above has Repair."
 )
+REASON_LETHE = "Lethe BC-250 Sleep takes over Steam Sleep. Remove the plugin before installing another provider."
+REASON_MASKED = "Systemd sleep targets are masked. Check sleep.target and suspend.target before installing."
 REASON_CONFLICT = "Another sleep plugin, legacy bc250-sleep, or the ACPI fix uses the same files. Remove it first to use this one."
 
 BINARY = "/usr/local/bin/bc250-native-sleep"
@@ -43,6 +42,15 @@ DROPIN = "/etc/systemd/system/systemd-suspend.service.d/bc250-native-sleep.conf"
 HIBERNATE_DROPIN = "/etc/systemd/system/systemd-hibernate.service.d/bc250-native-sleep.conf"
 POWEROFF_DROPIN = "/etc/systemd/system/systemd-poweroff.service.d/bc250-native-sleep.conf"
 LEGACY_BOOT_UNIT = "/etc/systemd/system/bc250-sleep-boot.service"
+SUPERKEKA_FAMILIES = frozenset({"steamos", "bazzite", "cachyos"})
+SUPERKEKA_URL = "https://github.com/superkeka/bc250-sleep"
+SUPERKEKA_REVISION = "06665a16ce15ead7d39b127910e61408855d9aa2"
+SUPERKEKA_DROPIN = "/etc/systemd/system/systemd-suspend.service.d/bc250-sleep.conf"
+SUPERKEKA_POWER = "/etc/systemd/system/systemd-poweroff.service.d/bc250-sleep.conf"
+SUPERKEKA_UPDATE = "/etc/systemd/system/bc250-sleep-update.service"
+# The upstream uninstaller retains /etc/bc250-sleep, including the executable.
+# A separate marker distinguishes a failed build from those retained settings.
+SUPERKEKA_PENDING = "/var/lib/bc250-control-center/bc250-sleep.installing"
 LEGACY_BIN = "/etc/bc250-sleep/bc250-sleep"
 
 
@@ -117,7 +125,18 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
         ):
             conflicts.append("lethe")
             break
-    if (root / LEGACY_BOOT_UNIT.lstrip("/")).is_file() or (root / LEGACY_BIN.lstrip("/")).is_file():
+    # Lethe can leave these systemd masks behind after the plugin is removed.
+    for base in ("etc/systemd/system", "run/systemd/system"):
+        for unit in ("sleep.target", "suspend.target"):
+            link = root / base / unit
+            if link.is_symlink() and str(link.readlink()) == "/dev/null":
+                conflicts.append("masked")
+                break
+        if "masked" in conflicts:
+            break
+    if any((root / path.lstrip("/")).is_file() for path in (
+        LEGACY_BOOT_UNIT, SUPERKEKA_UPDATE, SUPERKEKA_DROPIN, SUPERKEKA_POWER, SUPERKEKA_PENDING,
+    )):
         conflicts.append("legacy-bc250-sleep")
     if family == "steamos" and any((root / path).exists() for path in (
         "boot/bc250-acpi.cpio", "etc/default/grub.d/92-bc250-acpi.cfg",
@@ -128,13 +147,14 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
     mode = _read(directory / "mode") or "s3"
     s3_supported = _read(root / "sys/class/dmi/id/bios_version").lower() in {"p3.0", "p3.00"}
     footprint = [(root / path.lstrip("/")).is_file() for path in (BINARY, BOOT_UNIT, DROPIN)]
+    extra_dropin = any((root / path.lstrip("/")).is_file() for path in (HIBERNATE_DROPIN, POWEROFF_DROPIN))
     state, reason = "not-installed", ""
 
     if _read(root / "sys/class/dmi/id/board_name") != "AMD BC-250":
         state, reason = "unsupported", "bc250-native-sleep requires an AMD BC-250 board."
     elif family not in FAMILIES:
         state, reason = "unsupported", "This distribution is not supported by bc250-native-sleep."
-    elif any(footprint):
+    elif any(footprint) or extra_dropin:
         if all(footprint) and mode in {"s3", "hibernate", "pause"}:
             state = "installed"
         else:
@@ -144,12 +164,14 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
     elif family in ARCH_FAMILIES and not build_ready(root):
         reason = REASON_TOOLS
 
+    if state != "unsupported" and ("lethe" in conflicts or "masked" in conflicts):
+        reason = REASON_LETHE if "lethe" in conflicts else REASON_MASKED
     swaps = [line.split() for line in _read(root / "proc/swaps").splitlines()[1:]]
     return {
         "state": state,
         "reason": reason,
         "version": VERSION,
-        "installable": family in OFFERED,
+        "installable": family in OFFERED and not conflicts,
         "mode": mode if mode in {"s3", "hibernate", "pause"} else "s3",
         "power_off": "wake" if (root / POWEROFF_DROPIN.lstrip("/")).is_file() else "default",
         "s3_supported": s3_supported,
@@ -159,6 +181,46 @@ def inventory(family: str, *, root: Path = Path("/"), core_mask: int | None = No
         "hibernate_supported": family not in FEDORA_FAMILIES,
         "needs_swap": not any(row and "zram" not in row[0] for row in swaps),
     }
+
+
+def sleep_inventory(family: str, *, distro_id: str = "", root: Path = Path("/")) -> dict:
+    """Present one active provider, with a second install option on supported systems."""
+    identity = "cachyos" if distro_id == "cachy" else distro_id or family
+    family = identity if identity in FAMILIES else family
+    info = inventory(family, root=root)
+    if identity not in SUPERKEKA_FAMILIES or info["state"] == "unsupported":
+        return info
+    conflicts = set(info["conflicts"])
+    if "legacy-bc250-sleep" not in conflicts:
+        info["superkeka_available"] = info["state"] == "not-installed" and not conflicts
+        info["superkeka_switch"] = info["state"] in {"installed", "broken"} and not conflicts
+        return info
+    if not any((root / path.lstrip("/")).is_file() for path in (
+        LEGACY_BIN, SUPERKEKA_UPDATE, SUPERKEKA_DROPIN, SUPERKEKA_POWER, SUPERKEKA_PENDING,
+    )):
+        return info
+    if info["state"] != "not-installed":
+        info.update(state="broken", reason=REASON_CONFLICT, installable=False)
+        return info
+    directory = root / "etc/bc250-sleep"
+    mode = _read(directory / "mode") or "s3"
+    pending = (root / SUPERKEKA_PENDING.lstrip("/")).is_file()
+    complete = not pending and mode in {"s3", "hibernate"} and all((root / path.lstrip("/")).is_file() for path in (
+        LEGACY_BIN, LEGACY_BOOT_UNIT, SUPERKEKA_UPDATE, SUPERKEKA_DROPIN,
+    ))
+    info.update(
+        provider="superkeka", state="installed" if complete else "broken",
+        reason=info["reason"] if conflicts - {"legacy-bc250-sleep"} else (
+            "" if complete else "The bc250-sleep installation is incomplete."
+        ),
+        installable=not (conflicts - {"legacy-bc250-sleep"}),
+        version=_read(directory / "VERSION"),
+        mode="hibernate" if mode == "hibernate" else "s3",
+        power_off="wake" if (root / SUPERKEKA_POWER.lstrip("/")).is_file() else "default",
+        hibernate_ready=(root / "run/bc250-sleep/hib").is_file(),
+        s3_ready=(root / "run/bc250-sleep/ready").is_file(),
+    )
+    return info
 
 
 def _header(title: str) -> list[str]:
@@ -248,8 +310,22 @@ def install_command(family: str, *, mode: str = "s3", core_mask: int | None = No
     commands += [f"if ! grep -Exq 's3|hibernate|pause' {mode_file} 2>/dev/null; then",
                  *_mode_check(mode), "fi"]
 
+    commands += [_preflight(norm_family)]
+    commands += _checkout(norm_family)
+    commands += _build_binary_commands(norm_family)
+    commands += [_preflight(norm_family)]
+    commands += [
+        "sudo ./target/release/bc250-native-sleep install .",
+        f"if ! grep -Exq 's3|hibernate|pause' {mode_file} 2>/dev/null; then sudo {BINARY} mode {mode}; fi",
+        "echo 'OK: bc250-native-sleep installed. Reboot once so the ACPI table and boot parameters take effect before using Sleep.'",
+    ]
+    return "\n".join(commands)
+
+
+def _preflight(norm_family: str, *, alternative: bool = False) -> str:
     probe = "import json, re\nfrom pathlib import Path\n"
     probe += (
+        f"REASON_LETHE={REASON_LETHE!r}\nREASON_MASKED={REASON_MASKED!r}\n"
         f"REASON_CONFLICT={REASON_CONFLICT!r}\nREASON_TOOLS={REASON_TOOLS!r}\n"
         f"VERSION={VERSION!r}\nARCH_FAMILIES={set(ARCH_FAMILIES)!r}\n"
         f"DEBIAN_FAMILIES={set(DEBIAN_FAMILIES)!r}\nFEDORA_FAMILIES={set(FEDORA_FAMILIES)!r}\n"
@@ -259,17 +335,69 @@ def install_command(family: str, *, mode: str = "s3", core_mask: int | None = No
         f"POWEROFF_DROPIN={POWEROFF_DROPIN!r}\nLEGACY_BOOT_UNIT={LEGACY_BOOT_UNIT!r}\nLEGACY_BIN={LEGACY_BIN!r}\n"
     )
     probe += "\n".join(inspect.getsource(fn) for fn in (_read, _homes, build_ready, resume_ready, inventory))
-    probe += f"\ninfo = inventory({norm_family!r})\n"
-    probe += 'if info["conflicts"] or info["state"] == "unsupported" or info["reason"] == REASON_TOOLS:\n'
-    probe += '    raise SystemExit("ERROR: " + (info["reason"] or "Resolve sleep conflicts before installing."))\n'
-    commands += [f"python3 - <<'BC250_PREFLIGHT'\n{probe}\nBC250_PREFLIGHT"]
-    commands += _checkout(norm_family)
-    commands += _build_binary_commands(norm_family)
-    commands += [
-        "sudo ./target/release/bc250-native-sleep install .",
-        f"if ! grep -Exq 's3|hibernate|pause' {mode_file} 2>/dev/null; then sudo {BINARY} mode {mode}; fi",
-        "echo 'OK: bc250-native-sleep installed. Reboot once so the ACPI table and boot parameters take effect before using Sleep.'",
+    probe += f"SUPERKEKA_DROPIN={SUPERKEKA_DROPIN!r}\nSUPERKEKA_POWER={SUPERKEKA_POWER!r}\nSUPERKEKA_UPDATE={SUPERKEKA_UPDATE!r}\n"
+    probe += f"SUPERKEKA_PENDING={SUPERKEKA_PENDING!r}\n"
+    if not alternative:
+        probe += f"\ninfo = inventory({norm_family!r})\n"
+        probe += 'if info["conflicts"] or info["state"] == "unsupported" or info["reason"] == REASON_TOOLS:\n'
+        probe += '    raise SystemExit("ERROR: " + (info["reason"] or "Resolve sleep conflicts before installing."))\n'
+    else:
+        probe += f"SUPERKEKA_FAMILIES={set(SUPERKEKA_FAMILIES)!r}\n"
+        probe += inspect.getsource(sleep_inventory)
+        probe += f"info = sleep_inventory({norm_family!r})\n"
+        probe += 'if not (info.get("superkeka_available") or (info.get("provider") == "superkeka" and info["installable"])):\n'
+        probe += '    raise SystemExit("ERROR: Resolve sleep conflicts before installing bc250-sleep.")\n'
+    return f"python3 - <<'BC250_PREFLIGHT'\n{probe}\nBC250_PREFLIGHT"
+
+
+def superkeka_command(family: str, action: str) -> str:
+    if family not in SUPERKEKA_FAMILIES:
+        raise RuntimeError("bc250-sleep supports SteamOS, Bazzite and CachyOS.")
+    ids = "cachyos|cachy" if family == "cachyos" else family
+    commands = shell_header("Sleep · superkeka/bc250-sleep") + [
+        _board_check(),
+        f'( . /etc/os-release; case "$ID" in {ids}) ;; *) echo "Unsupported distribution"; exit 1 ;; esac )',
     ]
+    if action in {"install", "remove"}:
+        if action == "remove":
+            commands += [f'test -f {SUPERKEKA_PENDING} || test -f {SUPERKEKA_DROPIN} || test -f {SUPERKEKA_UPDATE} || test -f {SUPERKEKA_POWER} || '
+                         f'{{ test -f {LEGACY_BOOT_UNIT} && test -f {LEGACY_BIN}; }}']
+        if action == "install":
+            commands += [_preflight(family, alternative=True)]
+        commands += [
+            'stage="$(umask 077; mktemp -d "$HOME/.bc250-sleep.XXXXXX")"',
+            "trap 'rm -rf -- \"$stage\"' EXIT",
+            f'git -c core.hooksPath=/dev/null clone --no-checkout {SUPERKEKA_URL} "$stage/source"',
+            'cd "$stage/source"',
+            f'git -c core.hooksPath=/dev/null checkout --detach {SUPERKEKA_REVISION}',
+        ]
+        if action == "remove":
+            commands += ["sudo ./install.sh --uninstall",
+                         f'[ ! -e {SUPERKEKA_DROPIN} ] && [ ! -e {LEGACY_BOOT_UNIT} ] && [ ! -e {SUPERKEKA_UPDATE} ] && [ ! -e {SUPERKEKA_POWER} ] || exit 1']
+        else:
+            commands += [_preflight(family, alternative=True),
+                         f"sudo install -D -m 0644 /dev/null {SUPERKEKA_PENDING}",
+                         "sudo ./install.sh",
+                         f'test -x {LEGACY_BIN}', f'test -f {SUPERKEKA_DROPIN}',
+                         f'test -f {LEGACY_BOOT_UNIT}', f'test -f {SUPERKEKA_UPDATE}',
+                         f'{LEGACY_BIN} status']
+        commands += [f"sudo rm -f -- {SUPERKEKA_PENDING}",
+                     "echo 'Reboot before using Sleep or changing providers.'"]
+    elif action in {"mode-s3", "mode-hibernate", "poweroff-wake", "poweroff-default", "status"}:
+        commands += [f'test -f {SUPERKEKA_DROPIN}', f'test -x {LEGACY_BIN}',
+                     f'test ! -e {DROPIN} || {{ echo "Conflicting suspend services."; exit 1; }}']
+        if action == "mode-s3":
+            commands += _mode_check("s3")
+            commands += ['test -e /run/bc250-sleep/ready || { echo "S3 is not ready."; exit 1; }']
+        if action == "mode-hibernate":
+            commands += ['test -e /run/bc250-sleep/hib || { echo "Hibernation is not ready."; exit 1; }']
+        if action == "status":
+            commands.append(f"{LEGACY_BIN} status")
+        else:
+            verb, value = action.split("-")
+            commands.append(f"sudo {LEGACY_BIN} {'shutdown' if verb == 'poweroff' else verb} {value}")
+    else:
+        raise ValueError("Unsupported bc250-sleep action.")
     return "\n".join(commands)
 
 

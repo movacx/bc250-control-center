@@ -432,6 +432,7 @@ function composeDeckyLaunchOptions(existing: string, opts: { mastagMode?: string
 }
 
 type NativeSleepState = {
+  provider?: "movacx" | "superkeka";
   ok?: boolean;
   available?: boolean;
   version?: string;
@@ -3025,19 +3026,39 @@ function SleepTab() {
     return () => { mountedRef.current = false; };
   }, []);
 
+  const request = useRef(0);
+  const checking = useRef(false);
   const load = useCallback(async () => {
+    const id = ++request.current;
+    checking.current = true;
     try {
       const next = await withTimeout(getSleepStatus(), STATUS_TIMEOUT_MS);
-      if (mountedRef.current) setSleep(next);
+      if (mountedRef.current && id === request.current) setSleep(next);
     } catch (error) {
-      if (mountedRef.current) setSleep({ available: false, installed: false, error: failureLine(failed(error)), problems: [] });
+      if (mountedRef.current && id === request.current) {
+        setSleep({ available: false, installed: false, error: failureLine(failed(error)), problems: [] });
+      }
+    } finally {
+      if (id === request.current) checking.current = false;
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const timer = globalThis.setInterval(() => {
+      if (!workingRef.current && !checking.current) void load();
+    }, 5000);
+    return () => {
+      globalThis.clearInterval(timer);
+      request.current++;
+    };
+  }, [load]);
+
+  useEffect(() => setOpenDrawer(null), [sleep?.provider]);
 
   const act = async (title: string, op: () => Promise<Result>) => {
     if (workingRef.current) return;
+    request.current++;
     workingRef.current = true;
     setWorking(true);
     try {
@@ -3055,7 +3076,7 @@ function SleepTab() {
   const confirmAction = (title: string, op: () => Promise<Result>) => {
     showModal(<ConfirmModal
       strTitle={title}
-      strDescription={text.sleepTitle}
+      strDescription="movacx/bc250-native-sleep"
       strOKButtonText={title}
       onOK={() => void act(title, op)}
     />);
@@ -3063,26 +3084,45 @@ function SleepTab() {
 
   if (!sleep) {
     return <section style={{ marginBottom: 12 }}>
-      <SectionTitle title={text.sleepTitle} />
+      <SectionTitle title={text.sleepTab} />
       <div style={{ color: tokens.colors.subtle, fontSize: 13, padding: "6px 2px" }}>{text.sleepLoading}</div>
     </section>;
   }
 
   if (sleep.error) {
     return <section style={{ marginBottom: 12 }}>
-      <SectionTitle title={text.sleepTitle} />
+      <SectionTitle title={text.sleepTab} />
       <p className="bc250-note" role="alert" style={{ color: tokens.colors.red }}>{sleep.error}</p>
-      <ActionRow><Action label={text.bootRecheck} disabled={working} onActivate={() => void load()} /></ActionRow>
+      <ActionRow><Action label={text.sleepRefresh} disabled={working} onActivate={() => void load()} /></ActionRow>
     </section>;
   }
 
   if (!sleep.available || !sleep.installed) {
     return <section style={{ marginBottom: 12 }}>
-      <SectionTitle title={text.sleepTitle} />
+      <SectionTitle title={text.sleepTab} />
       <div style={{ padding: "10px 10px" }}>
         <div style={{ color: tokens.colors.text, fontSize: 13, fontWeight: 650, marginBottom: 4 }}>{text.sleepNotInstalled}</div>
         <div style={{ color: tokens.colors.subtle, fontSize: 13, lineHeight: 1.4 }}>{text.sleepInstallHint}</div>
+        <ActionRow><Action label={text.sleepRefresh} disabled={working} onActivate={() => void load()} /></ActionRow>
       </div>
+    </section>;
+  }
+
+  if (sleep.provider === "superkeka") {
+    const modes = [
+      ...(sleep.s3_ready ? [{ key: "s3", label: text.sleepModeS3 }] : []),
+      ...(sleep.hibernate_ready ? [{ key: "hibernate", label: text.sleepModeS4 }] : []),
+    ];
+    return <section style={{ marginBottom: 8 }}>
+      <SectionTitle title="superkeka/bc250-sleep" />
+      <StatusRow label="ACPI S3" value={sleep.s3_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.s3_ready)} />
+      <StatusRow label={text.sleepHibernateStatus} value={sleep.hibernate_ready ? text.sleepReady : text.sleepOff} active={Boolean(sleep.hibernate_ready)} />
+      {modes.length > 0 && <Choice label={text.sleepMode} value={sleep.mode ?? "s3"} disabled={working}
+        options={modes} onChange={(next) => void act(text.sleepTab, () => setSleepMode(next))} />}
+      <Choice label={text.sleepPowerOff} value={sleep.shutdown_mode ?? "default"} disabled={working}
+        options={[{ key: "default", label: text.sleepShutdownDefault }, { key: "wake", label: text.sleepShutdownWake }]}
+        onChange={(next) => void act(text.sleepPowerOff, () => setSleepShutdownMode(next))} />
+      <ActionRow><Action label={text.sleepRefresh} disabled={working} onActivate={() => void load()} /></ActionRow>
     </section>;
   }
 
@@ -3097,7 +3137,7 @@ function SleepTab() {
 
   return <section style={{ marginBottom: 8 }}>
     <SectionTitle
-      title={text.sleepTitle}
+      title="movacx/bc250-native-sleep"
       trailing={<small style={{ color: statusTone }}>{headerStatus}</small>}
     />
 

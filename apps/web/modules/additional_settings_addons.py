@@ -32,6 +32,7 @@ PROYECTOS = {
     "Power delivery readings (I2C mod)": "https://github.com/onlinermm/BC250-Telemetry",
     "Power delivery readings (kernel driver)": "https://github.com/Hexxeh/bc250-vrm-dkms",
     "VRAM temperature (kernel driver)": "https://github.com/Hexxeh/bc250-memory-dkms",
+    "Sleep · superkeka/bc250-sleep": "https://github.com/superkeka/bc250-sleep",
     "Sleep · bc250-native-sleep": "https://github.com/movacx/bc250-native-sleep",
     "DirectMesh": "https://github.com/lonewolf0622/Mesh-Shaders-for-Rdna-1-",
     "Dynamic UMA (512 MiB)": "https://github.com/alexcid123/bc250-512mb-dynamic-vram-patch",

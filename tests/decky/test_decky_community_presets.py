@@ -158,3 +158,64 @@ def test_decky_community_presets_installed_discovery_and_radv(tmp_path: Path):
     asyncio.run(step(account, "commit", {"id": restore["pending"]["id"]}))
     assert drirc.read_bytes() == original_drirc
     assert json.loads(state_path.read_text())["games"] == desktop
+
+
+def test_superkeka_controls_use_only_supported_commands(monkeypatch):
+    mod = _load_decky_main()
+    plugin = mod.Plugin()
+    monkeypatch.setattr(mod, "_superkeka_active", lambda: True)
+    monkeypatch.setattr(mod.os, "access", lambda *_: True)
+    monkeypatch.setattr(mod, "_decky_read_text", lambda path: "hibernate")
+    monkeypatch.setattr(mod.pathlib.Path, "exists", lambda path: False)
+    monkeypatch.setattr(mod.pathlib.Path, "is_file", lambda path: path.name == "hib")
+    calls = []
+
+    def run(argv, **kwargs):
+        calls.append(argv)
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(mod.subprocess, "run", run)
+    status = asyncio.run(plugin.sleep_status())
+    assert status["provider"] == "superkeka"
+    assert status["mode"] == "hibernate"
+    assert status["hibernate_ready"] and not status["s3_ready"]
+    assert not asyncio.run(plugin.set_sleep_mode("pause"))["ok"]
+    assert asyncio.run(plugin.set_sleep_mode("hibernate"))["ok"]
+    assert asyncio.run(plugin.set_sleep_shutdown_mode("default"))["ok"]
+    assert calls == [
+        ["/etc/bc250-sleep/bc250-sleep", "mode", "hibernate"],
+        ["/etc/bc250-sleep/bc250-sleep", "shutdown", "default"],
+    ]
+
+
+def test_sleep_provider_changes_in_one_decky_session(monkeypatch, tmp_path):
+    mod = _load_decky_main()
+    plugin = mod.Plugin()
+    monkeypatch.setattr(mod, "_decky_os_release", lambda: {"ID": "bazzite"})
+    service = tmp_path / "systemd-suspend.service.d"
+    service.mkdir()
+    native = service / "bc250-native-sleep.conf"
+    alternative = service / "bc250-sleep.conf"
+    original_path = Path
+    monkeypatch.setattr(mod, "pathlib", types.SimpleNamespace(
+        Path=lambda path: service / original_path(path).name
+    ))
+    installed = {plugin._NATIVE_SLEEP_BIN}
+    monkeypatch.setattr(mod.os, "access", lambda path, _: path in installed)
+    monkeypatch.setattr(mod.subprocess, "run", lambda *args, **kwargs: types.SimpleNamespace(
+        returncode=0, stdout='{"installed":true,"mode":"pause"}', stderr=""
+    ))
+    native.touch()
+    assert asyncio.run(plugin.sleep_status())["provider"] == "movacx"
+    alternative.touch()
+    assert "conflict" in asyncio.run(plugin.sleep_status())["error"]
+    native.unlink()
+    installed.clear()
+    assert not asyncio.run(plugin.sleep_status())["ok"]
+    installed.add("/etc/bc250-sleep/bc250-sleep")
+    assert asyncio.run(plugin.sleep_status())["provider"] == "superkeka"
+    alternative.unlink()
+    assert not asyncio.run(plugin.sleep_status())["installed"]
+    native.touch()
+    installed.add(plugin._NATIVE_SLEEP_BIN)
+    assert asyncio.run(plugin.sleep_status())["provider"] == "movacx"

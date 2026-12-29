@@ -90,6 +90,8 @@ None of these components is redistributed with BC250 Control Center. Each is fet
 
 ### Power management
 
+**[bc250-sleep](https://github.com/superkeka/bc250-sleep)** (GPL-2.0-only). Optional S3, hibernation and USB power-on for SteamOS, Bazzite and CachyOS. The installer and uninstaller use upstream 1.2.5 at commit `06665a16ce15ead7d39b127910e61408855d9aa2`.
+
 **[bc250-native-sleep](https://github.com/movacx/bc250-native-sleep)** (GPL-2.0-only). Native ACPI S3 sleep, S4 hibernation, Quick Pause, and S5 USB wake across SteamOS, Bazzite (`rpm-ostree`), Arch/CachyOS (GRUB/Limine), Fedora, Debian, and Ubuntu. Built from source on the user's computer (or via rootless Podman Rust container on immutable images without `cargo`), pinned to `main` commit `ee3de2a64456d53f4ddf2b24ca825905ce0271d0`.
 
 ### Video and HDMI

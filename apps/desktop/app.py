@@ -1839,7 +1839,19 @@ class ControlCenterWindow(QMainWindow):
                 if confirm_apu_telemetry(action, self):
                     self.controller.gestionar_apu_telemetry(action)
                 return
-            if operation == "upstream":
+            if accessory == "real_sleep" and operation.startswith("superkeka-"):
+                if operation == "superkeka-upstream":
+                    open_external_url("https://github.com/superkeka/bc250-sleep")
+                    return
+                if operation in {"superkeka-install", "superkeka-remove"}:
+                    installing = operation == "superkeka-install"
+                    title = "Install or update superkeka/bc250-sleep?" if installing else "Remove superkeka/bc250-sleep?"
+                    body = accessory_rows.SUPERKEKA_INSTALL if installing else accessory_rows.SUPERKEKA_REMOVE
+                    dialog = ConfirmDialog(tr(title), tr(body), confirm_text=tr("Continue"), tone="red", parent=self)
+                    if dialog.exec() != dialog.DialogCode.Accepted:
+                        return
+                self.controller.manage_accessory(accessory, operation)
+            elif operation == "upstream":
                 open_external_url(upstream)
             elif operation == "configure" and accessory == "hdmi_cec":
                 self._open_tv_control()

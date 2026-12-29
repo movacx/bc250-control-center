@@ -116,3 +116,160 @@ def test_reinstall_only_sets_a_default_when_no_mode_was_saved(tmp_path, saved_mo
     result = subprocess.run(["bash", "-ec", 'sudo() { printf "%s\\n" "$*"; }; ' + probe],
                             text=True, capture_output=True, check=True)
     assert result.stdout.strip() == ("" if saved_mode else f"{real_sleep.BINARY} mode s3")
+
+
+@pytest.mark.parametrize("family", sorted(real_sleep.FAMILIES))
+def test_alternative_is_restricted_to_the_three_supported_distributions(board, family):
+    from bc250cc.infrastructure.accessories import accessory_command
+
+    info = real_sleep.sleep_inventory(family, root=board)
+    supported = family in {"steamos", "bazzite", "cachyos"}
+    assert bool(info.get("superkeka_available")) == supported
+    if not supported:
+        with pytest.raises(RuntimeError):
+            accessory_command("real_sleep", "superkeka-install", family=family, tool_dir=board)
+        return
+    for action in ("install", "remove", "status", "mode-s3", "mode-hibernate", "poweroff-default", "poweroff-wake"):
+        command = accessory_command("real_sleep", "superkeka-" + action, family=family, tool_dir=board)
+        subprocess.run(["bash", "-n"], input=command, text=True, check=True)
+        if action in {"install", "remove"}:
+            assert real_sleep.SUPERKEKA_REVISION in command
+            assert ("sudo ./install.sh --uninstall" in command) == (action == "remove")
+        else:
+            assert real_sleep.LEGACY_BIN in command
+
+
+def test_atomic_fedora_is_not_bazzite(board):
+    from bc250cc.infrastructure.accessories import accessory_command
+
+    info = real_sleep.sleep_inventory("bazzite", distro_id="fedora", root=board)
+    assert not info.get("superkeka_available")
+    with pytest.raises(RuntimeError):
+        accessory_command("real_sleep", "superkeka-install", family="bazzite", distro_id="fedora", tool_dir=board)
+
+
+def test_superkeka_lifecycle_and_conflicts(board):
+    def current():
+        return real_sleep.sleep_inventory("steamos", root=board)
+
+    write(board, real_sleep.LEGACY_BIN)
+    write(board, "etc/bc250-sleep/mode", "hibernate")
+    assert current()["superkeka_available"]
+    assert not current()["conflicts"]
+    units = [real_sleep.LEGACY_BOOT_UNIT, real_sleep.SUPERKEKA_UPDATE, real_sleep.SUPERKEKA_DROPIN]
+    write(board, units[0])
+    assert current()["state"] == "broken"
+    for path in units[1:]:
+        write(board, path)
+    assert current()["provider"] == "superkeka"
+    assert current()["state"] == "installed"
+    assert current()["mode"] == "hibernate"
+    assert not current()["hibernate_ready"]
+    write(board, "run/bc250-sleep/hib")
+    assert current()["hibernate_ready"]
+    assert real_sleep.inventory("steamos", root=board)["conflicts"]
+    for path in units:
+        (board / path.lstrip("/")).unlink()
+    assert current()["superkeka_available"]
+    installed(board)
+    assert not current()["superkeka_available"]
+    write(board, real_sleep.SUPERKEKA_DROPIN)
+    assert not current()["installable"]
+
+
+def test_alternative_preflight_blocks_native_before_privileged_work(board):
+    installed(board)
+    command = real_sleep.superkeka_command("steamos", "install")
+    probe = command.split("<<'BC250_PREFLIGHT'\n", 1)[1].split("\nBC250_PREFLIGHT", 1)[0]
+    probe = probe.replace('Path("/")', f'Path({str(board)!r})')
+    result = subprocess.run(["python3", "-c", probe], capture_output=True, text=True)
+    assert result.returncode == 1
+    assert "Resolve sleep conflicts" in result.stderr
+
+
+def test_lethe_and_residual_systemd_masks_block_both_installers(board):
+    plugin = write(board, "home/deck/homebrew/plugins/bc250-sleep/plugin.json",
+                   '{"name":"BC-250 Sleep","author":"lethe-bc250 contributors"}')
+    info = real_sleep.sleep_inventory("bazzite", root=board)
+    assert info["reason"] == real_sleep.REASON_LETHE
+    assert not info["installable"] and not info["superkeka_available"]
+    plugin.unlink()
+    mask = board / "etc/systemd/system/suspend.target"
+    mask.parent.mkdir(parents=True)
+    mask.symlink_to("/dev/null")
+    info = real_sleep.sleep_inventory("bazzite", root=board)
+    assert info["reason"] == real_sleep.REASON_MASKED
+    assert not info["installable"] and not info["superkeka_available"]
+    mask.unlink()
+    assert real_sleep.sleep_inventory("bazzite", root=board)["superkeka_available"]
+
+
+@pytest.mark.parametrize("family", sorted(real_sleep.SUPERKEKA_FAMILIES))
+def test_superkeka_failure_before_units_can_retry_and_uninstall(board, family):
+    import os
+
+    write(board, "etc/os-release", f"ID={family}\n")
+    units = (real_sleep.LEGACY_BOOT_UNIT, real_sleep.SUPERKEKA_UPDATE, real_sleep.SUPERKEKA_DROPIN)
+    pending = board / real_sleep.SUPERKEKA_PENDING.lstrip("/")
+    config = write(board, "etc/bc250-sleep/config", "keep me")
+    # The simulated installer stops at the build step, after copying the executable.
+    script = write(board, "installer", f"""#!/bin/bash
+set -e
+if [[ ${{1:-}} == --uninstall ]]; then
+    rm -f -- {' '.join(str(board / path.lstrip('/')) for path in units)}
+    exit 0
+fi
+install -D -m 755 /bin/true {board}/etc/bc250-sleep/bc250-sleep
+if [[ "$FAIL_BUILD" == yes ]]; then exit 42; fi
+for unit in {' '.join(str(board / path.lstrip('/')) for path in units)}; do
+    install -D -m 644 /dev/null "$unit"
+done
+""")
+    script.chmod(0o755)
+    mock = write(board, "bin/git", '#!/bin/bash\nif [[ "$3" == clone ]]; then mkdir -p "${!#}"; cp "$HOME/installer" "${!#}/install.sh"; fi\n')
+    mock.chmod(0o755)
+    mock = write(board, "bin/sudo", '#!/bin/bash\nexec "$@"\n')
+    mock.chmod(0o755)
+
+    def run(action, fail=False):
+        command = real_sleep.superkeka_command(family, action)
+        command = command.replace('Path("/")', f'Path({str(board)!r})')
+        # Leave the embedded inventory paths relative to its redirected root.
+        parts = command.split("BC250_PREFLIGHT")
+        for path in ("/sys/class/dmi/id/board_name", "/etc/os-release", real_sleep.SUPERKEKA_PENDING,
+                     real_sleep.LEGACY_BIN, real_sleep.SUPERKEKA_POWER, *units):
+            for index in range(0, len(parts), 2):
+                parts[index] = parts[index].replace(path, str(board) + path)
+        command = "BC250_PREFLIGHT".join(parts)
+        env = dict(os.environ, HOME=str(board), PATH=f"{board}/bin:/usr/bin:/bin", FAIL_BUILD="yes" if fail else "no")
+        return subprocess.run(["bash"], input=command, env=env, text=True, capture_output=True)
+
+    def current():
+        return real_sleep.sleep_inventory(family, root=board)
+
+    result = run("install", fail=True)
+    assert result.returncode == 42, result.stderr
+    assert pending.is_file()
+    assert current()["provider"] == "superkeka" and current()["state"] == "broken"
+    assert current()["installable"]
+    assert real_sleep.inventory(family, root=board)["conflicts"]
+    result = run("install")
+    assert result.returncode == 0, result.stderr
+    assert not pending.exists() and current()["state"] == "installed"
+    result = run("remove")
+    assert result.returncode == 0, result.stderr
+    assert config.read_text() == "keep me"
+    assert (board / real_sleep.LEGACY_BIN.lstrip("/")).exists()
+    assert not current()["conflicts"] and current()["installable"]
+    assert current()["superkeka_available"]
+    result = run("install", fail=True)
+    assert result.returncode == 42, result.stderr
+    result = run("remove")
+    assert result.returncode == 0, result.stderr
+    assert not pending.exists() and not current()["conflicts"]
+    assert current()["installable"]
+    native = real_sleep.install_command(family)
+    probe = native.split("<<'BC250_PREFLIGHT'\n", 1)[1].split("\nBC250_PREFLIGHT", 1)[0]
+    probe = probe.replace('Path("/")', f'Path({str(board)!r})')
+    result = subprocess.run(["python3", "-c", probe], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr

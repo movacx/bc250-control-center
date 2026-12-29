@@ -49,6 +49,14 @@ The board exposes sensors through separate kernel drivers:
 
 After a kernel upgrade, run **Kernel headers** repair (or `dkms autoinstall`) so `nct6687d`, `bc250_vrm`, `bc250_memory`, and `bc250_pm` are rebuilt for the running kernel. Control Center automatically runs `depmod` and loads the available modules right after building.
 
+## Alternative sleep provider
+
+On SteamOS, Bazzite and CachyOS, open **Additional settings → Compatibility → System → Sleep** and choose **Install superkeka/bc250-sleep**. To switch providers, remove the active one and reboot first. The [upstream project](https://github.com/superkeka/bc250-sleep) reports testing only on SteamOS with the CPU unlocked in BIOS.
+
+Save your work before installation. The first install selects S3 and gamepad power-on. Reboot, then use **Check sleep status** to see which modes are ready. S3 requires P3.00 and can close the session or leave extra cores offline until reboot. Hibernation requires disk swap. Use Steam's Sleep button for either mode. Decky Quick Access shows the available modes and power-off settings.
+
+If installation fails before the services are created, use **Reinstall** to retry or **Remove** to clear the incomplete installation. Removing bc250-sleep leaves its configuration, logs and CPU DC BTC BIOS setting in place. The upstream uninstaller prints the manual restoration instructions.
+
 ## Native sleep (`bc250-native-sleep`)
 
 Standard `s2idle` on the BC-250 freezes on resume. Control Center integrates [`movacx/bc250-native-sleep`](https://github.com/movacx/bc250-native-sleep) (pinned in `sdk/bc250cc/infrastructure/accessories/real_sleep.py`) to provide:

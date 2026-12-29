@@ -205,3 +205,35 @@ def test_preparing_from_the_terminal_interface_needs_neither_polkit_nor_qt(tmp_p
     for auth, status in (("1", 0), ("0", 34)):
         done = subprocess.run([bash, "-c", "; ".join(checks)], env={"PATH": str(tmp_path), "BC250_TERMINAL_AUTH": auth}, capture_output=True)
         assert done.returncode == status, done.stdout
+
+
+@pytest.mark.parametrize("info, index, operation", [
+    ({"state": "not-installed", "superkeka_available": True}, 1, "superkeka-install"),
+    ({"state": "installed", "provider": "superkeka", "mode": "s3", "hibernate_ready": True}, 2, "superkeka-mode-hibernate"),
+    ({"state": "installed", "provider": "superkeka", "mode": "hibernate", "s3_ready": False}, 2, "superkeka-poweroff-wake"),
+    ({"state": "broken", "provider": "superkeka", "reason": "Incomplete"}, 0, "superkeka-install"),
+    ({"state": "installed", "mode": "s3", "superkeka_switch": True}, 0, "install"),
+    ({"state": "installed", "provider": "superkeka", "installable": False, "reason": "Blocked"}, 1, "superkeka-remove"),
+])
+def test_sleep_menu_runs_only_the_selected_provider(info, index, operation):
+    layout, service, ui = page_for("bazzite", accessories={"real_sleep": info})
+    row = next(choice for choice in layout.choices if choice.label.startswith("Sleep ·"))
+    ui.choices = [index]
+    ui.confirm_answer = False
+    row.handler(ui)
+    assert not any(call[0] == "manage_accessory" for call in service.calls)
+    ui.choices = [index]
+    ui.confirm_answer = True
+    row.handler(ui)
+    assert service.calls[-1][:2] == ("manage_accessory", ("real_sleep", operation))
+    assert ui.refreshed == 1
+
+
+def test_sleep_conflict_in_tui_explains_why_no_actions_are_available():
+    layout, service, ui = page_for("steamos", accessories={"real_sleep": {
+        "state": "not-installed", "installable": False, "reason": "Lethe conflict",
+    }})
+    row = next(choice for choice in layout.choices if choice.label.startswith("Sleep ·"))
+    assert row.info.blocked == "Lethe conflict"
+    row.handler(ui)
+    assert not ui.ran and not ui.confirmations

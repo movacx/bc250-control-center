@@ -344,3 +344,52 @@ def test_la_bienvenida_trae_todo_lo_que_enseña(ctx):
     assert datos["idiomas"][0]["valor"] == "auto"
     assert len(datos["idiomas"]) == 31
     assert len(datos["paradas"]) >= 8
+
+
+def test_sleep_web_rechecks_provider_and_keeps_status_read_only(ctx, monkeypatch):
+    info = {"state": "not-installed", "superkeka_available": True}
+    monkeypatch.setattr(ctx.service, "estado_herramientas_bc250", lambda: {
+        "os_family": "bazzite", "accessories": {"real_sleep": info},
+    })
+    ctx.state("system")["os"] = ("bazzite", "Bazzite")
+    calls = []
+    monkeypatch.setattr(ctx.service, "manage_accessory", lambda *args: calls.append(args))
+
+    def sleep_row():
+        panels = ajustes_adicionales.leer(ctx, None)["tabs"]["compatibility"]["panels"]
+        system = next(panel for panel in panels if panel["title"] == "System")
+        return next(row for row in system["rows"] if row["title"].startswith("Sleep ·"))
+
+    def request(row, label):
+        action = next(a for a in row["actions"] if a["label"] == label)
+        return {"tab": "compatibility", "row": row["id"], "operation": action["id"]}
+
+    row = sleep_row()
+    install = request(row, "Install superkeka/bc250-sleep")
+    dialog = ajustes_adicionales.resolver(ctx, install)
+    assert dialog["danger"] and "CPU DC BTC" in dialog["detail"]
+    assert not calls
+    ajustes_adicionales.resolver(ctx, install, ejecutar=True)
+    assert calls == [("real_sleep", "superkeka-install")]
+    info.clear()
+    info.update(state="installed", provider="superkeka", mode="s3", s3_ready=True, hibernate_ready=False)
+    row = sleep_row()
+    assert row["links"][0]["url"] == "https://github.com/superkeka/bc250-sleep"
+    assert "Use hibernation" not in [a["label"] for a in row["actions"]]
+    status = ajustes_adicionales.resolver(ctx, request(row, "Check sleep status"))
+    assert status["kind"] == "text" and "S3: Ready" in status["detail"] and "S4: Unavailable" in status["detail"]
+    assert len(calls) == 1
+    remove = request(row, "Remove")
+    assert "CPU DC BTC" in ajustes_adicionales.resolver(ctx, remove)["detail"]
+    info.clear()
+    info.update(state="installed", mode="s3", superkeka_switch=True)
+    with pytest.raises(Invalid):
+        ajustes_adicionales.resolver(ctx, remove, ejecutar=True)
+    assert len(calls) == 1
+    row = sleep_row()
+    assert row["links"][0]["url"] == "https://github.com/movacx/bc250-native-sleep"
+    assert "Install superkeka/bc250-sleep" not in [a["label"] for a in row["actions"]]
+    info.clear()
+    info.update(state="not-installed", installable=False, reason="Lethe conflict")
+    row = sleep_row()
+    assert row["blocked"] == "Lethe conflict" and not row["actions"]

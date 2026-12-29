@@ -172,6 +172,9 @@ def _governor() -> str:
 
 def _native_sleep() -> str:
     """Compact passive bc250-native-sleep status without privileges."""
+    if Path("/etc/systemd/system/systemd-suspend.service.d/bc250-sleep.conf").is_file():
+        mode = _read("/etc/bc250-sleep/mode") or "s3"
+        return f"superkeka/bc250-sleep ({mode})"
     binary = Path("/usr/local/bin/bc250-native-sleep")
     boot_unit = Path("/etc/systemd/system/bc250-native-sleep-boot.service")
     dropin = Path("/etc/systemd/system/systemd-suspend.service.d/bc250-native-sleep.conf")

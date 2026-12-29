@@ -303,11 +303,30 @@ class PreparationRenderMixin:
         card.setVisible(state in {"not-installed", "installed", "broken"})
         if state not in {"not-installed", "installed", "broken"}:
             return
+        from bc250cc.application.system import accessory_rows
+
+        alternative = info.get("provider") == "superkeka"
+        prefix = "superkeka-" if alternative else ""
+        title = "Sleep · superkeka/bc250-sleep" if alternative else "Sleep · bc250-native-sleep"
+        detail = accessory_rows.SUPERKEKA_DETAIL if alternative else accessory_rows.REAL_SLEEP_DETAIL
+        for label, source in ((card.title, title), (card.detail, detail)):
+            label.setProperty("i18nSourceText", source)
+            label.setText(tr(source))
+        card.update_action(buttons["alternative"], text="Install superkeka/bc250-sleep",
+                           visible=bool(info.get("superkeka_available")))
+        card.update_action(buttons["sleep_status"], text="Check sleep status",
+                           visible=alternative and state == "installed")
+        card.update_action(buttons["upstream"], text="Open upstream project",
+                           payload={"accessory": "real_sleep", "op": prefix + "upstream"})
         status, tone = {
             "installed": ("Installed", "blue"), "broken": ("Incomplete", "orange"),
         }.get(state, ("Not installed", "gray"))
         card.set_status(status, tone)
-        reason = str(info.get("reason") or "") if state == "not-installed" else ""
+        reason = str(info.get("reason") or "") if state != "installed" or not info.get("installable", True) else ""
+        # An incomplete install is repairable. Only a conflict or a missing
+        # prerequisite should prevent the user from running the installer.
+        installable = bool(info.get("installable", True))
+        blocked = not installable or (state == "not-installed" and bool(reason))
         hibernate = info.get("mode") == "hibernate"
         note = reason or (
             "Hibernation needs a swap file or partition on the disk; there is only compressed memory now."
@@ -315,28 +334,37 @@ class PreparationRenderMixin:
             "Only S3 (memory) here: this system's initramfs does not bring a hibernated session back."
             if info.get("hibernate_ready") is False else ""
         )
+        if info.get("superkeka_switch") and not reason:
+            note = accessory_rows.SUPERKEKA_SWITCH
+        if info.get("superkeka_available") and not reason:
+            note = accessory_rows.SUPERKEKA_DETAIL
+        if alternative and state == "installed" and not reason:
+            note = tr_format("Selected mode: {mode} · S3: {s3} · S4: {s4}",
+                             mode="S4" if hibernate else "S3",
+                             s3=tr("Ready" if info.get("s3_ready") else "Unavailable"),
+                             s4=tr("Ready" if info.get("hibernate_ready") else "Unavailable"))
         card.update_action(
-            buttons["install"], text="Reinstall" if state == "installed" else "Install",
-            payload={"accessory": "real_sleep", "op": "install"},
-            visible=info.get("installable", True), enabled=not reason, tooltip=reason,
+            buttons["install"], text="Reinstall" if state in {"installed", "broken"} else "Install",
+            payload={"accessory": "real_sleep", "op": prefix + "install"},
+            visible=installable, enabled=not blocked, tooltip=reason if blocked else "",
         )
         card.update_action(
             buttons["configure"], text="Use S3 (memory)" if hibernate else "Use hibernation",
-            payload={"accessory": "real_sleep", "op": "mode-s3" if hibernate else "mode-hibernate"},
-            visible=state == "installed" and (
-                bool(info.get("s3_supported")) if hibernate
+            payload={"accessory": "real_sleep", "op": prefix + ("mode-s3" if hibernate else "mode-hibernate")},
+            visible=state == "installed" and not blocked and (
+                bool(info.get("s3_supported")) and info.get("s3_ready", True) if hibernate
                 else info.get("hibernate_ready") is not False and info.get("hibernate_supported", True)
             ),
         )
         card.update_action(
-            buttons["remove"], text="Remove", payload={"accessory": "real_sleep", "op": "remove"},
+            buttons["remove"], text="Remove", payload={"accessory": "real_sleep", "op": prefix + "remove"},
             visible=state in {"installed", "broken"},
         )
         wake = info.get("power_off") == "wake"
         card.update_action(
             buttons["poweroff"], text="Normal power off" if wake else "Turn on with a gamepad",
-            payload={"accessory": "real_sleep", "op": "poweroff-default" if wake else "poweroff-wake"},
-            visible=state == "installed",
+            payload={"accessory": "real_sleep", "op": prefix + ("poweroff-default" if wake else "poweroff-wake")},
+            visible=state == "installed" and not blocked,
         )
         self._accessory_notes["real_sleep"].setText(tr(note) if note else "")
         self._accessory_notes["real_sleep"].setVisible(bool(note))

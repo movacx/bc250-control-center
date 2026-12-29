@@ -56,6 +56,21 @@ REAL_SLEEP_DETAIL = (
     "Author: movacx (bc250-native-sleep). Makes Steam's Sleep and the system's Suspend really work on the BC-250 "
     "across supported distributions (ACPI S3 in ~12-15 s, or hibernation where supported), and wakes the board up again."
 )
+SUPERKEKA_DETAIL = (
+    "Alternative by superkeka for SteamOS, Bazzite and CachyOS. Tested upstream only on SteamOS "
+    "with the CPU unlocked in BIOS. S3 requires P3.00. Hibernation requires disk swap."
+)
+SUPERKEKA_SWITCH = "To use superkeka/bc250-sleep, remove bc250-native-sleep and reboot first."
+SUPERKEKA_INSTALL = (
+    "bc250-sleep changes the ACPI table, kernel modules and systemd sleep services. It can change "
+    "the BIOS CPU DC BTC option and add nvme.poll_queues=1. On first install it enables S3 and "
+    "gamepad power-on. S3 can close the session and leave extra cores offline until reboot. "
+    "Save your work and reboot after installation."
+)
+SUPERKEKA_REMOVE = (
+    "Remove bc250-sleep and reboot before switching providers. Its installer keeps the BIOS "
+    "CPU DC BTC setting, configuration and logs. Restore the BIOS setting manually if needed."
+)
 REAL_SLEEP_TAG = "System"
 REAL_SLEEP_INSTALL = (
     "It builds and installs bc250-native-sleep, configures the boot ACPI table and bc250_pm module, and on BIOS P3.00 "

@@ -456,7 +456,9 @@ class DriversRepository:
         from bc250cc.infrastructure.accessories import accessory_command
 
         info = detect_os_info(has_rpm_ostree=bool(shutil.which("rpm-ostree")))
-        command = accessory_command(component, action, family=info.family, tool_dir=self._tool_dir())
+        command = accessory_command(component, action, family=info.family, tool_dir=self._tool_dir(), distro_id=info.distro_id)
+        if component == "real_sleep" and action.startswith("superkeka-"):
+            return self._abrir_terminal(command, "Sleep (superkeka/bc250-sleep)")
         titles = {
             "thermalright": "Thermalright LCD",
             "corsair": "Corsair devices (OpenLinkHub)",

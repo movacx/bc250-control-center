@@ -2496,9 +2496,18 @@ class Plugin:
         return env
 
     def _run_native_sleep(self, *args: str, timeout: int = 30) -> tuple[int, str]:
+        binary = self._NATIVE_SLEEP_BIN
+        if _superkeka_active():
+            if args not in {("mode", "s3"), ("mode", "hibernate"), ("shutdown", "default"), ("shutdown", "wake")}:
+                return 1, "Unsupported bc250-sleep action"
+            if args == ("mode", "hibernate") and not pathlib.Path("/run/bc250-sleep/hib").is_file():
+                return 1, "Hibernation is not ready"
+            if args == ("mode", "s3") and _decky_firmware_info().get("version", "").lower() not in {"p3.0", "p3.00"}:
+                return 1, "S3 requires BIOS P3.00"
+            binary = "/etc/bc250-sleep/bc250-sleep"
         try:
             proc = subprocess.run(
-                [self._NATIVE_SLEEP_BIN, *args],
+                [binary, *args],
                 capture_output=True,
                 text=True,
                 timeout=timeout,
@@ -2509,6 +2518,20 @@ class Plugin:
             return 1, str(exc)
 
     async def sleep_status(self) -> dict:
+        if _superkeka_active():
+            if pathlib.Path("/etc/systemd/system/systemd-suspend.service.d/bc250-native-sleep.conf").exists():
+                return {"ok": False, "error": "bc250-native-sleep / bc250-sleep conflict"}
+            if not os.access("/etc/bc250-sleep/bc250-sleep", os.X_OK):
+                return {"ok": False, "error": "bc250-sleep: missing executable"}
+            return {
+                "ok": True, "available": True, "installed": True, "provider": "superkeka",
+                "mode": "hibernate" if _decky_read_text("/etc/bc250-sleep/mode") == "hibernate" else "s3",
+                "shutdown_mode": "wake" if pathlib.Path(
+                    "/etc/systemd/system/systemd-poweroff.service.d/bc250-sleep.conf"
+                ).exists() else "default",
+                "s3_ready": pathlib.Path("/run/bc250-sleep/ready").is_file(),
+                "hibernate_ready": pathlib.Path("/run/bc250-sleep/hib").is_file(),
+            }
         if not os.access(self._NATIVE_SLEEP_BIN, os.X_OK):
             return {
                 "ok": True,
@@ -2537,6 +2560,7 @@ class Plugin:
             }
         data["ok"] = True
         data["available"] = True
+        data["provider"] = "movacx"
         return data
 
     async def set_sleep_mode(self, mode: str) -> dict:
@@ -2581,6 +2605,8 @@ class Plugin:
         return {"ok": True} if code == 0 else _failure("QUICK_ACCESS_OPERATION_FAILED", out or "Hibernate failed")
 
     async def trigger_pause(self) -> dict:
+        if _superkeka_active():
+            return _failure("QUICK_ACCESS_COMPONENT_MISSING", "Quick Pause requires bc250-native-sleep")
         if not os.access(self._NATIVE_SLEEP_BIN, os.X_OK):
             return _failure("QUICK_ACCESS_COMPONENT_MISSING", "bc250-native-sleep is not installed")
         try:
@@ -2902,7 +2928,16 @@ def _decky_firmware_info() -> dict[str, str]:
     return fw
 
 
+def _superkeka_active() -> bool:
+    return (
+        _decky_os_release().get("ID", "").lower() in {"steamos", "bazzite", "cachyos", "cachy"}
+        and pathlib.Path("/etc/systemd/system/systemd-suspend.service.d/bc250-sleep.conf").is_file()
+    )
+
+
 def _decky_native_sleep_summary() -> str:
+    if _superkeka_active():
+        return "superkeka/bc250-sleep · " + (_decky_read_text("/etc/bc250-sleep/mode", 64) or "s3")
     binary = pathlib.Path("/usr/local/bin/bc250-native-sleep")
     boot_unit = pathlib.Path("/etc/systemd/system/bc250-native-sleep-boot.service")
     dropin = pathlib.Path("/etc/systemd/system/systemd-suspend.service.d/bc250-native-sleep.conf")
