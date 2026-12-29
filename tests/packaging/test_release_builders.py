@@ -83,13 +83,43 @@ def test_package_staging_contains_runtime_and_no_generated_or_retired_code(tmp_p
          ROOT / "packaging/stage-package-root.sh", stage)
     assert all(directory.stat().st_mode & 0o022 == 0 for directory in [stage, *stage.rglob("*")] if directory.is_dir())
 
+    # The menu must bypass a stale per-user launcher earlier in PATH.
+    desktop = stage / "usr/share/applications/io.github.movacx.bc250-control-center.desktop"
+    assert "Exec=/usr/bin/bc250-control-center" in desktop.read_text().splitlines()
+    assert (stage / "usr/bin/bc250-control-center").stat().st_mode & 0o111
     assert (stage / "usr/bin/bc250-control-center-cli").stat().st_mode & 0o111
     assert (stage / "usr/bin/bc250-control-center-tui").stat().st_mode & 0o111
+    # Keep an older user install first in PATH and in XDG_DATA_HOME.
+    stale = tmp_path / "old"
+    (stale / "bin").mkdir(parents=True)
+    for entry in ("apps/tui/app.py", "apps/web/server.py"):
+        old_file = stale / "share/bc250-control-center" / entry
+        old_file.parent.mkdir(parents=True, exist_ok=True)
+        old_file.touch()
+    for name in ("bc250-control-center", "bc250-control-center-tui"):
+        old_launcher = stale / "bin" / name
+        old_launcher.write_text("#!/bin/sh\nexit 1\n")
+        old_launcher.chmod(0o755)
+    # Inspect the selected working directory without starting a server or TUI.
+    probe = stale / "bin/python3"
+    probe.write_text('#!/bin/sh\nif [ "$1" = -c ]; then exit 0; fi\npwd\n')
+    probe.chmod(0o755)
+    env = dict(os.environ, PATH=f"{probe.parent}:{os.environ['PATH']}", XDG_DATA_HOME=str(stale / "share"))
+    env.pop("BC250_CONTROL_CENTER_DIR", None)
+    env.pop("MODO_JUEGO_RAM_DIR", None)
+    for args in (("bc250-control-center-tui",), ("bc250-control-center", "tui"), ("bc250-control-center", "web")):
+        result = _run(stage / "usr/bin" / args[0], *args[1:], env=env)
+        assert Path(result.stdout.strip()) == stage / "usr/share/bc250-control-center"
     assert (stage / "usr/libexec/bc250-control-center/bc250-cpu-smu-helper").stat().st_mode & 0o111
     assert (stage / "usr/libexec/bc250-control-center/bc250-service-helper").stat().st_mode & 0o111
     assert (stage / "usr/libexec/bc250-control-center/bc250-maintenance-helper").stat().st_mode & 0o111
     assert (stage / "usr/libexec/bc250-control-center/bc250-package-maintenance").stat().st_mode & 0o111
     privileged_root = stage / "usr/libexec/bc250-control-center"
+    payload = privileged_root / "bc250-core-unlock"
+    assert payload.stat().st_mode & 0o777 == 0o755
+    assert payload.read_bytes() == (ROOT / "platform/provisioners/core-unlock/bc250-core-unlock").read_bytes()
+    for doc in ("README.md", "PROVENANCE.md", "LICENSE"):
+        assert (stage / "usr/share/doc/bc250-control-center/core-unlock" / doc).is_file()
     privileged_lib = privileged_root / "lib"
     assert privileged_root.stat().st_mode & 0o022 == 0
     assert privileged_lib.stat().st_mode & 0o022 == 0
@@ -147,6 +177,8 @@ def test_source_tarball_is_reproducible_and_excludes_qa_payload(tmp_path):
     assert any(name.endswith("/apps/web/requirements-web.txt") for name in names)
     assert any(name.endswith("/tools/dev/run.sh") for name in names)
     assert any(name.endswith("/docs/SECURITY.md") for name in names)
+    assert any(name.endswith("/docs/core-unlock/README.md") for name in names)
+    assert any(name.endswith("/platform/provisioners/core-unlock/bc250-core-unlock") for name in names)
     assert any(name.endswith("/packaging/rpm/build-rpm.sh") for name in names)
     assert any(name.endswith("/packaging/deb/build-deb.sh") for name in names)
     assert any(name.endswith("/sdk/bc250cc/__init__.py") for name in names)

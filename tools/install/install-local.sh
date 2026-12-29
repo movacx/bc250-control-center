@@ -80,6 +80,7 @@ SYSTEM_STEAMOS_TOOLKIT_CHECK="/usr/libexec/bc250-control-center/bc250-steamos-to
 SYSTEM_STEAMOS_TOOLKIT_RUNTIME="/usr/libexec/bc250-control-center/lib/bc250_steamos_toolkit_runtime.zip"
 SYSTEM_GOVERNOR_CONFIG_HELPER="/usr/libexec/bc250-control-center/bc250-governor-config-helper"
 SYSTEM_CORE_UNLOCK_HELPER="/usr/libexec/bc250-control-center/bc250-core-unlock-helper"
+SYSTEM_CORE_UNLOCK_BOOT="/usr/libexec/bc250-control-center/bc250-core-unlock"
 SYSTEM_CPU_SMU_HELPER="/usr/libexec/bc250-control-center/bc250-cpu-smu-helper"
 SYSTEM_GDDR6_TEMP_HELPER="/usr/libexec/bc250-control-center/bc250-gddr6-temp-helper"
 SYSTEM_GDDR6_TEMP_READER="/usr/libexec/bc250-control-center/bc250-gddr6-temp-reader"
@@ -628,6 +629,10 @@ mv -- "$APP_STAGE/VERSION" "$APP_DIR/VERSION"
 install -Dm644 "$ROOT_DIR/README.md" "$DOC_DIR/README.md"
 install -Dm644 "$ROOT_DIR/LICENSE" "$DOC_DIR/LICENSE"
 install -Dm644 "$ROOT_DIR/docs/THIRD_PARTY_NOTICES.md" "$DOC_DIR/THIRD_PARTY_NOTICES.md"
+for doc in README.md PROVENANCE.md; do
+  install -Dm644 "$ROOT_DIR/docs/core-unlock/$doc" "$DOC_DIR/core-unlock/$doc"
+done
+install -Dm644 "$ROOT_DIR/platform/provisioners/core-unlock/LICENSE" "$DOC_DIR/core-unlock/LICENSE"
 # A system package may already own the privileged helpers (pacman -U of a local
 # build, the AUR, an RPM or a .deb). Installing over them leaves two versions:
 # the package's launcher keeps starting its own, older interface against this
@@ -653,6 +658,7 @@ install_privileged_pwm_components() {
   local system_setup_helper_source="$ROOT_DIR/platform/provisioners/system/bc250-system-setup-helper"
   local steamos_helper_source="$ROOT_DIR/platform/provisioners/steamos/bc250-steamos-game-helper"
   local governor_helper_source="$ROOT_DIR/platform/provisioners/governor-config/bc250-governor-config-helper"
+  local core_unlock_boot_source="$ROOT_DIR/platform/provisioners/core-unlock/bc250-core-unlock"
   local core_unlock_helper_source="$ROOT_DIR/platform/provisioners/core-unlock/bc250-core-unlock-helper"
   local cpu_smu_helper_source="$ROOT_DIR/platform/provisioners/cpu-oc/bc250-cpu-smu-helper"
   local gddr6_temp_helper_source="$ROOT_DIR/platform/provisioners/legacy/bc250-gddr6-temp-helper"
@@ -758,6 +764,7 @@ install_privileged_pwm_components() {
     "$SYSTEM_QUICK_ACCESS_HELPER"
     "$SYSTEM_GOVERNOR_CONFIG_HELPER"
     "$SYSTEM_CORE_UNLOCK_HELPER"
+    "$SYSTEM_CORE_UNLOCK_BOOT"
     "$SYSTEM_CPU_SMU_HELPER"
     "$SYSTEM_GDDR6_TEMP_HELPER"
     "$SYSTEM_GDDR6_TEMP_READER"
@@ -816,6 +823,7 @@ install_privileged_pwm_components() {
     "${elevate[@]}" install -Dm644 "$ROOT_DIR/platform/provisioners/steamos/bc250_steamos_toolkit_runtime.zip" "$SYSTEM_STEAMOS_TOOLKIT_RUNTIME"
     "${elevate[@]}" install -Dm755 "$quick_access_helper_source" "$SYSTEM_QUICK_ACCESS_HELPER"
     "${elevate[@]}" install -Dm755 "$governor_helper_source" "$SYSTEM_GOVERNOR_CONFIG_HELPER"
+    "${elevate[@]}" install -Dm755 "$core_unlock_boot_source" "$SYSTEM_CORE_UNLOCK_BOOT"
     "${elevate[@]}" install -Dm755 "$core_unlock_helper_source" "$SYSTEM_CORE_UNLOCK_HELPER"
     "${elevate[@]}" install -Dm755 "$cpu_smu_helper_source" "$SYSTEM_CPU_SMU_HELPER"
     "${elevate[@]}" install -Dm755 "$gddr6_temp_helper_source" "$SYSTEM_GDDR6_TEMP_HELPER"
@@ -861,6 +869,7 @@ install_privileged_pwm_components() {
       "$ROOT_DIR/tools/system/run-steamos-real-toolkit.py:$SYSTEM_STEAMOS_TOOLKIT_RUNNER" \
       "$ROOT_DIR/tools/system/check-steamos-toolkit-conflicts.py:$SYSTEM_STEAMOS_TOOLKIT_CHECK" \
       "$governor_helper_source:$SYSTEM_GOVERNOR_CONFIG_HELPER" \
+      "$core_unlock_boot_source:$SYSTEM_CORE_UNLOCK_BOOT" \
       "$core_unlock_helper_source:$SYSTEM_CORE_UNLOCK_HELPER" \
       "$cpu_smu_helper_source:$SYSTEM_CPU_SMU_HELPER" \
       "$gddr6_temp_helper_source:$SYSTEM_GDDR6_TEMP_HELPER" \
@@ -1074,7 +1083,7 @@ elif [[ -x "$SYSTEM_PRIV_HELPER" ]]; then
     echo "SteamOS Game Mode helper: $SYSTEM_STEAMOS_GAME_HELPER"
   fi
   if [[ -x "$SYSTEM_CORE_UNLOCK_HELPER" ]]; then
-    echo "CPU core unlock helper: $SYSTEM_CORE_UNLOCK_HELPER (official clone launcher ready)"
+    echo "CPU core unlock helper: $SYSTEM_CORE_UNLOCK_HELPER (temporary unlock and bundled boot service)"
   else
     echo "CPU core unlock helper: not ready; rerun this installer with sudo access."
   fi

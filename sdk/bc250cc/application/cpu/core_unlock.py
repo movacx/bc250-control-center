@@ -1,4 +1,4 @@
-"""Core-unlock choices for the terminal and browser frontends."""
+"""Core-unlock choices shared by the desktop, terminal and browser frontends."""
 
 from __future__ import annotations
 
@@ -105,8 +105,8 @@ def core_unlock_controls(unlock: dict) -> dict:
         hint = "Persistence needs a BC-250 running systemd."
     elif not helper:
         hint = "Reinstall the local application package to install the privileged helper."
-    elif not unlock.get("persistent_repository_ready") and not active:
-        hint = "The persistence tool is downloaded first, then installed."
+    elif not unlock.get("persistent_payload_ready") and not active:
+        hint = "Reinstall BC250 Control Center to restore the bundled boot service."
 
     return {
         "installed": installed,
@@ -120,7 +120,7 @@ def core_unlock_controls(unlock: dict) -> dict:
             and helper and unlock.get("repository_ready")
         ),
         "persist_allowed": bool(
-            supported and helper and not active
+            supported and helper and unlock.get("persistent_payload_ready") and not active
             and (unlocked or unlock.get("supported_stock_shape"))
         ),
         "remove_allowed": installed and helper,

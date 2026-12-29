@@ -181,7 +181,7 @@ class CoreUnlockState:
     governor_state: str = ""
     unlock_allowed: bool = False
     unlocked: bool = False
-    # Persistence mode: the boot service of movacx/core_unlock_bc250_boot_service.
+    # Persistence mode: the boot service bundled with Control Center.
     persistence_supported: bool = False
     persistence_source_ready: bool = False
     persistence_installed: bool = False
@@ -1748,10 +1748,13 @@ class CpuControlView(QWidget):
         tip = ""
         if not unlock.persistence_supported:
             tip = tr("Persistence needs a BC-250 running systemd.")
-        elif not unlock.persistence_source_ready and not unlock.persistence_active:
-            tip = tr("The persistence tool is downloaded first, then installed.")
-        elif not unlock.helper_ready and not unlock.persistence_active:
+        elif not unlock.helper_ready:
             tip = tr("Reinstall the local application package to install the privileged helper.")
+        elif not unlock.persistence_source_ready and not unlock.persistence_active:
+            tip = tr("Reinstall BC250 Control Center to restore the bundled boot service.")
+        if tip and not self._unlock_note.text():
+            self._unlock_note.setText(tip)
+            self._unlock_note.setVisible(True)
         self.unlock_button.setText(text)
         self.unlock_button.setToolTip(tip)
         self.unlock_button.setEnabled(bool(allowed))

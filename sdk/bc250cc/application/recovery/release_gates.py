@@ -65,10 +65,10 @@ _HARDWARE_QUALIFICATION_MATRIX = {
         ),
     },
     "core_unlock_and_boot": {
-        "tools": ("core_unlock", "core_unlock_persistent", "steamos_amdgpu", "steamos_real_toolkit"),
+        "tools": ("core_unlock", "steamos_amdgpu", "steamos_real_toolkit"),
         "requirements": (
             "recoverable-board preflight and offline recovery media",
-            "warm/cold boot and video-output verification",
+            "warm/cold boot and video-output verification for the bundled core unlock service",
             "rollback rehearsal before success classification",
         ),
     },

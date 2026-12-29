@@ -420,10 +420,12 @@ private fun Desbloqueo(aplicacion: Aplicacion, datos: JsonObject, eleccion: Elec
         }
     }
     val ayuda = controles.texto("hint")
-    if (ayuda.isNotEmpty()) {
+    if (ayuda.isNotEmpty() && (persistente || !controles.logico("offered"))) {
         NotaMovil(ayuda)
     }
-    NotaMovil(t("Experimental. The selected GPU governor is stopped before the restart."))
+    if (!persistente) {
+        NotaMovil(t("Experimental. The selected GPU governor is stopped before the restart."))
+    }
 }
 
 @Composable

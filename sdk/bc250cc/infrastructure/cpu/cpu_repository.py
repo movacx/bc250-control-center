@@ -11,9 +11,6 @@ from bc250cc.infrastructure.cpu.core_unlock_persistence import (
     detect_core_unlock_persistence,
 )
 from bc250cc.infrastructure.cpu.core_unlock_trust import (
-    PERSISTENT_REVIEWED_REVISION as CORE_UNLOCK_PERSISTENT_REVIEWED_REVISION,
-)
-from bc250cc.infrastructure.cpu.core_unlock_trust import (
     PERSISTENT_REVIEWED_SCRIPT_SHA256 as CORE_UNLOCK_PERSISTENT_REVIEWED_SCRIPT_SHA256,
 )
 from bc250cc.infrastructure.cpu.core_unlock_trust import (
@@ -67,16 +64,6 @@ CORE_UNLOCK_ORIGINS = {
     CORE_UNLOCK_REPOSITORY,
     f'{CORE_UNLOCK_REPOSITORY}.git',
 }
-# The boot service that keeps the unlock across cold boots.
-CORE_UNLOCK_PERSISTENT_REPOSITORY = EXTERNAL_TOOLS['core_unlock_persistent'].upstream
-CORE_UNLOCK_PERSISTENT_DIRECTORY = 'core_unlock_bc250'
-CORE_UNLOCK_PERSISTENT_SCRIPT = 'bc250-core-unlock'
-CORE_UNLOCK_PERSISTENT_ORIGINS = {
-    CORE_UNLOCK_PERSISTENT_REPOSITORY,
-    f'{CORE_UNLOCK_PERSISTENT_REPOSITORY}.git',
-}
-
-
 #: Where Prepare dependencies clones bc250_smu_oc under ResourceTools.
 CPU_SMU_OC_DIRECTORY = 'bc250_smu_oc'
 
@@ -664,13 +651,20 @@ class CPURepository:
         )
         return origin, clean, revision_matches
 
-    def _core_unlock_persistent_repository_state(self, repository):
-        return self._core_unlock_repository_state(
-            repository,
-            CORE_UNLOCK_PERSISTENT_SCRIPT,
-            CORE_UNLOCK_PERSISTENT_REVIEWED_REVISION,
-            CORE_UNLOCK_PERSISTENT_REVIEWED_SCRIPT_SHA256,
-        )
+    @staticmethod
+    def _persistent_payload_ready(helper):
+        if not helper:
+            return False
+        payload = Path(helper).with_name("bc250-core-unlock")
+        try:
+            metadata = payload.stat(follow_symlinks=False)
+            return (
+                not payload.is_symlink() and payload.is_file()
+                and metadata.st_uid == 0 and not metadata.st_mode & 0o022
+                and hashlib.sha256(payload.read_bytes()).hexdigest() == CORE_UNLOCK_PERSISTENT_REVIEWED_SCRIPT_SHA256
+            )
+        except OSError:
+            return False
 
     def _cpu_smu_helper_path(self):
         """Return the installed root-owned CPU/SMU execution boundary."""
@@ -750,20 +744,21 @@ class CPURepository:
         logical = present or os.cpu_count() or 0
         physical = present // 2 if present else (psutil.cpu_count(logical=False) or 0)
         hardware_detected = is_bc250_platform()
-        repository = self._tool_dir() / CORE_UNLOCK_DIRECTORY
-        script = repository / CORE_UNLOCK_SCRIPT
-        origin, clean, revision_matches = self._core_unlock_repository_state(repository)
+        # A missing or unreadable temporary checkout must not hide the
+        # independent boot service, even on first use with a read-only home.
+        try:
+            repository = self._tool_dir() / CORE_UNLOCK_DIRECTORY
+            script = repository / CORE_UNLOCK_SCRIPT
+            origin, clean, revision_matches = self._core_unlock_repository_state(repository)
+            repository_path = str(repository)
+            script_path = str(script) if script.is_file() else ''
+        except OSError:
+            repository_path = script_path = origin = ''
+            clean = revision_matches = False
         repository_ready = bool(
             origin in CORE_UNLOCK_ORIGINS
             and clean
             and revision_matches
-        )
-        persistent_repository = self._tool_dir() / CORE_UNLOCK_PERSISTENT_DIRECTORY
-        p_origin, p_clean, p_matches = self._core_unlock_persistent_repository_state(
-            persistent_repository
-        )
-        persistent_repository_ready = bool(
-            p_origin in CORE_UNLOCK_PERSISTENT_ORIGINS and p_clean and p_matches
         )
         try:
             cpuinfo_text = Path('/proc/cpuinfo').read_text(encoding='utf-8', errors='replace')
@@ -783,16 +778,17 @@ class CPURepository:
             service for service in governor_services
             if self._service_state(service, 'enabled', init_manager.kind) == 'enabled'
         ]
+        helper = self._core_unlock_helper_path()
         return {
             'physical_cores': int(physical),
             'logical_cpus': int(logical),
             'unlocked': physical >= 8 and logical >= 16,
             'supported_stock_shape': hardware_detected and physical == 6 and logical == 12,
             'hardware_detected': hardware_detected,
-            'helper_ready': bool(self._core_unlock_helper_path()),
+            'helper_ready': bool(helper),
             'repository_ready': repository_ready,
-            'repository_path': str(repository),
-            'script_path': str(script) if script.is_file() else '',
+            'repository_path': repository_path,
+            'script_path': script_path,
             'repository_origin': origin,
             'repository_clean': clean,
             'repository_revision_matches': revision_matches,
@@ -815,9 +811,7 @@ class CPURepository:
             ),
             # The boot service (Persistence mode of the card). Offered on
             # systemd only: its OpenRC path is untested on hardware.
-            'persistent_repository_ready': persistent_repository_ready,
-            'persistent_repository_path': str(persistent_repository),
-            'persistent_reference_url': CORE_UNLOCK_PERSISTENT_REPOSITORY,
+            'persistent_payload_ready': self._persistent_payload_ready(helper),
             'persistent_supported': bool(
                 hardware_detected and init_manager.kind == 'systemd'
             ),
@@ -893,49 +887,13 @@ class CPURepository:
         ``accept_mask`` its narrower ``--accept-mask``.
         """
         helper = self._core_unlock_persistent_preflight()
-        repository = self._tool_dir() / CORE_UNLOCK_PERSISTENT_DIRECTORY
-        script = repository / CORE_UNLOCK_PERSISTENT_SCRIPT
+        if not self._persistent_payload_ready(helper):
+            raise RuntimeError("Missing or untrusted boot service. Reinstall BC250 Control Center.")
         extra = _core_mask_arguments(ignore_core_mask, accept_mask)
-        install = pkexec_argv('pkexec', helper, '--persist-install', '--repo', str(repository), *extra)
-        ready = (repository / '.git').is_dir() and script.is_file()
-        if ready:
-            origin, clean, revision_matches = self._core_unlock_persistent_repository_state(repository)
-            ready = origin in CORE_UNLOCK_PERSISTENT_ORIGINS and clean and revision_matches
-        if not ready:
-            # Self-repair: a missing or stale clone (a reinstall, a board that
-            # was never prepared) is fetched at the reviewed revision first, as
-            # the desktop user, then the same install runs. The helper still
-            # checks the revision and the script's checksum before it uses it.
-            return self._persistent_tool_then(install, repository)
-        if script.is_symlink():
-            raise RuntimeError('The persistent core unlock script must not be a symbolic link.')
-        metadata = script.stat(follow_symlinks=False)
-        if metadata.st_uid != os.getuid():
-            raise RuntimeError('The persistent core unlock script does not belong to the desktop user.')
-        if metadata.st_mode & 0o022:
-            script.chmod(metadata.st_mode & ~0o022)
-            metadata = script.stat(follow_symlinks=False)
-        if metadata.st_mode & 0o022:
-            raise RuntimeError('The persistent core unlock script permissions could not be secured.')
-        return install
-
-    def _persistent_tool_then(self, command, repository):
-        """``command`` after fetching the pinned core_unlock_bc250 clone."""
-        from bc250cc.infrastructure.distros.common.dependencies_constants import (
-            CORE_UNLOCK_PERSISTENT_REPOSITORY,
-        )
-        from bc250cc.infrastructure.distros.common.preparation_workflow import (
-            core_unlock_persistent_commands,
-        )
-
-        steps = core_unlock_persistent_commands(
-            self, CORE_UNLOCK_PERSISTENT_REPOSITORY, repository, None
-        )
-        script = '\n'.join(['set -e', *steps, 'exec ' + shlex.join(command)])
-        return ['/bin/sh', '-c', script]
+        return pkexec_argv('pkexec', helper, '--persist-install', *extra)
 
     def comando_quitar_persistencia_nucleos_cpu(self):
-        """Remove the boot service. Needs no clone; does not reboot."""
+        """Remove the boot service. Does not require the bundled payload or a reboot."""
         helper = self._core_unlock_persistent_preflight()
         return pkexec_argv('pkexec', helper, '--persist-uninstall')
 

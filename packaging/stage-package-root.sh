@@ -69,7 +69,10 @@ install -m644 "$ROOT_DIR/README.md" "$DESTDIR/usr/share/doc/bc250-control-center
 install -m644 "$ROOT_DIR/LICENSE" "$DESTDIR/usr/share/doc/bc250-control-center/LICENSE"
 install -m644 "$ROOT_DIR/daemon/LICENSE" "$DESTDIR/usr/share/doc/bc250-control-center/bc250d-LICENSE"
 install -m644 "$ROOT_DIR/docs/THIRD_PARTY_NOTICES.md" "$DESTDIR/usr/share/doc/bc250-control-center/THIRD_PARTY_NOTICES.md"
-install -m644 "$ROOT_DIR/docs/DYNAMIC_UMA_512.md" "$DESTDIR/usr/share/doc/bc250-control-center/DYNAMIC_UMA_512.md"
+for doc in README.md PROVENANCE.md; do
+  install -Dm644 "$ROOT_DIR/docs/core-unlock/$doc" "$DESTDIR/usr/share/doc/bc250-control-center/core-unlock/$doc"
+done
+install -Dm644 "$ROOT_DIR/platform/provisioners/core-unlock/LICENSE" "$DESTDIR/usr/share/doc/bc250-control-center/core-unlock/LICENSE"
 install -D -m644 "$ROOT_DIR/packaging/arch/50-bc250-system-setup-uninstall.hook" \
   "$DESTDIR/usr/share/libalpm/hooks/50-bc250-system-setup-uninstall.hook"
 install -m644 "$ROOT_DIR/packaging/VERSION" "$DESTDIR/usr/share/bc250-control-center/VERSION"
@@ -89,9 +92,10 @@ install -m755 \
 install -m755 \
   "$ROOT_DIR/packaging/bc250-package-maintenance" \
   "$DESTDIR/usr/libexec/bc250-control-center/bc250-package-maintenance"
-install -m644 \
+# A previous per-user installation can take precedence in PATH.
+sed 's|^Exec=bc250-control-center$|Exec=/usr/bin/bc250-control-center|' \
   "$ROOT_DIR/platform/desktop-entry/io.github.movacx.bc250-control-center.desktop" \
-  "$DESTDIR/usr/share/applications/io.github.movacx.bc250-control-center.desktop"
+  > "$DESTDIR/usr/share/applications/io.github.movacx.bc250-control-center.desktop"
 install -m644 \
   "$ROOT_DIR/platform/desktop-entry/io.github.movacx.bc250-control-center.metainfo.xml" \
   "$DESTDIR/usr/share/metainfo/io.github.movacx.bc250-control-center.metainfo.xml"
@@ -129,6 +133,7 @@ for helper_pair in \
   "steamos/bc250-steamos-game-helper" \
   "governor-config/bc250-governor-config-helper" \
   "legacy/bc250-quick-access-helper" \
+  "core-unlock/bc250-core-unlock" \
   "core-unlock/bc250-core-unlock-helper" \
   "cpu-oc/bc250-cpu-smu-helper" \
   "legacy/bc250-gddr6-temp-helper" \

@@ -643,6 +643,10 @@ private fun PanelDesbloqueo(aplicacion: Aplicacion, datos: JsonObject) {
         if (nota.isNotEmpty()) {
             Texto(nota, tamano = 12, color = paleta.naranja)
         }
+        val ayuda = controles.texto("hint")
+        if (ayuda.isNotEmpty() && (persistente || !ofrecido)) {
+            Texto(ayuda, tamano = 12, color = paleta.apagado)
+        }
         val mascaras = datos.objetos("masks").map { opcion ->
             Eleccion(opcion.texto("value"), opcion.texto("text"), opcion.texto("short"))
         }

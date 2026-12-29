@@ -54,6 +54,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from bc250cc.application.cpu.core_unlock import core_unlock_controls
 from PyQt6.QtCore import QProcess
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
@@ -193,18 +194,8 @@ def _core_unlock_state(page, core_unlock: dict) -> CoreUnlockState:
     governor_active = bool(core_unlock.get("governor_active"))
     persistence = _dict(core_unlock.get("persistence"))
     supported = bool(core_unlock.get("persistent_supported"))
-    installed = bool(persistence.get("boot_service_installed"))
-    active = bool(persistence.get("boot_service_active"))
-    helper_ready = bool(core_unlock.get("helper_ready"))
+    controls = core_unlock_controls(core_unlock)
     idle = not _is_running(page)
-    unlocked = bool(core_unlock.get("unlocked"))
-    # Install from the factory shape (it restarts) or from an unlock made
-    # earlier this power cycle (no restart); never over an active service.
-    # A missing persistence tool no longer blocks it: the install fetches it.
-    persist_allowed = bool(
-        idle and supported and helper_ready and not active
-        and (unlocked or core_unlock.get("supported_stock_shape"))
-    )
     return CoreUnlockState(
         detected_shape=tr_format(
             "{cores} cores / {threads} threads",
@@ -215,17 +206,17 @@ def _core_unlock_state(page, core_unlock: dict) -> CoreUnlockState:
         helper_ready=bool(core_unlock.get("helper_ready")),
         governor_state=tr("Active now") if governor_active else tr("Inactive"),
         unlock_allowed=bool(page.core_unlock_button.isEnabled()),
-        unlocked=unlocked,
+        unlocked=bool(core_unlock.get("unlocked")),
         persistence_supported=supported,
-        persistence_source_ready=bool(core_unlock.get("persistent_repository_ready")),
-        persistence_installed=installed,
-        persistence_active=active,
+        persistence_source_ready=bool(core_unlock.get("persistent_payload_ready")),
+        persistence_installed=controls["installed"],
+        persistence_active=bool(persistence.get("boot_service_active")),
         persistence_status=str(persistence.get("boot_service_status") or ""),
         persistence_note=str(persistence.get("boot_service_note") or ""),
         persistence_repair=str(persistence.get("boot_service_repair") or ""),
-        persist_allowed=persist_allowed,
-        # Removal never needs the clone, and is offered wherever a service is.
-        remove_allowed=bool(idle and installed and helper_ready),
+        persist_allowed=idle and controls["persist_allowed"],
+        # Removal only requires the privileged helper.
+        remove_allowed=idle and controls["remove_allowed"],
     )
 
 

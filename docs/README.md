@@ -4,6 +4,7 @@ Technical reference for users and contributors of BC250 Control Center.
 
 ## For users
 
+- [Core unlock boot service](core-unlock/README.md) — persistent CPU unlock, guard, recovery and [provenance](core-unlock/PROVENANCE.md).
 - [User guide](USER_GUIDE.md) — hardware prerequisites, BIOS and UMA sizing, distribution support, GPU governors, sensors and fans, native sleep (S3/S4/Quick Pause), boot parameters, Decky Quick Access, and troubleshooting.
 - [SteamOS compatibility and recovery](STEAMOS_COMPATIBILITY.md) — Neptune/`nofrl` kernel header handling, Real Toolkit limits, and image slot recovery.
 - [Release notes](releases/2.0.0.md) — current release changelog and history in `releases/`.

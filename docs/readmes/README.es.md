@@ -308,6 +308,7 @@ Este proyecto se apoya en el trabajo de la comunidad BC-250. Los proyectos sigui
 
 **CPU y Unidades de Cómputo**
 - [bc250_smu_oc](https://github.com/bc250-collective/bc250_smu_oc): detección y ajuste de CPU mediante SMU
+- [Servicio de desbloqueo de núcleos al arrancar](../core-unlock/README.md): desbloqueo persistente integrado en Control Center
 - [bc250-core-unlock](https://github.com/rw-r-r-0644/bc250-core-unlock) y [bc250-efi-core-unlock](https://github.com/Hexxeh/bc250-efi-core-unlock): desbloqueo de núcleos
 - [bc250-acpi-fix](https://github.com/e-tho/bc250-acpi-fix): estados de rendimiento de CPU mediante ACPI
 - [bc250-unofficial-community-guide](https://github.com/katzzero/bc250-unofficial-community-guide): guía comunitaria de refrigeración, firmware y diagnóstico

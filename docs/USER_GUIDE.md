@@ -49,6 +49,14 @@ The board exposes sensors through separate kernel drivers:
 
 After a kernel upgrade, run **Kernel headers** repair (or `dkms autoinstall`) so `nct6687d`, `bc250_vrm`, `bc250_memory`, and `bc250_pm` are rebuilt for the running kernel. Control Center automatically runs `depmod` and loads the available modules right after building.
 
+## Persistent CPU core unlock
+
+On a BC-250 running systemd, open **CPU / SMU → Unlock cores → Persistence** in the desktop app, TUI or Web interface. With Control Center installed, you can install, repair or remove the boot service offline. You do not need a Git checkout or the dependency preparation step for this mode. Web access still requires a connection to the local Control Center server and permission to control the board.
+
+Save your work before confirming. The installer requests a restart on a stock board and skips it when all 16 threads are already present. If the bundled service is missing or fails verification, reinstall the current Control Center package with its privileged helpers. The temporary unlock uses a separate upstream tool.
+
+See the [boot service manual](core-unlock/README.md) for the reboot guard, mask options, removal and the `bc250.core_unlock=0` escape hatch.
+
 ## Alternative sleep provider
 
 On SteamOS, Bazzite and CachyOS, open **Additional settings → Compatibility → System → Sleep** and choose **Install superkeka/bc250-sleep**. To switch providers, remove the active one and reboot first. The [upstream project](https://github.com/superkeka/bc250-sleep) reports testing only on SteamOS with the CPU unlocked in BIOS.

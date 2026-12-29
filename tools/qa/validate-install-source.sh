@@ -18,6 +18,8 @@ required=(
   README.md
   LICENSE
   docs/THIRD_PARTY_NOTICES.md
+  docs/core-unlock/README.md
+  docs/core-unlock/PROVENANCE.md
   apps/desktop/main.py
   apps/web/web-build.json
   tools/lib/fetch_web.py
@@ -49,6 +51,8 @@ required=(
   platform/polkit/io.github.movacx.bc250-control-center.policy
   platform/systemd/user/bc250-control-centerd.service
   platform/systemd/tmpfiles.d/bc250-control-center.conf
+  platform/provisioners/core-unlock/bc250-core-unlock
+  platform/provisioners/core-unlock/LICENSE
   platform/provisioners/core-unlock/bc250-core-unlock-helper
   platform/provisioners/cpu-oc/bc250-cpu-smu-helper
   platform/provisioners/legacy/bc250-gddr6-temp-helper
@@ -140,6 +144,7 @@ for relative in \
   platform/provisioners/system/system_setup_ttm.py \
   platform/provisioners/system/system_setup_vram.py \
   platform/provisioners/system/acpi_payload.py \
+  platform/provisioners/core-unlock/bc250-core-unlock \
   platform/provisioners/core-unlock/bc250-core-unlock-helper \
   platform/provisioners/cpu-oc/bc250-cpu-smu-helper \
   platform/provisioners/legacy/bc250-gddr6-temp-helper \

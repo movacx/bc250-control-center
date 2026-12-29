@@ -675,7 +675,7 @@ def test_community_credits_remain_and_reference_only_projects_do_not_become_depe
     # Not pinned: the runtime follows the newest commit. The catalog keeps the
     # last revision a person reviewed, for the provenance record only.
     assert REVISION == 'main' and valid_revision(spec.reviewed_revision)
-    assert spec.payload_distribution == 'runtime-fetch-reviewed-revision'
+    assert spec.payload_distribution == 'runtime-fetch-upstream-main'
     assert spec.adoption_ready
     assert "redbeard1083/bc250-toolkit" not in dependency_source
     assert "62fixolab/Latest-Bazzite-AMD-BC-250-Patched-Images" not in dependency_source

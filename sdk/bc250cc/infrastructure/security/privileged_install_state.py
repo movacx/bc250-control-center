@@ -30,6 +30,7 @@ HELPERS = (
     "bc250-governor-config-helper",
     "bc250-quick-access-helper",
     "bc250-core-unlock-helper",
+    "bc250-core-unlock",
     "bc250-cpu-smu-helper",
     "bc250-gddr6-temp-helper",
     "bc250-gddr6-temp-reader",
@@ -58,6 +59,7 @@ _MAX_BYTES = 8 * 1024 * 1024
 _PROVISIONER_HELPER_DIRS = {
     "bc250-system-setup-helper": "system",
     "bc250-core-unlock-helper": "core-unlock",
+    "bc250-core-unlock": "core-unlock",
     "bc250-cpu-smu-helper": "cpu-oc",
     "bc250-governor-config-helper": "governor-config",
     "bc250-openrc-service-helper": "openrc",

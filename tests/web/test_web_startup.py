@@ -76,13 +76,18 @@ def test_command_uses_the_isolated_runtime_when_system_dependencies_are_missing(
 @pytest.mark.parametrize("listening", [True, False])
 def test_enabling_session_start_does_not_spawn_a_second_running_server(tmp_path, monkeypatch, listening):
     monkeypatch.setattr(web_control, "systemd_available", lambda: True)
-    monkeypatch.setattr(web_control, "_unit_path", lambda: tmp_path / "bc250-web.service")
+    unit = tmp_path / "bc250-web.service"
+    unit.write_text(web_control.UNIT_MARKER + "\n[Service]\nWorkingDirectory=/old-install\n")
+    monkeypatch.setattr(web_control, "_unit_path", lambda: unit)
+    monkeypatch.setattr(web_control, "APP_ROOT", tmp_path / "current")
     monkeypatch.setattr(web_control, "_command", lambda: ["python", "-m", "apps.web"])
     monkeypatch.setattr(web_control, "_listening", lambda _port: listening)
     calls = []
     monkeypatch.setattr(web_control, "_systemctl", lambda *args: calls.append(args) or SimpleNamespace(returncode=0))
     state = web_control.set_autostart(True)
     assert state["enabled"]
+    assert f"WorkingDirectory={web_control.APP_ROOT}\n" in unit.read_text()
+    assert f'Environment="PYTHONPATH={web_control.APP_ROOT}/sdk:{web_control.APP_ROOT}"' in unit.read_text()
     expected = ("enable", web_control.UNIT_FILE_NAME) if listening else ("enable", "--now", web_control.UNIT_FILE_NAME)
     assert expected in calls
     if listening:

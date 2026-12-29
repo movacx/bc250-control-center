@@ -36,7 +36,7 @@ tar --create --file - --format=gnu \
   --transform 's,^BUILD_REVISION$,packaging/BUILD_REVISION,' \
   --transform "s,^,bc250-control-center-$VERSION/," \
   -C "$ROOT_DIR" \
-  README.md LICENSE pyproject.toml docs/SECURITY.md docs/THIRD_PARTY_NOTICES.md docs/DYNAMIC_UMA_512.md \
+  README.md LICENSE pyproject.toml docs/SECURITY.md docs/THIRD_PARTY_NOTICES.md docs/core-unlock \
   assets apps sdk platform daemon tools packaging -C "$stage" BUILD_REVISION \
   | gzip -n -9 > "$temporary"
 mv -- "$temporary" "$target"

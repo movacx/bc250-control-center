@@ -72,6 +72,8 @@ None of these components is redistributed with BC250 Control Center. Each is fet
 
 ### CPU and Compute Units
 
+**[BC250 Core Unlock Boot Service](core-unlock/README.md)** (MIT). Bundled persistent unlock by movacx, with [provenance](core-unlock/PROVENANCE.md) and [license](core-unlock/LICENSE). The temporary unlock uses the upstream script below.
+
 **[bc250-core-unlock](https://github.com/rw-r-r-0644/bc250-core-unlock)** (MIT). Experimental CPU core unlock, run through an explicit workflow.
 
 **[bc250-cu-live-manager](https://github.com/WinnieLV/bc250-cu-live-manager)** and **[bc250-cu-live-manager-SteamOS](https://github.com/F5GO/bc250-cu-live-manager-SteamOS)** (no license grant recorded). Compute Unit topology workflows for standard distributions and for SteamOS, fetched at runtime.
