@@ -64,7 +64,7 @@ Controle de ventilador: PWM manual, curvas de temperatura, perfis persistentes o
 -Arch Linux, CachyOS, Manjaro
 - Fedora, Nobara
 - Bazzite e outras variantes do Fedora Atomic
--SteamOS (beta)
+- SteamOS (`keyboardspecialist` / `rpf16rj` Real Toolkit)
 -Ubuntu, Linux Mint, Debian 13
 
 É necessário Python 3.11 ou mais recente. Outras distribuições, incluindo sistemas OpenRC, são detectadas e tratadas sempre que possível, mas não são testadas em todas as versões.

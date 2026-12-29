@@ -64,7 +64,7 @@ praca sprzętowa.
 - Arch Linux, CachyOS, Manjaro
 - Fedora, Nobara
 - Bazzite i inne warianty Fedory Atomic
-- SteamOS (beta)
+- SteamOS (`keyboardspecialist` / `rpf16rj` Real Toolkit)
 - Ubuntu, Linux Mint, Debian 13
 
 Wymagany jest Python 3.11 lub nowszy. Inne dystrybucje, w tym systemy OpenRC, są wykrywane i obsługiwane tam, gdzie to możliwe, ale nie są testowane w każdym wydaniu.

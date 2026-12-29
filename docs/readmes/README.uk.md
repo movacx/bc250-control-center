@@ -64,7 +64,7 @@
 - Arch Linux, CachyOS, Manjaro
 - Федора, Нобара
 - Bazzite та інші варіанти Fedora Atomic
-- SteamOS (бета)
+- SteamOS (`keyboardspecialist` / `rpf16rj` Real Toolkit)
 - Ubuntu, Linux Mint, Debian 13
 
 Потрібен Python 3.11 або новіший. Інші дистрибутиви, у тому числі системи OpenRC, виявляються та обробляються, де це можливо, але не перевіряються в кожному випуску.
