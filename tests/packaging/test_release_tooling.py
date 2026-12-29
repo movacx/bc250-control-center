@@ -34,6 +34,14 @@ def test_the_workflow_publishes_the_whole_folder_and_its_listing():
     assert not re.search(r"assets/screenshots/[\w/-]+\.png", WORKFLOW)
 
 
+def test_pages_deployment_uses_the_artifact_from_its_build():
+    assert "needs: build" in WORKFLOW
+    assert 'name=github-pages-${GITHUB_RUN_ATTEMPT}' in WORKFLOW
+    assert "name: ${{ steps.artifact_name.outputs.name }}" in WORKFLOW
+    assert "artifact_name: ${{ needs.build.outputs.artifact_name }}" in WORKFLOW
+    assert 'grep -Fxq "$ARTIFACT_NAME"' in WORKFLOW
+
+
 def test_links_shared_before_the_rename_keep_working():
     assert "'compute-monitor': 'monitor'" in GALLERY
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
