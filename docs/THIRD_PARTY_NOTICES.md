@@ -84,6 +84,14 @@ None of these components is redistributed with BC250 Control Center. Each is fet
 
 **[nct6687d](https://github.com/Fred78290/nct6687d)** (GPL-2.0). NCT sensor and PWM kernel module, built and loaded through an explicit workflow.
 
+**[bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms)** (GPL-2.0-or-later). Kernel module reading VRM rail telemetry (12 V input, CPU/GPU voltage, current, power, and temperatures) via the NCT6687 SMBus master without the physical I2C wire mod. Built via DKMS with `/etc/modules-load.d/` autoload enabled; pinned to reviewed commit `67aea0d9416eec93ec058af3ff519e81af283950`.
+
+**[bc250-memory-dkms](https://github.com/Hexxeh/bc250-memory-dkms)** (GPL-2.0-or-later, with pan-Rijovich's MIT SMU payload). Kernel module publishing the eight GDDR6 chip temperatures as hwmon sensors (BIOS `P3.0` / `P3.00` only). Built via DKMS; pinned to reviewed commit `de4740c9b60b93c36f3ff6c85789e4aea3cefe31`.
+
+### Power management
+
+**[bc250-native-sleep](https://github.com/movacx/bc250-native-sleep)** (GPL-2.0-only). Native ACPI S3 sleep, S4 hibernation, Quick Pause, and S5 USB wake across SteamOS, Bazzite (`rpm-ostree`), Arch/CachyOS (GRUB/Limine), Fedora, Debian, and Ubuntu. Built from source on the user's computer (or via rootless Podman Rust container on immutable images without `cargo`), pinned to `main` commit `ee3de2a64456d53f4ddf2b24ca825905ce0271d0`.
+
 ### Video and HDMI
 
 **[bc250-encoding-decoding-fix](https://github.com/simpmix/bc250-encoding-decoding-fix)** (GPL-3.0-only). VA-API driver for hardware video: H.264 and HEVC encoding on the GPU's compute units and decoding on the CPU, for Sunshine, OBS, Steam Remote Play, ffmpeg and browsers. From the Compatibility tab, the source at commit `b8de980` (v0.5.2) is fetched, checked by SHA-256 and built on the user's computer in a Fedora container without libx264, installed under `/var/lib/bc250-control-center/vaapi` and enabled through `environment.d` and `profile.d` files. An optional 32-bit companion (SteamOS, Arch, CachyOS, Manjaro) is built the same way, and a per-user Flatpak override lets sandboxed applications use it.
@@ -131,8 +139,6 @@ Listed for provenance or compatibility research. None of these is downloaded, bu
 - [bc250-batocera-tools](https://github.com/tmghd272/bc250-batocera-tools): Batocera compatibility research
 - [BC250-Native-Mesh-Shaders-](https://github.com/lonewolf0622/BC250-Native-Mesh-Shaders-): native mesh shader research
 - [bc250-custom-bios-logo](https://github.com/tmghd272/bc250-custom-bios-logo): boot logo research; its ROM, made with AMI's ChangeLogo, was compared with the images Control Center builds, and its 672 × 378 recommendation matches the MeiMeiDXE logos. Its ROM and ChangeLogo.exe are never downloaded, run or redistributed
-- [bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms) (GPL-2.0 as reported by GitHub): VRM temperature as a kernel module; listed in the integration catalog without automation, pinned to upstream `main` when it was listed, not code-reviewed
-- [bc250-memory-dkms](https://github.com/Hexxeh/bc250-memory-dkms) (GPL-2.0 as reported by GitHub): GDDR6 temperature as a kernel module; same terms as the VRM module
 
 **Drivers and system components**
 - [USB-WiFi](https://github.com/morrownr/USB-WiFi): USB Wi-Fi compatibility

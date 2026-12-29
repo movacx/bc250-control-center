@@ -51,5 +51,28 @@ that a requested hardware operation succeeded.
 See [Third-party notices](THIRD_PARTY_NOTICES.md) for the provenance and review
 boundaries of external tools.
 
-See [SteamOS compatibility and recovery](STEAMOS_COMPATIBILITY.md) for kernel
-checks and the limits of switching between SteamOS boot images.
+## Privileged IPC and telemetry
+
+- **`bc250d` (Rust daemon):** Exposes a Unix domain socket (peer credential and
+  Polkit checks) with a 120 s idle timeout. Clients probe idle sockets with
+  `ping` before dispatching mutations so stale connections fail cleanly before
+  executing a write.
+- **Shared-memory telemetry:** `bc250d` publishes validated hardware samples
+  through a read-only seqlock snapshot. When `bc250_vrm` is present, CPU/GPU rail
+  voltage and GPU power are sourced from it if `amdgpu` readings are invalid or
+  missing. On 8-core unlocked BIOS where `pp_dpm_sclk` exceeds 2450 MHz,
+  un-overlaid `hwmon/freq1_input` readings above 2000 MHz are rejected by
+  comparing `st_dev` against `hwmon/name` (Cyan's `fix-freq` bind mount uses a
+  separate `tmpfs`).
+- **Root helpers (`python3 -I`):** Handle finite allowlisted operations for
+  system setup, boot arguments, CPU SMU tuning, fan PWM, GDDR6 readings, and
+  Decky Quick Access. Boot backends support `grub`, `steamos-grub`, `grubby`,
+  `limine`, `refind`, and `rpm-ostree` (with single-query caching for
+  `rpm-ostree kargs`).
+
+## Related documents
+
+- [Documentation index](README.md)
+- [User guide](USER_GUIDE.md)
+- [Development guide](DEVELOPMENT.md)
+- [SteamOS compatibility and recovery](STEAMOS_COMPATIBILITY.md)
