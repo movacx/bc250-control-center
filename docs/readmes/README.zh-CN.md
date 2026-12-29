@@ -2,10 +2,6 @@
 
 从桌面、终端或网络浏览器在 Linux 上设置、调整和监控 AMD BC-250。
 
-请参阅[版本 2.0.0 中的更改](../releases/2.0.0.md)。
-
-它涵盖了受支持发行版的 GPU 调速器、CPU 调优、计算单元、风扇、内存、BIOS 更新介质、升级和系统准备。这些接口共享应用程序服务、硬件限制和特权助手。可选的 Decky 插件将日常控制带入 Steam 的游戏模式。
-
 <p align="center">
   <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="../../assets/screenshots/demo.gif" alt="BC250 Control Center: desktop, mobile, TUI and Decky" width="100%"></a>
 </p>

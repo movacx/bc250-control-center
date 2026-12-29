@@ -2,10 +2,6 @@
 
 Set up, tune and monitor the AMD BC-250 on Linux from the desktop, a terminal or a web browser.
 
-See [what changed in version 2.0.0](docs/releases/2.0.0.md).
-
-It covers the GPU governor, CPU tuning, Compute Units, fans, memory, BIOS update media, upscaling and system preparation for the supported distributions. The interfaces share application services, hardware limits and privileged helpers. An optional Decky plugin brings the everyday controls to Steam's Game Mode.
-
 <p align="center">
   <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="assets/screenshots/demo.gif" alt="BC250 Control Center: desktop, mobile, TUI and Decky" width="100%"></a>
 </p>

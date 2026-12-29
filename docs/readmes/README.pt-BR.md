@@ -2,10 +2,6 @@
 
 Configure, ajuste e monitore o AMD BC-250 no Linux a partir do desktop, terminal ou navegador da web.
 
-Veja [o que mudou na versão 2.0.0](../releases/2.0.0.md).
-
-Abrange o regulador de GPU, ajuste de CPU, unidades de computação, ventiladores, memória, mídia de atualização de BIOS, upscaling e preparação do sistema para as distribuições suportadas. As interfaces compartilham serviços de aplicação, limites de hardware e auxiliares privilegiados. Um plugin Decky opcional traz os controles diários para o modo de jogo do Steam.
-
 <p align="center">
   <a href="https://movacx.github.io/bc250-control-center/gallery/#dashboard"><img src="../../assets/screenshots/demo.gif" alt="BC250 Control Center: desktop, mobile, TUI and Decky" width="100%"></a>
 </p>
