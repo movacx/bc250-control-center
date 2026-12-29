@@ -255,7 +255,6 @@ LANアクセスはHTTPSを使用します。インストールごとにローカ
 - [ドキュメントインデックス](../README.md) — すべてのガイドと外部ハードウェアリファレンスの概要
 - [ユーザー ガイド](../USER_GUIDE.md) - BIOS の前提条件、UMA サイジング、ディストリビューション サポート、ガバナー、センサー、ネイティブ スリープ、ブート パラメーター、Decky および Web
 - [SteamOS の互換性とリカバリ](../STEAMOS_COMPATIBILITY.md) — Neptune/`nofrl` カーネル ヘッダー、Real Toolkit の制限およびスロットのリカバリ
-- [既知のエラー (スペイン語)](../errors/README.md) — 検索可能なエラー コード (`BC250-AREA-NNN`) とディストリビューション固有の修正
 - [アーキテクチャ](../ARCHITECTURE.md) — レイヤー境界、`bc250d` デーモン IPC およびルート ヘルパー
 - [開発ガイド](../DEVELOPMENT.md) — テスト、特権コントラクト、Kotlin/WASM Web ビルド、Decky バンドルおよびローカリゼーション チェック
 - [セキュリティ ポリシー](../SECURITY.md) — 権限の境界と非公開の脆弱性レポート

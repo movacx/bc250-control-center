@@ -255,7 +255,6 @@ Os usuários não precisam do Node.js: os pacotes enviam os ativos da web criado
 - [Índice de documentação](../README.md) — visão geral de todos os guias e referências de hardware externo
 - [Guia do usuário](../USER_GUIDE.md) — Pré-requisitos de BIOS, dimensionamento UMA, suporte de distribuição, governadores, sensores, sono nativo, parâmetros de inicialização, Decky e Web
 - [Compatibilidade e recuperação do SteamOS](../STEAMOS_COMPATIBILITY.md) — Cabeçalhos de kernel Neptune/`nofrl`, limites do Real Toolkit e recuperação de slot
-- [Erros conhecidos (espanhol)](../errors/README.md) — códigos de erro pesquisáveis (`BC250-AREA-NNN`) e correções específicas da distribuição
 - [Arquitetura](../ARCHITECTURE.md) — limites de camada, `bc250d` daemon IPC e auxiliares de root
 - [Guia de desenvolvimento](../DEVELOPMENT.md) — testes, contrato privilegiado, compilações web Kotlin/WASM, pacote Decky e verificações de localização
 - [Política de segurança](../SECURITY.md) — limites de privilégios e relatórios de vulnerabilidades privadas

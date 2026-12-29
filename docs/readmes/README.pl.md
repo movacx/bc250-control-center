@@ -255,7 +255,6 @@ Użytkownicy nie potrzebują Node.js: pakiety dostarczają zbudowane zasoby inte
 - [Indeks dokumentacji](../README.md) — przegląd wszystkich przewodników i odnośników do sprzętu zewnętrznego
 - [Podręcznik użytkownika](../USER_GUIDE.md) — wymagania wstępne BIOS, rozmiar UMA, obsługa dystrybucji, regulatory, czujniki, natywny tryb uśpienia, parametry rozruchu, Decky i Internet
 - [Zgodność i odzyskiwanie SteamOS](../STEAMOS_COMPATIBILITY.md) — Nagłówki jądra Neptune/`nofrl`, limity Real Toolkit i odzyskiwanie slotów
-- [Znane błędy (hiszpański)](../errors/README.md) — kody błędów z możliwością wyszukiwania (`BC250-AREA-NNN`) i poprawki specyficzne dla dystrybucji
 - [Architektura](../ARCHITECTURE.md) — granice warstw, `bc250d` demon IPC i pomocnicy root
 - [Przewodnik programisty](../DEVELOPMENT.md) — testy, umowa uprzywilejowana, kompilacje internetowe Kotlin/WASM, pakiet Decky i kontrole lokalizacji
 - [Polityka bezpieczeństwa](../SECURITY.md) — granice uprawnień i raportowanie prywatnych podatności

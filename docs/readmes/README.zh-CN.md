@@ -255,7 +255,6 @@ LAN 访问使用 HTTPS。每次安装都会创建一个本地证书颁发机构�
 - [文档索引](../README.md) — 所有指南和外部硬件参考的概述
 - [用户指南](../USER_GUIDE.md) — BIOS 先决条件、UMA 大小、分发支持、调速器、传感器、本机睡眠、启动参数、Decky 和 Web
 - [SteamOS 兼容性和恢复](../STEAMOS_COMPATIBILITY.md) — Neptune/`nofrl` 内核标头、Real Toolkit 限制和插槽恢复
-- [已知错误（西班牙语）](../errors/README.md) — 可搜索错误代码 (`BC250-AREA-NNN`) 和特定于发行版的修复
 - [架构](../ARCHITECTURE.md) — 层边界、`bc250d` 守护进程 IPC 和根助手
 - [开发指南](../DEVELOPMENT.md) — 测试、特权合约、Kotlin/WASM Web 构建、Decky 捆绑包和本地化检查
 - [安全策略](../SECURITY.md) — 权限边界和私有漏洞报告

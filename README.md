@@ -255,7 +255,6 @@ Users do not need Node.js: packages ship the built web assets.
 - [Documentation index](docs/README.md) — overview of all guides and external hardware references
 - [User guide](docs/USER_GUIDE.md) — BIOS prerequisites, UMA sizing, distribution support, governors, sensors, native sleep, boot parameters, Decky and Web
 - [SteamOS compatibility and recovery](docs/STEAMOS_COMPATIBILITY.md) — Neptune/`nofrl` kernel headers, Real Toolkit limits and slot recovery
-- [Known errors (Spanish)](docs/errors/README.md) — searchable error codes (`BC250-AREA-NNN`) and distro-specific fixes
 - [Architecture](docs/ARCHITECTURE.md) — layer boundaries, `bc250d` daemon IPC and root helpers
 - [Development guide](docs/DEVELOPMENT.md) — tests, privileged contract, Kotlin/WASM web builds, Decky bundle and localization checks
 - [Security policy](docs/SECURITY.md) — privilege boundaries and private vulnerability reporting

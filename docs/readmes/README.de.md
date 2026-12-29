@@ -255,7 +255,6 @@ Benutzer benötigen kein Node.js: Pakete liefern die erstellten Web-Assets.
 - [Dokumentationsindex](../README.md) – Übersicht aller Handbücher und externen Hardware-Referenzen
 - [Benutzerhandbuch](../USER_GUIDE.md) – BIOS-Voraussetzungen, UMA-Größe, Verteilungsunterstützung, Regler, Sensoren, nativer Ruhezustand, Startparameter, Decky und Web
 - [SteamOS-Kompatibilität und Wiederherstellung](../STEAMOS_COMPATIBILITY.md) – Neptune/`nofrl` Kernel-Header, Real Toolkit-Grenzwerte und Slot-Wiederherstellung
-- [Bekannte Fehler (Spanisch)](../errors/README.md) – durchsuchbare Fehlercodes (`BC250-AREA-NNN`) und distrospezifische Korrekturen
 - [Architektur](../ARCHITECTURE.md) – Ebenengrenzen, `bc250d` Daemon-IPC und Root-Helfer
 - [Entwicklungsleitfaden](../DEVELOPMENT.md) – Tests, privilegierter Vertrag, Kotlin/WASM-Web-Builds, Decky-Bundle und Lokalisierungsprüfungen
 - [Sicherheitsrichtlinie](../SECURITY.md) – Berechtigungsgrenzen und private Schwachstellenberichterstattung

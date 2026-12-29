@@ -102,4 +102,4 @@ This prevents Gamescope and Wayland compositors from hanging after a distributio
 - Use **Report this problem** in an error dialog, **Settings › Diagnostics › Send a report**, or Decky's **Reports** tab.
 - Reports automatically include a passive, unprivileged system snapshot: OS, kernel, kernel options (private fields like `root=`, `resume=`, `cryptdevice=` are stripped), BIOS, CPU, memory, GPU/VBIOS, Mesa, Vulkan driver, GPU governor, GPU resets, and **Native sleep** status.
 - Home directory paths are replaced with `~`. You can inspect the full payload before submitting.
-- Look up error codes offline in **Settings › About › Support › Known errors** or in [docs/errors/README.md](errors/README.md).
+- Look up error codes offline in **Settings › About › Support › Known errors**.

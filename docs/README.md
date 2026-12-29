@@ -6,7 +6,6 @@ Technical reference for users and contributors of BC250 Control Center.
 
 - [User guide](USER_GUIDE.md) — hardware prerequisites, BIOS and UMA sizing, distribution support, GPU governors, sensors and fans, native sleep (S3/S4/Quick Pause), boot parameters, Decky Quick Access, and troubleshooting.
 - [SteamOS compatibility and recovery](STEAMOS_COMPATIBILITY.md) — Neptune/`nofrl` kernel header handling, Real Toolkit limits, and image slot recovery.
-- [Known errors (Spanish)](errors/README.md) — searchable error codes (`BC250-AREA-NNN`) and distribution-specific fixes. Also built into the application under **Settings › About › Support › Known errors**.
 - [Release notes](releases/2.0.0.md) — current release changelog and history in `releases/`.
 
 ## For developers

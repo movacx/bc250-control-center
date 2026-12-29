@@ -259,7 +259,6 @@ No se necesita Node.js: los paquetes incluyen los archivos web ya compilados.
 - [Índice de documentación](../README.md) — resumen de todas las guías y referencias externas de hardware
 - [Guía de usuario](../USER_GUIDE.md) — requisitos de BIOS, UMA, soporte por distribución, gobernadores, sensores, suspensión nativa, parámetros de arranque, Decky y Web
 - [Compatibilidad y recuperación en SteamOS](../STEAMOS_COMPATIBILITY.md) — cabeceras Neptune/`nofrl`, límites de Real Toolkit y cambio de imagen
-- [Errores conocidos](../errors/README.md) — códigos de error buscables (`BC250-AREA-NNN`) y soluciones por distribución
 - [Arquitectura](../ARCHITECTURE.md) — fronteras de capas, IPC del daemon `bc250d` y helpers root
 - [Guía de desarrollo](../DEVELOPMENT.md) — pruebas, contrato privilegiado, compilación Kotlin/WASM, bundle de Decky y validaciones de idioma
 - [Política de seguridad](../SECURITY.md) — fronteras de privilegio y reporte privado de vulnerabilidades
