@@ -8,7 +8,9 @@ are extracted from tools/install/install-local.sh and run here.
 from __future__ import annotations
 
 import re
+import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,8 +28,15 @@ def _fragments() -> tuple[str, str]:
 def _run(tmp_path: Path, env: dict) -> subprocess.CompletedProcess:
     function, block = _fragments()
     script = "set -euo pipefail\ncheck_python_gui_runtime() { return 1; }\n" + function + block
+    # setup-python installs the test dependencies beside this interpreter,
+    # while the runner's /usr/bin/python3 may not have any of them.
+    runtime = tmp_path / "runtime-bin"
+    runtime.mkdir(exist_ok=True)
+    python = runtime / "python3"
+    python.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} \"$@\"\n", encoding="utf-8")
+    python.chmod(0o755)
     return subprocess.run(["/usr/bin/bash", "-c", script], capture_output=True, text=True, timeout=120,
-                          check=False, env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), **env})
+                          check=False, env={"PATH": f"{runtime}:/usr/bin:/bin", "HOME": str(tmp_path), **env})
 
 
 def test_a_broken_ssl_module_is_named_and_the_installer_still_exits_two(tmp_path):
