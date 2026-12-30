@@ -70,6 +70,7 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
         "grep -Eqi \"^ID=['\\\"]?bazzite['\\\"]?$\" /etc/os-release || { echo 'ERROR: this memory workflow is only supported on Bazzite'; exit 61; }",
         "test -e /run/ostree-booted || { echo 'ERROR: the Bazzite image deployment was not detected'; exit 61; }",
         "command -v rpm-ostree >/dev/null 2>&1 || { echo 'ERROR: rpm-ostree is required on Bazzite'; exit 62; }",
+        "rpm-ostree status >/dev/null || { echo 'ERROR: Cannot read rpm-ostree deployments. Check systemctl status rpm-ostreed.service before changing memory settings.'; exit 62; }",
         "command -v systemd-escape >/dev/null 2>&1 || { echo 'ERROR: systemd-escape is required'; exit 62; }",
         "bc250_pci=0; for bc250_dev in /sys/bus/pci/devices/*; do if [ \"$(cat \"$bc250_dev/vendor\" 2>/dev/null || true)\" = 0x1002 ] && [ \"$(cat \"$bc250_dev/device\" 2>/dev/null || true)\" = 0x13fe ]; then bc250_pci=1; break; fi; done",
         "test \"$bc250_pci\" -eq 1 || { echo 'ERROR: AMD BC250 PCI hardware was not detected'; exit 62; }",

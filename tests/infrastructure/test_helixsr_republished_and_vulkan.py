@@ -98,3 +98,19 @@ def test_a_setup_that_knows_vulkan_gets_it(tmp_path, monkeypatch):
     _installed(tmp_path, monkeypatch, "usage: --dlss PATH --vulkan --rebuild\n")
     command = helixsr.build_helixsr_network_command(options=("vulkan", "rebuild"))
     assert "--vulkan" in command
+
+
+def test_helixsr_310_asks_for_amd_without_running_game_installer(tmp_path, monkeypatch):
+    import subprocess
+
+    _installed(tmp_path, monkeypatch, """read -r consent
+test "$consent" = yes || exit 1
+echo "$1"
+exec "$PY" "$PKG/helixsr_install.py" "$HERE" "${INST[@]}"
+""")
+    command = helixsr.build_helixsr_network_command()
+    build = command.split("bc250_build_only() (", 1)[1].split("bc250_attempt=1", 1)[0]
+    result = subprocess.run(["bash", "-c", "bc250_build_only() (" + build + "bc250_build_only --dlss"],
+                            input="yes\n", capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == "--dlss"
+    assert not list(tmp_path.glob(".bc250-build.*"))

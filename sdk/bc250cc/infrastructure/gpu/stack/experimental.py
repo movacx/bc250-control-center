@@ -14,6 +14,10 @@ import sys
 
 try:
     import torch
+except ModuleNotFoundError as error:
+    if error.name == "torch":
+        sys.exit(f"[ERROR] PyTorch is missing from {sys.executable}. Use Prepare with local gfx1013 ROCm wheels and their dependencies, then run Check status.")
+    sys.exit(f"[ERROR] PyTorch dependency missing from {sys.executable}: {error}")
 except ImportError as error:
     sys.exit(f"[ERROR] PyTorch could not be loaded from {sys.executable}: {error}")
 if not torch.version.hip:

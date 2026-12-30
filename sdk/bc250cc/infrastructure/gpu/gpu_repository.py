@@ -789,6 +789,15 @@ class GPURepository:
         conflicts = []
         prefix = ""
         if accion in {"activar", "reiniciar"}:
+            if selected == CYAN_GOVERNOR:
+                # Check the service's actual TOML before any conflict resolution,
+                # compatibility reset or privileged service action.
+                config = self._cyan_runtime_config_path()
+                if config.is_file():
+                    try:
+                        self._check_cyan_curve(config)
+                    except (OSError, RuntimeError, ValueError) as error:
+                        raise ActionNeeded(f"{config}: {error}") from error
             conflicts = ensure_no_incompatible_governors(
                 self,
                 selected=selected,
@@ -1367,13 +1376,15 @@ class GPURepository:
         if self._selected_gpu_governor() == OBERON_GOVERNOR:
             return
         try:
-            diagnostics = GovernorTomlEditor(
-                self._cyan_runtime_config_path()
-            ).safe_point_diagnostics()
-        except (OSError, RuntimeError, ValueError) as error:
+            self._check_cyan_curve(self._cyan_runtime_config_path())
+        except (OSError, GovernorTomlError, ValueError) as error:
             raise RuntimeError(
                 "The governor TOML could not be validated before changing GPU frequency."
             ) from error
+
+    @staticmethod
+    def _check_cyan_curve(config: Path) -> None:
+        diagnostics = GovernorTomlEditor(config).safe_point_diagnostics()
         if diagnostics.get("duplicate_frequencies"):
             raise RuntimeError(
                 "The Cyan TOML contains duplicate active safe-point frequencies."
@@ -1381,8 +1392,12 @@ class GPURepository:
         if diagnostics.get("missing_voltage"):
             raise RuntimeError("Every active Cyan safe-point must define a voltage.")
         if diagnostics.get("voltage_order_errors"):
+            point = diagnostics["voltage_order_errors"][0]
             raise RuntimeError(
-                "The active Cyan voltage curve decreases as frequency rises."
+                "The active Cyan voltage curve decreases as frequency rises. "
+                "{previous_frequency} MHz uses {previous_voltage} mV, but "
+                "{frequency} MHz uses {voltage} mV. "
+                "Correct the active safe-points in config.toml or restore a known working curve before starting Cyan.".format(**point)
             )
 
     def _leer_rango_governor(self, kind):

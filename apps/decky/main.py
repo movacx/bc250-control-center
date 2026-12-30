@@ -2757,9 +2757,9 @@ class Plugin:
             fw_info = _decky_firmware_info()
             sys_info = _decky_system_snapshot(os_rel, fw_info)
             try:
-                plugin_version = str(json.loads((PLUGIN_ROOT / "package.json").read_text(encoding="utf-8")).get("version") or "2.0.0")
+                plugin_version = str(json.loads((PLUGIN_ROOT / "package.json").read_text(encoding="utf-8")).get("version") or "2.0.1")
             except (OSError, ValueError):
-                plugin_version = "2.0.0"
+                plugin_version = "2.0.1"
             try:
                 from bc250cc.infrastructure.reports.problem_report import (
                     ErrorEvidence,

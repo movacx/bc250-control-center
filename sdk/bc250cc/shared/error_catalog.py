@@ -287,6 +287,13 @@ _CODES: tuple[ErrorCode, ...] = (
         markers=('QUICK_ACCESS_GPU_CONFIG', 'Cyan configuration is not usable', 'QUICK_ACCESS_GPU_SAFE_POINT: invalid TOML ceiling'),
     ),
     ErrorCode(
+        "BC250-CONFIG-002",
+        "Cyan rejected the GPU voltage curve.",
+        "An active safe-point has a lower voltage than a point at a lower frequency.",
+        "Check the active safe-points in Cyan’s config.toml or restore a known working curve, then start Cyan again.",
+        markers=("supposedly safe voltage", "The active Cyan voltage curve decreases as frequency rises"),
+    ),
+    ErrorCode(
         "BC250-PROTOCOL-001",
         "The interface and protected helper are different versions.",
         "An older Desktop or Decky component is still running after an update, or only part of the application was replaced.",
@@ -671,6 +678,30 @@ _CODES: tuple[ErrorCode, ...] = (
         "Check the mount and system logs for /boot, then report this error with the diagnostics. Do not change mount settings without identifying the cause.",
         markers=("bc250-s3[.]cpio",),
         requires="Read-only file system",
+    ),
+    ErrorCode(
+        "BC250-VRAM-002",
+        "The GDDR6 driver is installed but SMU debug access is locked.",
+        "The firmware blocked the driver's SMU patch.",
+        "Use Monitor live on the Dashboard after power-on to initialize GDDR6 readings.",
+        markers=("bc250_memory: SMU debug access is locked",),
+    ),
+    ErrorCode(
+        "BC250-OSTREE-001",
+        "rpm-ostree could not read the system deployment.",
+        "The deployment service failed to start or load its sysroot.",
+        "Check systemctl status rpm-ostreed.service and the journal for the first failure before retrying.",
+        markers=(
+            "Cannot read rpm-ostree deployments", "Malformed overlay initrd filename",
+            "error: Loading sysroot:", "rpm-ostree returned invalid deployment data",
+        ),
+    ),
+    ErrorCode(
+        "BC250-OSTREE-002",
+        "rpm-ostree could not verify a package signature.",
+        "A layered package failed repository signature verification.",
+        "Refresh the repository metadata and check the package signing key with the repository maintainer.",
+        markers=("rpm-ostree cannot verify the signature",),
     ),
     # The workflow printed its own [ERROR] lines, so its wording is shown
     # instead of a rule. This entry exists so the identifier is a registered

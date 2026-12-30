@@ -253,6 +253,9 @@ def exit_explanation_shell(translate=None) -> str:
 ROOT_CAUSE_LINES = (
     "version .(GLIBC|GLIBCXX|CXXABI)_[0-9.]+. not found .required by"
     "|unable to find library -lgcc_s|cannot find -lgcc_s"
+    "|sudo: timed out reading password|sudo: a password is required"
+    "|Malformed overlay initrd filename|error: Loading sysroot:"
+    "|curl: .56. Recv failure: Connection reset"
 )
 ROOT_CAUSE_SCAN_LINES = 4000
 

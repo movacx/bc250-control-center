@@ -85,6 +85,10 @@ layer_packages() {
   fi
 
   bold "Layering packages into one rpm-ostree deployment"
+  if (( EUID != 0 )); then
+    info "Enter your administrator password in this terminal to prepare the deployment."
+    sudo -v || { error "Administrator authorization failed. Retry preparation and complete the password prompt."; return 1; }
+  fi
   rpm_ostree_layer "${missing[@]}"
   REBOOT_REQUIRED=1
 }

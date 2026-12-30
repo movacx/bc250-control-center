@@ -173,3 +173,20 @@ def test_removing_takes_the_build_and_the_source_away():
     script = vram_sensor.remove_command("cachyos")
     assert "dkms remove bc250-memory/1.0.0 --all" in script
     assert str(vram_sensor.SOURCE_DIRECTORY) in script
+
+
+@pytest.mark.parametrize(("module", "message", "expected"), [
+    ("bc250_memory", "SMU debug access is locked", "Monitor live"),
+    ("bc250_memory", "sensor missing", "The driver is installed but is not reading yet"),
+    ("bc250_vrm", "sensor missing", "voltage regulator did not answer"),
+])
+def test_missing_reading_advice_is_driver_specific(tmp_path, module, message, expected):
+    from bc250cc.infrastructure.accessories import _dkms, vrm_sensor
+
+    driver = vram_sensor.DRIVER if module == "bc250_memory" else vrm_sensor.DRIVER
+    script = 'sleep() { :; }\nsudo() { echo "$diagnostic"; }\n' + "\n".join(_dkms._reading_check(driver, tmp_path))
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True,
+                            env={"diagnostic": f"{driver.module}: {message}", "PATH": "/usr/bin:/bin"})
+    assert result.returncode == 69
+    assert expected in result.stdout
+    assert ("Monitor live" in result.stdout) == (expected == "Monitor live")

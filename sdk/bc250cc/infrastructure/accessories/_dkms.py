@@ -340,10 +340,22 @@ def _reading_check(driver: Driver, hwmon_root: Path) -> list[str]:
         'if [ -n "$bc250_reading" ]; then',
         f'  echo "OK: first reading $((10#$bc250_reading / {divisor})) {unit}."',
         "else",
-        "  echo 'ERROR: The driver is installed but is not reading yet. Its kernel messages:'",
-        f"  sudo dmesg | grep -i {driver.module} | tail -n 5 || true",
+        f"  bc250_messages=$(sudo dmesg | grep -i {driver.module} | tail -n 5 || true)",
     ]
-    if driver.silent_hint:
+    if driver.module == "bc250_memory" and driver.silent_hint:
+        commands.extend([
+            '  if [[ "$bc250_messages" == *"SMU debug access is locked"* ]]; then',
+            "    echo 'ERROR: bc250_memory: SMU debug access is locked. The driver is installed but cannot read GDDR6 yet.'",
+            f"    echo {shlex.quote('[ERROR] ' + driver.silent_hint)}",
+            '    printf "%s\\n" "$bc250_messages"',
+            "    exit 69",
+            "  fi",
+        ])
+    commands.extend([
+        "  echo 'ERROR: The driver is installed but is not reading yet. Its kernel messages:'",
+        '  printf "%s\\n" "$bc250_messages"',
+    ])
+    if driver.silent_hint and driver.module != "bc250_memory":
         commands.append(f"  echo {shlex.quote('[WARN] ' + driver.silent_hint)}")
     commands.extend(["  exit 69", "fi"])
     return commands

@@ -63,3 +63,23 @@ def test_clone_uses_expected_ref(tmp_path, script, kernel, repo, tag, expected):
     assert result.returncode == 42, result.stderr
     git_args = (tmp_path / 'args').read_text().splitlines()
     assert git_args[git_args.index('--branch') + 1] == expected
+
+
+@pytest.mark.parametrize(("response", "expected"), [
+    ("echo 'error: Loading sysroot: exit status: 1' >&2; return 1", "Cannot read rpm-ostree deployments"),
+    ("echo invalid", "invalid deployment data"),
+    ("echo null", "invalid deployment data"),
+    ("""echo '{"deployments":[null]}'""", "invalid deployment data"),
+    ("""echo '{"deployments":{}}'""", "invalid deployment data"),
+    ('echo \'{"deployments":[{"booted":true,"regenerate-initramfs":true}]}\'', "yes"),
+])
+def test_atomic_deployment_probe_preserves_service_errors(response, expected):
+    from pathlib import Path
+
+    source = Path("tools/system/bc250-dynamic-uma.sh").read_text()
+    probe = source[source.index('deployment_status="$(rpm-ostree'):].split('if [[ "$action" == remove ]]', 1)[0]
+    script = f'set -euo pipefail\ndie() {{ echo "$1" >&2; exit 1; }}\nrpm-ostree() {{ {response}; }}\n'
+    result = subprocess.run(["bash", "-c", script + probe + 'echo "$regenerate"'], capture_output=True, text=True)
+    assert expected in result.stderr + result.stdout
+    assert "Traceback" not in result.stderr
+    assert result.returncode == (0 if expected == "yes" else 1)
