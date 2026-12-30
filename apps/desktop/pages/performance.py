@@ -688,11 +688,15 @@ class DetailGraph(QWidget):
             return []
         values = list(self.history.values.get(name, ()))
         times = list(self.history.times)
+        intervals = list(self.history.intervals)
         if not values or len(values) != len(times):
             return []
         runs: list[list[tuple[float, float]]] = [[(times[0], values[0])]]
-        for previous, moment, value in zip(times, times[1:], values[1:]):
-            if moment - previous > self.GAP_SECONDS:
+        for previous, moment, value, old_interval, new_interval in zip(
+            times, times[1:], values[1:], intervals, intervals[1:]
+        ):
+            threshold = max(self.GAP_SECONDS, 1.5 * max(old_interval, new_interval))
+            if moment - previous > threshold:
                 runs.append([])
             runs[-1].append((moment, value))
         return runs
@@ -863,9 +867,11 @@ class DetailGraph(QWidget):
         for row, name in enumerate(names):
             top = plot.top() + row * row_height
             values = list(history.values[name])
+            intervals = list(history.intervals)
             for index, (moment, value) in enumerate(zip(times, values)):
                 previous = times[index - 1] if index else None
-                start = previous if previous is not None and moment - previous <= self.GAP_SECONDS else moment - 1.0
+                threshold = max(self.GAP_SECONDS, 1.5 * max(intervals[max(0, index - 1):index + 1]))
+                start = previous if previous is not None and moment - previous <= threshold else moment - 1.0
                 left = x_for(start)
                 right = x_for(moment)
                 if right <= plot.left():
@@ -1785,7 +1791,7 @@ class PerformancePage(QWidget):
         graph_values: dict[str, float],
         stats: tuple[str, str, str, str],
     ) -> None:
-        self.histories[key].append(graph_values)
+        self.histories[key].append(graph_values, expected_interval=self.timer.interval() / 1000)
         self._sample_views[key] = (primary, context, stats)
 
     def _sample_ready(self, sample: dict) -> None:
@@ -1844,7 +1850,9 @@ class PerformancePage(QWidget):
             del self.volume_histories[key]
             self._volume_views.pop(key, None)
         for plan in plans:
-            self._volume_history(plan.key).append(dict(plan.graph_values))
+            self._volume_history(plan.key).append(
+                dict(plan.graph_values), expected_interval=self.timer.interval() / 1000,
+            )
             self._volume_views[plan.key] = (plan.primary, plan.context, plan.stats)
         if not changed:
             return
@@ -1878,6 +1886,7 @@ class PerformancePage(QWidget):
             history.append(
                 {name: (item.value if item.value is not None else 0.0) for name, item in zip(names, series)},
                 moment=moment,
+                expected_interval=self.timer.interval() / 1000,
             )
 
 

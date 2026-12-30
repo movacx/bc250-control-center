@@ -1,5 +1,6 @@
 """Native Game Mode and Decky stop before PWM writes by a second controller."""
 import importlib.util
+from contextlib import nullcontext
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
@@ -31,6 +32,7 @@ def test_runtime_observation_distinguishes_a_stopped_service_from_a_live_control
                                         ('fan-channel', ['2', '80'])])
 def test_native_decky_refuses_takeover_before_loading_any_fan_policy(tmp_path, monkeypatch, action, args):
     module = _helper('bc250-quick-access-helper')
+    monkeypatch.setattr(module, 'operation_lock', lambda *args: nullcontext())
     module.SYSTEM_FAN_EXTERNAL = tmp_path / 'absent-marker'
     module.TOOLKIT_FAN_CGROUP = tmp_path / 'cgroup.events'
     module.TOOLKIT_FAN_CGROUP.write_text('populated 1\n')

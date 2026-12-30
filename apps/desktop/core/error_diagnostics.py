@@ -897,6 +897,42 @@ _RULES = (
     ),
 ) + _RULES
 
+# Classify remaining preset and governor messages after more specific rules.
+_RULES += (
+    _Rule(
+        "BC250-PRESET-001",
+        (r"^(?:invalid|unsupported) (?:community|mastag|proton|steam|game preset|preset)",
+         r"^the preset catalog is too large", r"^no (?:community|mastag|preset backup) .*preset",
+         r"^freefg requires optiscaler", r"^install a mastag proton build"),
+        "The selected game preset could not be applied.",
+        "The preset, its catalog, or a required compatibility tool is unavailable or invalid.",
+        "Read the detailed message, check the selected game and compatibility tool, then retry.",
+    ),
+    _Rule(
+        "BC250-PRESET-002",
+        (r"^(?:restore|recover|edit) (?:the existing|the previous|this game's|the existing optiscaler)",
+         r"^(?:steam settings|settings|the pending steam transaction|preset recovery|another preset).*(?:changed|edited|identified|recover|different)",
+         r"^an earlier steam update must be recovered",
+         r"^the (?:existing|managed) .*\.drirc",
+         r"^the game preset backup is invalid",
+         r"^no preset backup was found",
+         r"^could not identify one steam account",
+         r"^steam (?:settings file is missing|did not accept)"),
+        "The game preset could not be changed safely.",
+        "Steam settings, a previous preset, or its recovery data needs attention before this operation can continue.",
+        "Read the detailed message and resolve the named Steam setting or preset before retrying.",
+    ),
+    _Rule(
+        "BC250-GPU-010",
+        (r"^(?:the |every active |this )?(?:cyan|oberon|active cyan|governor|amd gpu sysfs|gpu frequency floor)",
+         r"^(?:startup range persistence|mhz is (?:below|above|not loaded))",
+         r"^apply a range at or below 2000 mhz"),
+        "The GPU governor could not apply the requested settings.",
+        "The governor, requested range, or its configuration did not meet the requirements shown in the detailed message.",
+        "Refresh the governor status and follow the detailed message before retrying.",
+    ),
+)
+
 # The desktop's copies of catalog codes whose markers already identify them.
 _RULES = (
     *(

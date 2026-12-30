@@ -186,8 +186,8 @@ class Gddr6Reading:
 
     @property
     def external_owns_smu(self) -> bool:
-        """BC250-Telemetry's collector is running and owns the SMU mailbox."""
-        return self.external_state in {"active", "waiting", "stale", "interrupted"}
+        """BC250-Telemetry's collector or the kernel's bc250_memory driver owns the SMU mailbox."""
+        return self.kernel_driver or self.external_state in {"active", "waiting", "stale", "interrupted"}
 
     @property
     def can_apply(self) -> bool:

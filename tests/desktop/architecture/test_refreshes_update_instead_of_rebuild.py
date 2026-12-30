@@ -182,7 +182,7 @@ def test_a_new_widget_does_not_schedule_a_whole_application_sweep():
     from pathlib import Path
 
     source = Path("apps/desktop/core/gamepad.py").read_text(encoding="utf-8")
-    assert "root=watched if event_type == QEvent.Type.ChildAdded else None" in source
+    assert "root=watched," in source
     assert "_pending_normalize_roots" in source
 
 

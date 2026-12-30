@@ -359,5 +359,5 @@ bc250-control-center/
 ```
 
 [ドキュメントインデックス](../README.md)、[ユーザーガイド](../USER_GUIDE.md)、を参照してください。
-[アーキテクチャ](../ARCHITECTURE.md)、[開発ガイド](../DEVELOPMENT.md)、
-セットアップ、レイヤー境界、開発コマンド用の [フロントエンド](../../apps/README.md)。
+[アーキテクチャ](../ARCHITECTURE.md)および[開発ガイド](../DEVELOPMENT.md)
+(セットアップ、レイヤー境界、開発コマンド)。

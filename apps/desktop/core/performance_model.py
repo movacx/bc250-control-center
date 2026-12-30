@@ -194,11 +194,16 @@ class MetricHistory:
         self.definition = definition
         self.values = {name: deque(maxlen=depth) for name, _color in definition.series}
         self.times: deque[float] = deque(maxlen=depth)
+        self.intervals: deque[float] = deque(maxlen=depth)
         #: Bumped by every sample, so a chart knows its cached drawing is stale.
         self.revision = 0
 
-    def append(self, values: dict[str, float], *, moment: float | None = None) -> None:
+    def append(
+        self, values: dict[str, float], *, moment: float | None = None,
+        expected_interval: float = 1.0,
+    ) -> None:
         self.times.append(time.monotonic() if moment is None else float(moment))
+        self.intervals.append(max(0.0, float(expected_interval)))
         for name, _color in self.definition.series:
             self.values[name].append(max(0.0, _number(values.get(name))))
         self.revision += 1
@@ -211,6 +216,7 @@ class MetricHistory:
         kept = len(times) - bisect_left(times, times[-1] - seconds)
         part = MetricHistory(self.definition, max(1, kept))
         part.times.extend(times[-kept:])
+        part.intervals.extend(list(self.intervals)[-kept:])
         for name, values in self.values.items():
             part.values[name].extend(values)  # a deque of that length keeps its newest
         return part

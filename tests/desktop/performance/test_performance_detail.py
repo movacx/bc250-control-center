@@ -133,6 +133,19 @@ def test_a_missed_sample_breaks_the_line():
     assert [[moment for moment, _value in run] for run in runs] == [[0, 1, 2, 3], [10, 11]]
 
 
+def test_background_sampling_keeps_its_line_and_still_shows_missed_samples():
+    history = MetricHistory(RESOURCE_BY_KEY["cpu"])
+    for moment, interval in ((0, 1), (1, 1), (6, 5), (11, 5), (12, 1), (20, 1)):
+        history.append({"Usage": moment}, moment=moment, expected_interval=interval)
+    graph = DetailGraph()
+    graph.set_history(history)
+    assert [[moment for moment, _value in run] for run in graph.segments("Usage")] == [
+        [0, 1, 6, 11, 12], [20],
+    ]
+    recent = history.recent(9)
+    assert list(recent.intervals) == [5, 1, 1]
+
+
 def test_the_area_under_a_hump_is_filled(qtbot):
     """A brush left on the painter used to close the line back to its start.
 

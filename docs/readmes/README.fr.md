@@ -318,5 +318,5 @@ bc250-control-center/
 ```
 
 Voir l'[index de la documentation](../README.md), le [guide de l'utilisateur](../USER_GUIDE.md),
-[architecture](../ARCHITECTURE.md), [guide de développement](../DEVELOPMENT.md),
-et [frontends](../../apps/README.md) pour la configuration, les limites des couches et les commandes de développement.
+[architecture](../ARCHITECTURE.md) et [guide de développement](../DEVELOPMENT.md)
+pour la configuration, les limites des couches et les commandes de développement.

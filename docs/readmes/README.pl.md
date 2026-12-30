@@ -359,5 +359,5 @@ bc250-control-center/
 ```
 
 Zobacz [indeks dokumentacji](../README.md), [podręcznik użytkownika](../USER_GUIDE.md),
-[architektura](../ARCHITECTURE.md), [przewodnik programisty](../DEVELOPMENT.md),
-i [frontendy](../../apps/README.md) dla poleceń konfiguracyjnych, granic warstw i programistycznych.
+[architektura](../ARCHITECTURE.md) i [przewodnik programisty](../DEVELOPMENT.md)
+dla poleceń konfiguracyjnych, granic warstw i programistycznych.

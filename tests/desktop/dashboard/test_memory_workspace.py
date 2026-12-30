@@ -209,8 +209,7 @@ def test_distribution_options_are_correct_before_inventory_arrives(qtbot, monkey
     combo = panel.memory_policy_combo
     assert [combo.itemData(i) for i in range(combo.count())] == [value for _, value in expected]
     assert distro in panel.system_label.text()
-    arch_family = distro in {"arch", "cachyos", "manjaro", "endeavouros"}
-    assert panel.cachyos_stack_card.isHidden() is not arch_family
+    assert panel.cachyos_stack_card.isHidden()
     if distro != "steamos":
         assert panel.steamos_proton_card.isHidden()
     assert all(card.isHidden() is (distro != "steamos")

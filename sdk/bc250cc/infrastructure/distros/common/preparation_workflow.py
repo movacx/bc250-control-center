@@ -401,7 +401,7 @@ def _board_sensor_commands(family: str) -> list[str]:
             hwmon_root=vram_sensor.HWMON_ROOT,
             defer_load=memory_autoload.SHELL_DEFER_LOAD,
         )
-        return [
+        return ['\n'.join([
             'if [ "${BC250_REBOOT_REQUIRED:-0}" = 1 ] && { ! command -v git >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1 || { ! command -v gcc >/dev/null 2>&1 && ! command -v clang >/dev/null 2>&1; }; }; then',
             '  echo "PENDING: power and VRAM kernel sensors will be built after the Bazzite reboot activates the staged build tools."',
             'else',
@@ -420,7 +420,7 @@ def _board_sensor_commands(family: str) -> list[str]:
                 '  fi'
             ),
             'fi',
-        ]
+        ])]
     if family not in _dkms.FAMILIES:
         # Immutable hosts may already ship the drivers with their kernel.
         # Loading an existing module is supported without replacing the kernel

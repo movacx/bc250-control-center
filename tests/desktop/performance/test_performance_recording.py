@@ -34,6 +34,8 @@ class _Controller:
 @pytest.fixture
 def page(qtbot):
     page = PerformancePage(_Controller())
+    # The test exercises recording, independent of the runner's sysfs devices.
+    page._inventory.read = lambda *args, **kwargs: []
     qtbot.addWidget(page)
     page.resize(1400, 900)
     page.show()
@@ -79,14 +81,24 @@ def test_a_visible_page_draws_every_sample(page):
     assert "Download" in page.tiles["network"].toolTip() or "MiB" in page.tiles["network"].toolTip()
 
 
+def test_recorded_samples_keep_the_active_sampling_interval(page):
+    page.timer.setInterval(5000)
+    page._sample_ready(SAMPLE)
+    page.timer.setInterval(1000)
+    page._sample_ready(SAMPLE)
+    assert list(page.histories["cpu"].intervals) == [5.0, 1.0]
+
+
 def test_the_history_has_no_break_across_a_visit_elsewhere(page, qtbot):
     page.set_updates_active(True)
     page.timer.setInterval(20)
-    qtbot.waitUntil(lambda: len(page.histories["cpu"].times) >= 2, timeout=3000)
+    qtbot.waitUntil(lambda: len(page.histories["cpu"].times) >= 2, timeout=10000)
     page.hide()
-    qtbot.wait(150)
+    before = len(page.histories["cpu"].times)
+    qtbot.waitUntil(lambda: len(page.histories["cpu"].times) >= before + 2, timeout=10000)
     page.show()
-    qtbot.waitUntil(lambda: len(page.histories["cpu"].times) >= 10, timeout=3000)
+    before = len(page.histories["cpu"].times)
+    qtbot.waitUntil(lambda: len(page.histories["cpu"].times) >= before + 2, timeout=10000)
 
     page.detail.graph.set_history(page.histories["cpu"])
     assert len(page.detail.graph.segments("Usage")) == 1

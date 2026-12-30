@@ -1213,6 +1213,13 @@ class DependenciasRepository(SteamosDependenciesMixin):
             policy.update(probe_bazzite_async_compute())
         return policy
 
+    def estado_dynamic_uma_progreso(self, route: str) -> tuple[bool, bool, bool]:
+        from bc250cc.infrastructure.distros.common.dynamic_uma_progress import (
+            dynamic_uma_progress,
+        )
+
+        return dynamic_uma_progress(route)
+
     def gestionar_dynamic_uma(self, action: str, package: str = '') -> object:
         if action not in {'status', 'build', 'install', 'install_local', 'remove'}:
             raise ValueError('Unsupported dynamic UMA action.')

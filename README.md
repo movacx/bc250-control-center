@@ -361,5 +361,5 @@ bc250-control-center/
 ```
 
 See the [documentation index](docs/README.md), [user guide](docs/USER_GUIDE.md),
-[architecture](docs/ARCHITECTURE.md), [development guide](docs/DEVELOPMENT.md),
-and [frontends](apps/README.md) for setup, layer boundaries, and development commands.
+[architecture](docs/ARCHITECTURE.md) and [development guide](docs/DEVELOPMENT.md)
+for setup, layer boundaries, and development commands.

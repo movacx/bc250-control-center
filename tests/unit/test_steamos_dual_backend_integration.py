@@ -196,10 +196,9 @@ class TestSteamOSDualBackendIntegration(unittest.TestCase):
         for mod in (tui_compat, web_compat):
             panel = mod.alternative(service, tools)
             self.assertEqual(panel.badge, "keyboardspecialist")
-            self.assertEqual(len(panel.blocks), 3)
-            # Row 0 (Kernel) shows Reboot required; Row 1 (Mesa/RADV) shows Not installed
+            # Later steps appear once the required kernel and Mesa are ready.
+            self.assertEqual(len(panel.blocks), 1)
             self.assertTrue(panel.blocks[0].badge)
-            self.assertTrue(panel.blocks[1].badge)
 
 
 if __name__ == "__main__":

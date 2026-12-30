@@ -9297,6 +9297,15 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-BOOT-001",
+		markers: [
+			"QUICK_ACCESS_BOOT"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-PKG-001",
 		markers: [
 			"unable to lock database",
@@ -9904,6 +9913,7 @@ var markers_longest_first = [
 	"QUICK_ACCESS_GDDR6",
 	"HELPER_UNTRUSTED:",
 	"QUICK_ACCESS_VRAM",
+	"QUICK_ACCESS_BOOT",
 	"so pacman is busy",
 	"Cyan D-Bus policy",
 	"QUICK_ACCESS_AUTH",
