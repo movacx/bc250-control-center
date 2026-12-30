@@ -286,6 +286,7 @@ class FeedbackDialog(QDialog):
         self._workflow_details = dict(workflow_details or {})
         self._submit = submit
         self._facts: dict[str, object] = {}
+        self._reading = True
         # From the error window that opened the form, when one did.
         self._reference = reference.strip()
         self._where = where.strip()
@@ -373,7 +374,9 @@ class FeedbackDialog(QDialog):
         self.send_button.setEnabled(False)
         self.send_button.setText(tr("Reading system…"))
         self.send_button.setToolTip(tr("Still reading this system…"))
-        self._executor.start("report", read_report, self._report_ready, lambda _message: self._report_ready({}))
+        sleep_report = "bc250-native-sleep" in (summary + " " + terminal).lower()
+        collect = (lambda: read_report(sleep_diagnostics=True)) if sleep_report else read_report
+        self._executor.start("report", collect, self._report_ready, lambda _message: self._report_ready({}))
 
     # --- Layout -------------------------------------------------------------------
 
@@ -653,6 +656,7 @@ class FeedbackDialog(QDialog):
             workflow_title=(self._title or self.summary.text()) if terminal.strip() else "",
             workflow_log=form.clean_log(terminal),
             workflow_details=self._workflow_details,
+            diagnostics_status=(self._facts.get("diagnostics_status") or ("included" if self._facts.get("attachments") else "unavailable")) if automatic else "not_included",
             **common,
             **(self._automatic() if automatic else {}),
         )
@@ -706,8 +710,10 @@ class FeedbackDialog(QDialog):
         size = sum(len(str(text)) for _name, text in attachments) // 1024
         rows.append((
             "Hardware diagnostics",
-            tr_format("{count} sections · {size} KB", count=len(attachments), size=size) if attachments else "…",
+            tr_format("{count} sections · {size} KB", count=len(attachments), size=size) if attachments else ("…" if self._reading else tr("Diagnostics unavailable")),
         ))
+        if self._facts.get("diagnostics_status") == "partial":
+            rows.append(("Diagnostics", tr("Some diagnostics could not be collected")))
         if not self._facts:
             rows.append(("Recent errors", "…"))
         else:

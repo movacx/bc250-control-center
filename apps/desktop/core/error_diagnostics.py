@@ -1072,6 +1072,9 @@ def diagnose_error(message: object, *, context: object = "") -> ErrorDiagnosis:
             _BUILD_FAILURE.cause,
             _BUILD_FAILURE.action,
         )
+    if re.search(r"/boot/bc250-s3\.cpio[^\n]*read-only file system", raw_message, re.IGNORECASE):
+        entry = error_catalog.BY_CODE["BC250-SLEEP-001"]
+        return ErrorDiagnosis(entry.code, entry.summary, entry.cause, entry.action)
     detail = _clean_detail(message)
     message_only = detail.casefold()
     operation = f"{context} {detail}".casefold()

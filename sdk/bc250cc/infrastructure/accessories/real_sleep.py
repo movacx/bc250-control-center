@@ -263,6 +263,7 @@ def _checkout(family: str) -> list[str]:
         f'git -c core.hooksPath=/dev/null clone --branch {shlex.quote(BRANCH)} {shlex.quote(UPSTREAM)} "$bc250_stage/source"',
         'cd "$bc250_stage/source"',
         f'git -c core.hooksPath=/dev/null checkout --detach {shlex.quote(REVIEWED_REVISION)}',
+        'printf "BC250_UPSTREAM movacx/bc250-native-sleep %s\\n" "$(git rev-parse HEAD)"',
         '[ -f Cargo.toml ] || { echo "ERROR: Cargo.toml not found in bc250-native-sleep."; exit 29; }',
     ]
 

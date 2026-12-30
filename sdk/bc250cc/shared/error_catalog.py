@@ -664,6 +664,14 @@ _CODES: tuple[ErrorCode, ...] = (
         "Update the whole system (sudo pacman -Syu on Arch-based systems), reinstall the gcc and gcc-libs packages, then run the action again.",
         markers=("unable to find library -lgcc_s", "cannot find -lgcc_s"),
     ),
+    ErrorCode(
+        "BC250-SLEEP-001",
+        "Native sleep could not write its boot archive.",
+        "The filesystem containing /boot was read-only when native sleep tried to write its archive. The reason is not known from this error alone.",
+        "Check the mount and system logs for /boot, then report this error with the diagnostics. Do not change mount settings without identifying the cause.",
+        markers=("bc250-s3[.]cpio",),
+        requires="Read-only file system",
+    ),
     # The workflow printed its own [ERROR] lines, so its wording is shown
     # instead of a rule. This entry exists so the identifier is a registered
     # one that support can look up, not an invented string.

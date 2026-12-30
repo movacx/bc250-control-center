@@ -59,6 +59,39 @@ def _boot() -> str:
     return "\n".join(lines)
 
 
+def sleep_diagnostics() -> str:
+    """Read only fixed, non-identifying sleep and boot facts."""
+    lines = []
+    if shutil.which("findmnt"):
+        fields = diag._run(["findmnt", "-n", "-o", "TARGET,FSTYPE,OPTIONS", "--target", "/boot"], timeout=3).split(None, 2)
+        if len(fields) == 3:
+            access = next((x for x in fields[2].split(",") if x in ("ro", "rw")), "unknown")
+            target = fields[0] if fields[0] in ("/", "/boot") else "other"
+            filesystem = fields[1] if re.fullmatch(r"[a-zA-Z0-9_.-]{1,32}", fields[1]) else "unknown"
+            lines.append(f"boot mount: {target} type={filesystem} access={access}")
+    if not lines:
+        lines.append("boot mount: unavailable")
+    for label, path in (("native binary", "/usr/local/bin/bc250-native-sleep"),
+                        ("native boot unit", "/etc/systemd/system/bc250-native-sleep-boot.service"),
+                        ("native suspend drop-in", "/etc/systemd/system/systemd-suspend.service.d/bc250-native-sleep.conf"),
+                        ("bc250_pm loaded", "/sys/module/bc250_pm"), ("gfxcsb loaded", "/sys/module/gfxcsb")):
+        lines.append(f"{label}: {'yes' if os.path.exists(path) else 'no'}")
+    for label, path in (("kernel sleep states", "/sys/power/state"),
+                        ("kernel suspend modes", "/sys/power/mem_sleep"),
+                        ("native mode", "/etc/bc250-native-sleep/mode")):
+        value = diag._read(path, 256).strip()
+        allowed = {"freeze", "standby", "mem", "disk", "s2idle", "shallow", "deep", "s3", "hibernate", "pause"}
+        tokens = value.split()
+        safe_value = value if tokens and all(token.strip("[]") in allowed for token in tokens) else "unavailable"
+        lines.append(f"{label}: {safe_value}")
+    if shutil.which("systemctl"):
+        for unit in ("bc250-native-sleep-boot.service", "systemd-suspend.service"):
+            value = diag._run(["systemctl", "show", unit, "-p", "LoadState", "-p", "ActiveState", "--value"], timeout=3)
+            safe = [x for x in value.splitlines() if re.fullmatch(r"[a-z-]{1,32}", x)]
+            lines.append(f"{unit}: {' / '.join(safe) if safe else 'unavailable'}")
+    return "\n".join(lines)
+
+
 def _gpu_device() -> str:
     lines = []
     if shutil.which("lspci"):
