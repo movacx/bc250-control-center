@@ -574,6 +574,8 @@
    "PreparationSidebar._steamos_readonly_panel": "DASH-0170",
    "PreparationSidebar._request_smt_live": "DASH-0171",
    "PreparationSidebar._request_kernel_option": "DASH-0172",
+   "PreparationSidebar._synthesized_bazzite_setup": "DASH-0393",
+   "PreparationSidebar._effective_boot_setup": "DASH-0394",
    "PreparationSidebar._update_kernel_options_control": "DASH-0173",
    "PreparationSidebar._show_smt_live": "DASH-0374",
    "PreparationSidebar._request_steamos_readonly": "DASH-0174",
@@ -4853,12 +4855,15 @@
    "build_ready": "DRV-0200",
    "resume_ready": "DRV-0201",
    "inventory": "DRV-0187",
+   "sleep_inventory": "DRV-0227",
    "_header": "DRV-0188",
    "_board_check": "DRV-0189",
    "_mode_check": "DRV-0190",
    "_checkout": "DRV-0191",
-   "_ensure_rust_toolchain": "DRV-0205",
+   "_build_binary_commands": "DRV-0228",
    "install_command": "DRV-0193",
+   "_preflight": "DRV-0229",
+   "superkeka_command": "DRV-0230",
    "remove_command": "DRV-0194",
    "set_mode_command": "DRV-0195",
    "set_power_off_command": "DRV-0199",
@@ -5032,7 +5037,7 @@
    "CPURepository.estado_prueba_escala_cpu": "CPU-0430",
    "CPURepository.preparar_evidencia_persistencia_escala_cpu": "CPU-0431",
    "CPURepository._core_unlock_repository_state": "CPU-0432",
-   "CPURepository._core_unlock_persistent_repository_state": "CPU-0433",
+   "CPURepository._persistent_payload_ready": "CPU-0478",
    "CPURepository._cpu_smu_helper_path": "CPU-0434",
    "CPURepository._governor_config_helper_path": "CPU-0435",
    "CPURepository.exportar_perfiles_cpu_decky": "CPU-0436",
@@ -5042,7 +5047,6 @@
    "CPURepository.comando_desbloquear_nucleos_cpu": "CPU-0440",
    "CPURepository._core_unlock_persistent_preflight": "CPU-0441",
    "CPURepository.comando_persistir_desbloqueo_nucleos_cpu": "CPU-0442",
-   "CPURepository._persistent_tool_then": "CPU-0443",
    "CPURepository.comando_quitar_persistencia_nucleos_cpu": "CPU-0444",
    "CPURepository.ejecutar_cpu_oc_temporal": "CPU-0445",
    "CPURepository.comando_cpu_oc_temporal_embebido": "CPU-0446",
@@ -5211,6 +5215,7 @@
    "DependenciasRepository.gestionar_gfx1013_fedora": "CORE-0415",
    "DependenciasRepository.gestionar_gfx1013_bazzite": "CORE-0416",
    "DependenciasRepository._gfx1013_compute_state": "CORE-0417",
+   "DependenciasRepository.estado_dynamic_uma_progreso": "CORE-0690",
    "DependenciasRepository.gestionar_dynamic_uma": "CORE-0609",
    "DependenciasRepository.gestionar_gfx1013_source": "CORE-0418",
    "DependenciasRepository.gestionar_kernel_debian": "CORE-0419",
@@ -5244,6 +5249,9 @@
    "DependenciasRepository._clone_or_update_commit_with_archive_command": "CORE-0447",
    "DependenciasRepository._comando_instalar_stress": "CORE-0448",
    "DependenciasRepository.instalar_umr": "CORE-0449"
+  },
+  "bc250cc/infrastructure/distros/common/dynamic_uma_progress.py": {
+   "dynamic_uma_progress": "CORE-0691"
   },
   "bc250cc/infrastructure/distros/common/hardware_identity.py": {
    "_platform_text_identity": "SYS-0363",
@@ -5289,7 +5297,6 @@
    "release_command": "CORE-0468"
   },
   "bc250cc/infrastructure/distros/common/preparation_workflow.py": {
-   "core_unlock_persistent_commands": "PREP-0163",
    "secure_checkout_command": "PREP-0164",
    "secure_cpu_checkout_command": "PREP-0165",
    "_immutable_commands": "PREP-0166",
@@ -5874,6 +5881,8 @@
    "busy_percent": "GPU-0879"
   },
   "bc250cc/infrastructure/gpu/gpu_live_clock.py": {
+   "_dpm_sclk_shifted": "GPU-1055",
+   "_is_bind_mounted_overlay": "GPU-1056",
    "read_hwmon_clock_mhz": "GPU-0880"
   },
   "bc250cc/infrastructure/gpu/gpu_repository.py": {
@@ -6274,6 +6283,8 @@
   },
   "bc250cc/infrastructure/gpu/stack/radv_async_compute.py": {
    "_kernel_version": "GPU-0985",
+   "_mesa_series": "GPU-1057",
+   "_detected_system_mesa": "GPU-1058",
    "_read": "GPU-0986",
    "radv_async_supported": "GPU-0987",
    "radv_async_state": "GPU-0988",
@@ -6361,6 +6372,7 @@
    "NativeDaemonClient.__init__": "CORE-0503",
    "NativeDaemonClient.close": "CORE-0504",
    "NativeDaemonClient._reset_unlocked": "CORE-0505",
+   "NativeDaemonClient._probe_alive_unlocked": "CORE-0689",
    "NativeDaemonClient.request": "CORE-0506",
    "get_shm_reader": "CORE-0507",
    "get_daemon_client": "CORE-0508"
@@ -6451,6 +6463,7 @@
    "SistemaService.gestionar_gfx1013_fedora": "SYS-0461",
    "SistemaService.gestionar_gfx1013_bazzite": "SYS-0462",
    "SistemaService.gestionar_gfx1013_source": "SYS-0463",
+   "SistemaService.estado_dynamic_uma_progreso": "SYS-0646",
    "SistemaService.gestionar_dynamic_uma": "SYS-0629",
    "SistemaService.gestionar_kernel_debian": "SYS-0464",
    "SistemaService.gestionar_radv_async": "SYS-0465",
@@ -7302,6 +7315,7 @@
    "_vulkan_driver": "DIAG-0264",
    "_gpu_resets": "DIAG-0265",
    "_governor": "DIAG-0266",
+   "_native_sleep": "DIAG-0270",
    "_session": "DIAG-0267",
    "system_snapshot": "DIAG-0268"
   },
@@ -8018,6 +8032,8 @@
   "CPU-0369",
   "CPU-0370",
   "CPU-0371",
+  "CPU-0433",
+  "CPU-0443",
   "CU-0112",
   "CU-0113",
   "CU-0114",
@@ -8474,6 +8490,7 @@
   "DRV-0159",
   "DRV-0192",
   "DRV-0198",
+  "DRV-0205",
   "FAN-0013",
   "FAN-0014",
   "FAN-0017",
@@ -9045,6 +9062,8 @@
   "PREP-0141",
   "PREP-0153",
   "PREP-0154",
+  "PREP-0163",
+  "PREP-0194",
   "PROC-0001",
   "PROC-0005",
   "PROC-0006",

@@ -18,14 +18,13 @@ from bc250cc.application.system.workflow_console import (
     set_embedded_terminal_launcher,
     set_translator,
 )
+from bc250cc.infrastructure.security.polkit_session import WEB_SUDO_PROMPT
 from bc250cc.shared.errors import ActionNeeded
 from bc250cc.shared.operation_contract import (
     CANCELLED_MESSAGE,
     OperationCancelled,
     OperationExit,
 )
-
-from bc250cc.infrastructure.security.polkit_session import WEB_SUDO_PROMPT
 
 from apps.desktop.i18n import set_language, tr
 from apps.tui.runtime import Context, describe_error, describe_result

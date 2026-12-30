@@ -180,6 +180,7 @@ def test_recovery_inventory_is_read_only_and_machine_readable(
     tmp_path, capsys, monkeypatch
 ):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     assert main(["--json", "recovery", "list"], host=Host(tmp_path)) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["snapshots"] == []
@@ -198,6 +199,7 @@ def test_recovery_create_writes_private_user_snapshot_only(
     monkeypatch.setattr(
         recovery_facade, "DEFAULT_RECOVERY_SOURCES", (str(source),)
     )
+    monkeypatch.setattr(recovery_facade, "user_recovery_files", lambda: ())
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
 
     assert main(

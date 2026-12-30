@@ -8,9 +8,8 @@ import tarfile
 from pathlib import Path
 
 import pytest
-
-from bc250cc.infrastructure.gpu.stack import quarkstar
 from bc250cc.application.preparation.advanced_tools import run_tool, tool_rows
+from bc250cc.infrastructure.gpu.stack import quarkstar
 
 
 @pytest.mark.parametrize(("family", "package_commands"), [

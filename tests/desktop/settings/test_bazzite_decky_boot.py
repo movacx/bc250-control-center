@@ -1,5 +1,4 @@
 """The Decky path uses Desktop's Bazzite transactions without touching the host."""
-import os
 import shutil
 import subprocess
 import sys

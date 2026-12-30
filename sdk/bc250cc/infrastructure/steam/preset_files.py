@@ -7,10 +7,10 @@ import fcntl
 import json
 import os
 import re
-from pathlib import Path
 import stat
 import tempfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 _STATE = "community_game_state.json"
 _RULE_PREFIX = "BC250 Control Center: "
@@ -222,8 +222,8 @@ def drirc_change(home, before_state, after_state):
 
 def _decky_transaction(home, request):
     """Journal the live Steam updates before sending them through the client API."""
-    from copy import deepcopy
     import re
+    from copy import deepcopy
     from uuid import uuid4
 
     action, account, appid = (request[key] for key in ("action", "account", "appid"))

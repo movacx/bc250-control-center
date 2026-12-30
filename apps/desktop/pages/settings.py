@@ -14,7 +14,10 @@ from bc250cc.infrastructure import SystemdUserService
 from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
     normalize_governor_preference,
 )
-from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION
+from bc250cc.infrastructure.ipc.system_setup import (
+    MEMORY_SENSOR_OPTION,
+    MEMORY_SMU_GUARD_OPTION,
+)
 from bc250cc.infrastructure.ipc.system_setup import inventory as system_setup_inventory
 from bc250cc.infrastructure.telemetry.apu_telemetry_service import apu_telemetry_state
 from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
@@ -90,7 +93,14 @@ from ..components.responsive import (
 from ..components.toast import show_toast
 from ..components.toggle_switch import ToggleSwitch
 from ..components.wheel_guard import GuardedComboBox
-from ..components.widgets import InfoDialog, PillLabel, dialog_footer, dialog_header, icon, rectangular_dialog_layout
+from ..components.widgets import (
+    InfoDialog,
+    PillLabel,
+    dialog_footer,
+    dialog_header,
+    icon,
+    rectangular_dialog_layout,
+)
 from ..core.diagnostic_history import (
     clear_history,
     current_wording,
@@ -98,7 +108,12 @@ from ..core.diagnostic_history import (
     history_entries,
 )
 from ..core.official_repositories import OFFICIAL_REPOSITORIES as OFFICIAL_REPOSITORIES
-from ..core.preferences import DASHBOARD_BOARD_HEADER_KEY, REPORT_GLOW_KEY, UiPreferences, application_settings
+from ..core.preferences import (
+    DASHBOARD_BOARD_HEADER_KEY,
+    REPORT_GLOW_KEY,
+    UiPreferences,
+    application_settings,
+)
 from ..core.raw_errors import remember
 from ..core.state import state_cache_for
 from ..core.temperature_unit import CELSIUS, FAHRENHEIT, set_temperature_unit

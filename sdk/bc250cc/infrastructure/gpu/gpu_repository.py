@@ -371,7 +371,10 @@ class GPURepository:
         if game_helper():
             self._ejecutar_steamos_game_helper("governor-restart", service, timeout=45)
             return
-        from bc250cc.infrastructure.ipc.native_daemon import DaemonOutcomeUnknown, get_daemon_client
+        from bc250cc.infrastructure.ipc.native_daemon import (
+            DaemonOutcomeUnknown,
+            get_daemon_client,
+        )
 
         previous = self._active_governor_invocation(service)
         try:

@@ -6,7 +6,11 @@ import platform
 import shlex
 from pathlib import Path
 
-from bc250cc.infrastructure.accessories._shared import download_and_verify, shell_header, tool_context
+from bc250cc.infrastructure.accessories._shared import (
+    download_and_verify,
+    shell_header,
+    tool_context,
+)
 
 REVISION = "994b2925c09beaaa0dc485e777e58ef1cd112e66"
 SOURCE = f"https://codeload.github.com/Ninnix/q36/tar.gz/{REVISION}"

@@ -364,5 +364,5 @@ bc250-control-center/
 ```
 
 Consulta el [índice de documentación](../README.md), la [guía de usuario](../USER_GUIDE.md),
-la [arquitectura](../ARCHITECTURE.md), la [guía de desarrollo](../DEVELOPMENT.md)
-y las [interfaces](../../apps/README.md) para configuración, fronteras de capas y comandos de desarrollo.
+la [arquitectura](../ARCHITECTURE.md) y la [guía de desarrollo](../DEVELOPMENT.md)
+para configuración, fronteras de capas y comandos de desarrollo.

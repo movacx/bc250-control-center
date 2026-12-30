@@ -8,7 +8,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import SMU_PROTECTION_MESSAGE
+from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
+    SMU_PROTECTION_MESSAGE,
+)
 
 from apps.tui.i18n import tr, tr_format
 
@@ -184,8 +186,8 @@ class Gddr6Reading:
 
     @property
     def external_owns_smu(self) -> bool:
-        """BC250-Telemetry's collector is running and owns the SMU mailbox."""
-        return self.external_state in {"active", "waiting", "stale", "interrupted"}
+        """BC250-Telemetry's collector or the kernel's bc250_memory driver owns the SMU mailbox."""
+        return self.kernel_driver or self.external_state in {"active", "waiting", "stale", "interrupted"}
 
     @property
     def can_apply(self) -> bool:

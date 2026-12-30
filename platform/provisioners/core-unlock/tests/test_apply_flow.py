@@ -121,7 +121,8 @@ with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp)
 
     print("cold boot, unattended: write once, save first, then reboot")
-    d = base / "a"; d.mkdir()
+    d = base / "a"
+    d.mkdir()
     w = World(0x77, 12)
     rc = run(w, d, boot=True)
     check("exit 0", rc == 0)
@@ -137,7 +138,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("state: attempts=0, unlocked", saved(d).get("attempts") == 0 and saved(d).get("status") == "unlocked")
 
     print("board that never keeps the mask: two reboots, then stop for good")
-    d = base / "b"; d.mkdir()
+    d = base / "b"
+    d.mkdir()
     total_writes = total_reboots = 0
     last = None
     for _boot in range(6):  # six cold-looking boots in a row
@@ -151,7 +153,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("give-up exits non-zero", rc == 1)
 
     print("--dry-run: no state, no write, no reboot, no disable")
-    d = base / "c"; d.mkdir()
+    d = base / "c"
+    d.mkdir()
     w = World(0x77, 12)
     rc = run(w, d, boot=True, dry_run=True)
     check("fresh mask: nothing happened", rc == 0 and w.writes == 0 and w.reboots == 0 and saved(d) == {})
@@ -167,7 +170,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("reboot-pending: no reboot, state untouched", w.reboots == 0 and (d / "state.json").read_text() == before)
 
     print("run by hand: never limited by, and never burns out, the boot budget")
-    d = base / "d"; d.mkdir()
+    d = base / "d"
+    d.mkdir()
     for n in range(1, 5):  # four manual unlocks on four cold boots, no service
         w = World(0x77, 12)
         rc = run(w, d)
@@ -175,26 +179,30 @@ with tempfile.TemporaryDirectory() as tmp:
     check("manual runs leave attempts at 1, not accumulating", saved(d).get("attempts") == 1)
 
     print("governor active: refuse before opening the device")
-    d = base / "e"; d.mkdir()
+    d = base / "e"
+    d.mkdir()
     w = World(0x77, 12, governors=("cyan-skillfish-governor-smu.service",))
     rc = run(w, d)
     check("refused, device never opened, nothing saved", rc == 1 and w.opened == 0 and w.writes == 0 and saved(d) == {})
 
     print("SMU refuses the message cleanly: not counted, no reboot")
-    d = base / "f"; d.mkdir()
+    d = base / "f"
+    d.mkdir()
     w = World(0x77, 12, write_status=0xFE)
     rc = run(w, d, boot=True)
     check("exit 1, no reboot", rc == 1 and w.reboots == 0)
     check("attempt rolled back to 0", saved(d).get("attempts") == 0 and saved(d).get("status") == "idle")
 
     print("write reports OK but mask did not change: not counted, no reboot")
-    d = base / "g"; d.mkdir()
+    d = base / "g"
+    d.mkdir()
     w = World(0x77, 12, write_sticks=False)
     rc = run(w, d, boot=True)
     check("exit 1, no reboot, attempts 0", rc == 1 and w.reboots == 0 and saved(d).get("attempts") == 0)
 
     print("non-standard mask")
-    d = base / "h"; d.mkdir()
+    d = base / "h"
+    d.mkdir()
     w = World(0xB7, 12)
     rc = run(w, d, boot=True)
     check("unattended: refused, no write, service disabled", rc == 1 and w.writes == 0 and w.disabled == 1)
@@ -214,7 +222,8 @@ with tempfile.TemporaryDirectory() as tmp:
           rc == 1 and w.writes == 0 and w.reboots == 0 and w.disabled == 1)
 
     print("state file cannot be saved: nothing is written to the SMU")
-    d = base / "i"; d.mkdir()
+    d = base / "i"
+    d.mkdir()
     (d / "state.json").mkdir()  # a directory where the file must go: save fails
     w = World(0x77, 12)
     try:
@@ -225,7 +234,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("save failure aborts before any SMU write or reboot", raised and w.writes == 0 and w.reboots == 0)
 
     print("malformed state files fall back to defaults")
-    d = base / "j"; d.mkdir()
+    d = base / "j"
+    d.mkdir()
     m.STATE_DIR, m.STATE_FILE = d, d / "state.json"
     for bad in ("not json", "[1,2,3]", '{"attempts": "many"}', '{"attempts": true}', '{"attempts": -5}'):
         (d / "state.json").write_text(bad)
@@ -237,7 +247,8 @@ with tempfile.TemporaryDirectory() as tmp:
     print("window locking, against a plain file standing in for PCI config space")
     import struct
 
-    d = base / "k"; d.mkdir()
+    d = base / "k"
+    d.mkdir()
     window = d / "config"
     window.write_bytes(bytes(256))
     m.SMU_RUN_LOCK = str(d / "smu-run.lock")
@@ -264,7 +275,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
     held = RealSmnDevice(str(window), exclusive_run=True)
     held_run_fd = held.run_fd
-    import fcntl as _fcntl, os as _os
+    import fcntl as _fcntl
+    import os as _os
     probe = _os.open(m.SMU_RUN_LOCK, _os.O_RDWR)
     try:
         _fcntl.flock(probe, _fcntl.LOCK_SH | _fcntl.LOCK_NB)

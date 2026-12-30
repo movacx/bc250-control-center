@@ -48,7 +48,7 @@ from bc250cc.application.preparation.toolkit_rows import (
     toolkit_presentation,
 )
 from PyQt6 import sip
-from PyQt6.QtCore import QObject, QTimer, Qt, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 
 from ..i18n import tr, tr_format
 

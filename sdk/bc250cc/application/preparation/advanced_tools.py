@@ -1,7 +1,6 @@
 """Tool rows shared by the graphical and terminal settings pages."""
 from __future__ import annotations
 
-
 VULKAN_TOOLS = {
     "llama": ("launch", "bench", "serve", "model"),
     "whisper": ("launch", "model"),

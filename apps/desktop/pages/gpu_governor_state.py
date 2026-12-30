@@ -30,9 +30,9 @@ from bc250cc.infrastructure.gpu.governors.governor_toml import (
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QAbstractItemView,
-    QDialog,
     QButtonGroup,
     QCheckBox,
+    QDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -1166,7 +1166,13 @@ class GpuGovernorStateMixin:
                                      controls=(), error_parent=dialog_parent)
             return
         if action.startswith("advanced_tool:"):
-            from bc250cc.application.preparation.advanced_tools import LABELS, TITLES, run_tool, tool_rows
+            from bc250cc.application.preparation.advanced_tools import (
+                LABELS,
+                TITLES,
+                run_tool,
+                tool_rows,
+            )
+
             from ..components.page_widgets import ConfirmDialog
 
             _, key, choice = action.split(":", 2)

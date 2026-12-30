@@ -5,7 +5,10 @@ import time
 from typing import NamedTuple
 
 from bc250cc.infrastructure.distros.common.install_source import detect_install_source
-from bc250cc.infrastructure.gpu.governors.smu_contention import Contention, read_smu_contention
+from bc250cc.infrastructure.gpu.governors.smu_contention import (
+    Contention,
+    read_smu_contention,
+)
 from bc250cc.infrastructure.reports.release_check import (
     RELEASES_PAGE_URL,
     check_for_update,
@@ -55,7 +58,11 @@ from ..core.error_diagnostics import (
 )
 from ..core.external_links import open_external_url, update_checks_enabled
 from ..core.gddr6_monitor import gddr6_monitor_for
-from ..core.preferences import DASHBOARD_BOARD_HEADER_KEY, UiPreferences, report_glow_enabled
+from ..core.preferences import (
+    DASHBOARD_BOARD_HEADER_KEY,
+    UiPreferences,
+    report_glow_enabled,
+)
 from ..core.state import DashboardState, state_cache_for
 from ..core.temperature_unit import format_temperature
 from ..i18n import tr, tr_format

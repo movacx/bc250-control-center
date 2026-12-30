@@ -6,7 +6,6 @@ import re
 from collections.abc import Mapping
 
 from bc250cc.application.system.kernel_option_rows import valid_mastag_value
-
 from PyQt6.QtCore import QPoint, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QAbstractScrollArea,

@@ -97,8 +97,11 @@ def test_web_terminal_recognizes_toolkit_line_prompts(prompt):
 ])
 def test_real_web_pty_selects_or_cancels_the_toolkit_line_menu(tmp_path, monkeypatch, answer, expected, cancelled):
     """Exercise the web input protocol and the adapted shell, with no system changes."""
+    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import (
+        adapt_whiptail_checklist,
+    )
+
     from apps.tui.console import Console
-    from bc250cc.infrastructure.distros.steamos.steamos_real_toolkit import adapt_whiptail_checklist
 
     source = r'''pick_items() {
     local title="$1"; local count=2 i ans tok

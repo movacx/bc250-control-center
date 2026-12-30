@@ -28,6 +28,7 @@ from bc250cc.infrastructure.cpu.core_unlock_persistence import (
     BOOT_SERVICE_WANTS_LINK,
     detect_core_unlock_persistence,
 )
+
 from apps.desktop.pages.cpu_control_view import (
     UNLOCK_MODE_PERSISTENT,
     UNLOCK_MODE_TEMPORARY,

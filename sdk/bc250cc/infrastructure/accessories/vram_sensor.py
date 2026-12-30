@@ -15,8 +15,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.steamos.steamos_shell import (
+    wrap_steamos_writable_command,
+)
 from bc250cc.infrastructure.memory import memory_autoload
-from bc250cc.infrastructure.distros.steamos.steamos_shell import wrap_steamos_writable_command
 
 from . import _dkms
 

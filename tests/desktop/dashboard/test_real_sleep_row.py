@@ -85,8 +85,8 @@ def test_incomplete_superkeka_can_be_reinstalled_unless_blocked(qtbot):
 def test_workflow_refresh_updates_the_open_compatibility_row(qtbot, monkeypatch, tmp_path):
     from types import SimpleNamespace
 
-    from PyQt6.QtCore import QObject, pyqtSignal
     from bc250cc.infrastructure.accessories import real_sleep
+    from PyQt6.QtCore import QObject, pyqtSignal
 
     from apps.desktop.app import ControlCenterWindow
     from apps.desktop.components.async_tools import AsyncRefresh

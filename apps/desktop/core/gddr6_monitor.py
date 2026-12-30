@@ -34,7 +34,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import SMU_PROTECTION_MESSAGE
+from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
+    SMU_PROTECTION_MESSAGE,
+)
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
 from ..components.async_tools import BackgroundExecutor

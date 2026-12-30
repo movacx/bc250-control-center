@@ -705,6 +705,9 @@ class SistemaService:
     def gestionar_gfx1013_source(self, action):
         return self.repo.gestionar_gfx1013_source(action)
 
+    def estado_dynamic_uma_progreso(self, route):
+        return self.repo.estado_dynamic_uma_progreso(route)
+
     def gestionar_dynamic_uma(self, action, package=''):
         return self.repo.gestionar_dynamic_uma(action, package)
 

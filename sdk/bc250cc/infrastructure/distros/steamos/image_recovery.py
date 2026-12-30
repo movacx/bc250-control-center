@@ -1,8 +1,8 @@
 """SteamOS's own A/B boot selection."""
 from __future__ import annotations
 
-import re
 import platform
+import re
 import shlex
 import subprocess
 from pathlib import Path

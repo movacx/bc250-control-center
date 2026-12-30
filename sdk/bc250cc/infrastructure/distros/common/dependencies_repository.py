@@ -14,6 +14,7 @@ from bc250cc.application.preparation.component_engine import (
 )
 from bc250cc.infrastructure import memory_autoload, quick_auth
 from bc250cc.infrastructure.accessories import accessory_inventory, vram_sensor
+from bc250cc.infrastructure.accessories._shared import tool_context
 from bc250cc.infrastructure.compute_units.cu_privileged_backend import (
     GENERIC_CU_BACKEND,
     STEAMOS_CU_BACKEND,
@@ -43,13 +44,12 @@ from bc250cc.infrastructure.distros.bazzite.bazzite_smt import (
     probe_bazzite_smt,
 )
 from bc250cc.infrastructure.distros.cachyos import couch_memory
-from bc250cc.infrastructure.distros.common import batocera_tools
-from bc250cc.infrastructure.distros.steamos import image_recovery
 from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
     build_cachyos_bc250_kernel_command,
     masta_bc250_stack_state,
     masta_bc250_stack_supported,
 )
+from bc250cc.infrastructure.distros.common import batocera_tools
 from bc250cc.infrastructure.distros.common.dependencies_constants import (  # noqa: F401  (re-exported for callers and tests)
     CORE_UNLOCK_DIRECTORY,
     CORE_UNLOCK_REPOSITORY,
@@ -95,6 +95,7 @@ from bc250cc.infrastructure.distros.debian.debian_kernel_upgrade import (
     build_debian_kernel_command,
     debian_kernel_upgrade_state,
 )
+from bc250cc.infrastructure.distros.steamos import image_recovery
 from bc250cc.infrastructure.distros.steamos.dependencies_steamos import (
     SteamosDependenciesMixin,
 )
@@ -130,6 +131,7 @@ from bc250cc.infrastructure.gpu.governors.governor_install_shell import (
     oberon_install_command,
 )
 from bc250cc.infrastructure.gpu.gpu_driver_probe import gpu_driver_state
+from bc250cc.infrastructure.gpu.stack import ai_runtime, experimental, quarkstar
 from bc250cc.infrastructure.gpu.stack.bc250_fsr4 import (
     build_fsr4_v3_uninstall_command,
 )
@@ -142,8 +144,6 @@ from bc250cc.infrastructure.gpu.stack.bc250_opticlient import (
     opticlient_state,
     select_opticlient_release,
 )
-from bc250cc.infrastructure.accessories._shared import tool_context
-from bc250cc.infrastructure.gpu.stack import ai_runtime, experimental, quarkstar
 from bc250cc.infrastructure.gpu.stack.directmesh import (
     build_directmesh_check_command,
     build_directmesh_install_command,
@@ -218,7 +218,10 @@ from bc250cc.infrastructure.gpu.stack.vaapi_video import (
     vaapi_supported,
     vaapi_supported32,
 )
-from bc250cc.infrastructure.ipc.system_setup import MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION
+from bc250cc.infrastructure.ipc.system_setup import (
+    MEMORY_SENSOR_OPTION,
+    MEMORY_SMU_GUARD_OPTION,
+)
 from bc250cc.infrastructure.ipc.system_setup import command as system_setup_command
 from bc250cc.infrastructure.ipc.system_setup import inventory as system_setup_inventory
 from bc250cc.infrastructure.memory.memory_runtime import read_memory_runtime_state
@@ -480,7 +483,9 @@ class DependenciasRepository(SteamosDependenciesMixin):
     def gestionar_karg_bazzite(self, key: str, action: str):
         if self._os_repository().family != 'bazzite':
             raise RuntimeError('This boot option is managed here only on Bazzite.')
-        from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import build_extra_command
+        from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import (
+            build_extra_command,
+        )
 
         return self._abrir_terminal(
             build_extra_command(key, action),
@@ -1207,6 +1212,13 @@ class DependenciasRepository(SteamosDependenciesMixin):
         if os_repository.info.family == 'bazzite':
             policy.update(probe_bazzite_async_compute())
         return policy
+
+    def estado_dynamic_uma_progreso(self, route: str) -> tuple[bool, bool, bool]:
+        from bc250cc.infrastructure.distros.common.dynamic_uma_progress import (
+            dynamic_uma_progress,
+        )
+
+        return dynamic_uma_progress(route)
 
     def gestionar_dynamic_uma(self, action: str, package: str = '') -> object:
         if action not in {'status', 'build', 'install', 'install_local', 'remove'}:

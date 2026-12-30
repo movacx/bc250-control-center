@@ -2,7 +2,6 @@ from subprocess import CompletedProcess
 from types import SimpleNamespace
 
 import pytest
-
 from bc250cc.infrastructure.gpu.governors import smu_contention
 
 

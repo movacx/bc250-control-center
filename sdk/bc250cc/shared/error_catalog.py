@@ -158,6 +158,13 @@ _CODES: tuple[ErrorCode, ...] = (
         "Read the reason in the Memory section. On SteamOS, systemd-boot or rEFInd add the ttm.pages_limit argument yourself; elsewhere retry once the boot loader or rpm-ostree is idle.",
         markers=('QUICK_ACCESS_TTM',),
     ),
+    ErrorCode(
+        "BC250-BOOT-001",
+        "The boot parameter could not be changed.",
+        "The selected boot parameter is invalid or the system setup helper could not apply it.",
+        "Check the selected option and the error details, then try again.",
+        markers=("QUICK_ACCESS_BOOT",),
+    ),
     # bash's "fork: retry: Resource temporarily unavailable": a process limit
     # or no memory left, not a problem of the step that could not start.
     ErrorCode(

@@ -14,7 +14,10 @@ from bc250cc.infrastructure.gpu.governors.cyan_governor_runtime import (
     parse_openrc_command_args,
     parse_systemd_exec_argv,
 )
-from bc250cc.infrastructure.gpu.governors.governor_toml import GovernorTomlEditor, GovernorTomlError
+from bc250cc.infrastructure.gpu.governors.governor_toml import (
+    GovernorTomlEditor,
+    GovernorTomlError,
+)
 from bc250cc.platform.init.services import detect_init_manager
 
 Contention = Literal["clear", "conflict", "timeout"]

@@ -216,22 +216,29 @@ def test_the_export_to_decky_button_keeps_its_size_and_font(qtbot):
     """
     from PyQt6.QtWidgets import QApplication
 
-    from apps.desktop.theme import application_stylesheet
+    from apps.desktop import theme
 
     app = QApplication.instance()
     previous = app.styleSheet()
+    previous_theme = (
+        theme.ACTIVE_THEME, theme.ACTIVE_ACCENT, theme.ACTIVE_DENSITY,
+        theme.ACTIVE_SCALE, theme.ACTIVE_STYLE,
+    )
     try:
         for mode in ("light", "dark"):
-            app.setStyleSheet(application_stylesheet(mode))
+            theme.configure_theme(mode, "blue", "comfortable", 100, "standard")
+            app.setStyleSheet(theme.application_stylesheet())
             view = _view(qtbot)
             view.resize(1632, 940)  # a full-size window, laid out
             view.show()
             qtbot.waitExposed(view)
             qtbot.wait(20)
             button = view._export_decky_button
-            assert button.height() == 35, mode
+            # Qt can round the font metrics by one pixel across installations.
+            assert 34 <= button.height() <= 36, mode
             assert 130 <= button.width() <= 160, mode  # compact, never stretched
             assert button.font().pixelSize() == 12, mode
             assert button.font().weight() >= 700, mode
     finally:
+        theme.configure_theme(*previous_theme)
         app.setStyleSheet(previous)

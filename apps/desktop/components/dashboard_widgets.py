@@ -2929,7 +2929,9 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
         managed = {key for key, value in arguments.items() if _mapping(value).get("managed")}
         is_managed = option in managed
         if self._kernel_options_state.get("backend") == "rpm-ostree":
-            from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import EXTRAS
+            from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import (
+                EXTRAS,
+            )
 
             bazzite_actions = {
                 "mitigations=off": "bazzite_mitigations_restore" if is_managed else "bazzite_mitigations_disable",

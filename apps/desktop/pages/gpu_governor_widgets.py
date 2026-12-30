@@ -36,7 +36,14 @@ from ..components.system_setup_controls import (
     vram_size_label,
 )
 from ..components.wheel_guard import GuardedComboBox
-from ..components.widgets import IconBadge, InfoDialog, PillLabel, apply_shadow, dialog_card, dialog_header, icon
+from ..components.widgets import (
+    IconBadge,
+    InfoDialog,
+    PillLabel,
+    apply_shadow,
+    dialog_card,
+    dialog_header,
+)
 from ..core.external_links import open_external_url
 from ..core.feature_visibility import (
     GFX1013_FSR4_UI_ENABLED,

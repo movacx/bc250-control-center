@@ -1086,7 +1086,13 @@ class PreparationPagesMixin:
         self._build_vram_sensor_card()
         self._build_real_sleep_card()
         layout.addWidget(self.real_sleep_card)
-        from bc250cc.application.preparation.advanced_tools import AI_GUIDES, AI_HELP_ACTIONS, LABELS, TITLES, VULKAN_TOOLS
+        from bc250cc.application.preparation.advanced_tools import (
+            AI_GUIDES,
+            AI_HELP_ACTIONS,
+            LABELS,
+            TITLES,
+            VULKAN_TOOLS,
+        )
 
         self.advanced_tool_cards = {}
         for key, (title, detail) in TITLES.items():

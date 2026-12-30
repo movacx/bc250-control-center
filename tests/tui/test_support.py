@@ -187,6 +187,7 @@ def test_workflow_report_uses_unwrapped_transcript_and_the_final_diagnostic(tmp_
 def test_activity_can_report_the_selected_failure_after_its_console_was_closed(monkeypatch):
     from apps.tui.console import Console
     from apps.tui.screen import Job
+
     from .test_screen import make_screen
 
     _window, screen = make_screen()

@@ -3,6 +3,8 @@
 from types import SimpleNamespace
 
 import pytest
+from bc250cc.infrastructure.cpu import cpu_repository
+from bc250cc.infrastructure.ipc import system_service
 from PyQt6.QtWidgets import QDialog
 
 from apps.desktop.pages import cpu_smu
@@ -10,8 +12,6 @@ from apps.tui.i18n import set_language
 from apps.tui.layout import Glyphs, build_layout
 from apps.tui.pages.cpu import CpuPage
 from apps.web import actions, data
-from bc250cc.infrastructure.cpu import cpu_repository
-from bc250cc.infrastructure.ipc import system_service
 from tests.tui.fakes import FakeUI, make_context
 
 HELPER = "/usr/libexec/bc250-control-center/bc250-core-unlock-helper"

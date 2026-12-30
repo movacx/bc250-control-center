@@ -5,7 +5,11 @@ import shlex
 import shutil
 from pathlib import Path
 
-from bc250cc.infrastructure.accessories._shared import download_and_verify, shell_header, tool_context
+from bc250cc.infrastructure.accessories._shared import (
+    download_and_verify,
+    shell_header,
+    tool_context,
+)
 
 REPOSITORY = "tmghd272/bc250-batocera-tools"
 REVISION = "0321f77aa4a9bc5d1b1356f7932b5b8e89b50e57"

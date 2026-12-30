@@ -359,5 +359,5 @@ bc250-control-center/
 ```
 
 Siehe den [Dokumentationsindex](../README.md), [Benutzerhandbuch](../USER_GUIDE.md),
-[Architektur](../ARCHITECTURE.md), [Entwicklungsleitfaden](../DEVELOPMENT.md),
-und [Frontends](../../apps/README.md) für Setup, Ebenengrenzen und Entwicklungsbefehle.
+[Architektur](../ARCHITECTURE.md) und [Entwicklungsleitfaden](../DEVELOPMENT.md)
+für Setup, Ebenengrenzen und Entwicklungsbefehle.

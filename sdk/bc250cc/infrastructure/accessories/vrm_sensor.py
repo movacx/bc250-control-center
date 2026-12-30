@@ -30,8 +30,10 @@ import shlex
 from dataclasses import replace
 from pathlib import Path
 
+from bc250cc.infrastructure.distros.steamos.steamos_shell import (
+    wrap_steamos_writable_command,
+)
 from bc250cc.infrastructure.telemetry import apu_telemetry_service as telemetry
-from bc250cc.infrastructure.distros.steamos.steamos_shell import wrap_steamos_writable_command
 
 from . import _dkms
 

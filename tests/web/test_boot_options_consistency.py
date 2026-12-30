@@ -3,7 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from apps.tui.pages import compat as tui_compat, extras as tui
+from apps.tui.pages import compat as tui_compat
+from apps.tui.pages import extras as tui
 from apps.web.modules import additional_settings_compat as web_compat
 from apps.web.modules import additional_settings_presentation as web
 from apps.web.modules.additional_settings import Invalid, Pendiente, Selector

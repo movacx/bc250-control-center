@@ -1,10 +1,21 @@
 """Settings actions shared by the terminal and web presentations."""
 from __future__ import annotations
 
+from bc250cc.application.preparation.advanced_tools import AI_CATEGORY as AI_CATEGORY
 from bc250cc.application.preparation.advanced_tools import (
-    AI_CATEGORY, AI_GUIDES, AI_PROJECTS, AI_TOOL_KEYS, LABELS, TITLES, run_tool, tool_rows,
+    AI_GUIDES,
+    AI_PROJECTS,
+    AI_TOOL_KEYS,
+    LABELS,
+    TITLES,
+    run_tool,
+    tool_rows,
 )
-from bc250cc.infrastructure.steam.community_presets import FRAME_GENERATION, MODES, SCALERS
+from bc250cc.infrastructure.steam.community_presets import (
+    FRAME_GENERATION,
+    MODES,
+    SCALERS,
+)
 
 from ..content import Panel
 from ..i18n import tr

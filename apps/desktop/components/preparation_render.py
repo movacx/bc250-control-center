@@ -2205,7 +2205,11 @@ class PreparationRenderMixin:
             self.community_presets_section.set_catalog_state(_mapping(tools.get("community_presets")))
 
         if hasattr(self, "advanced_tool_cards"):
-            from bc250cc.application.preparation.advanced_tools import AI_TOOL_KEYS, LABELS, tool_rows
+            from bc250cc.application.preparation.advanced_tools import (
+                AI_TOOL_KEYS,
+                LABELS,
+                tool_rows,
+            )
 
             rows = {key: (status, detail, actions) for key, status, detail, actions in tool_rows(tools)}
             for key, (card, buttons) in self.advanced_tool_cards.items():

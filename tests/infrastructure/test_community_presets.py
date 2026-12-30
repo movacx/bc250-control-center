@@ -226,10 +226,13 @@ def test_desktop_apply_and_restore_roll_back_after_a_write_fails(tmp_path, monke
     drirc.write_text('<driconf><device driver="radeonsi"/></driconf>\n')
     state = community_presets.state_path(tmp_path)
     paths = (local, config, drirc, state)
-    snapshot = lambda: {path: path.read_bytes() if path.exists() else None for path in paths}
-    apply = lambda: community_presets.apply_game_preset_plan(
-        "2362060", mastag_mode="matching", variant_index=0, home=tmp_path, proc=proc)
-    restore = lambda: community_presets.restore_game_preset("2362060", home=tmp_path, proc=proc)
+    def snapshot():
+        return {path: path.read_bytes() if path.exists() else None for path in paths}
+    def apply():
+        return community_presets.apply_game_preset_plan(
+            "2362060", mastag_mode="matching", variant_index=0, home=tmp_path, proc=proc)
+    def restore():
+        return community_presets.restore_game_preset("2362060", home=tmp_path, proc=proc)
     replace = Path.replace
 
     def fail_write(path, target):
@@ -255,12 +258,14 @@ def test_desktop_apply_and_restore_roll_back_after_a_write_fails(tmp_path, monke
 
 def test_recovery_undoes_interrupted_desktop_update(tmp_path):
     import base64
+
     from bc250cc.infrastructure.steam import preset_files
 
     local, config = _setup_steam_home(tmp_path)
     path = community_presets.state_path(tmp_path)
     path.parent.mkdir(parents=True)
-    encode = lambda value: base64.b64encode(value).decode()
+    def encode(value):
+        return base64.b64encode(value).decode()
     old_local, old_config = local.read_bytes(), config.read_bytes()
     new_local, new_config = old_local + b" ", old_config + b" "
     preset_files.recovery_path(path).write_text(json.dumps([

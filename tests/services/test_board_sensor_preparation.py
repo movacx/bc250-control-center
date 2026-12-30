@@ -1,7 +1,7 @@
 """Sensor preparation is explicit and respects immutable distributions."""
 
-import subprocess
 import os
+import subprocess
 
 import pytest
 from bc250cc.application.preparation.component_engine import normalize_components
@@ -58,8 +58,9 @@ def test_sensor_preparation_is_valid_shell_and_respects_host(family):
         assert '"$bc250_sensor_bios" = p3.00' in script
         assert "SKIPPED: power readings are prepared" in script
     elif family == "steamos":
-        from bc250cc.infrastructure.accessories import vram_sensor, vrm_sensor
         import shlex
+
+        from bc250cc.infrastructure.accessories import vram_sensor, vrm_sensor
 
         for component in (vrm_sensor, vram_sensor):
             outer = shlex.split(component.install_command("steamos"))
@@ -125,6 +126,7 @@ def test_power_preparation_requires_a_plausible_reading(tmp_path, value, expecte
 
 def test_bazzite_multi_component_preparation_does_not_abort_on_missing_sensors(tmp_path):
     from types import SimpleNamespace
+
     from bc250cc.infrastructure.distros.common.preparation_workflow import (
         PreparationContext,
         build_preparation_command,

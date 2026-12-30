@@ -40,7 +40,14 @@ from ..i18n import localize_widget_tree, tr, tr_format
 from ..theme import COLORS, application_stylesheet
 from .buttons import WrappingButton as QPushButton
 from .dialogs import center_dialog, enable_adaptive_dialog
-from .widgets import command_box, dialog_card, dialog_footer, dialog_header, icon, rectangular_dialog_layout
+from .widgets import (
+    command_box,
+    dialog_card,
+    dialog_footer,
+    dialog_header,
+    icon,
+    rectangular_dialog_layout,
+)
 
 IMAGES = Path(__file__).resolve().parents[3] / "assets" / "telemetry-i2c"
 GUIDE_URL = "https://github.com/onlinermm/BC250-Telemetry/blob/main/hardware.md"

@@ -16,13 +16,18 @@ from pathlib import Path
 
 from bc250cc.shared.errors import ActionNeeded
 
+from .preset_files import (
+    commit_recoverable,
+    drirc_change,
+    locked_state,
+    read_file,
+    read_state,
+    recover_files,
+    state_bytes,
+    state_path,
+)
 from .steam_launch_options import (
     _tokens,
-    read_compat_tool,
-    read_launch_options,
-    set_compat_tool,
-    set_launch_options,
-    steam_running,
     edit_game_launch_options,
     installed_compat_tools,
     installed_steam_game_folders,
@@ -30,12 +35,12 @@ from .steam_launch_options import (
     localconfig_files,
     read_all_compat_tools,
     read_all_launch_options,
+    read_compat_tool,
+    read_launch_options,
+    set_compat_tool,
+    set_launch_options,
     steam_config_files,
-)
-
-from .preset_files import (
-    commit_recoverable, drirc_change, locked_state, read_file, read_state,
-    recover_files, state_bytes, state_path,
+    steam_running,
 )
 
 MASTAG_URL = (

@@ -359,5 +359,5 @@ bc250-control-center/
 ```
 
 请参阅[文档索引](../README.md)、[用户指南](../USER_GUIDE.md)、
-[架构](../ARCHITECTURE.md), [开发指南](../DEVELOPMENT.md),
-和 [frontends](../../apps/README.md) 用于设置、层边界和开发命令。
+[架构](../ARCHITECTURE.md)和[开发指南](../DEVELOPMENT.md)
+用于设置、层边界和开发命令。

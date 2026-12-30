@@ -121,6 +121,7 @@ def test_steamos_uma_status_keeps_upstream_link_and_explains_the_limit(qtbot):
 
 def test_dynamic_uma_upstream_action_opens_its_project(monkeypatch):
     from types import SimpleNamespace
+
     from apps.desktop.pages import gpu_governor
 
     seen = []

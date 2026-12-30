@@ -17,11 +17,10 @@ from bc250cc.application.preparation.gpu_dependency_plan import (
 from bc250cc.application.preparation.memory_policy import memory_policy_verdict
 from bc250cc.shared.contract import vram_size_choices
 
-from apps.tui.pages import advanced_tools, compatibility_catalog
-
 from apps.desktop.core.upscaling_rows import game_matrix_rows
 from apps.tui.content import Buttons, Choice, Field, Info, Note, Panel
 from apps.tui.i18n import tr, tr_format
+from apps.tui.pages import advanced_tools, compatibility_catalog
 from apps.tui.pages.base import Page, guarded, has_display, os_family
 
 from . import additional_settings_compat as compat
@@ -110,6 +109,8 @@ class AdditionalSettingsPage(Page):
 
     def load(self, ctx):
         tools = ctx.service.estado_herramientas_bc250()
+        from bc250cc.application.preparation.distribution_rows import dynamic_uma_route
+
         try:
             drivers = ctx.service.driver_inventory()
         except Exception:
@@ -124,7 +125,8 @@ class AdditionalSettingsPage(Page):
             except Exception:  # a failed read must not blank the page
                 state[key] = {}
         return {"tools": tools, "drivers": drivers,
-                "uma_packages": compatibility_catalog.load_uma_packages(tools, os_family(ctx)[0]), **state}
+                "uma_packages": compatibility_catalog.load_uma_packages(tools, os_family(ctx)[0]),
+                "uma_progress": ctx.service.estado_dynamic_uma_progreso(dynamic_uma_route(tools, os_family(ctx)[0])), **state}
 
     def build(self, ctx, data, tab, ui):
         data = data or {}
