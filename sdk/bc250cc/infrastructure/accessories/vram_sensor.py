@@ -1,4 +1,4 @@
-"""VRAM (GDDR6) temperature through the kernel, for Arch-based systems.
+"""VRAM (GDDR6) temperature through the kernel on supported Linux systems.
 
 Hexxeh's bc250-memory driver (Liam McLoughlin, GPL-2.0-or-later, with
 pan-Rijovich's MIT SMU payload) reads the eight GDDR6 chips through the SMU
@@ -40,7 +40,7 @@ SOURCES = {
     "LICENSE": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6",
 }
 
-FAMILIES = _dkms.FAMILIES
+FAMILIES = _dkms.SENSOR_FAMILIES
 BOARD_NAME = _dkms.BOARD_NAME
 #: The BIOS the SMU payload was reviewed against (gddr6_memory_temp_repository).
 SUPPORTED_BIOS = frozenset({"p3.0", "p3.00"})
@@ -87,8 +87,15 @@ def _module_file() -> str:
     return _dkms.module_file(MODULE)
 
 
-def available_on_demand() -> bool:
-    return bool((memory_autoload.protected_at_boot() or memory_autoload.denied_by()) and _module_file())
+def available_on_demand(family: str = "") -> bool:
+    if not (memory_autoload.protected_at_boot() or memory_autoload.denied_by()):
+        return False
+    if _module_file():
+        return True
+    if family != "bazzite" or _dkms.read(BIOS_VERSION_PATH).lower() not in SUPPORTED_BIOS:
+        return False
+    installed, build = _dkms.sensor_installation(DRIVER, family, SOURCE_DIRECTORY)
+    return installed and build == DRIVER.build_id
 
 
 def built_into_kernel(filename: str | None = None) -> bool:
@@ -103,6 +110,7 @@ def inventory(family: str) -> dict:
     bios = _dkms.read(BIOS_VERSION_PATH)
     bios_ok = bios.lower() in SUPPORTED_BIOS
     reading = hotspot_celsius()
+    installed, build = _dkms.sensor_installation(DRIVER, family, SOURCE_DIRECTORY)
     return {
         "supported": family in FAMILIES and board and bios_ok,
         "version": VERSION,
@@ -113,10 +121,8 @@ def inventory(family: str) -> dict:
         "reading": reading,
         "state": _dkms.state(
             family=family, board=board, bios_ok=bios_ok, built_in=built_into_kernel(),
-            installed=SOURCE_DIRECTORY.is_dir(), reading=reading,
-            current=_dkms.is_current(
-                DRIVER, _dkms.read(SOURCE_DIRECTORY / _dkms.BUILD_MARKER).split(" ")[0], reading,
-            ),
+            installed=installed, reading=reading,
+            current=_dkms.is_current(DRIVER, build, reading),
         ),
     }
 

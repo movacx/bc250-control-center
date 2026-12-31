@@ -136,3 +136,28 @@ def test_a_driver_install_checks_the_headers_before_installing_anything():
     assert "bc250_packages=(dkms git base-devel)" in script
     assert script.index('if [ "$bc250_repo" != "$bc250_kver" ]') < script.index("sudo pacman -S --needed")
     assert "Compatibility › Kernel headers" in script
+
+
+@pytest.mark.parametrize("failure", [
+    "Autoinstall on 7.4.0-6-cachyos failed for module(s) xone-0.6.2-17(10).",
+    "Autoinstall on 7.4.0-rc7-cachyos succeeded for module(s) bc250-memory bc250-vrm nct6687d xone.\n"
+    "Autoinstall on 7.4.0-rc7-cachyos failed for module(s) xone-0.6.2-17(10).",
+    "sudo: authentication failed",
+])
+def test_repair_distinguishes_dkms_failure_from_missing_headers(tmp_path, failure):
+    command = headers.repair_command("dnf")
+    script = """
+rpm() { return 0; }
+dkms() { return 0; }
+sudo() { echo "$FAILURE" >&2; return 11; }
+""" + command.replace(
+        '[ -e "/usr/lib/modules/$bc250_kernel/build/Makefile" ]', 'true'
+    )
+    result = subprocess.run(["bash", "-c", script], env={**os.environ, "FAILURE": failure},
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 11
+    assert failure in result.stdout
+    error = result.stdout.splitlines()[-1]
+    assert "Headers are present" in error and "DKMS failed" in error
+    assert "bc250-vrm" not in error and "bc250-memory" not in error
+    assert ("xone-0.6.2-17" in error) == ("xone" in failure)

@@ -1,4 +1,4 @@
-"""Hexxeh's BC-250 kernel drivers, built with DKMS across supported Linux families.
+"""Hexxeh's BC-250 kernel drivers, built with DKMS or per kernel on Bazzite.
 
 bc250-vrm (power delivery) and bc250-memory (VRAM temperature) ship the same
 way: a few C files, a dkms.conf and a Makefile that always builds with clang.
@@ -12,6 +12,7 @@ nothing.
 from __future__ import annotations
 
 import hashlib
+import os
 import shlex
 import shutil
 from collections.abc import Iterable, Mapping
@@ -25,6 +26,8 @@ ARCH_FAMILIES = frozenset({"arch", "cachyos", "manjaro", "endeavouros", "garuda"
 DEBIAN_FAMILIES = frozenset({"debian", "ubuntu"})
 FEDORA_FAMILIES = frozenset({"fedora"})
 FAMILIES = ARCH_FAMILIES | DEBIAN_FAMILIES | FEDORA_FAMILIES | {"steamos"}
+SENSOR_FAMILIES = FAMILIES | {"bazzite"}
+ATOMIC_MODULES = Path("/var/lib/bc250-control-center/kernel-modules")
 BOARD_NAME = "AMD BC-250"
 
 #: Left in the installed source: which Control Center build it is. A copy
@@ -147,6 +150,15 @@ def built_into_kernel(filename: str) -> bool:
     return bool(filename) and "/updates/" not in filename and "/extra/" not in filename
 
 
+def sensor_installation(driver: Driver, family: str, source: Path) -> tuple[bool, str]:
+    """Only a marked module for the booted deployment belongs to this installer."""
+    if family == "bazzite":
+        directory = ATOMIC_MODULES / os.uname().release
+        build = read(directory / f"{driver.module}.build")
+        return bool(build) and (directory / f"{driver.module}.ko").is_file(), build
+    return source.is_dir(), read(source / BUILD_MARKER).split(" ")[0]
+
+
 def is_current(driver: Driver, installed_build: str, reading: float | None) -> bool:
     """Whether the installed copy is what this installer builds today.
 
@@ -168,7 +180,7 @@ def state(*, family: str, board: bool, bios_ok: bool, built_in: bool, installed:
         return "update-available"
     if installed:
         return "active" if reading is not None else "installed"
-    if family not in FAMILIES or not board or not bios_ok:
+    if family not in SENSOR_FAMILIES or not board or not bios_ok:
         return "unsupported"
     return "not-installed"
 
@@ -189,6 +201,8 @@ def _write(path: str, content: str) -> str:
 def telemetry_build_deps_command(family: str) -> str:
     """Install git and C++ build tools needed to update the telemetry daemon."""
     normalized = str(family or "").strip().lower()
+    if normalized == "bazzite":
+        return "command -v podman >/dev/null || { echo 'ERROR: Podman is required to update telemetry.'; exit 29; }"
     if normalized in ARCH_FAMILIES or normalized == "steamos":
         return "sudo pacman -S --needed --noconfirm git base-devel"
     if normalized in FEDORA_FAMILIES:
@@ -364,6 +378,11 @@ def _reading_check(driver: Driver, hwmon_root: Path) -> list[str]:
 def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_version_path: Path,
                     hwmon_root: Path, defer_load: str = "") -> str:
     family = str(family or "").strip().lower()
+    if family == "bazzite":
+        return bazzite_install_command(
+            driver, board_name_path=board_name_path, bios_version_path=bios_version_path,
+            hwmon_root=hwmon_root, persist=driver.autoload, defer_load=defer_load,
+        )
     if family not in FAMILIES:
         raise RuntimeError(
             f"{driver.title} is built with DKMS on SteamOS, Arch, CachyOS, Manjaro, Fedora, Debian, Ubuntu "
@@ -645,6 +664,30 @@ def bazzite_install_command(
 
 def remove_command(driver: Driver, family: str, *, after: Iterable[str] = ()) -> str:
     family = str(family or "").strip().lower()
+    if family == "bazzite":
+        commands = shell_header(f"{driver.title} · remove {driver.package}")
+        commands += [
+            'export PATH="$PATH:/usr/sbin:/sbin"',
+            "command -v modinfo >/dev/null 2>&1 || "
+            "{ echo 'ERROR: modinfo is required to check for a system driver.'; exit 69; }",
+            f'base="{ATOMIC_MODULES}/$(uname -r)/{driver.module}"',
+            '[ -s "$base.build" ] && [ -f "$base.ko" ] || '
+            "{ echo 'ERROR: no managed module for this kernel.'; exit 69; }",
+            f'if modinfo -F filename {driver.module} >/dev/null 2>&1; then '
+            "echo 'ERROR: this kernel provides its own driver.'; exit 69; fi",
+            f'if [ -d /sys/module/{driver.module} ]; then sudo rmmod {driver.module} || exit 69; fi',
+        ]
+        if driver.autoload:
+            unit = f"bc250-load-{driver.module.replace('_', '-')}.service"
+            commands += [
+                f'if [ -f /etc/systemd/system/{unit} ] && grep -qxF '
+                f'"Description=Load {driver.module} for the running Bazzite kernel" /etc/systemd/system/{unit}; then',
+                f'  sudo systemctl disable --now {unit}',
+                f'  sudo rm -f -- /etc/systemd/system/{unit}',
+                '  sudo systemctl daemon-reload',
+                'fi',
+            ]
+        return "\n".join([*commands, 'sudo rm -f -- "$base.ko" "$base.build"', *after])
     if family not in FAMILIES:
         raise RuntimeError(f"{driver.title} was not installed by Control Center on this distribution.")
     commands = shell_header(f"{driver.title} · remove {driver.package}")

@@ -137,7 +137,7 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="cachyos_pahole",
         upstream="https://github.com/CachyOS/CachyOS-PKGBUILDS",
         license="GPL-2.0-only",
-        reviewed_revision="2a97144ba77d5ce83d3fbaee55bdc2cd1185695e",
+        reviewed_revision="7b95b9cda0408763223cda54ebb18ba963724a42",
         privilege_class="package-manager",
         hardware_writes=False,
         automated=True,
@@ -236,9 +236,9 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
         key="steamos_proton",
         upstream="https://github.com/keyboardspecialist/bc250-steamos",
         license="mixed-per-subproject",
-        # Last revision a person reviewed (v0.41.0; bc250-proton.sh is
-        # unchanged since 5fe7ae9). The checkout follows master.
-        reviewed_revision="b3d98d342349d6f47e5e85069fcf52a4413d4a80",
+        # v0.41.6 has the same Proton script and tracking hook as v0.41.0.
+        # The userspace checkout follows master.
+        reviewed_revision="0969dd8c6b0fb3939ff67ba597cb5a47c9cc3843",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,
@@ -285,8 +285,8 @@ EXTERNAL_TOOLS: dict[str, ExternalToolSpec] = {
     "helixsr": ExternalToolSpec(
         key="helixsr",
         upstream="https://github.com/lonewolf0622/HelixSR",
-        license="HelixSR Freeware License (DLL) · Apache-2.0 (setup scripts)",
-        reviewed_revision="cf44676aefa87e696240744528a877fc95a8b548",
+        license="HelixSR Freeware License (DLL and setup scripts) · GPL-3.0 (Scaler)",
+        reviewed_revision="7dfc90f2a7fedf093956c7d8018b91f0d160ccab",
         privilege_class="userspace",
         hardware_writes=False,
         automated=True,

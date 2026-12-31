@@ -547,3 +547,16 @@ def test_all_distribution_shell_scripts_are_valid_bash():
         if result.returncode != 0:
             failures.append(f"{script}: {result.stderr}")
     assert failures == []
+
+
+@pytest.mark.parametrize("distro", ["bazzite", "kinoite"])
+def test_atomic_preparation_checks_cyan_and_stages_the_selected_gddr6_reader(tmp_path, monkeypatch, distro):
+    release = next(release for name, release, _ in DISTROS if name == distro)
+    command = _build_prepare_command(tmp_path, release, True, CYAN_GOVERNOR, monkeypatch,
+                                     components={"governor", "gddr6_temp"})
+    assert _bash_syntax(command).returncode == 0
+    assert "command -v /var/usrlocal/bin/cyan-skillfish-governor-smu" in command
+    assert "bc250_cyan_binary=/var/usrlocal/bin/cyan-skillfish-governor-smu" in command
+    assert "SMUPayload.symbols" in command and "SMUPayload.bin" in command
+    assert "git" in command and "ls-files -z" in command
+    assert "Preparing 40CU live manager" not in command

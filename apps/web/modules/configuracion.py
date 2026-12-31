@@ -356,7 +356,7 @@ def describir_controlador(clave: str, info: dict) -> tuple[str, str]:
     if estado == "unsupported":
         if clave == "vram_sensor" and info.get("device") and not info.get("bios_supported", True):
             return tr("Needs BIOS P3.00"), ""
-        return tr("Arch-based systems only" if info.get("device", True) else "Not a BC-250"), ""
+        return tr("Not available here" if info.get("device", True) else "Not a BC-250"), ""
     return tr("Unavailable"), ""
 
 

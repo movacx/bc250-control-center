@@ -237,3 +237,10 @@ def test_sleep_conflict_in_tui_explains_why_no_actions_are_available():
     assert row.info.blocked == "Lethe conflict"
     row.handler(ui)
     assert not ui.ran and not ui.confirmations
+
+
+def test_unavailable_board_sensor_remains_visible_with_its_requirement():
+    info = {"state": "unsupported", "blocked_reason": "BIOS P3.00"}
+    layout, _service, _ui = page_for("ubuntu", accessories={"vram_sensor": info})
+    sensor = next(row for row in layout.choices if row.label.startswith("VRAM temperature"))
+    assert sensor.info.blocked == "BIOS P3.00"

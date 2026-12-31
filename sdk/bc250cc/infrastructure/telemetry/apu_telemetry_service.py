@@ -230,16 +230,22 @@ def _host_build(quoted_checkout: str, *, auto_install: bool = False) -> tuple[tu
 def _container_build(quoted_checkout: str, *, family: str = "steamos") -> tuple[tuple[str, ...], tuple[str, ...]]:
     image = shlex.quote(STEAMOS_BUILD_IMAGE)
     host_label = "Bazzite" if str(family or "").strip().lower() == "bazzite" else "SteamOS"
+    # Relabel only disposable build directories on SELinux hosts.
+    label = ",Z" if host_label == "Bazzite" else ""
+    output_label = ":Z" if label else ""
     return (
         f"command -v podman >/dev/null 2>&1 || {{ echo 'ERROR: Podman is required to build the daemon on {host_label}.'; exit 29; }}",
         "podman info >/dev/null 2>&1 || { echo 'ERROR: rootless Podman is not ready for the current user.'; exit 29; }",
         *container_network.setup_lines("podman"),
     ), (
+        'mkdir "$bc250_stage/src" "$bc250_stage/out"',
+        f'git -C {quoted_checkout} archive {APU_TELEMETRY_REVIEWED_COMMIT} | tar -x -C "$bc250_stage/src"',
         # No network for the build, unless the overlay on /sys leaves no other way to start it.
-        f'podman run --rm ${{bc250_net:---network=none}} --userns=keep-id -v {quoted_checkout}:/src:ro '
-        f'-v "$bc250_stage":/out {image} '
+        f'podman run --rm ${{bc250_net:---network=none}} --userns=keep-id -v "$bc250_stage/src":/src:ro{label} '
+        f'-v "$bc250_stage/out":/out{output_label} {image} '
         "g++ -std=c++17 -O2 -static -o /out/apu_telemetry /src/bc250_telemetry.cpp || "
         "{ echo 'ERROR: the daemon did not build; nothing was installed.'; exit 30; }",
+        'mv "$bc250_stage/out/apu_telemetry" "$bc250_stage/apu_telemetry"',
         # The image is ~1.4 GB; drop it unless it was here before the pull.
         f'[ "$bc250_had_image" = 1 ] || podman rmi {image} >/dev/null 2>&1 || true',
     )

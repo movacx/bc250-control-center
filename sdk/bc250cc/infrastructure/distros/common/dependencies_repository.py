@@ -625,8 +625,8 @@ class DependenciasRepository(SteamosDependenciesMixin):
         )
 
     @staticmethod
-    def _cyan_runtime_verification_command():
-        return cyan_runtime_verification_command()
+    def _cyan_runtime_verification_command(*, atomic=False):
+        return cyan_runtime_verification_command(atomic=atomic)
 
     def _oberon_install_command(self, os_repository):
         destination = self._tool_dir() / OBERON_DIRECTORY
@@ -1528,7 +1528,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
                 'board_sensors': _board_sensor_component_ready(
                     vrm_driver_loaded=Path('/sys/module/bc250_vrm').is_dir(),
                     memory_driver_loaded=(
-                        Path('/sys/module/bc250_memory').is_dir() or vram_sensor.available_on_demand()
+                        Path('/sys/module/bc250_memory').is_dir() or vram_sensor.available_on_demand(os_info.family)
                     ),
                     bios_version=board_sensor_bios,
                 ),
@@ -2125,7 +2125,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
         )
         if selected == CYAN_GOVERNOR:
             comando += '; ' + self._cyan_upstream_runtime_command(os_repository)
-            comando += '; ' + self._cyan_runtime_verification_command()
+            comando += '; ' + self._cyan_runtime_verification_command(atomic=os_repository.info.family == 'bazzite')
         if desactivar_conflictos and conflicts:
             comando = self._comando_desactivar_gobernadores_incompatibles(conflicts) + '; ' + comando
         comando = wrap_steamos_writable_command(comando, family=os_repository.info.family)
@@ -2158,7 +2158,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
         )
         if selected == CYAN_GOVERNOR:
             install += '; ' + self._cyan_upstream_runtime_command(os_repository)
-            install += '; ' + self._cyan_runtime_verification_command()
+            install += '; ' + self._cyan_runtime_verification_command(atomic=os_repository.info.family == 'bazzite')
         disable = self._comando_desactivar_gobernadores_incompatibles(conflicts)
         service = str(GOVERNOR_SPECS[selected]['service'])
         activate = self._governor_activation_command(selected, service, '')

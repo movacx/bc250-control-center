@@ -8816,6 +8816,24 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-VRAM-002",
+		markers: [
+			"bc250_memory: SMU debug access is locked"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-OSTREE-002",
+		markers: [
+			"rpm-ostree cannot verify the signature"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-CONTAINER-001",
 		markers: [
 			"insufficient UIDs or GIDs available in user namespace",
@@ -9018,6 +9036,16 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-CONFIG-002",
+		markers: [
+			"supposedly safe voltage",
+			"The active Cyan voltage curve decreases as frequency rises"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-PKG-007",
 		markers: [
 			"database already registered",
@@ -9034,6 +9062,18 @@ var codes = [
 			"SteamOS read-only state",
 			"Failed to restore SteamOS read-only protection",
 			"systemd-sysext or another immutable layer"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-OSTREE-001",
+		markers: [
+			"Cannot read rpm-ostree deployments",
+			"Malformed overlay initrd filename",
+			"error: Loading sysroot:",
+			"rpm-ostree returned invalid deployment data"
 		],
 		exit_statuses: [
 		],
@@ -9509,6 +9549,15 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-SLEEP-001",
+		markers: [
+			"bc250-s3[.]cpio"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-FAN-001",
 		markers: [
 			"QUICK_ACCESS_FAN",
@@ -9699,6 +9748,7 @@ var codes = [
 var markers_longest_first = [
 	"reviewed root-owned SteamOS graphics backend is unavailable or changed",
 	"per-game install unexpectedly enabled the driver system-wide",
+	"The active Cyan voltage curve decreases as frequency rises",
 	"skipping ABI check (stock module or objdump unavailable)",
 	"Error executing command as another user: Not authorized",
 	"insufficient UIDs or GIDs available in user namespace",
@@ -9729,13 +9779,16 @@ var markers_longest_first = [
 	"Another BC250 system setup change is running",
 	"to install the protected system setup helper",
 	"the reviewed SteamOS kernel backend supports",
+	"rpm-ostree returned invalid deployment data",
 	"Oberon profile changes require an idle GPU",
 	"DKMS installation did not produce a module",
 	"systemd-sysext or another immutable layer",
+	"bc250_memory: SMU debug access is locked",
 	"cannot execute: required file not found",
 	"Another git process seems to be running",
 	"fork: Resource temporarily unavailable",
 	"package keyring could not be refreshed",
+	"rpm-ostree cannot verify the signature",
 	"has no subordinate user and group IDs",
 	"chip ID 0xffff is outside the Nuvoton",
 	"The GPU driver (amdgpu) did not start",
@@ -9751,9 +9804,11 @@ var markers_longest_first = [
 	"stress is required by bc250-detect",
 	"pacman database is still read-only",
 	"Cannot prepare internal mirrorlist",
+	"Cannot read rpm-ostree deployments",
 	"STEAMOS_BUILD_RUNTIME_INCOMPATIBLE",
 	"shared contract could not be read",
 	"match the active immutable kernel",
+	"Malformed overlay initrd filename",
 	"Cyan configuration is not usable",
 	"disagrees with this system about",
 	"shared contract is not installed",
@@ -9840,6 +9895,7 @@ var markers_longest_first = [
 	"No space left on device",
 	"Transaction in progress",
 	"QUICK_ACCESS_GPU_CONFIG",
+	"supposedly safe voltage",
 	"are different versions.",
 	"QUICK_ACCESS_GPU_VERIFY",
 	"QUICK_ACCESS_CU_BACKEND",
@@ -9850,6 +9906,7 @@ var markers_longest_first = [
 	"Database should be null",
 	"SteamOS read-only state",
 	"compilation terminated.",
+	"error: Loading sysroot:",
 	"QUICK_ACCESS_PRIVILEGE",
 	"Cannot allocate memory",
 	"Waiting for cache lock",
@@ -9936,6 +9993,7 @@ var markers_longest_first = [
 	"Missing action.",
 	"Unknown action.",
 	"collect2: error",
+	"bc250-s3[.]cpio",
 	"has anti-cheat",
 	"fan/PWM hwmon",
 	"unknown trust",

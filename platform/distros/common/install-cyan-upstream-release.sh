@@ -380,6 +380,24 @@ forget_legacy_runtime() {
   return 0
 }
 
+ensure_managed_dropin() (
+  is_openrc && return 0
+  local workdir
+  workdir="$(mktemp -d /tmp/bc250-cyan-unit.XXXXXX)"
+  trap 'rm -rf -- "$workdir"' EXIT
+  # Older Bazzite installs can have the current binary and an obsolete ExecStart.
+  printf '%s\n' \
+    '# Managed by BC250 Control Center. The distro package and TOML are preserved.' \
+    '[Service]' \
+    'ExecStart=' \
+    "ExecStart=$MANAGED_BINARY $CONFIG" >"$workdir/override.conf"
+  if ! cmp -s "$workdir/override.conf" "$DROPIN"; then
+    as_root install -d -m 0755 "$DROPIN_DIR"
+    as_root install -m 0644 "$workdir/override.conf" "$DROPIN"
+    as_root systemctl daemon-reload
+  fi
+)
+
 stage_managed_binary() (
   # Install the checked binary as the one the service runs, keeping the
   # distribution package and the TOML exactly as they are.
@@ -391,22 +409,13 @@ stage_managed_binary() (
   fi
   as_root install -D -m 0755 "$binary" "$MANAGED_BINARY"
   as_root install -d -m 0755 "$STATE_DIR"
-  if ! is_openrc; then
-    as_root install -d -m 0755 "$DROPIN_DIR"
-    printf '%s\n' \
-      '# Managed by BC250 Control Center. The distro package and TOML are preserved.' \
-      '[Service]' \
-      'ExecStart=' \
-      "ExecStart=$MANAGED_BINARY $CONFIG" >"$workdir/override.conf"
-    as_root install -m 0644 "$workdir/override.conf" "$DROPIN"
-  fi
+  ensure_managed_dropin
   printf '%s\n' "$release_tag" >"$workdir/release"
   printf '%s\n' "$REPOSITORY/tree/smu ($origin)" >"$workdir/source"
   as_root install -m 0644 "$workdir/release" "$STATE_DIR/release"
   as_root install -m 0644 "$workdir/source" "$STATE_DIR/source"
   forget_legacy_runtime
   ensure_base_installation "$MANAGED_BINARY"
-  if ! is_openrc; then as_root systemctl daemon-reload; fi
   if [[ -n "$config_before" ]]; then
     [[ "$(sha256sum "$CONFIG" | awk '{print $1}')" == "$config_before" ]] ||
       die "The governor TOML changed during the binary update"
@@ -646,9 +655,9 @@ if supports_frequency_fix "$MANAGED_BINARY" && \
    [[ "$legacy_runtime" -eq 0 ]] && \
    [[ -r "$STATE_DIR/release" ]] && \
    [[ "$(<"$STATE_DIR/release")" == "$release_tag" ]] && \
-   [[ "$managed_version" == *"$release_tag"* ]] && \
-   { is_openrc || [[ -r "$DROPIN" ]]; }; then
-  info "Cyan ${release_tag} is already staged; no files changed"
+   [[ "$managed_version" == *"$release_tag"* ]]; then
+  info "Cyan ${release_tag} is already staged; checking service configuration"
+  ensure_managed_dropin
   ensure_base_installation "$MANAGED_BINARY"
 elif release_runs_here; then
   install_release "$release_tag"

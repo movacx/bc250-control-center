@@ -322,6 +322,9 @@ def test_bazzite_builds_static_in_podman_and_installs_to_usr_local(tmp_path):
     assert not any(line.startswith("g++ ") for line in command.splitlines())
     assert "command -v g++" not in command
     build = next(line for line in command.splitlines() if line.startswith("podman run "))
+    assert ':/src:ro,Z' in build and ':/out:Z' in build
+    assert str(tmp_path) not in build
+    assert f"archive {service.APU_TELEMETRY_REVIEWED_COMMIT}" in command
     assert service.STEAMOS_BUILD_IMAGE in build and "-static" in build
     assert str(service.BINARY_PATH) in command
     assert str(service.STEAMOS_BINARY_PATH) not in command

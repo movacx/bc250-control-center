@@ -19,6 +19,7 @@ def board(tmp_path, monkeypatch):
     name = tmp_path / "board_name"
     name.write_text("AMD BC-250\n")
     (tmp_path / "hwmon").mkdir()
+    monkeypatch.setattr(_dkms, "ATOMIC_MODULES", tmp_path / "modules")
     monkeypatch.setattr(vrm_sensor, "BOARD_NAME_PATH", name)
     monkeypatch.setattr(vrm_sensor, "HWMON_ROOT", tmp_path / "hwmon")
     monkeypatch.setattr(vrm_sensor, "SOURCE_DIRECTORY", tmp_path / "usr-src")
@@ -26,14 +27,14 @@ def board(tmp_path, monkeypatch):
     return tmp_path
 
 
-@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu", "steamos"])
+@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu", "steamos", "bazzite"])
 def test_supported_bc250_distributions_can_install_it_on_any_bios(board, family):
     # No SMU patch here: unlike bc250-memory, the BIOS does not matter.
     assert vrm_sensor.inventory(family)["state"] == "not-installed"
     assert not vrm_sensor.DRIVER.bios
 
 
-@pytest.mark.parametrize("family", ["bazzite", "alpine", "gentoo"])
+@pytest.mark.parametrize("family", ["alpine", "gentoo"])
 def test_other_distributions_cannot(board, family):
     assert vrm_sensor.inventory(family)["state"] == "unsupported"
 
@@ -86,7 +87,7 @@ def test_it_is_part_of_the_accessories(tmp_path):
 
 
 def test_both_drivers_share_one_makefile():
-    from bc250cc.infrastructure.accessories import vram_sensor
+    from bc250cc.infrastructure.accessories import _dkms, vram_sensor
 
     assert vram_sensor.MAKEFILE == _dkms.MAKEFILE
     assert "LLVM=1 modules" not in vrm_sensor.DKMS_CONF
@@ -421,3 +422,17 @@ def test_unowned_cachyos_bc250_kernel_installs_only_its_exact_headers(
     else:
         assert "not an exact match" in result.stdout
         assert "Nothing was installed" in result.stdout
+
+
+def test_bazzite_repair_reloads_the_current_module_without_modprobe(board):
+    import os
+
+    folder = board / "modules" / os.uname().release
+    folder.mkdir(parents=True)
+    (folder / "bc250_vrm.ko").touch()
+    (folder / "bc250_vrm.build").write_text(vrm_sensor.DRIVER.build_id)
+    script = vrm_sensor.repair_command("bazzite")
+    assert "sudo rmmod bc250_vrm" in script
+    assert '$(uname -r)/bc250_vrm.ko"' in script
+    assert "sudo modprobe bc250_vrm" not in script
+    subprocess.run(["bash", "-n"], input=script, text=True, check=True)

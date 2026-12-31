@@ -189,7 +189,6 @@ def compatibility_panels(service, tools, data, family, compat, graphics, *, acpi
         compat.accessory(service, key, title, detail, accessories.get(key) or {})
         or compat.component(tr(title), tr("Checking"), "dim", tr(detail), [])
         for key, title, detail in compat.SENSORS
-        if (accessories.get(key) or {}).get("state") != "unsupported"
     ]
     out.append(Panel(tr("Board sensors"), sensors))
     if group == "steamos" and (tools.get("steamos_real_toolkit") or tools.get("gfx1013_compute")):

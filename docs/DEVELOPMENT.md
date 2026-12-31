@@ -89,9 +89,25 @@ cargo test --manifest-path daemon/Cargo.toml
 
 ```bash
 bash tools/qa/validate-install-source.sh
-bash tools/qa/check-core-unlock-offline.sh
+(
+  set -e
+  stage="$(mktemp -d)"
+  trap 'rm -rf -- "$stage"' EXIT
+  bash packaging/stage-package-root.sh "$stage"
+  bash tools/qa/check-core-unlock-offline.sh "$stage"
+)
 PYTHONPATH=sdk:. python3 tools/dev/generate_contract.py --check
 ```
+
+### Compile sensor modules against installed headers
+
+Run as a regular user with Git, make, kmod, matching kernel headers and the compiler used by each kernel. The following check reads local Git objects from a directory organized as `github.com/owner/project`. It needs the reviewed commits of `Fred78290/nct6687d`, `Hexxeh/bc250-vrm-dkms` and `Hexxeh/bc250-memory-dkms`. In a shallow clone, fetch any missing revision from the corresponding upstream first. The pins are in `sdk/bc250cc/infrastructure/steam/external_tools/catalog.py`.
+
+```bash
+PYTHONPATH=sdk:. python3 tools/qa/check-sensor-builds.py "$HOME/Documentos/BC250-Upstream" /usr/lib/modules/*/build
+```
+
+The check uses temporary build directories, applies the sensor patches and checks each module's vermagic against the header release. It does not install or load modules. Validate DKMS transactions, Secure Boot, SELinux and live readings on the target system separately.
 
 ## Shared privileged contract
 
@@ -126,7 +142,7 @@ This writes `dist/bc250-web-<hash>.tar.gz` and updates `apps/web/web-build.json`
 
 ## Decky Quick Access plugin
 
-The Decky plugin commits `apps/decky/dist/index.js` and `apps/decky/dist/index.js.map` so installs do not require Node. If you patch `src/index.tsx`, `src/i18n.ts`, or `src/boot_parameters.tsx`:
+The Decky plugin commits `apps/decky/dist/index.js` and `apps/decky/dist/index.js.map` so installs do not require Node. When you change the panel source or regenerate `src/generated/error_catalog.json`, rebuild the bundle from `apps/decky/` with `pnpm install --frozen-lockfile` and `pnpm run build`.
 
 1. Keep `dist/index.js` and `dist/index.js.map` (`sourcesContent`) in sync.
 2. Run `tests/quick_access/` — `test_decky_bundle_js.py` parses and executes core logic inside `quickjs`, and `test_quick_access_policy.py` verifies source-map parity and helper boundaries.

@@ -53,6 +53,7 @@ def test_where_it_cannot_install_the_card_says_why(sidebar):
         "state": "unsupported", "device": True,
         "blocked_reason": "This kernel already reads the VRM itself (bc250_vrm).",
     })
+    assert not sidebar.apu_telemetry_card.isHidden()
     # The row keeps its button, greyed, with the reason on hover and in the note.
     install = sidebar.accessory_buttons["apu_telemetry"]["install"]
     assert "install" in _visible(sidebar, "apu_telemetry") and not install.isEnabled()

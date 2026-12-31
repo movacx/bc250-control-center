@@ -47,19 +47,21 @@ None of these components is redistributed with BC250 Control Center. Each is fet
 
 ### GPU
 
+On Arch derivatives, the optional [CachyOS pahole recipe](https://github.com/CachyOS/CachyOS-PKGBUILDS/tree/7b95b9cda0408763223cda54ebb18ba963724a42/pahole) provides the build tool for kernel headers that require its patches.
+
 | Project | Version / Pin | License | Notes |
 | --- | --- | --- | --- |
 | [cyan-skillfish-governor](https://github.com/filippor/cyan-skillfish-governor/tree/smu) | `v0.4.15` (commit `34cea69`, SHA-256 checked) | MIT | Default GPU governor. Official release binary on glibc ≥ 2.39; built unmodified from source on older glibc. Includes official udev rule when the unit binds to the GPU device. |
-| [Oberon Governor](https://gitlab.com/mothenjoyer69/oberon-governor) | Upstream | MIT | Alternative GPU governor, installed only when selected. |
-| [bc250-steamos](https://github.com/keyboardspecialist/bc250-steamos) | Explicit workflow (`bc250-proton.sh` follows `master`) | Unlicense | SteamOS AMDGPU/RADV compatibility and BC-250 GE-Proton setup (from MastaG, SHA-256 verified). No Proton payload is bundled. |
-| [bc250-async-compute-bazzite](https://github.com/tri3gubki-ops/bc250-async-compute-bazzite) | `v0.2.4` (Bazzite); commit `56bf06b` patches | MIT | Separate GFX1013 async-compute RADV installed alongside system Mesa. Enforces Bazzite/BC-250/OGC checks; builds its two patches against Mesa 26.2.3 on Arch, CachyOS, and Fedora (kernel ≥ 7.2). |
+| [Oberon Governor](https://gitlab.com/mothenjoyer69/oberon-governor) | Commit `7e13da6` with [yaml-cpp](https://github.com/jbeder/yaml-cpp) `f732014` | MIT | Alternative GPU governor, installed only when selected. |
+| [bc250-steamos](https://github.com/keyboardspecialist/bc250-steamos) | `v0.41.6` (`0969dd8`, Proton workflow follows `master`) | Unlicense | SteamOS AMDGPU/RADV compatibility and BC-250 GE-Proton setup (from MastaG, SHA-256 verified). No Proton payload is bundled. |
+| [bc250-async-compute-bazzite](https://github.com/tri3gubki-ops/bc250-async-compute-bazzite) | `v0.3.1` (Bazzite); commit `56bf06b` patches | MIT | Separate GFX1013 async-compute RADV installed alongside system Mesa. Enforces Bazzite/BC-250/OGC checks; builds its two patches against Mesa 26.2.3 on Arch, CachyOS, and Fedora (kernel ≥ 7.2). |
 
 ### Upscaling
 
 | Project | Version / Pin | License | Notes |
 | --- | --- | --- | --- |
 | [bc250-fsr4-fork](https://github.com/daniel-h-0/bc250-fsr4-fork) | `opticlient-v1.0.7-bc250.6` (SHA-256 + `SHA256SUMS`) | GPL-3.0-or-later (OptiScaler Client); MIT (BC250 additions) | Per-game FSR4 INT8 through OptiScaler Client, installed in the user's data folder. Downloads OptiScaler, OptiPatcher, NVIDIA DLSS DLL, and license from pinned URLs on first setup. |
-| [HelixSR](https://github.com/lonewolf0622/HelixSR) | `v1.8.1` default; `v2.0.0` reviewed; newer GitHub releases selectable | Freeware License (DLL & scripts ≥ 1.9); Apache-2.0 (scripts ≤ 1.8.1) | Per-game DLSS Model E reconstruction behind FSR 3.1. Networks are derived locally from NVIDIA's DLSS DLL after user confirmation and never leave the machine. HelixSR Scaler (GPL-3.0) installs without overwriting existing OptiScaler files; original DLLs and `OptiScaler.ini` are backed up and restored byte for byte. |
+| [HelixSR](https://github.com/lonewolf0622/HelixSR) | `v3.4.1` default (`7dfc90f`, SHA-256 checked), other releases selectable | Freeware License (DLL & scripts ≥ 1.9); Apache-2.0 (scripts ≤ 1.8.1) | Per-game DLSS Model E reconstruction behind FSR 3.1. Networks are derived locally from NVIDIA's DLSS DLL after user confirmation and never leave the machine. HelixSR Scaler (GPL-3.0) installs without overwriting existing OptiScaler files; original DLLs and `OptiScaler.ini` are backed up and restored byte for byte. |
 | [bc250-fsr4](https://github.com/dmorazasanchez/bc250-fsr4) | Reviewed `v3` revision | No license in reviewed commit (MIT added later in `fd4e9dc`) | Superseded by OptiScaler Client; only the uninstaller remains offered. |
 
 ### CPU and Compute Units
@@ -76,8 +78,8 @@ None of these components is redistributed with BC250 Control Center. Each is fet
 | --- | --- | --- | --- |
 | [BC250-Telemetry](https://github.com/onlinermm/BC250-Telemetry) | `v0.4.4-beta` (`36580709e4102c775e985d0b01e57b8efc1b40ed`) | MIT | CPU/GPU VRM daemon (`apu-telemetry.service`, reads `/run/apu_telemetry.json`). Built natively on mutable distros or in a pinned `gcc:14-bookworm` Podman container on SteamOS/Bazzite. Only the daemon is installed; upstream installs are never overwritten. |
 | [bc250-memory-temperature](https://github.com/pan-Rijovich/bc250-memory-temperature) | Commit `4a2221d` | MIT | GDDR6 per-chip temperatures via SMU/UMC. Installed only after an inspection window and explicit confirmation. Skipped if BC250-Telemetry's own collector is installed. |
-| [nct6687d](https://github.com/Fred78290/nct6687d) | Upstream | GPL-2.0 | NCT sensor and PWM kernel module, built and loaded via an explicit workflow. |
-| [bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms) | Commit `67aea0d9416eec93ec058af3ff519e81af283950` | GPL-2.0-or-later | DKMS module reading VRM telemetry over the NCT6687 SMBus master without the physical I2C wire mod. Autoload configured in `/etc/modules-load.d/`. |
+| [nct6687d](https://github.com/Fred78290/nct6687d) | Commit `3e4861052c5d7931e66b6cb6a6484e733ff8a419` | GPL-2.0 | NCT sensor and PWM kernel module, built and loaded via an explicit workflow. |
+| [bc250-vrm-dkms](https://github.com/Hexxeh/bc250-vrm-dkms) | Commit `67aea0d9416eec93ec058af3ff519e81af283950` | GPL-2.0-or-later | DKMS module reading VRM telemetry over the NCT6687 SMBus master without the physical I2C wire mod. Autoload uses `/etc/modules-load.d/` on DKMS systems and a per-kernel systemd loader on Bazzite. |
 | [bc250-memory-dkms](https://github.com/Hexxeh/bc250-memory-dkms) | Commit `de4740c9b60b93c36f3ff6c85789e4aea3cefe31` | GPL-2.0-or-later (MIT SMU payload) | DKMS module exposing the eight GDDR6 chip temperatures as `hwmon` sensors (BIOS `P3.0` / `P3.00` only). |
 
 ### Power management
@@ -91,7 +93,7 @@ None of these components is redistributed with BC250 Control Center. Each is fet
 
 | Project | Version / Pin | License | Notes |
 | --- | --- | --- | --- |
-| [bc250-encoding-decoding-fix](https://github.com/simpmix/bc250-encoding-decoding-fix) | `v0.5.2` (`b8de980`, SHA-256 checked) | GPL-3.0-only | Hardware VA-API driver (H.264/HEVC). Built in a Fedora container without `libx264`, installed under `/var/lib/bc250-control-center/vaapi`, with optional 32-bit companion and per-user Flatpak override. |
+| [bc250-encoding-decoding-fix](https://github.com/simpmix/bc250-encoding-decoding-fix) | `v0.5.9` (`96bed3f`, SHA-256 checked) | GPL-3.0-only | Hardware VA-API driver (H.264/HEVC). Built in a Fedora container without `libx264`, installed under `/var/lib/bc250-control-center/vaapi`, with optional 32-bit companion and per-user Flatpak override. |
 | [linux-cec](https://gitlab.steamos.cloud/holo/linux-cec) | `cecd 0.3.0` (`2b7a801`) | LGPL-2.1-or-later (`linux-cec-sys`: BSD-3-Clause) | Valve's HDMI-CEC daemon. Uses the built-in `cecd` on SteamOS; elsewhere built natively (Rust ≥ 1.87) or in `rust:1.90-slim-bookworm` and run as a user service with upstream udev rules. |
 
 ### Firmware

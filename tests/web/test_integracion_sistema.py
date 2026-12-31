@@ -335,3 +335,12 @@ def test_procesos_admite_nombre_de_consulta_del_handler(contexto):
 def test_soporte_rechaza_documentos_malformados(parametros):
     with pytest.raises(Invalid):
         soporte._borrador(parametros)
+
+
+def test_sensor_sin_soporte_muestra_el_requisito_sin_ofrecer_instalacion():
+    from apps.web.modules import additional_settings_compat
+
+    estado = {"state": "unsupported", "blocked_reason": "BIOS P3.00"}
+    fila = additional_settings_compat.accessory(None, "vram_sensor", "GDDR6", "Sensor", estado)
+    assert fila.info.blocked == "BIOS P3.00"
+    assert not fila.acciones

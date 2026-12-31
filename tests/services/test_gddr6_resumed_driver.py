@@ -107,3 +107,25 @@ def test_a_driver_that_publishes_nothing_does_not_stay_loaded(helper):
     helper.log, helper.will_publish = helper.DRIVER_PATCHED, False
     assert not helper._resume_kernel_driver()
     assert helper.calls[-1] == ["modprobe", "-r", "bc250_memory"]
+
+
+@pytest.mark.parametrize("owner,mode,bios,system_driver,expected", [
+    (0, 0o755, "P3.00", False, "insmod"),
+    (0, 0o755, "P3.00", True, "modprobe"),
+    (0, 0o755, "P5.00", False, "modprobe"),
+    (1000, 0o755, "P3.00", False, "modprobe"),
+    (0, 0o775, "P3.00", False, "modprobe"),
+    (0, 0o120777, "P3.00", False, "modprobe"),
+])
+def test_atomic_driver_load_requires_trusted_files(helper, monkeypatch, owner, mode, bios, system_driver, expected):
+    monkeypatch.setattr(helper, "_bc250_identity_present", lambda: True)
+    monkeypatch.setattr(helper, "bios_version", lambda: bios)
+    monkeypatch.setattr(helper.subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=0 if system_driver else 1))
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "is_file", lambda self: True)
+        patch.setattr(Path, "lstat", lambda self: SimpleNamespace(st_uid=owner, st_mode=mode))
+        patch.setattr(Path, "stat", lambda self: SimpleNamespace(st_size=16))
+        command = helper._driver_load_command()
+    assert command[0] == expected
+    if expected == "insmod":
+        assert command[1] == f"/var/lib/bc250-control-center/kernel-modules/{helper.os.uname().release}/bc250_memory.ko"

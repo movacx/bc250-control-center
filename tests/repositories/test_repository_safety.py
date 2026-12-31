@@ -100,7 +100,8 @@ def test_governor_switch_disables_the_other_service_before_activation(monkeypatc
             return "echo install-cyan-runtime"
 
         @staticmethod
-        def _cyan_runtime_verification_command():
+        def _cyan_runtime_verification_command(*, atomic=False):
+            assert not atomic
             return "echo verify-cyan"
 
         @staticmethod

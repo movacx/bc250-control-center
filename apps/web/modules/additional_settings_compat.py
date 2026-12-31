@@ -163,7 +163,7 @@ def real_sleep(service, info: dict) -> Choice | None:
 
 def accessory(service, key: str, title: str, detail: str, info: dict) -> Choice | None:
     state = str(info.get("state") or "")
-    if state == "unsupported" or state not in accessory_rows.STATES:
+    if state not in accessory_rows.STATES:
         return None
     status, tone, install = accessory_rows.STATES[state]
     note = accessory_rows.NOTES.get((key, state), "")

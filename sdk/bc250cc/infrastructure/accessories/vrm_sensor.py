@@ -53,7 +53,7 @@ SOURCES = {
     "LICENSE": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6",
 }
 
-FAMILIES = _dkms.FAMILIES
+FAMILIES = _dkms.SENSOR_FAMILIES
 BOARD_NAME_PATH = Path("/sys/class/dmi/id/board_name")
 BIOS_VERSION_PATH = Path("/sys/class/dmi/id/bios_version")
 HWMON_ROOT = Path("/sys/class/hwmon")
@@ -124,6 +124,7 @@ def inventory(family: str) -> dict:
     family = str(family or "").strip().lower()
     board = _dkms.read(BOARD_NAME_PATH) == _dkms.BOARD_NAME
     reading = cpu_vrm_celsius()
+    installed, build = _dkms.sensor_installation(DRIVER, family, SOURCE_DIRECTORY)
     return {
         "supported": family in FAMILIES and board,
         "version": VERSION,
@@ -132,8 +133,8 @@ def inventory(family: str) -> dict:
         "state": _dkms.state(
             family=family, board=board, bios_ok=True,
             built_in=_dkms.built_into_kernel(_module_file()),
-            installed=SOURCE_DIRECTORY.is_dir(), reading=reading,
-            current=_dkms.is_current(DRIVER, _installed_build(), reading),
+            installed=installed, reading=reading,
+            current=_dkms.is_current(DRIVER, build, reading),
         ),
     }
 
@@ -234,7 +235,7 @@ def remove_command(family: str) -> str:
     return wrap_steamos_writable_command(command, family=family)
 
 
-def reload_command() -> str:
+def reload_command(*, atomic: bool = False) -> str:
     """Restart a wedged bc250_vrm, then check that the readings are real again.
 
     The driver talks to the regulator through the fan chip's SMBus master;
@@ -244,6 +245,11 @@ def reload_command() -> str:
     produce; when it still is not, only a full power cycle resets the chip.
     """
     module = MODULE
+    load = f"sudo modprobe {module}"
+    unload = f"sudo modprobe -r {module}"
+    if atomic:
+        load = f'sudo insmod "{_dkms.ATOMIC_MODULES}/$(uname -r)/{module}.ko"'
+        unload = f"sudo rmmod {module}"
     return "\n".join((
         "set -u",
         'echo "== Power sensor (bc250_vrm): restart the driver =="',
@@ -252,12 +258,12 @@ def reload_command() -> str:
         '  echo "Install it in Additional settings › Compatibility › Board sensors."',
         "  exit 1",
         "fi",
-        f"sudo modprobe -r {module} || {{",
+        f"{unload} || {{",
         '  echo "ERROR: the driver could not be stopped. Unplug the computer for 30 seconds to reset the sensor."',
         "  exit 1",
         "}",
         "sleep 1",
-        f"sudo modprobe {module} || {{",
+        f"{load} || {{",
         '  echo "ERROR: the driver did not start again. Unplug the computer for 30 seconds and start it again."',
         "  exit 1",
         "}",
@@ -297,6 +303,11 @@ def needs_rebuild() -> bool:
 
 def repair_command(family: str) -> str:
     """Repair sensor: rebuild an out-of-date driver, otherwise restart it."""
+    if family == "bazzite" and not _module_file():
+        installed, build = _dkms.sensor_installation(DRIVER, family, SOURCE_DIRECTORY)
+        if not installed or build != DRIVER.build_id:
+            return install_command(family)
+        return reload_command(atomic=True)
     if needs_rebuild():
         return "\n".join((
             'echo "The installed power sensor driver shares a port with the fan driver; rebuilding it on its own port."',

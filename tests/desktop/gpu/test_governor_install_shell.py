@@ -485,3 +485,25 @@ def test_cyan_verification_selects_same_binary_as_installer(tmp_path, distributi
     result = subprocess.run(['bash', '-c', command + ' printf "%s" "$bc250_cyan_binary"'],
                             text=True, capture_output=True, check=True)
     assert result.stdout == expected
+
+
+def test_staged_cyan_repairs_obsolete_bazzite_override_once(tmp_path):
+    installer = Path("platform/distros/common/install-cyan-upstream-release.sh").read_text()
+    helper = installer[installer.index("ensure_managed_dropin()"):installer.index("stage_managed_binary()")]
+    dropin = tmp_path / "override.conf"
+    dropin.write_text("ExecStart=/usr/local/bin/cyan-skillfish-governor-smu\n")
+    script = helper + """
+is_openrc() { return 1; }
+as_root() { "$@"; }
+systemctl() { echo "$*"; }
+DROPIN_DIR=$1
+DROPIN=$1/override.conf
+MANAGED_BINARY=/var/usrlocal/bin/cyan-skillfish-governor-smu
+CONFIG=/etc/cyan-skillfish-governor-smu/config.toml
+ensure_managed_dropin
+ensure_managed_dropin
+"""
+    result = subprocess.run(["bash", "-eu", "-c", script, "test", str(tmp_path)],
+                            capture_output=True, text=True, check=True)
+    assert result.stdout.splitlines() == ["daemon-reload"]
+    assert "ExecStart=/var/usrlocal/bin/cyan-skillfish-governor-smu " in dropin.read_text()

@@ -156,6 +156,14 @@ def _immutable_commands(context: PreparationContext) -> list[str]:
         ),
         'The Bazzite deployment was staged successfully. Reboot once to activate the host packages.',
     ))
+    if 'gddr6_temp' in selected and context.gddr6_destination is not None:
+        # The reader requires a real Git tree. A layered Git may only be
+        # available after the pending deployment has booted.
+        commands.append(
+            'if ! command -v git >/dev/null 2>&1 && [ "$BC250_REBOOT_REQUIRED" = 1 ]; then '
+            'echo "PENDING: run Prepare again after reboot to fetch the GDDR6 reader with Git."; else '
+            + repo._join_shell_commands(_gddr6_source_commands(context)) + '; fi'
+        )
     if 'umr' in selected:
         # Immutable preparation does not pass through _mutable_umr_commands.
         # Layer UMR explicitly, otherwise a Bazzite clean install prepares the
@@ -221,6 +229,33 @@ def _mutable_governor_commands(context: PreparationContext) -> list[str]:
     return commands
 
 
+def _gddr6_source_commands(context: PreparationContext) -> list[str]:
+    if 'gddr6_temp' not in context.selected_components or context.gddr6_destination is None:
+        return []
+    repo = context.repository
+    os_repo = context.os_repository
+    return [
+        'echo "== Preparing reviewed GDDR6 memory-temperature source =="',
+        repo._hardware_source_checkout_command(
+            context.gddr6_repository, context.gddr6_destination, os_repo
+        ),
+        f'test -d {shlex.quote(str(context.gddr6_destination / ".git"))} || '
+        '{ echo "ERROR: bc250-memory-temperature is not a Git clone"; exit 37; }',
+        # The privileged reader imports this package directly, and refuses
+        # it unless every file belongs to the desktop user and is not
+        # group-writable.
+        secure_checkout_command(
+            context.gddr6_destination, 'bc250-memory-temperature', 37
+        ),
+        f'test -d {shlex.quote(str(context.gddr6_destination / "bc250_smu"))} || '
+        '{ echo "ERROR: the reviewed bc250_smu package is missing"; exit 37; }',
+        f'test -f {shlex.quote(str(context.gddr6_destination / "SMUPayload.bin"))} || '
+        '{ echo "ERROR: SMUPayload.bin is missing"; exit 37; }',
+        f'test -f {shlex.quote(str(context.gddr6_destination / "SMUPayload.symbols"))} || '
+        '{ echo "ERROR: SMUPayload.symbols is missing"; exit 37; }',
+    ]
+
+
 def _mutable_source_commands(context: PreparationContext) -> list[str]:
     repo = context.repository
     os_repo = context.os_repository
@@ -255,27 +290,7 @@ def _mutable_source_commands(context: PreparationContext) -> list[str]:
             '{ echo "ERROR: bc250-unlock-cores.py is missing"; exit 36; }',
             f'chmod 0755 {shlex.quote(str(context.core_script))}',
         ])
-    if 'gddr6_temp' in selected and context.gddr6_destination is not None:
-        commands.extend([
-            'echo "== Preparing reviewed GDDR6 memory-temperature source =="',
-            repo._hardware_source_checkout_command(
-                context.gddr6_repository, context.gddr6_destination, os_repo
-            ),
-            f'test -d {shlex.quote(str(context.gddr6_destination / ".git"))} || '
-            '{ echo "ERROR: bc250-memory-temperature is not a Git clone"; exit 37; }',
-            # The privileged reader imports this package directly, and refuses
-            # it unless every file belongs to the desktop user and is not
-            # group-writable.
-            secure_checkout_command(
-                context.gddr6_destination, 'bc250-memory-temperature', 37
-            ),
-            f'test -d {shlex.quote(str(context.gddr6_destination / "bc250_smu"))} || '
-            '{ echo "ERROR: the reviewed bc250_smu package is missing"; exit 37; }',
-            f'test -f {shlex.quote(str(context.gddr6_destination / "SMUPayload.bin"))} || '
-            '{ echo "ERROR: SMUPayload.bin is missing"; exit 37; }',
-            f'test -f {shlex.quote(str(context.gddr6_destination / "SMUPayload.symbols"))} || '
-            '{ echo "ERROR: SMUPayload.symbols is missing"; exit 37; }',
-        ])
+    commands.extend(_gddr6_source_commands(context))
     if 'cu_manager' in selected:
         commands.extend([
             'echo "== Preparing 40CU live manager =="',
@@ -385,22 +400,8 @@ def _board_sensor_commands(family: str) -> list[str]:
         # Immutable Bazzite never runs DKMS or modifies /usr/lib/modules; build
         # reviewed drivers per kernel under /var/lib/bc250-control-center just
         # like platform/distros/bazzite/prepare-fan-pwm.sh.
-        from bc250cc.infrastructure.memory import memory_autoload
-
-        vrm_cmd = _dkms.bazzite_install_command(
-            vrm_sensor.DRIVER,
-            board_name_path=vrm_sensor.BOARD_NAME_PATH,
-            bios_version_path=vrm_sensor.BIOS_VERSION_PATH,
-            hwmon_root=vrm_sensor.HWMON_ROOT,
-            persist=True,
-        )
-        vram_cmd = _dkms.bazzite_install_command(
-            vram_sensor.DRIVER,
-            board_name_path=vram_sensor.BOARD_NAME_PATH,
-            bios_version_path=vram_sensor.BIOS_VERSION_PATH,
-            hwmon_root=vram_sensor.HWMON_ROOT,
-            defer_load=memory_autoload.SHELL_DEFER_LOAD,
-        )
+        vrm_cmd = vrm_sensor.install_command(family)
+        vram_cmd = vram_sensor.install_command(family)
         return ['\n'.join([
             'if [ "${BC250_REBOOT_REQUIRED:-0}" = 1 ] && { ! command -v git >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1 || { ! command -v gcc >/dev/null 2>&1 && ! command -v clang >/dev/null 2>&1; }; }; then',
             '  echo "PENDING: power and VRAM kernel sensors will be built after the Bazzite reboot activates the staged build tools."',
@@ -526,19 +527,15 @@ def build_preparation_command(context: PreparationContext) -> str:
         if os_repo.info.family == 'bazzite'
         else _mutable_commands(context)
     )
+    governor_binary = str(GOVERNOR_SPECS[context.selected_governor]['binary'])
     if (
         os_repo.info.family == 'bazzite'
         and context.selected_governor == CYAN_GOVERNOR
         and 'governor' in selected
     ):
         commands.append(repo._cyan_upstream_runtime_command(os_repo))
-        binary = str(GOVERNOR_SPECS[context.selected_governor]['binary'])
-        managed = f'/usr/local/bin/{binary}'
-        commands.append(
-            f'test -x {shlex.quote(managed)} || '
-            f'{{ echo "ERROR: {managed} is unavailable after the verified Cyan runtime installation"; exit 33; }}'
-        )
-        commands.append(repo._cyan_runtime_verification_command())
+        governor_binary = f'/var/usrlocal/bin/{governor_binary}'
+        commands.append(repo._cyan_runtime_verification_command(atomic=True))
     if context.include_pwm:
         pwm_builder = getattr(repo, '_comando_preparar_nct6687_control_pwm', None)
         if not callable(pwm_builder):
@@ -588,7 +585,7 @@ def build_preparation_command(context: PreparationContext) -> str:
             commands.extend(sensor_commands)
     verification = verification_shell(
         selected,
-        governor_binary=str(GOVERNOR_SPECS[context.selected_governor]['binary']),
+        governor_binary=governor_binary,
         cpu_oc_script=context.cpu_destination / 'bc250_detect.py',
         core_unlock_script=context.core_script,
         cu_manager_script=cu_script,

@@ -149,7 +149,7 @@ def test_kernel_driver_states_in_words():
     describe = SettingsPage.describe_kernel_sensor
     assert describe("vrm_sensor", {"state": "active", "reading": 47.2})[1:] == ("remove", True)
     assert describe("vram_sensor", {"state": "unsupported", "device": True, "bios_supported": False})[0] == "Needs BIOS P3.00"
-    assert describe("vrm_sensor", {"state": "unsupported", "device": True})[0] == "Arch-based systems only"
+    assert describe("vrm_sensor", {"state": "unsupported", "device": True})[0] == "Not available here"
 
 
 def test_sensor_guide_can_install_before_the_legacy_service_row_exists(qtbot, tmp_path, monkeypatch):

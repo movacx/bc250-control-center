@@ -44,10 +44,12 @@ On 8-core unlocked firmware where `amdgpu`'s `SmuMetrics_t` layout shifts:
 The board exposes sensors through separate kernel drivers:
 
 - **`nct6687d` (recommended for fans):** Provides fan RPM and software PWM control for the Nuvoton NCT6686D SuperIO chip. Do not load `nct6683` at the same time—they conflict.
-- **`bc250_vrm`:** Reads 12 V input, CPU/GPU rail voltage, current, power, and VRM temperatures via the NCT6687 SMBus master (no I2C wire mod required on 1.1.0+). Autoload is enabled via `/etc/modules-load.d/`.
+- **`bc250_vrm`:** Reads 12 V input, CPU/GPU rail voltage, current, power, and VRM temperatures via the NCT6687 SMBus master (no I2C wire mod required on 1.1.0+). DKMS installs enable autoload via `/etc/modules-load.d/`.
 - **`bc250_memory`:** Reads the 8 GDDR6 chips through the SMU (BIOS `P3.0` / `P3.00` only). Because it shares the SMU mailbox with Cyan in SMU mode, Control Center can keep it blacklisted via `/etc/modprobe.d/bc250-control-center-memory.conf` and read on demand.
 
-After a kernel upgrade, run **Kernel headers** repair (or `dkms autoinstall`) so `nct6687d`, `bc250_vrm`, `bc250_memory`, and `bc250_pm` are rebuilt for the running kernel. Control Center automatically runs `depmod` and loads the available modules right after building.
+On Bazzite and compatible Fedora Atomic deployments, **Prepare → Power and VRAM sensors** and **Additional settings → Compatibility → Board sensors** use the same installer. Boot the new deployment after staging build tools. Each kernel needs its own modules under `/var/lib/bc250-control-center/kernel-modules/`. Run preparation again after changing kernels. A systemd service loads the VRM module for the running kernel. The GDDR6 driver respects the SMU guard and BIOS requirements.
+
+On systems using DKMS, after a kernel upgrade, run **Kernel headers** repair (or `dkms autoinstall`) so `nct6687d`, `bc250_vrm`, `bc250_memory`, and `bc250_pm` are rebuilt for the running kernel. Control Center automatically runs `depmod` and loads the available modules right after building.
 
 ## Persistent CPU core unlock
 

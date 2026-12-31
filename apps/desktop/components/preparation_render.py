@@ -215,9 +215,10 @@ class PreparationRenderMixin:
             info = _mapping(accessories.get(key))
             state = str(info.get("state") or "")
             buttons = self.accessory_buttons[key]
-            card.setVisible(state != "unsupported" and not (
-                key == "real_sleep" and state == "not-installed"
-                and (info.get("installable") is False or info.get("reason"))
+            card.setVisible(key != "real_sleep" or not (
+                state == "unsupported" or (
+                    state == "not-installed" and (info.get("installable") is False or info.get("reason"))
+                )
             ))
             if key == "real_sleep":
                 self._render_real_sleep(info)
@@ -250,8 +251,7 @@ class PreparationRenderMixin:
                     "Settings › Support so it can be fixed.",
                     error=str(info.get("error") or "unknown error"),
                 )
-            elif key == "apu_telemetry" and state == "unsupported" and info.get("blocked_reason"):
-                # SteamOS, an image-based system, or a kernel already reading the VRM.
+            elif state == "unsupported" and info.get("blocked_reason"):
                 note = str(info["blocked_reason"])
             elif key == "hdmi_cec" and state == "not-installed" and not info.get("device"):
                 note = "No CEC adapter is connected. CEC needs a DisplayPort-to-HDMI adapter that passes it, such as a Club3D CAC-1080 or CAC-1085."
