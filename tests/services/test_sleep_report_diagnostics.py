@@ -105,3 +105,46 @@ def test_reviewed_sleep_revision_reaches_report():
     log = 'BC250_UPSTREAM movacx/bc250-native-sleep 123456789abcdef\nERROR: failure'
     document = problem_report.payload(problem_report.Report(summary='Sleep failed', workflow_log=log))
     assert document['workflow']['upstreams'] == {'movacx/bc250-native-sleep': '123456789abcdef'}
+
+
+def test_sleep_diagnostics_includes_s4_state_dead_cpus_and_sleep_log(monkeypatch):
+    monkeypatch.setattr(report_attachments.shutil, 'which', lambda name: '/bin/' + name)
+    monkeypatch.setattr(
+        report_attachments.os.path,
+        'exists',
+        lambda path: path in {'/sys/module/bc250_pm', '/boot/bc250-s3.cpio', '/etc/systemd/system/bc250-native-sleep-boot.service'},
+    )
+
+    def run(args, **kwargs):
+        if args[0] == 'findmnt':
+            return '/boot ext4 ro,relatime'
+        if args[0] == 'journalctl':
+            return '12.345 bc250-native-sleep: preflight ok'
+        return 'loaded\nactive'
+
+    files = {
+        '/sys/power/state': 'freeze mem disk',
+        '/sys/power/mem_sleep': 's2idle [deep]',
+        '/sys/power/disk': '[platform] shutdown reboot',
+        '/etc/bc250-native-sleep/mode': 'hibernate',
+        '/etc/bc250-native-sleep/hibernate-mode': 'platform',
+        '/var/lib/bc250-native-sleep/s3-dead-cpus': '6-7,14-15',
+        '/sys/module/bc250_pm/parameters/fch': 'Y',
+        '/sys/module/bc250_pm/parameters/gpe': '11',
+        '/sys/module/bc250_pm/parameters/gpe_s5': 'N',
+        '/sys/module/bc250_pm/parameters/rwdt': '0',
+        '/var/lib/bc250-native-sleep/sleep.log': '[1700 12:00:00.000] Entrando en hibernacion S4 (disk=platform)\n',
+    }
+    monkeypatch.setattr(report_attachments.diag, '_run', run)
+    monkeypatch.setattr(report_attachments.diag, '_read', lambda path, limit=8192: files.get(str(path), ''))
+
+    text = report_attachments.sleep_diagnostics()
+    assert 'acpi s3 cpio: yes' in text
+    assert 'kernel hibernate disk mode: [platform] shutdown reboot' in text
+    assert 'native hibernate mode: platform' in text
+    assert 's3 dead cpus: 6-7,14-15' in text
+    assert 'bc250_pm params: fch=Y gpe=11 gpe_s5=N rwdt=0' in text
+    assert 'systemd-hibernate.service: loaded / active' in text
+    assert '[bc250-native-sleep sleep.log]' in text
+    assert 'Entrando en hibernacion S4' in text
+    assert '[sleep systemd journal]' in text

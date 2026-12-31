@@ -86,7 +86,7 @@ On Arch derivatives, the optional [CachyOS pahole recipe](https://github.com/Cac
 
 | Project | Version / Pin | License | Notes |
 | --- | --- | --- | --- |
-| [bc250-native-sleep](https://github.com/movacx/bc250-native-sleep) | `main` (`ee3de2a64456d53f4ddf2b24ca825905ce0271d0`) | GPL-2.0-only | Native ACPI S3 sleep, S4 hibernation, Quick Pause, and S5 USB wake across SteamOS, Bazzite, Arch/CachyOS (GRUB/Limine), Fedora, Debian, and Ubuntu. Built from source (or via rootless Podman Rust container on immutable images without `cargo`). |
+| [bc250-native-sleep](https://github.com/movacx/bc250-native-sleep) | `main` (`31d0b14f36b039b70c5db0f886cff3356673ee7b`) | GPL-2.0-only | Native ACPI S3 sleep, S4 hibernation, Quick Pause, and S5 USB wake across SteamOS, Bazzite, Arch/CachyOS (GRUB/Limine), Fedora, Debian, and Ubuntu. Built from source (or via rootless Podman Rust container on immutable images without `cargo`). |
 | [bc250-sleep](https://github.com/superkeka/bc250-sleep) | `v1.2.5` (`06665a16ce15ead7d39b127910e61408855d9aa2`) | GPL-2.0-only | Optional S3, hibernation, and USB power-on provider for SteamOS, Bazzite, and CachyOS. |
 
 ### Video and HDMI

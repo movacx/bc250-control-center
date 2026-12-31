@@ -60,7 +60,7 @@ def _boot() -> str:
 
 
 def sleep_diagnostics() -> str:
-    """Read only fixed, non-identifying sleep and boot facts."""
+    """Read only fixed, non-identifying sleep, S3/S4 and boot facts plus redacted sleep logs."""
     lines = []
     if shutil.which("findmnt"):
         fields = diag._run(["findmnt", "-n", "-o", "TARGET,FSTYPE,OPTIONS", "--target", "/boot"], timeout=3).split(None, 2)
@@ -74,21 +74,54 @@ def sleep_diagnostics() -> str:
     for label, path in (("native binary", "/usr/local/bin/bc250-native-sleep"),
                         ("native boot unit", "/etc/systemd/system/bc250-native-sleep-boot.service"),
                         ("native suspend drop-in", "/etc/systemd/system/systemd-suspend.service.d/bc250-native-sleep.conf"),
+                        ("native hibernate drop-in", "/etc/systemd/system/systemd-hibernate.service.d/bc250-native-sleep.conf"),
+                        ("native poweroff drop-in", "/etc/systemd/system/systemd-poweroff.service.d/bc250-native-sleep.conf"),
+                        ("acpi s3 cpio", "/boot/bc250-s3.cpio"),
+                        ("reboot required", "/run/bc250-native-sleep/reboot-required"),
                         ("bc250_pm loaded", "/sys/module/bc250_pm"), ("gfxcsb loaded", "/sys/module/gfxcsb")):
         lines.append(f"{label}: {'yes' if os.path.exists(path) else 'no'}")
     for label, path in (("kernel sleep states", "/sys/power/state"),
                         ("kernel suspend modes", "/sys/power/mem_sleep"),
-                        ("native mode", "/etc/bc250-native-sleep/mode")):
+                        ("kernel hibernate disk mode", "/sys/power/disk"),
+                        ("native mode", "/etc/bc250-native-sleep/mode"),
+                        ("native hibernate mode", "/etc/bc250-native-sleep/hibernate-mode")):
         value = diag._read(path, 256).strip()
-        allowed = {"freeze", "standby", "mem", "disk", "s2idle", "shallow", "deep", "s3", "hibernate", "pause"}
+        allowed = {
+            "freeze", "standby", "mem", "disk", "s2idle", "shallow", "deep",
+            "s3", "hibernate", "pause", "platform", "shutdown", "reboot",
+            "suspend", "test_resume", "disabled",
+        }
         tokens = value.split()
         safe_value = value if tokens and all(token.strip("[]") in allowed for token in tokens) else "unavailable"
         lines.append(f"{label}: {safe_value}")
+    dead_cpus = diag._read("/var/lib/bc250-native-sleep/s3-dead-cpus", 128).strip()
+    if dead_cpus and re.fullmatch(r"[0-9,-]{1,64}", dead_cpus):
+        lines.append(f"s3 dead cpus: {dead_cpus}")
+    if os.path.exists("/sys/module/bc250_pm"):
+        params = []
+        for param in ("fch", "gpe", "gpe_s5", "rwdt"):
+            val = diag._read(f"/sys/module/bc250_pm/parameters/{param}", 32).strip()
+            if val and re.fullmatch(r"[-0-9a-zA-Z]{1,16}", val):
+                params.append(f"{param}={val}")
+        if params:
+            lines.append("bc250_pm params: " + " ".join(params))
     if shutil.which("systemctl"):
-        for unit in ("bc250-native-sleep-boot.service", "systemd-suspend.service"):
+        for unit in ("bc250-native-sleep-boot.service", "systemd-suspend.service", "systemd-hibernate.service"):
             value = diag._run(["systemctl", "show", unit, "-p", "LoadState", "-p", "ActiveState", "--value"], timeout=3)
             safe = [x for x in value.splitlines() if re.fullmatch(r"[a-z-]{1,32}", x)]
             lines.append(f"{unit}: {' / '.join(safe) if safe else 'unavailable'}")
+    sleep_log = diag._read("/var/lib/bc250-native-sleep/sleep.log", 32_768).strip()
+    if sleep_log:
+        tail = "\n".join(sleep_log.splitlines()[-80:])
+        lines.append("[bc250-native-sleep sleep.log]\n" + redact_machine(tail))
+    if shutil.which("journalctl") and os.path.exists("/etc/systemd/system/bc250-native-sleep-boot.service"):
+        journal = diag._run(
+            ["journalctl", "-u", "bc250-native-sleep-boot.service", "-u", "systemd-suspend.service",
+             "-u", "systemd-hibernate.service", "-b", "--no-pager", "-n", "40", "-o", "short-monotonic"],
+            timeout=4,
+        )
+        if journal and "No entries" not in journal:
+            lines.append("[sleep systemd journal]\n" + redact_machine(journal))
     return "\n".join(lines)
 
 

@@ -16,7 +16,7 @@ from ._shared import shell_header
 
 UPSTREAM = "https://github.com/movacx/bc250-native-sleep"
 BRANCH = "main"
-REVIEWED_REVISION = "ee3de2a64456d53f4ddf2b24ca825905ce0271d0"
+REVIEWED_REVISION = "31d0b14f36b039b70c5db0f886cff3356673ee7b"
 VERSION = "0.1.0"
 
 ARCH_FAMILIES = frozenset({"arch", "cachyos", "manjaro", "endeavouros", "garuda"})
