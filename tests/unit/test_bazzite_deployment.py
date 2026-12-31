@@ -97,7 +97,7 @@ def test_runtime_layers_packages_without_triggering_unrelated_dkms_dependencies(
     scripts = {
         "rpm": '#!/bin/sh\n[ "$2" != git ] && [ "$2" != dkms ]\n',
         "rpm-ostree": '#!/bin/sh\nif [ "$1" = status ]; then echo \'{"deployments": []}\'; exit 0; fi\nprintf "%s\\n" "$*" >> "$QA_CALLS"\ncase " $* " in *" dkms "*) exit 42;; esac\n',
-        "sudo": '#!/bin/sh\nexec "$@"\n',
+        "sudo": '#!/bin/sh\nif [ "$1" = -v ]; then echo authorization >> "$QA_CALLS"; exit 0; fi\nexec "$@"\n',
     }
     for name, source in scripts.items():
         executable = commands / name
@@ -111,4 +111,5 @@ def test_runtime_layers_packages_without_triggering_unrelated_dkms_dependencies(
         text=True, capture_output=True, timeout=15,
     )
     assert result.returncode == 20, result.stdout + result.stderr
-    assert calls.read_text().splitlines() == ["install --idempotent git"]
+    expected = ["authorization"] if os.geteuid() != 0 else []
+    assert calls.read_text().splitlines() == [*expected, "install --idempotent git"]

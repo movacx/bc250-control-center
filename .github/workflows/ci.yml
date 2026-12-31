@@ -1,13 +1,13 @@
 name: Tests
 
-# Every push to main and every pull request runs ruff and the whole suite
+# Pushes to main or development and all pull requests run Ruff and the suite
 # headless, so a change is checked on a machine that is not the developer's
 # BC-250. The suite never touches hardware: the tests simulate sysfs, the SMU,
 # systemd and the package managers.
 
 on:
   push:
-    branches: [main]
+    branches: [main, desarrollo/bc250-control-center]
   pull_request:
   workflow_dispatch:
 
@@ -22,7 +22,7 @@ jobs:
   native:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check the Rust daemon and its protocol tests
         run: cargo test --locked --manifest-path daemon/Cargo.toml
 
@@ -34,9 +34,9 @@ jobs:
         # The oldest Python the project declares, and the one Arch and Fedora ship.
         python: ["3.11", "3.14"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
 

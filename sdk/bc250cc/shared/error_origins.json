@@ -4736,6 +4736,7 @@
    "_modinfo_executable": "DRV-0202",
    "module_file": "DRV-0166",
    "built_into_kernel": "DRV-0167",
+   "sensor_installation": "DRV-0231",
    "is_current": "DRV-0179",
    "state": "DRV-0168",
    "_patch_line": "DRV-0180",
@@ -4861,6 +4862,7 @@
    "_mode_check": "DRV-0190",
    "_checkout": "DRV-0191",
    "_build_binary_commands": "DRV-0228",
+   "_native_operation": "DRV-0232",
    "install_command": "DRV-0193",
    "_preflight": "DRV-0229",
    "superkeka_command": "DRV-0230",
@@ -5286,6 +5288,8 @@
    "_arch_steps": "CORE-0459",
    "_fedora_steps": "CORE-0460",
    "_debian_steps": "CORE-0461",
+   "external_dkms_warning": "CORE-0692",
+   "_repair_registered_drivers": "CORE-0693",
    "repair_command": "CORE-0462"
   },
   "bc250cc/infrastructure/distros/common/pacman_lock.py": {
@@ -5302,6 +5306,7 @@
    "_immutable_commands": "PREP-0166",
    "_mutable_commands": "PREP-0167",
    "_mutable_governor_commands": "PREP-0168",
+   "_gddr6_source_commands": "PREP-0195",
    "_mutable_source_commands": "PREP-0169",
    "_mutable_umr_commands": "PREP-0170",
    "_steamos_user_space_commands": "PREP-0171",
@@ -5927,6 +5932,7 @@
    "GPURepository._reload_cyan_for_high_range": "GPU-0917",
    "GPURepository.fijar_piso_gpu_persistente": "GPU-0918",
    "GPURepository._validar_curva_oc_alta": "GPU-0919",
+   "GPURepository._check_cyan_curve": "GPU-1059",
    "GPURepository._leer_rango_governor": "GPU-0920",
    "GPURepository._limitar_rango_governor": "GPU-0921",
    "GPURepository._restaurar_rango_governor": "GPU-0922",
@@ -6835,6 +6841,7 @@
   },
   "bc250cc/infrastructure/reports/report_attachments.py": {
    "_boot": "DIAG-0224",
+   "sleep_diagnostics": "DIAG-0271",
    "_gpu_device": "DIAG-0225",
    "_kernel_log_full": "DIAG-0226",
    "_service_journals": "DIAG-0227",
