@@ -90,7 +90,8 @@ def test_on_arch_headers_of_another_version_are_a_mismatch(tmp_path, monkeypatch
 def test_each_repair_is_valid_shell_and_rebuilds_dkms_for_the_running_kernel(manager):
     script = headers.repair_command(manager)
     assert subprocess.run(["bash", "-n", "-c", script], check=False).returncode == 0
-    assert 'dkms autoinstall -k "$bc250_kernel"' in script
+    assert "dkms autoinstall" not in script
+    assert 'dkms install "$name/$version" -k "$bc250_kernel"' in script
 
 
 def test_arch_repair_never_installs_newer_headers_alone():
@@ -138,26 +139,54 @@ def test_a_driver_install_checks_the_headers_before_installing_anything():
     assert "Compatibility › Kernel headers" in script
 
 
-@pytest.mark.parametrize("failure", [
-    "Autoinstall on 7.4.0-6-cachyos failed for module(s) xone-0.6.2-17(10).",
-    "Autoinstall on 7.4.0-rc7-cachyos succeeded for module(s) bc250-memory bc250-vrm nct6687d xone.\n"
-    "Autoinstall on 7.4.0-rc7-cachyos failed for module(s) xone-0.6.2-17(10).",
-    "sudo: authentication failed",
-])
-def test_repair_distinguishes_dkms_failure_from_missing_headers(tmp_path, failure):
-    command = headers.repair_command("dnf")
+def test_external_modules_do_not_request_header_repair(tmp_path):
+    state = _state(tmp_path, dkms={"xone": [], "bc250-other": [], "bc250-vrm": [KERNEL]})
+    assert state["state"] == headers.OK and not state["modules"]
+    assert state["external_modules"] == ("bc250-other", "xone")
+
+
+@pytest.mark.parametrize("manager", ["pacman", "dnf", "apt"])
+@pytest.mark.parametrize("failure", [0, 11])
+def test_repair_targets_only_registered_bc250_drivers(tmp_path, manager, failure):
+    for entry in ("xone/1", "bc250-other/1", "bc250-vrm/1.9", "bc250-vrm/1.10", "nct6687d/1"):
+        (tmp_path / entry).mkdir(parents=True)
+    script = """
+uname() { echo test-kernel; }
+rpm() { return 0; }
+pacman() { echo 'linux 1'; }
+dpkg-query() { echo 'install ok installed'; }
+modinfo() { return 1; }
+dkms() {
+    echo "$*" >> "$LOG"
+    if [[ "$*" == "status -m nct6687d "* ]]; then echo 'nct6687d/1, test-kernel, x86_64: installed'; fi
+    if [[ "$1" == install ]]; then return "$FAILURE"; fi
+    return 0
+}
+sudo() { if [[ "$1" == dkms ]]; then "$@"; else [[ "$1" == depmod ]]; fi; }
+""" + headers.repair_command(manager).replace(
+        '[ -e "/usr/lib/modules/$bc250_kernel/build/Makefile" ]', 'true'
+    ).replace("/var/lib/dkms", str(tmp_path))
+    log = tmp_path / "commands"
+    result = subprocess.run(["bash", "-c", script], env={**os.environ, "FAILURE": str(failure), "LOG": str(log)},
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == failure, result.stdout + result.stderr
+    assert "WARNING: external DKMS module xone" in result.stdout
+    calls = log.read_text().splitlines()
+    assert [line for line in calls if line.startswith("install")] == ["install bc250-vrm/1.10 -k test-kernel"]
+    assert not any("xone" in line or "bc250-other" in line for line in calls)
+    assert ("DKMS failed for bc250-vrm" in result.stdout) == bool(failure)
+
+
+def test_external_only_repair_never_invokes_dkms_or_sudo(tmp_path):
+    (tmp_path / "xone" / "1.0").mkdir(parents=True)
     script = """
 rpm() { return 0; }
-dkms() { return 0; }
-sudo() { echo "$FAILURE" >&2; return 11; }
-""" + command.replace(
+dkms() { exit 96; }
+sudo() { exit 97; }
+modinfo() { return 1; }
+""" + headers.repair_command("dnf").replace(
         '[ -e "/usr/lib/modules/$bc250_kernel/build/Makefile" ]', 'true'
-    )
-    result = subprocess.run(["bash", "-c", script], env={**os.environ, "FAILURE": failure},
-                            capture_output=True, text=True, check=False)
-    assert result.returncode == 11
-    assert failure in result.stdout
-    error = result.stdout.splitlines()[-1]
-    assert "Headers are present" in error and "DKMS failed" in error
-    assert "bc250-vrm" not in error and "bc250-memory" not in error
-    assert ("xone-0.6.2-17" in error) == ("xone" in failure)
+    ).replace("/var/lib/dkms", str(tmp_path))
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+    assert result.returncode == 0
+    assert "WARNING: external DKMS module xone" in result.stdout

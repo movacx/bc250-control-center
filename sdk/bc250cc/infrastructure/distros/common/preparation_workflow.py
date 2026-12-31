@@ -15,6 +15,7 @@ from bc250cc.application.preparation.component_engine import (
     verification_shell,
 )
 from bc250cc.infrastructure import script_presentation
+from bc250cc.infrastructure.distros.common.kernel_headers import external_dkms_warning
 from bc250cc.infrastructure.distros.steamos.steamos_shell import (
     wrap_steamos_writable_command,
 )
@@ -583,6 +584,8 @@ def build_preparation_command(context: PreparationContext) -> str:
             )
         else:
             commands.extend(sensor_commands)
+    if (context.include_pwm or 'board_sensors' in selected) and os_repo.info.family != 'bazzite':
+        commands.append(external_dkms_warning())
     verification = verification_shell(
         selected,
         governor_binary=governor_binary,

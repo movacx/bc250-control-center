@@ -1959,6 +1959,10 @@ class PacmanLockCardMixin:
             detail = tr("The kernel was updated. Restart the computer to use it.")
         else:
             card.set_status("Ready", "green")
+        external = current.get("external_modules")
+        if external:
+            warning = tr_format("Not built for this kernel: {names}.", names=", ".join(external))
+            detail = (detail + "\n" + tr("Warning") + " · DKMS · " + warning).strip()
         self.kernel_headers_detail.setText(detail)
         self.kernel_headers_detail.setVisible(bool(detail))
         repairable = kind in {headers.MISMATCH, headers.MISSING, headers.MODULES_MISSING}

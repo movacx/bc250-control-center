@@ -49,7 +49,9 @@ The board exposes sensors through separate kernel drivers:
 
 On Bazzite and compatible Fedora Atomic deployments, **Prepare → Power and VRAM sensors** and **Additional settings → Compatibility → Board sensors** use the same installer. Boot the new deployment after staging build tools. Each kernel needs its own modules under `/var/lib/bc250-control-center/kernel-modules/`. Run preparation again after changing kernels. A systemd service loads the VRM module for the running kernel. The GDDR6 driver respects the SMU guard and BIOS requirements.
 
-On systems using DKMS, after a kernel upgrade, run **Kernel headers** repair (or `dkms autoinstall`) so `nct6687d`, `bc250_vrm`, `bc250_memory`, and `bc250_pm` are rebuilt for the running kernel. Control Center automatically runs `depmod` and loads the available modules right after building.
+After a kernel upgrade, use **Kernel headers → Repair** to install missing registered BC250 drivers for the running kernel. **Prepare dependencies** builds the drivers requested by your selection. For example, option 8 prepares VRM and, on a supported BIOS, GDDR6. Neither action requests a system-wide DKMS rebuild.
+
+A warning about an external module such as `xone` does not block BC250 drivers. Run `dkms status` in a separate terminal to check it. The distribution may still run its own hooks when installing headers or updating packages. If the package transaction itself fails, resolve that error before retrying.
 
 ## Persistent CPU core unlock
 

@@ -560,3 +560,14 @@ def test_atomic_preparation_checks_cyan_and_stages_the_selected_gddr6_reader(tmp
     assert "SMUPayload.symbols" in command and "SMUPayload.bin" in command
     assert "git" in command and "ls-files -z" in command
     assert "Preparing 40CU live manager" not in command
+
+
+def test_board_sensors_only_skip_unrelated_dkms_builds(tmp_path, monkeypatch):
+    command = _build_prepare_command(
+        tmp_path, {"ID": "cachyos", "ID_LIKE": "arch"}, False, CYAN_GOVERNOR, monkeypatch,
+        components=["board_sensors"],
+    )
+    assert "dkms build bc250-vrm/" in command and "dkms build bc250-memory/" in command
+    assert "dkms autoinstall" not in command and "dkms install nct6687d" not in command
+    assert "WARNING: external DKMS module" in command
+    assert subprocess.run(["bash", "-n"], input=command, text=True, capture_output=True).returncode == 0
