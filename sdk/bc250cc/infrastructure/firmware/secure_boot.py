@@ -229,14 +229,27 @@ def iommu_fix_status(root: Path = Path("/"), status: BootStatus | None = None) -
     return IommuFixStatus("active" if iommu_active and boot.iommu == "identity" else "installed", False, iommu_active, iommu_known)
 
 
+def _path_exists(path: Path, *, directory: bool = False) -> bool:
+    """Probe a boot path without letting an unreadable mount break the UI.
+
+    EFI mounts are commonly root-only (and may be deliberately inaccessible in
+    containers or test runners).  Lack of permission means that the bootloader
+    is unknown, not that the whole firmware status is unavailable.
+    """
+    try:
+        return path.is_dir() if directory else path.exists()
+    except OSError:
+        return False
+
+
 def _detect_bootloader(root: Path = Path("/")) -> str:
-    if (root / "run/ostree-booted").exists():
+    if _path_exists(root / "run/ostree-booted"):
         return "ostree"
-    if any((root / p).exists() for p in ("etc/default/limine", "boot/limine.conf", "boot/limine/limine.conf")):
+    if any(_path_exists(root / p) for p in ("etc/default/limine", "boot/limine.conf", "boot/limine/limine.conf")):
         return "limine"
-    if any((root / p).is_dir() for p in ("boot/loader/entries", "efi/loader/entries", "boot/efi/loader/entries")):
+    if any(_path_exists(root / p, directory=True) for p in ("boot/loader/entries", "efi/loader/entries", "boot/efi/loader/entries")):
         return "systemd-boot"
-    if any((root / p).exists() for p in ("etc/default/grub", "boot/grub", "boot/grub2")):
+    if any(_path_exists(root / p) for p in ("etc/default/grub", "boot/grub", "boot/grub2")):
         return "grub"
     return "unknown"
 
