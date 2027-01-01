@@ -2719,7 +2719,7 @@ class SettingsPage(QWidget):
                 return "Needs BIOS P3.00", "", False
             if not info.get("device", True):
                 return "Not a BC-250", "", False
-            return "Arch-based systems only", "", False
+            return "Not available here", "", False
         return "Unavailable", "", False
 
     def _kernel_sensor_clicked(self, key: str) -> None:

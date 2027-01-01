@@ -6,6 +6,21 @@ For physical wiring, PSU sizing, cooling shrouds, and flashing tools, refer to [
 
 ## Prerequisites and BIOS
 
+### Ciphay P3.00 with fTPM 2.0 and Secure Boot
+
+In **Firmware (BIOS)**, select **P3.00 · fTPM 2.0 & Secure Boot · Ciphay**. Desktop and Terminal let you choose the parent directory. Web offers the host's private firmware directory or home folder. The backup stays on the BC-250. Use **Copy backup path** to locate it on the host.
+
+Desktop requests administrator access through Polkit. Web and Terminal use sudo in the integrated console. The console blocks cancellation during installation and restoration. If a write fails, reopen **Firmware (BIOS)** during the same boot to review the recovery log and the verified original backup.
+
+Under **System requirements**, select **Install missing tools** to review the package names and command. Confirm to open the package manager in the terminal. Control Center checks the tools again when it finishes. On rpm-ostree systems, restart to activate staged packages. **Check again** rereads the TPM, Secure Boot, kernel lockdown and GPU information. An unavailable UEFI variable is shown as unknown.
+
+The kit uses Linux and flashrom. Have a 3.3 V SPI programmer ready. Disable Secure Boot and boot the regular kernel. Suspend BitLocker if applicable. Select **Check chip and back up** and approve the read in Polkit. The two reads must match. Desktop displays the chip, compatibility result and verified backup path. Use **Open folder** to copy the backup to another device. Proceed only if the BIOS is compatible. Open the information button for the guide and Ciphay’s repository. Select **Install firmware** and type `FLASH` to confirm. The installer compares the current chip with the backup, writes and verifies each of the four regions and checks the final read. Power off completely and power on again only after successful verification. The built-in console shows the current step and flashrom output. Hide it or use **View log** to reopen it. If writing or verification fails, keep the board powered on. If Desktop closes unexpectedly, reopen it during the same boot. It checks the saved backup and displays the pending recovery without starting a write. Select **Restore backup** and type `RESTORE`. Approve the read and write requests. Control Center saves a separate `bios-before-restore-*.rom` snapshot before restoring the four regions from the original backup. If recovery fails, keep the board powered on and consult the author’s recovery instructions. A board that cannot boot requires an external SPI programmer.
+
+For IOMMU, follow the guide with IOMMU disabled. On Fedora and Bazzite, reboot with it disabled and check for `fix: active` before enabling it. If the screen goes black, disable IOMMU and select the previous boot entry. On Bazzite, Ciphay also used `ujust check-anticheat --set-kargs` for a user who had yet to configure the game’s kernel arguments. This is a separate game setup step. If a governor fails after reboot, check `linux/iommu.sh status` and `systemctl status bc250-iommu-gpu-passthrough.service` before changing any kernel arguments.
+
+Secure Boot requires keys and signed boot files. Never clear the TPM without securing recovery keys.
+
+
 - **Operating system:** Linux only. Windows is not supported.
 - **BIOS version:** P3.00 (stock, Chipset Menu, or MeiMeiDXE v3 for 8-core unlock) is the standard baseline. Several features—including native ACPI S3 sleep and SMU-based GDDR6 temperature reading—check for `P3.0` / `P3.00` before running.
 - **IOMMU:** Keep IOMMU disabled in BIOS to avoid display initialization issues and instability.
@@ -44,10 +59,22 @@ On 8-core unlocked firmware where `amdgpu`'s `SmuMetrics_t` layout shifts:
 The board exposes sensors through separate kernel drivers:
 
 - **`nct6687d` (recommended for fans):** Provides fan RPM and software PWM control for the Nuvoton NCT6686D SuperIO chip. Do not load `nct6683` at the same time—they conflict.
-- **`bc250_vrm`:** Reads 12 V input, CPU/GPU rail voltage, current, power, and VRM temperatures via the NCT6687 SMBus master (no I2C wire mod required on 1.1.0+). Autoload is enabled via `/etc/modules-load.d/`.
+- **`bc250_vrm`:** Reads 12 V input, CPU/GPU rail voltage, current, power, and VRM temperatures via the NCT6687 SMBus master (no I2C wire mod required on 1.1.0+). DKMS installs enable autoload via `/etc/modules-load.d/`.
 - **`bc250_memory`:** Reads the 8 GDDR6 chips through the SMU (BIOS `P3.0` / `P3.00` only). Because it shares the SMU mailbox with Cyan in SMU mode, Control Center can keep it blacklisted via `/etc/modprobe.d/bc250-control-center-memory.conf` and read on demand.
 
-After a kernel upgrade, run **Kernel headers** repair (or `dkms autoinstall`) so `nct6687d`, `bc250_vrm`, `bc250_memory`, and `bc250_pm` are rebuilt for the running kernel. Control Center automatically runs `depmod` and loads the available modules right after building.
+On Bazzite and compatible Fedora Atomic deployments, **Prepare → Power and VRAM sensors** and **Additional settings → Compatibility → Board sensors** use the same installer. Boot the new deployment after staging build tools. Each kernel needs its own modules under `/var/lib/bc250-control-center/kernel-modules/`. Run preparation again after changing kernels. A systemd service loads the VRM module for the running kernel. The GDDR6 driver respects the SMU guard and BIOS requirements.
+
+After a kernel upgrade, use **Kernel headers → Repair** to install missing registered BC250 drivers for the running kernel. **Prepare dependencies** builds the drivers requested by your selection. For example, option 8 prepares VRM and, on a supported BIOS, GDDR6. Neither action requests a system-wide DKMS rebuild.
+
+### Sensor drivers and kernel lockdown
+
+The **Prepare dependencies** terminal checks the current boot when you select NCT/PWM or power and VRAM sensors. If the boot arguments contain `lockdown=integrity` and the kernel reports `[integrity]`, you see a warning. Compilation can still succeed. Linux may refuse to load a driver, even one signed by DKMS. The terminal reports `BC250-KERNEL-003` when a load returns `Operation not permitted` under those conditions.
+
+On a regular CachyOS kernel, if you can safely run without this protection, open **Additional settings → Boot parameters → Kernel lockdown · integrity** and select **Disable lockdown**. Reboot and retry the selected sensors. Keep Secure Boot and IOMMU as configured. This change reduces kernel protection and can affect games that require EAC. On Limine, a default argument can affect multiple boot entries.
+
+If you need lockdown, use a driver trusted by your kernel. For a rejected key, check the module signature and the kernel log. On the signed CachyOS EAC kernel, use the regular kernel for DKMS sensors. GDDR6 can be prepared for on-demand use, so its first load may happen later.
+
+A warning about an external module such as `xone` does not block BC250 drivers. Run `dkms status` in a separate terminal to check it. The distribution may still run its own hooks when installing headers or updating packages. If the package transaction itself fails, resolve that error before retrying.
 
 ## Persistent CPU core unlock
 

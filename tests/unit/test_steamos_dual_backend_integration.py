@@ -35,7 +35,7 @@ class TestSteamOSDualBackendIntegration(unittest.TestCase):
     def test_manifest_and_v0416_pin_with_kernel_73_and_legacy_rollback(self):
         self.assertEqual(validate_external_tool_manifest(), {})
         self.assertEqual(EXTERNAL_TOOLS["steamos_amdgpu"].reviewed_revision, V0416_COMMIT)
-        self.assertEqual(EXTERNAL_TOOLS["steamos_proton"].reviewed_revision, V0410_COMMIT)
+        self.assertEqual(EXTERNAL_TOOLS["steamos_proton"].reviewed_revision, V0416_COMMIT)
         self.assertIn(V0413_COMMIT, steamos_amdgpu_backend.LEGACY_STAGES)
         self.assertIn(V0410_COMMIT, steamos_amdgpu_backend.LEGACY_STAGES)
         self.assertIn(V0401_COMMIT, steamos_amdgpu_backend.LEGACY_STAGES)

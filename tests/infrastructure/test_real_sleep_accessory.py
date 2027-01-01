@@ -273,3 +273,41 @@ done
     probe = probe.replace('Path("/")', f'Path({str(board)!r})')
     result = subprocess.run(["python3", "-c", probe], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(("initial", "separate", "failure", "expected", "calls"), [
+    ("rw", True, "", 0, ["install"]),
+    ("ro", True, "", 0, ["rw", "install", "ro"]),
+    ("ro", True, "install", 7, ["rw", "install", "ro"]),
+    ("ro", True, "rw", 1, ["rw"]),
+    ("ro", True, "ro", 1, ["rw", "install", "ro"]),
+    ("ro", False, "", 1, []),
+])
+def test_bazzite_boot_mount_lifecycle(tmp_path, initial, separate, failure, expected, calls):
+    # Run the privileged wrapper in a child with simulated mount and installer calls.
+    simulation = f"""
+import os, subprocess, sys
+from types import SimpleNamespace
+state = {initial!r}
+os.statvfs = lambda path: SimpleNamespace(f_flag=os.ST_RDONLY if state == "ro" else 0)
+subprocess.call = lambda *a, **kw: int(not {separate!r})
+def mount(args, **kwargs):
+    global state
+    mode = args[2].split(",")[1]
+    print("call:" + mode)
+    if mode == {failure!r}:
+        raise OSError("mount refused")
+    state = mode
+def install(args):
+    print("call:install")
+    return SimpleNamespace(wait=lambda: 7 if {failure!r} == "install" else 0)
+subprocess.run = mount
+subprocess.Popen = install
+"""
+    wrapper = real_sleep._BAZZITE_BOOT_OPERATION.replace("/run/bc250-native-sleep.lock", str(tmp_path / "lock"))
+    result = subprocess.run(["python3", "-I", "-c", simulation + wrapper, "install"], capture_output=True, text=True)
+    assert result.returncode == expected, result.stderr
+    assert [line[5:] for line in result.stdout.splitlines() if line.startswith("call:")] == calls
+    for family in real_sleep.FAMILIES:
+        for command in (real_sleep.install_command(family), real_sleep.remove_command(family)):
+            assert ("remount," in command) == (family == "bazzite")

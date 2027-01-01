@@ -27,6 +27,10 @@ const switches: { argument: string; label: QuickAccessTextKey; mastag?: boolean;
   { argument: "loglevel=0", label: "bootMuteMessages" },
   { argument: "amdgpu.sched_policy=2", label: "bootNonHws" },
   { argument: "nvme.poll_queues=1", label: "bootNvmePollQueues" },
+  { argument: "sysctl.kernel.kexec_load_disabled=1", label: "bootKexec", warning: "bootKexecWarning" },
+  { argument: "iommu.passthrough=0", label: "bootIommu", warning: "bootIommuWarning" },
+  { argument: "lockdown=integrity", label: "bootLockdown", warning: "bootLockdownWarning" },
+  { argument: "lsm=landlock,lockdown,yama,integrity,apparmor,bpf", label: "bootLsm", warning: "bootLsmWarning" },
   { argument: "modules-load=bc250_memory", label: "bootGddr6", warning: "bootGddr6Warning" },
   { argument: "modprobe.blacklist=bc250_memory", label: "bootSmuGuard" },
   { argument: "amdgpu.bc250_cc_write_mode=3", label: "bootUnlockCu", mastag: true, warning: "bootCuWarning" },
@@ -112,6 +116,7 @@ export function BootParameters({ busy }: { busy: boolean }) {
 
   const switchRows = (mastag: boolean) => boot && boot.available ? switches.flatMap((spec) => {
     if (Boolean(spec.mastag) !== mastag) return [];
+    if (spec.label === "bootLsm" && boot.distro !== "ubuntu" && !boot.arguments[spec.argument]?.managed) return [];
     if (spec.argument === "modules-load=bc250_memory" && boot.arguments["modprobe.blacklist=bc250_memory"]?.configured) return [];
     const item = boot.arguments[spec.argument];
     if (!item || !boot.allowed.includes(spec.argument)) return [];

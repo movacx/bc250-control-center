@@ -119,8 +119,13 @@ class FanRepository:
         return {
             "restart": (
                 "sudo systemctl reset-failed nct6687-load.service 2>/dev/null || true; "
-                "sudo systemctl restart nct6687-load.service 2>/dev/null "
-                "|| sudo systemctl start nct6687-load.service 2>/dev/null || true"
+                # The loader deliberately waits for udev and retries the module
+                # for up to five minutes.  Starting it synchronously here made
+                # Prepare dependencies look frozen and held the workflow lock.
+                # The persistence installer already queues the same unit; this
+                # refresh must never wait for its completion.
+                "sudo systemctl restart --no-block nct6687-load.service 2>/dev/null "
+                "|| sudo systemctl start --no-block nct6687-load.service 2>/dev/null || true"
             ),
             "status": "systemctl status nct6687-load.service --no-pager 2>/dev/null || true",
             "logs": (
@@ -184,6 +189,33 @@ class FanRepository:
             )
         deferred_from = len(comandos)
 
+        # Check the installed module before changing the boot preference. A
+        # conflict with nct6683 can still be resolved by the normal reload.
+        load = 'sudo modprobe nct6687 force=true || sudo modprobe nct6687'
+        if os_repository.info.family == 'bazzite':
+            # The per-kernel module in /var is outside the modprobe search path.
+            load = (
+                'bc250_nct_path="/var/lib/bc250-control-center/kernel-modules/$(uname -r)/nct6687.ko"; '
+                'if [ ! -d /sys/module/nct6687 ] && [ -f "$bc250_nct_path" ] && '
+                '   ! modinfo -n nct6687 >/dev/null 2>&1; then '
+                '  sudo insmod "$bc250_nct_path" force=1 || sudo insmod "$bc250_nct_path"; '
+                'else ' + load + '; fi'
+            )
+        comandos.append(
+            'if ! bc250_nct_error="$( { ' + load + '; } 2>&1)"; then '
+            '  printf "%s\\n" "$bc250_nct_error"; '
+            '  if grep -Eiq "required key|key was rejected" <<<"$bc250_nct_error"; then '
+            '    echo "ERROR: nct6687 key rejected. Check the kernel log and module trust policy."; exit 62; '
+            '  fi; '
+            '  if [[ "${bc250_sensor_integrity:-0}" = 1 ]] && '
+            '     grep -qiF "Operation not permitted" <<<"$bc250_nct_error"; then '
+            '    echo "ERROR: BC250_SENSOR_LOCKDOWN_INTEGRITY: nct6687"; exit 62; '
+            '  fi; '
+            '  if grep -qiF "Operation not permitted" <<<"$bc250_nct_error"; then '
+            '    echo "ERROR: nct6687 load denied. Check the kernel log and module trust policy."; exit 62; '
+            '  fi; '
+            'fi'
+        )
         comandos.extend([
             'echo "== Configuring module preference =="',
             'sudo install -d -m 0755 /etc/modprobe.d /etc/modules-load.d',

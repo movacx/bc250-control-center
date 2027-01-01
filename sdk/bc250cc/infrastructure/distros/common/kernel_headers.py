@@ -12,7 +12,7 @@ The check only reads: /usr/lib/modules, /var/lib/dkms and the package
 database. The repair is one terminal workflow that decides on the spot, per
 package manager, between installing the exact headers of the running kernel
 and updating kernel and headers together (then asking for a restart), and
-finally rebuilds the DKMS modules for the running kernel.
+finally repairs registered BC250 DKMS modules for the running kernel.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ DKMS_ROOT = Path("/var/lib/dkms")
 OS_RELEASE = Path("/etc/os-release")
 OSTREE_BOOTED = Path("/run/ostree-booted")
 
-OK = "ok"                          # headers match, every DKMS module is built
+OK = "ok"                          # headers match, BC250 modules are built
 MISSING = "missing"                # no headers for the running kernel
 MISMATCH = "mismatch"              # headers installed, for another version
 MODULES_MISSING = "modules-missing"  # headers fine, some DKMS module not built
@@ -34,6 +34,12 @@ REBOOT_PENDING = "reboot-pending"  # the running kernel was replaced on disk
 NOT_APPLICABLE = "not-applicable"  # immutable system or unknown package manager
 
 ARCH, FEDORA, DEBIAN = "pacman", "dnf", "apt"
+
+
+# Exact DKMS package names, not kernel module names or a prefix match.
+BC250_DKMS_PACKAGES = (
+    "nct6687d", "bc250-vrm", "bc250-memory", "bc250-pm", "bc250-gfxcsb", "amdgpu-bc250-512mb",
+)
 
 
 def _os_release(path: Path = OS_RELEASE) -> dict[str, str]:
@@ -105,7 +111,7 @@ def unbuilt_dkms_modules(kernel: str, dkms_root: Path = DKMS_ROOT) -> tuple[str,
         try:
             versions = [
                 entry for entry in module.iterdir()
-                if entry.is_dir() and not entry.is_symlink() and not entry.name.startswith(("kernel-", "source"))
+                if entry.is_dir() and not entry.is_symlink() and not entry.name.startswith(("kernel-", "source", "original_module"))
             ]
         except OSError:
             continue
@@ -129,6 +135,11 @@ def headers_state(
               "kernel_package": "", "headers": "", "modules": ()}
     if not manager:
         return result
+    if kernel.endswith("-cachyos-eac"):
+        # The signed CachyOS Easy Anti-Cheat kernel rejects unsigned DKMS modules
+        # and CachyOS advises against installing linux-cachyos-eac-headers.
+        result["state"] = NOT_APPLICABLE
+        return result
     if not (modules_root / kernel).is_dir():
         # An update replaced the running kernel; its modules are gone from disk.
         result["state"] = REBOOT_PENDING
@@ -141,13 +152,17 @@ def headers_state(
         result["state"] = MISMATCH if result["headers"] else MISSING
         return result
     unbuilt = unbuilt_dkms_modules(kernel, dkms_root)
-    result["modules"] = unbuilt
-    result["state"] = MODULES_MISSING if unbuilt else OK
+    result["modules"] = tuple(name for name in unbuilt if name in BC250_DKMS_PACKAGES)
+    result["external_modules"] = tuple(name for name in unbuilt if name not in BC250_DKMS_PACKAGES)
+    result["state"] = MODULES_MISSING if result["modules"] else OK
     return result
 
 
 def _arch_steps() -> list[str]:
     return [
+        'case "$bc250_kernel" in *-cachyos-eac) '
+        'echo "INFO: $bc250_kernel is the signed CachyOS Easy Anti-Cheat kernel; headers and DKMS modules are not supported on it. Boot your normal kernel to repair headers or DKMS modules."; '
+        'exit 0 ;; esac',
         'bc250_owner="$(pacman -Qqo "/usr/lib/modules/$bc250_kernel/vmlinuz" 2>/dev/null || true)"',
         'if [ -z "$bc250_owner" ]; then echo "The running kernel $bc250_kernel is no longer installed: an update '
         'replaced it. Restart the computer to use the installed kernel, then check again."; exit 3; fi',
@@ -211,6 +226,62 @@ def _debian_steps(ubuntu: bool) -> list[str]:
     ]
 
 
+def external_dkms_warning() -> str:
+    """Read directory names only. Never run a third-party DKMS configuration."""
+    return r"""(
+    kernel="$(uname -r)"
+    for path in /var/lib/dkms/*; do
+        [ -d "$path" ] || continue
+        name="${path##*/}"
+        case "$name" in @PACKAGES@) continue ;; esac
+        [[ "$name" =~ ^[a-zA-Z0-9._+-]+$ ]] || continue
+        for version in "$path"/*; do
+            [ -d "$version" ] && [ ! -L "$version" ] || continue
+            case "${version##*/}" in kernel-*|source|original_module) continue ;; esac
+            [ -d "$version/$kernel" ] && continue
+            echo "WARNING: external DKMS module $name has a registration without a build for $kernel. Skipped. Check dkms status separately."
+            break
+        done
+    done
+    :
+)""".replace("@PACKAGES@", "|".join(BC250_DKMS_PACKAGES))
+
+
+def _repair_registered_drivers() -> str:
+    """Repair only registered BC250 drivers, never every package in the DKMS tree."""
+    return r"""case "$bc250_kernel" in
+    *-cachyos-eac)
+        echo "INFO: $bc250_kernel is the signed CachyOS Easy Anti-Cheat kernel; DKMS modules are not supported on it. Skipping DKMS repair (boot your normal kernel to repair DKMS modules)."
+        exit 0
+        ;;
+esac
+bc250_rebuilt=0
+for name in @PACKAGES@; do
+    root="/var/lib/dkms/$name"
+    [ -d "$root" ] || continue
+    versions=()
+    for path in "$root"/*; do
+        [ -d "$path" ] && [ ! -L "$path" ] || continue
+        version="${path##*/}"
+        case "$version" in kernel-*|source|original_module) continue ;; esac
+        [[ "$version" =~ ^[a-zA-Z0-9][a-zA-Z0-9._+~-]*$ ]] || continue
+        versions+=("$version")
+    done
+    [ "${#versions[@]}" -gt 0 ] || continue
+    command -v dkms >/dev/null || { echo "ERROR: DKMS is required to repair $name."; exit 1; }
+    status="$(LC_ALL=C dkms status -m "$name" -k "$bc250_kernel")" || exit $?
+    if grep -q ': installed' <<< "$status"; then continue; fi
+    version="$(printf '%s\n' "${versions[@]}" | LC_ALL=C sort -V | tail -n 1)"
+    echo "Installing $name/$version for $bc250_kernel..."
+    sudo dkms install "$name/$version" -k "$bc250_kernel" || {
+        code=$?
+        echo "ERROR: Headers are present for $bc250_kernel. DKMS failed for $name/$version. Check its build log."
+        exit "$code"
+    }
+    bc250_rebuilt=1
+done""".replace("@PACKAGES@", " ".join(BC250_DKMS_PACKAGES))
+
+
 def repair_command(manager: str | None = None, *, os_release: Path = OS_RELEASE) -> str:
     """The terminal workflow: matching headers, then DKMS rebuilt for the running kernel."""
     manager = manager if manager is not None else package_manager(os_release)
@@ -229,17 +300,10 @@ def repair_command(manager: str | None = None, *, os_release: Path = OS_RELEASE)
         'echo "== Kernel headers and DKMS modules for $bc250_kernel =="',
         *body,
         'if bc250_build_ok; then',
+        external_dkms_warning(),
+        _repair_registered_drivers(),
         '  if command -v dkms >/dev/null 2>&1; then',
-        '    echo "Building the DKMS modules for $bc250_kernel..."',
-        '    sudo dkms autoinstall -k "$bc250_kernel" || { bc250_status=$?; '
-        'echo "ERROR: DKMS did not finish for $bc250_kernel. Check dkms status and the build log."; exit "$bc250_status"; }',
-        '    sudo depmod -a "$bc250_kernel" 2>/dev/null || true',
-        '    for bc250_tree in /usr/lib/modules/*/build/Makefile /lib/modules/*/build/Makefile; do',
-        '      [ -f "$bc250_tree" ] || continue',
-        '      bc250_other="$(basename "$(dirname "$(dirname "$bc250_tree")")")"',
-        '      [ -n "$bc250_other" ] && [ "$bc250_other" != "$bc250_kernel" ] || continue',
-        '      sudo dkms autoinstall -k "$bc250_other" >/dev/null 2>&1 || true',
-        '    done',
+        '    if [ "$bc250_rebuilt" = 1 ]; then sudo depmod -a "$bc250_kernel" || exit $?; fi',
         '    if modinfo -k "$bc250_kernel" -n nct6687 >/dev/null 2>&1 && ! grep -q "^nct6687 " /proc/modules 2>/dev/null; then',
         '      echo "Loading fan and board sensor module (nct6687)..."',
         '      sudo modprobe nct6687 || true',
@@ -276,7 +340,7 @@ def repair_command(manager: str | None = None, *, os_release: Path = OS_RELEASE)
         '        sudo modprobe bc250_pm || true',
         '      fi',
         '    fi',
-        '    echo "OK: DKMS completed for $bc250_kernel."',
+        '    echo "OK: BC250 DKMS checks completed for $bc250_kernel."',
         '  fi',
         '  echo "OK: the running kernel has its headers."',
         '  exit 0',

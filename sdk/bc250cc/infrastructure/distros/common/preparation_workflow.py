@@ -15,6 +15,7 @@ from bc250cc.application.preparation.component_engine import (
     verification_shell,
 )
 from bc250cc.infrastructure import script_presentation
+from bc250cc.infrastructure.distros.common.kernel_headers import external_dkms_warning
 from bc250cc.infrastructure.distros.steamos.steamos_shell import (
     wrap_steamos_writable_command,
 )
@@ -24,6 +25,7 @@ from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
     OBERON_GOVERNOR,
 )
 from bc250cc.infrastructure.memory.memory_autoload import SHELL_DEFER_LOAD
+from bc250cc.infrastructure.terminal.terminal_plan import sensor_lockdown_preflight
 
 BAZZITE_REBOOT_NOTICE_LINES = (
     "==========================================================================",
@@ -156,6 +158,14 @@ def _immutable_commands(context: PreparationContext) -> list[str]:
         ),
         'The Bazzite deployment was staged successfully. Reboot once to activate the host packages.',
     ))
+    if 'gddr6_temp' in selected and context.gddr6_destination is not None:
+        # The reader requires a real Git tree. A layered Git may only be
+        # available after the pending deployment has booted.
+        commands.append(
+            'if ! command -v git >/dev/null 2>&1 && [ "$BC250_REBOOT_REQUIRED" = 1 ]; then '
+            'echo "PENDING: run Prepare again after reboot to fetch the GDDR6 reader with Git."; else '
+            + repo._join_shell_commands(_gddr6_source_commands(context)) + '; fi'
+        )
     if 'umr' in selected:
         # Immutable preparation does not pass through _mutable_umr_commands.
         # Layer UMR explicitly, otherwise a Bazzite clean install prepares the
@@ -221,6 +231,33 @@ def _mutable_governor_commands(context: PreparationContext) -> list[str]:
     return commands
 
 
+def _gddr6_source_commands(context: PreparationContext) -> list[str]:
+    if 'gddr6_temp' not in context.selected_components or context.gddr6_destination is None:
+        return []
+    repo = context.repository
+    os_repo = context.os_repository
+    return [
+        'echo "== Preparing reviewed GDDR6 memory-temperature source =="',
+        repo._hardware_source_checkout_command(
+            context.gddr6_repository, context.gddr6_destination, os_repo
+        ),
+        f'test -d {shlex.quote(str(context.gddr6_destination / ".git"))} || '
+        '{ echo "ERROR: bc250-memory-temperature is not a Git clone"; exit 37; }',
+        # The privileged reader imports this package directly, and refuses
+        # it unless every file belongs to the desktop user and is not
+        # group-writable.
+        secure_checkout_command(
+            context.gddr6_destination, 'bc250-memory-temperature', 37
+        ),
+        f'test -d {shlex.quote(str(context.gddr6_destination / "bc250_smu"))} || '
+        '{ echo "ERROR: the reviewed bc250_smu package is missing"; exit 37; }',
+        f'test -f {shlex.quote(str(context.gddr6_destination / "SMUPayload.bin"))} || '
+        '{ echo "ERROR: SMUPayload.bin is missing"; exit 37; }',
+        f'test -f {shlex.quote(str(context.gddr6_destination / "SMUPayload.symbols"))} || '
+        '{ echo "ERROR: SMUPayload.symbols is missing"; exit 37; }',
+    ]
+
+
 def _mutable_source_commands(context: PreparationContext) -> list[str]:
     repo = context.repository
     os_repo = context.os_repository
@@ -255,27 +292,7 @@ def _mutable_source_commands(context: PreparationContext) -> list[str]:
             '{ echo "ERROR: bc250-unlock-cores.py is missing"; exit 36; }',
             f'chmod 0755 {shlex.quote(str(context.core_script))}',
         ])
-    if 'gddr6_temp' in selected and context.gddr6_destination is not None:
-        commands.extend([
-            'echo "== Preparing reviewed GDDR6 memory-temperature source =="',
-            repo._hardware_source_checkout_command(
-                context.gddr6_repository, context.gddr6_destination, os_repo
-            ),
-            f'test -d {shlex.quote(str(context.gddr6_destination / ".git"))} || '
-            '{ echo "ERROR: bc250-memory-temperature is not a Git clone"; exit 37; }',
-            # The privileged reader imports this package directly, and refuses
-            # it unless every file belongs to the desktop user and is not
-            # group-writable.
-            secure_checkout_command(
-                context.gddr6_destination, 'bc250-memory-temperature', 37
-            ),
-            f'test -d {shlex.quote(str(context.gddr6_destination / "bc250_smu"))} || '
-            '{ echo "ERROR: the reviewed bc250_smu package is missing"; exit 37; }',
-            f'test -f {shlex.quote(str(context.gddr6_destination / "SMUPayload.bin"))} || '
-            '{ echo "ERROR: SMUPayload.bin is missing"; exit 37; }',
-            f'test -f {shlex.quote(str(context.gddr6_destination / "SMUPayload.symbols"))} || '
-            '{ echo "ERROR: SMUPayload.symbols is missing"; exit 37; }',
-        ])
+    commands.extend(_gddr6_source_commands(context))
     if 'cu_manager' in selected:
         commands.extend([
             'echo "== Preparing 40CU live manager =="',
@@ -385,22 +402,8 @@ def _board_sensor_commands(family: str) -> list[str]:
         # Immutable Bazzite never runs DKMS or modifies /usr/lib/modules; build
         # reviewed drivers per kernel under /var/lib/bc250-control-center just
         # like platform/distros/bazzite/prepare-fan-pwm.sh.
-        from bc250cc.infrastructure.memory import memory_autoload
-
-        vrm_cmd = _dkms.bazzite_install_command(
-            vrm_sensor.DRIVER,
-            board_name_path=vrm_sensor.BOARD_NAME_PATH,
-            bios_version_path=vrm_sensor.BIOS_VERSION_PATH,
-            hwmon_root=vrm_sensor.HWMON_ROOT,
-            persist=True,
-        )
-        vram_cmd = _dkms.bazzite_install_command(
-            vram_sensor.DRIVER,
-            board_name_path=vram_sensor.BOARD_NAME_PATH,
-            bios_version_path=vram_sensor.BIOS_VERSION_PATH,
-            hwmon_root=vram_sensor.HWMON_ROOT,
-            defer_load=memory_autoload.SHELL_DEFER_LOAD,
-        )
+        vrm_cmd = vrm_sensor.install_command(family)
+        vram_cmd = vram_sensor.install_command(family)
         return ['\n'.join([
             'if [ "${BC250_REBOOT_REQUIRED:-0}" = 1 ] && { ! command -v git >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1 || { ! command -v gcc >/dev/null 2>&1 && ! command -v clang >/dev/null 2>&1; }; }; then',
             '  echo "PENDING: power and VRAM kernel sensors will be built after the Bazzite reboot activates the staged build tools."',
@@ -456,20 +459,23 @@ def _board_sensor_commands(family: str) -> list[str]:
             '[ "$bc250_sensors_missing" = 0 ] || { echo "ERROR: one or more requested sensor drivers remain unavailable."; exit 67; }',
         ]
     return [
-        'echo "== Preparing the power sensor =="',
-        '(\n' + vrm_sensor.install_command(family) + '\n)',
-        'echo "== Power sensor preparation finished. Checking VRAM support =="',
-        'bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
-        (
-            'if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'
-            '  echo "== Preparing the VRAM temperature sensor =="\n'
-            '  (\n'
-            + vram_sensor.install_command(family)
-            + '\n  )\n'
-            'else\n'
-            '  echo "SKIPPED: power readings are prepared; GDDR6 temperature needs the reviewed P3.00 BIOS."\n'
-            'fi'
-        ),
+        'case "$(uname -r)" in\n'
+        '  *-cachyos-eac)\n'
+        '    echo "SKIPPED: $(uname -r) is the signed CachyOS Easy Anti-Cheat kernel; DKMS sensor drivers are not supported on it. Boot your normal kernel to prepare board sensors."\n'
+        '    ;;\n'
+        '  *)\n'
+        '    echo "== Preparing the power sensor =="\n'
+        '    (\n' + vrm_sensor.install_command(family) + '\n    )\n'
+        '    echo "== Power sensor preparation finished. Checking VRAM support =="\n'
+        '    bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"\n'
+        '    if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'
+        '      echo "== Preparing the VRAM temperature sensor =="\n'
+        '      (\n' + vram_sensor.install_command(family) + '\n      )\n'
+        '    else\n'
+        '      echo "SKIPPED: power readings are prepared; GDDR6 temperature needs the reviewed P3.00 BIOS."\n'
+        '    fi\n'
+        '    ;;\n'
+        'esac',
     ]
 
 
@@ -507,6 +513,8 @@ def build_preparation_command(context: PreparationContext) -> str:
             'Downloads and builds can take several minutes; this is normal.'
         ),
     ]
+    if context.include_pwm or 'board_sensors' in selected:
+        commands.append(sensor_lockdown_preflight())
     if context.disable_conflicts and context.conflicts:
         commands.append(repo._comando_desactivar_gobernadores_incompatibles(
             context.conflicts
@@ -526,19 +534,15 @@ def build_preparation_command(context: PreparationContext) -> str:
         if os_repo.info.family == 'bazzite'
         else _mutable_commands(context)
     )
+    governor_binary = str(GOVERNOR_SPECS[context.selected_governor]['binary'])
     if (
         os_repo.info.family == 'bazzite'
         and context.selected_governor == CYAN_GOVERNOR
         and 'governor' in selected
     ):
         commands.append(repo._cyan_upstream_runtime_command(os_repo))
-        binary = str(GOVERNOR_SPECS[context.selected_governor]['binary'])
-        managed = f'/usr/local/bin/{binary}'
-        commands.append(
-            f'test -x {shlex.quote(managed)} || '
-            f'{{ echo "ERROR: {managed} is unavailable after the verified Cyan runtime installation"; exit 33; }}'
-        )
-        commands.append(repo._cyan_runtime_verification_command())
+        governor_binary = f'/var/usrlocal/bin/{governor_binary}'
+        commands.append(repo._cyan_runtime_verification_command(atomic=True))
     if context.include_pwm:
         pwm_builder = getattr(repo, '_comando_preparar_nct6687_control_pwm', None)
         if not callable(pwm_builder):
@@ -562,8 +566,15 @@ def build_preparation_command(context: PreparationContext) -> str:
             )
         else:
             commands.extend([
-                'echo "== Automatic setup: preparing CPU sensors and fan PWM =="',
-                pwm_command,
+                'case "$(uname -r)" in\n'
+                '  *-cachyos-eac)\n'
+                '    echo "SKIPPED: $(uname -r) is the signed CachyOS Easy Anti-Cheat kernel; nct6687 DKMS fan module is not supported on it. Boot your normal kernel to prepare fan PWM."\n'
+                '    ;;\n'
+                '  *)\n'
+                '    echo "== Automatic setup: preparing CPU sensors and fan PWM =="\n'
+                + pwm_command + '\n'
+                '    ;;\n'
+                'esac',
             ])
     if 'board_sensors' in selected:
         sensor_commands = _board_sensor_commands(os_repo.info.family)
@@ -578,7 +589,8 @@ def build_preparation_command(context: PreparationContext) -> str:
                 'else bc250_sensor_status=0; set +e; (\n'
                 + sensor_subshell
                 + '\n); bc250_sensor_status=$?; set -e; '
-                'if [ "$bc250_sensor_status" -eq 67 ]; then '
+            'if [ "$bc250_sensor_status" -eq 62 ]; then exit 62; '
+            'elif [ "$bc250_sensor_status" -eq 67 ]; then '
                 'echo "SKIPPED: matching kernel-devel is not active on this Bazzite kernel yet; re-run sensor preparation after updating or rebooting."; '
                 'elif [ "$bc250_sensor_status" -ne 0 ]; then '
                 'echo "WARNING: the optional power/VRAM sensors were not prepared (code $bc250_sensor_status); '
@@ -586,9 +598,11 @@ def build_preparation_command(context: PreparationContext) -> str:
             )
         else:
             commands.extend(sensor_commands)
+    if (context.include_pwm or 'board_sensors' in selected) and os_repo.info.family != 'bazzite':
+        commands.append(external_dkms_warning())
     verification = verification_shell(
         selected,
-        governor_binary=str(GOVERNOR_SPECS[context.selected_governor]['binary']),
+        governor_binary=governor_binary,
         cpu_oc_script=context.cpu_destination / 'bc250_detect.py',
         core_unlock_script=context.core_script,
         cu_manager_script=cu_script,

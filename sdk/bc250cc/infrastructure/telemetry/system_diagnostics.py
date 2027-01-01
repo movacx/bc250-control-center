@@ -60,6 +60,7 @@ _UNITS = (
     "bc250-fan-control.service",
     "nct6687-load.service",
     "bc250-cu-live-manager.service",
+    "bc250-native-sleep-boot.service",
 )
 _OPENRC_SERVICES = ("cyan-skillfish-governor-smu", "oberon-governor", "bc250-smu-oc", "bc250-fan-control")
 _PACKAGE_PATTERN = re.compile(

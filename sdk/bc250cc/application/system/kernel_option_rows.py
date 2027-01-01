@@ -10,8 +10,12 @@ from bc250cc.infrastructure.ipc.system_setup import (
     CU_UNLOCK_OPTION,
     DYNAMIC_UMA_OPTION,
     DYNAMIC_UMA_OPTOUT_OPTION,
+    EAC_LSM_OPTION,
     HDMI21_OFF_OPTION,
     HIDE_BOOT_MESSAGES_OPTION,
+    IOMMU_PASSTHROUGH_OFF_OPTION,
+    KEXEC_LOAD_DISABLED_OPTION,
+    LOCKDOWN_INTEGRITY_OPTION,
     MEMORY_SENSOR_OPTION,
     MEMORY_SMU_GUARD_OPTION,
     NVME_POLL_QUEUES_OPTION,
@@ -42,6 +46,10 @@ ROWS = (
     (HIDE_BOOT_MESSAGES_OPTION, "Boot messages (hides the RDSEED warning)", "Hide boot messages", "Show boot messages"),
     (SCHED_POLICY_OPTION, "GPU scheduler policy (non-HWS)", "Use non-HWS scheduling", "Restore default scheduling"),
     (NVME_POLL_QUEUES_OPTION, "NVMe polling queues (S3 sleep stability)", "Enable NVMe poll queues", "Restore default NVMe queues"),
+    (KEXEC_LOAD_DISABLED_OPTION, "Disable kexec at boot (Anti-cheat / EAC)", "Disable kexec", "Allow kexec"),
+    (IOMMU_PASSTHROUGH_OFF_OPTION, "Strict IOMMU mode (Anti-cheat / EAC)", "Enable strict IOMMU", "Restore IOMMU mode"),
+    (LOCKDOWN_INTEGRITY_OPTION, "Kernel lockdown · integrity (Anti-cheat / EAC)", "Enable lockdown", "Disable lockdown"),
+    (EAC_LSM_OPTION, "BPF LSM stack (Ubuntu 26.04 or older · EAC)", "Enable BPF LSM", "Restore LSM"),
     (HDMI21_OFF_OPTION, "HDMI 2.1 and DSC negotiation", "Turn HDMI 2.1 off", "Turn HDMI 2.1 on"),
     (RELINK_OFF_OPTION, "Picture recovery after a mode change", "Turn recovery off", "Turn recovery on"),
     # Opt-in fixes of MastaG's kernel, each for one symptom; off by default there.
@@ -71,6 +79,8 @@ PARAMETER_OPTIONS = frozenset({
 #: confirmation, not painted red.
 NEUTRAL = frozenset({
     CU_UNLOCK_OPTION, HIDE_BOOT_MESSAGES_OPTION, SCHED_POLICY_OPTION, NVME_POLL_QUEUES_OPTION,
+    KEXEC_LOAD_DISABLED_OPTION, IOMMU_PASSTHROUGH_OFF_OPTION, LOCKDOWN_INTEGRITY_OPTION,
+    EAC_LSM_OPTION,
     HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
     CH7218_QUIRK_OPTION, CH7218_VRR_OPTION, PCON_FORCE_DSC_OPTION, RELINK_AT_BOOT_OPTION,
     DYNAMIC_UMA_OPTOUT_OPTION,
@@ -101,6 +111,22 @@ TOOLTIPS = {
     NVME_POLL_QUEUES_OPTION: (
         "Adds one dedicated NVMe polling queue to stabilize NVMe SSD resume from ACPI S3 sleep "
         "on the BC-250. Applies on next boot."
+    ),
+    KEXEC_LOAD_DISABLED_OPTION: (
+        "Sets sysctl.kernel.kexec_load_disabled=1 at boot, required by Easy Anti-Cheat "
+        "(such as Fortnite) alongside TPM 2.0, Secure Boot and IOMMU. Applies on next boot."
+    ),
+    IOMMU_PASSTHROUGH_OFF_OPTION: (
+        "Sets iommu.passthrough=0 at boot, required by Easy Anti-Cheat (such as Fortnite). "
+        "Keep Ciphay's IOMMU GPU fix installed so the BC-250 GPU stays in identity mode; applies on next boot."
+    ),
+    LOCKDOWN_INTEGRITY_OPTION: (
+        "Sets lockdown=integrity at boot to restrict unsigned kernel modifications, often required by "
+        "Easy Anti-Cheat (such as Fortnite) alongside Secure Boot. Applies on next boot."
+    ),
+    EAC_LSM_OPTION: (
+        "Sets lsm=landlock,lockdown,yama,integrity,apparmor,bpf at boot. Required by Easy Anti-Cheat "
+        "Linux v2 on Ubuntu 26.04 or older (not needed on Debian, Fedora, CachyOS or Ubuntu 26.10+). Applies on next boot."
     ),
     HDMI21_OFF_OPTION: (
         "Disables HDMI 2.1 and DSC negotiation over DisplayPort adapters. "
@@ -169,6 +195,30 @@ CONFIRMATIONS = {
         "Enable NVMe polling queues",
         "Sets nvme.poll_queues=1 on the kernel command line, which avoids NVMe controller timeouts when waking from ACPI S3 sleep on the BC-250. The change applies after reboot and can be restored from Control Center.",
         "Enable NVMe poll queues",
+        "orange",
+    ),
+    KEXEC_LOAD_DISABLED_OPTION: (
+        "Disable kexec at boot (Anti-cheat / EAC)",
+        "Sets sysctl.kernel.kexec_load_disabled=1 on the kernel command line so the running kernel cannot be replaced via kexec. Required by Easy Anti-Cheat (such as Fortnite) on Linux. The change applies after reboot and can be restored from Control Center.",
+        "Disable kexec",
+        "orange",
+    ),
+    IOMMU_PASSTHROUGH_OFF_OPTION: (
+        "Strict IOMMU mode (Anti-cheat / EAC)",
+        "Sets iommu.passthrough=0 on the kernel command line, required by Easy Anti-Cheat (such as Fortnite) on Linux. Make sure Ciphay's IOMMU GPU fix is installed so the BC-250 GPU stays in identity mode. The change applies after reboot and can be restored from Control Center.",
+        "Enable strict IOMMU",
+        "orange",
+    ),
+    LOCKDOWN_INTEGRITY_OPTION: (
+        "Kernel lockdown · integrity (Anti-cheat / EAC)",
+        "Sets lockdown=integrity on the kernel command line to block unsigned kernel modifications, required by Easy Anti-Cheat (such as Fortnite) on Linux. Note: while active, direct flashrom writes are blocked until you disable it. The change applies after reboot and can be restored from Control Center.",
+        "Enable lockdown",
+        "orange",
+    ),
+    EAC_LSM_OPTION: (
+        "BPF LSM stack (Ubuntu 26.04 or older · EAC)",
+        "Sets lsm=landlock,lockdown,yama,integrity,apparmor,bpf on the kernel command line. Easy Anti-Cheat Linux v2 requires this on Ubuntu 26.04 or older alongside lockdown=integrity, iommu.passthrough=0 and sysctl.kernel.kexec_load_disabled=1. The change applies after reboot and can be restored from Control Center.",
+        "Enable BPF LSM",
         "orange",
     ),
     CU_UNLOCK_OPTION: ("Unlock all 40 compute units with the kernel", (
@@ -248,3 +298,19 @@ CONFIRMATIONS = {
         "can be restored from Control Center."
     ), "Disable SMT", "orange"),
 }
+
+
+def bazzite_toggle_work(service, option: str, on: bool):
+    from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import EXTRAS
+
+    if option == "mitigations=off":
+        return lambda: service.gestionar_mitigaciones_bazzite("restore" if on else "disable")
+    if option == "nosmt":
+        return lambda: service.gestionar_smt_bazzite("restore" if on else "disable")
+    if option == "loglevel=0":
+        return lambda: service.gestionar_mensajes_arranque_bazzite("restore" if on else "hide")
+    by_arg = {spec.spec.argument: spec.key for spec in EXTRAS}
+    key = by_arg.get(option)
+    if key:
+        return lambda k=key, a=("restore" if on else "enable"): service.gestionar_karg_bazzite(k, a)
+    return None

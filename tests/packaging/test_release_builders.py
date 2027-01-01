@@ -197,6 +197,13 @@ def test_source_tarball_carries_every_file_its_installers_copy(tmp_path):
         unreadable = [member.name for member in bundle.getmembers() if not member.mode & 0o004]
         bundle.extractall(tmp_path / "unpacked", filter="data")
     unpacked = tmp_path / "unpacked" / f"bc250-control-center-{VERSION}"
+    # The 1.23.1 updater invokes this path from the extracted release.
+    assert (unpacked / "scripts/install-local.sh").samefile(unpacked / "tools/install-local.sh")
+    legacy = subprocess.run(
+        ["bash", "scripts/install-local.sh", "--help"], cwd=unpacked,
+        capture_output=True, text=True, timeout=10, check=True,
+    )
+    assert "Usage: install-local.sh" in legacy.stdout
     # A 0600 file in the builder's tree broke root installs from the tarball.
     assert not unreadable, unreadable
     if (ROOT / ".git").exists():

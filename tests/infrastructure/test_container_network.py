@@ -89,10 +89,12 @@ def test_the_cec_build_uses_it():
     assert '"${bc250_podman[@]}" run --rm $bc250_net --pull=missing' in command
 
 
-def test_the_telemetry_build_stays_isolated_unless_the_overlay_leaves_no_other_way():
-    preflight, build = _container_build("'/src'")
+@pytest.mark.parametrize("family", ["steamos", "bazzite"])
+def test_the_telemetry_build_stays_isolated_unless_the_overlay_leaves_no_other_way(family):
+    preflight, build = _container_build("'/src'", family=family)
     assert any("bc250_container_network()" in line for line in preflight)
-    assert "${bc250_net:---network=none}" in build[0]
+    runs = [line for line in build if line.startswith("podman run ")]
+    assert runs and all("${bc250_net:---network=none}" in line for line in runs)
 
 
 def test_the_cyan_installer_no_longer_builds_in_a_container():

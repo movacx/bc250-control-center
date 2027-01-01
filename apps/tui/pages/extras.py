@@ -156,7 +156,9 @@ class AdditionalSettingsPage(Page):
                 options.blocks = [*options.blocks, live]
         out = [options] if options else []
         reboot = []
-        for key, title, detail, method, disable, restore in REBOOT_CARDS:
+        # The helper's rpm-ostree inventory already contains these same switches.
+        use_legacy = not (options and (setup.get("kernel_options") or {}).get("backend") == "rpm-ostree")
+        for key, title, detail, method, disable, restore in REBOOT_CARDS if use_legacy else ():
             option = tools.get(key) or {}
             if not option.get("available"):
                 continue
@@ -173,7 +175,7 @@ class AdditionalSettingsPage(Page):
 
         extra = tools.get("bazzite_extra") or {}
         smu_guarded = bool((extra.get("memory_smu_guard") or {}).get("configured"))
-        for item in EXTRAS:
+        for item in EXTRAS if use_legacy else ():
             if item.key == "memory_sensor" and smu_guarded:
                 continue
             option = extra.get(item.key) or {}

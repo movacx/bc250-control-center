@@ -111,7 +111,8 @@ def read_all_facts(draft: Draft) -> None:
         return
     from apps.desktop.core.report_facts import read_report_facts
 
-    draft.facts = read_report_facts()
+    sleep_report = "bc250-native-sleep" in (draft.title + " " + draft.get("summary") + " " + draft.get("terminal")).lower()
+    draft.facts = read_report_facts(sleep_diagnostics=True) if sleep_report else read_report_facts()
     draft.complete = True
     prefill(draft, draft.facts)
 
@@ -144,6 +145,7 @@ def report_of(draft: Draft, *, opened_from: str = "tui") -> form.Report:
                                  fix=known.action if known else ""),
         workflow_title=(draft.title or get("summary")) if get("terminal").strip() else "",
         workflow_log=form.clean_log(get("terminal")), workflow_details=dict(draft.details),
+        diagnostics_status=(facts.get("diagnostics_status") or ("included" if facts.get("attachments") else "unavailable")) if draft.attach else "not_included",
         **{key: get(key) for key in ("summary", "area", "frequency", "worked_before", "steps", "expected", "media",
                                      "distribution", "install", "bios", "cores", "cus")},
         **common, **automatic)

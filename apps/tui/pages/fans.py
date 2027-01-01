@@ -303,6 +303,8 @@ class FansPage(Page):
         row = by_pwm[mine["pwm"]]
         saved = row["entry"]
         draft = mine.get("draft") or dict(saved)
+        if mine.pop("open_curve", False):
+            draft = mine["draft"] = with_mode(draft, "curve")
         dirty = normalized(row["pwm"], draft) != normalized(row["pwm"], saved)
 
         def apply(ui_) -> bool:

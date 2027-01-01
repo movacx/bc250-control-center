@@ -93,6 +93,16 @@ def screen():
     return window.screen
 
 
+def test_firmware_write_console_ignores_cancel_and_hide_until_the_job_finishes(screen):
+    console = Console("Restore backup")
+    console.protected = True
+    for code in (3, 27):
+        assert screen._console_key(console, code) == ""
+        assert not console.interrupted
+    console.finish(True, None)
+    assert screen._console_key(console, 27) == "close"
+
+
 def test_a_repository_workflow_runs_inside_the_screen_never_in_a_terminal_emulator(screen, tmp_path, monkeypatch):
     from bc250cc.application.system.workflow_console import (
         set_embedded_terminal_launcher,

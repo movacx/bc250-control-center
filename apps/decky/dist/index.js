@@ -595,9 +595,17 @@ var bootGddr6Warning$7 = "Der GDDR6-Sensor teilt sich die SMU-Mailbox mit Cyan, 
 var bootHdr10$7 = "Feste HDR10+-Nutzdaten (experimentell)";
 var bootHdrFormat$7 = "54 Hexadezimalziffern, beginnend mit 8b8490.";
 var bootInvalidValue$7 = "Überprüfe das Parameterformat.";
+var bootIommu$7 = "Strikter IOMMU-Modus (Anti-Cheat / EAC)";
+var bootIommuWarning$7 = "Setzt iommu.passthrough=0 in der Kernel-Befehlszeile, erforderlich für Easy Anti-Cheat (wie Fortnite) unter Linux. Stelle sicher, dass Ciphays IOMMU-GPU-Fix installiert ist, damit die BC-250-GPU im Modus identity bleibt. Die Änderung gilt nach dem Neustart und kann im Control Center rückgängig gemacht werden.";
 var bootIsUnsupported$7 = "Im laufenden Kernel nicht verfügbar";
+var bootKexec$7 = "kexec beim Start deaktivieren (Anti-Cheat / EAC)";
+var bootKexecWarning$7 = "Setzt sysctl.kernel.kexec_load_disabled=1 in der Kernel-Befehlszeile, sodass der laufende Kernel nicht über kexec ersetzt werden kann. Erforderlich für Easy Anti-Cheat (z. B. Fortnite) unter Linux. Die Änderung gilt nach einem Neustart und kann über Control Center rückgängig gemacht werden.";
 var bootLoader$7 = "Bootloader";
 var bootLoading$7 = "Startoptionen werden geprüft…";
+var bootLockdown$7 = "Kernel-Lockdown · integrity (Anti-Cheat / EAC)";
+var bootLockdownWarning$7 = "Setzt lockdown=integrity in der Kernel-Befehlszeile, um unsignierte Kernel-Änderungen zu blockieren; erforderlich für Easy Anti-Cheat (wie Fortnite) unter Linux. Hinweis: Solange aktiv, sind direkte flashrom-Schreibvorgänge bis zur Deaktivierung gesperrt. Die Änderung gilt nach dem Neustart und kann im Control Center rückgängig gemacht werden.";
+var bootLsm$7 = "BPF-LSM-Stack (Ubuntu 26.04 oder älter · EAC)";
+var bootLsmWarning$7 = "Setzt lsm=landlock,lockdown,yama,integrity,apparmor,bpf in der Kernel-Befehlszeile. Easy Anti-Cheat Linux v2 verlangt dies unter Ubuntu 26.04 oder älter zusammen mit lockdown=integrity, iommu.passthrough=0 und sysctl.kernel.kexec_load_disabled=1. Die Änderung gilt nach dem Neustart und kann im Control Center wiederhergestellt werden.";
 var bootMastag$7 = "Optionen des MastaG-Kernels";
 var bootMitigationsWarning$7 = "Das Deaktivieren der Maßnahmen verringert den Schutz vor Prozessor-Schwachstellen.";
 var bootMuteMessages$7 = "Startmeldungen ausblenden";
@@ -974,12 +982,12 @@ var sleepOff$7 = "Aus";
 var sleepPauseNow$7 = "Schnellpause";
 var sleepPowerOff$7 = "VERHALTEN BEIM AUSSCHALTEN";
 var sleepReady$7 = "Bereit";
+var sleepRefresh$7 = "Status aktualisieren";
 var sleepResumeNow$7 = "Pause beenden";
 var sleepShutdownDefault$7 = "Normal";
 var sleepShutdownDefaultDesc$7 = "Normales Ausschalten (S5) mit deaktiviertem Aufwecken per GPE, um unbeabsichtigtes Einschalten zu verhindern.";
 var sleepShutdownWake$7 = "Aufwecken per USB";
 var sleepShutdownWakeDesc$7 = "Verwendet S4 mit zram (~5 W). Ein kabelgebundenes Gamepad oder ein 2,4-GHz-Empfänger an einem blauen USB-3.0-Anschluss kann das Board einschalten.";
-var sleepRefresh$7 = "Status aktualisieren";
 var sleepStatus$7 = "BEREITSCHAFT BEIM SYSTEMSTART";
 var sleepTab$7 = "Ruhezustand";
 var sleepThreads$7 = "CPU-Threads";
@@ -1085,9 +1093,17 @@ var de = {
 	bootHdr10: bootHdr10$7,
 	bootHdrFormat: bootHdrFormat$7,
 	bootInvalidValue: bootInvalidValue$7,
+	bootIommu: bootIommu$7,
+	bootIommuWarning: bootIommuWarning$7,
 	bootIsUnsupported: bootIsUnsupported$7,
+	bootKexec: bootKexec$7,
+	bootKexecWarning: bootKexecWarning$7,
 	bootLoader: bootLoader$7,
 	bootLoading: bootLoading$7,
+	bootLockdown: bootLockdown$7,
+	bootLockdownWarning: bootLockdownWarning$7,
+	bootLsm: bootLsm$7,
+	bootLsmWarning: bootLsmWarning$7,
 	bootMastag: bootMastag$7,
 	bootMitigationsWarning: bootMitigationsWarning$7,
 	bootMuteMessages: bootMuteMessages$7,
@@ -1464,12 +1480,12 @@ var de = {
 	sleepPauseNow: sleepPauseNow$7,
 	sleepPowerOff: sleepPowerOff$7,
 	sleepReady: sleepReady$7,
+	sleepRefresh: sleepRefresh$7,
 	sleepResumeNow: sleepResumeNow$7,
 	sleepShutdownDefault: sleepShutdownDefault$7,
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$7,
 	sleepShutdownWake: sleepShutdownWake$7,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$7,
-	sleepRefresh: sleepRefresh$7,
 	sleepStatus: sleepStatus$7,
 	sleepTab: sleepTab$7,
 	sleepThreads: sleepThreads$7,
@@ -1576,9 +1592,17 @@ var bootGddr6Warning$6 = "The GDDR6 sensor shares the SMU mailbox with Cyan when
 var bootHdr10$6 = "Fixed HDR10+ payload (experimental)";
 var bootHdrFormat$6 = "54 hexadecimal digits starting with 8b8490.";
 var bootInvalidValue$6 = "Check the parameter format.";
+var bootIommu$6 = "Strict IOMMU mode (Anti-cheat / EAC)";
+var bootIommuWarning$6 = "Sets iommu.passthrough=0 on the kernel command line, required by Easy Anti-Cheat (such as Fortnite) on Linux. Make sure Ciphay's IOMMU GPU fix is installed so the BC-250 GPU stays in identity mode. The change applies after reboot and can be restored from Control Center.";
 var bootIsUnsupported$6 = "Unavailable on the running kernel";
+var bootKexec$6 = "Disable kexec at boot (Anti-cheat / EAC)";
+var bootKexecWarning$6 = "Sets sysctl.kernel.kexec_load_disabled=1 on the kernel command line so the running kernel cannot be replaced via kexec. Required by Easy Anti-Cheat (such as Fortnite) on Linux. The change applies after reboot and can be restored from Control Center.";
 var bootLoader$6 = "Boot loader";
 var bootLoading$6 = "Checking boot options…";
+var bootLockdown$6 = "Kernel lockdown · integrity (Anti-cheat / EAC)";
+var bootLockdownWarning$6 = "Sets lockdown=integrity on the kernel command line to block unsigned kernel modifications, required by Easy Anti-Cheat (such as Fortnite) on Linux. Note: while active, direct flashrom writes are blocked until you disable it. The change applies after reboot and can be restored from Control Center.";
+var bootLsm$6 = "BPF LSM stack (Ubuntu 26.04 or older · EAC)";
+var bootLsmWarning$6 = "Sets lsm=landlock,lockdown,yama,integrity,apparmor,bpf on the kernel command line. Easy Anti-Cheat Linux v2 requires this on Ubuntu 26.04 or older alongside lockdown=integrity, iommu.passthrough=0 and sysctl.kernel.kexec_load_disabled=1. The change applies after reboot and can be restored from Control Center.";
 var bootMastag$6 = "MastaG kernel options";
 var bootMitigationsWarning$6 = "Disabling CPU mitigations reduces protection against processor vulnerabilities.";
 var bootMuteMessages$6 = "Hide boot messages";
@@ -1955,12 +1979,12 @@ var sleepOff$6 = "Off";
 var sleepPauseNow$6 = "Quick Pause";
 var sleepPowerOff$6 = "POWER OFF BEHAVIOR";
 var sleepReady$6 = "Ready";
+var sleepRefresh$6 = "Refresh status";
 var sleepResumeNow$6 = "Resume Pause";
 var sleepShutdownDefault$6 = "Normal";
 var sleepShutdownDefaultDesc$6 = "Standard S5 power off with GPE wake disabled (prevents spontaneous wakeups).";
 var sleepShutdownWake$6 = "USB Wake";
 var sleepShutdownWakeDesc$6 = "Uses S4-zram path (~5 W) so a wired or 2.4 GHz gamepad in a blue USB 3.0 port powers the board on.";
-var sleepRefresh$6 = "Refresh status";
 var sleepStatus$6 = "BOOT READINESS";
 var sleepTab$6 = "Sleep";
 var sleepThreads$6 = "CPU threads";
@@ -2066,9 +2090,17 @@ var en = {
 	bootHdr10: bootHdr10$6,
 	bootHdrFormat: bootHdrFormat$6,
 	bootInvalidValue: bootInvalidValue$6,
+	bootIommu: bootIommu$6,
+	bootIommuWarning: bootIommuWarning$6,
 	bootIsUnsupported: bootIsUnsupported$6,
+	bootKexec: bootKexec$6,
+	bootKexecWarning: bootKexecWarning$6,
 	bootLoader: bootLoader$6,
 	bootLoading: bootLoading$6,
+	bootLockdown: bootLockdown$6,
+	bootLockdownWarning: bootLockdownWarning$6,
+	bootLsm: bootLsm$6,
+	bootLsmWarning: bootLsmWarning$6,
 	bootMastag: bootMastag$6,
 	bootMitigationsWarning: bootMitigationsWarning$6,
 	bootMuteMessages: bootMuteMessages$6,
@@ -2445,12 +2477,12 @@ var en = {
 	sleepPauseNow: sleepPauseNow$6,
 	sleepPowerOff: sleepPowerOff$6,
 	sleepReady: sleepReady$6,
+	sleepRefresh: sleepRefresh$6,
 	sleepResumeNow: sleepResumeNow$6,
 	sleepShutdownDefault: sleepShutdownDefault$6,
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$6,
 	sleepShutdownWake: sleepShutdownWake$6,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$6,
-	sleepRefresh: sleepRefresh$6,
 	sleepStatus: sleepStatus$6,
 	sleepTab: sleepTab$6,
 	sleepThreads: sleepThreads$6,
@@ -2557,9 +2589,17 @@ var bootGddr6Warning$5 = "El sensor GDDR6 comparte el buzón del SMU con Cyan cu
 var bootHdr10$5 = "Carga fija HDR10+ (experimental)";
 var bootHdrFormat$5 = "54 dígitos hexadecimales que empiezan por 8b8490.";
 var bootInvalidValue$5 = "Revisa el formato del parámetro.";
+var bootIommu$5 = "Modo IOMMU estricto (Anti-cheat / EAC)";
+var bootIommuWarning$5 = "Configura iommu.passthrough=0 en la línea de comandos del kernel, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Asegúrate de tener instalado el ajuste IOMMU de GPU de Ciphay para que la GPU de la BC-250 siga en modo identity. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
 var bootIsUnsupported$5 = "No disponible en el kernel actual";
+var bootKexec$5 = "Desactivar kexec al arrancar (Anti-cheat / EAC)";
+var bootKexecWarning$5 = "Establece sysctl.kernel.kexec_load_disabled=1 en la línea de comandos del kernel para que el kernel en ejecución no pueda sustituirse mediante kexec. Requerido por Easy Anti-Cheat (como Fortnite) en Linux. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
 var bootLoader$5 = "Cargador de arranque";
 var bootLoading$5 = "Comprobando parámetros de arranque…";
+var bootLockdown$5 = "Bloqueo del kernel · integrity (Anti-cheat / EAC)";
+var bootLockdownWarning$5 = "Configura lockdown=integrity en la línea de comandos del kernel para impedir modificaciones del kernel sin firmar, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Nota: mientras esté activo, las escrituras directas con flashrom quedan bloqueadas hasta que lo desactives. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
+var bootLsm$5 = "Pila BPF LSM (Ubuntu 26.04 o anterior · EAC)";
+var bootLsmWarning$5 = "Configura lsm=landlock,lockdown,yama,integrity,apparmor,bpf en la línea de comandos del kernel. Easy Anti-Cheat Linux v2 lo exige en Ubuntu 26.04 o anterior junto con lockdown=integrity, iommu.passthrough=0 y sysctl.kernel.kexec_load_disabled=1. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
 var bootMastag$5 = "Opciones del kernel de MastaG";
 var bootMitigationsWarning$5 = "Desactivar las mitigaciones reduce la protección contra vulnerabilidades del procesador.";
 var bootMuteMessages$5 = "Ocultar mensajes de arranque";
@@ -2936,12 +2976,12 @@ var sleepOff$5 = "Inactivo";
 var sleepPauseNow$5 = "Pausa rápida";
 var sleepPowerOff$5 = "COMPORTAMIENTO AL APAGAR";
 var sleepReady$5 = "Listo";
+var sleepRefresh$5 = "Actualizar estado";
 var sleepResumeNow$5 = "Reanudar pausa";
 var sleepShutdownDefault$5 = "Normal";
 var sleepShutdownDefaultDesc$5 = "Apagado S5 normal con GPE desactivado (evita encendidos espontáneos).";
 var sleepShutdownWake$5 = "Activación por USB";
 var sleepShutdownWakeDesc$5 = "Usa S4 con zram (~5 W). Puedes encender la placa con un mando con cable o un receptor de 2,4 GHz en un puerto azul USB 3.0.";
-var sleepRefresh$5 = "Actualizar estado";
 var sleepStatus$5 = "ESTADO DEL ARRANQUE";
 var sleepTab$5 = "Suspensión";
 var sleepThreads$5 = "Hilos de CPU";
@@ -3047,9 +3087,17 @@ var es = {
 	bootHdr10: bootHdr10$5,
 	bootHdrFormat: bootHdrFormat$5,
 	bootInvalidValue: bootInvalidValue$5,
+	bootIommu: bootIommu$5,
+	bootIommuWarning: bootIommuWarning$5,
 	bootIsUnsupported: bootIsUnsupported$5,
+	bootKexec: bootKexec$5,
+	bootKexecWarning: bootKexecWarning$5,
 	bootLoader: bootLoader$5,
 	bootLoading: bootLoading$5,
+	bootLockdown: bootLockdown$5,
+	bootLockdownWarning: bootLockdownWarning$5,
+	bootLsm: bootLsm$5,
+	bootLsmWarning: bootLsmWarning$5,
 	bootMastag: bootMastag$5,
 	bootMitigationsWarning: bootMitigationsWarning$5,
 	bootMuteMessages: bootMuteMessages$5,
@@ -3426,12 +3474,12 @@ var es = {
 	sleepPauseNow: sleepPauseNow$5,
 	sleepPowerOff: sleepPowerOff$5,
 	sleepReady: sleepReady$5,
+	sleepRefresh: sleepRefresh$5,
 	sleepResumeNow: sleepResumeNow$5,
 	sleepShutdownDefault: sleepShutdownDefault$5,
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$5,
 	sleepShutdownWake: sleepShutdownWake$5,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$5,
-	sleepRefresh: sleepRefresh$5,
 	sleepStatus: sleepStatus$5,
 	sleepTab: sleepTab$5,
 	sleepThreads: sleepThreads$5,
@@ -3538,9 +3586,17 @@ var bootGddr6Warning$4 = "El sensor GDDR6 comparte el buzón del SMU con Cyan cu
 var bootHdr10$4 = "Carga fija HDR10+ (experimental)";
 var bootHdrFormat$4 = "54 dígitos hexadecimales que empiezan por 8b8490.";
 var bootInvalidValue$4 = "Revisa el formato del parámetro.";
+var bootIommu$4 = "Modo IOMMU estricto (Anti-cheat / EAC)";
+var bootIommuWarning$4 = "Configura iommu.passthrough=0 en la línea de comandos del kernel, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Asegúrate de tener instalado el ajuste IOMMU de GPU de Ciphay para que la GPU de la BC-250 siga en modo identity. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
 var bootIsUnsupported$4 = "No disponible en el kernel actual";
+var bootKexec$4 = "Desactivar kexec al arrancar (Anti-cheat / EAC)";
+var bootKexecWarning$4 = "Establece sysctl.kernel.kexec_load_disabled=1 en la línea de comandos del kernel para que el kernel en ejecución no pueda reemplazarse mediante kexec. Requerido por Easy Anti-Cheat (como Fortnite) en Linux. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
 var bootLoader$4 = "Cargador de arranque";
 var bootLoading$4 = "Comprobando parámetros de arranque…";
+var bootLockdown$4 = "Bloqueo del kernel · integrity (Anti-cheat / EAC)";
+var bootLockdownWarning$4 = "Configura lockdown=integrity en la línea de comandos del kernel para bloquear modificaciones del kernel sin firmar, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Nota: mientras esté activo, las escrituras directas con flashrom quedan bloqueadas hasta que lo desactives. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
+var bootLsm$4 = "Pila BPF LSM (Ubuntu 26.04 o anterior · EAC)";
+var bootLsmWarning$4 = "Configura lsm=landlock,lockdown,yama,integrity,apparmor,bpf en la línea de comandos del kernel. Easy Anti-Cheat Linux v2 lo requiere en Ubuntu 26.04 o anterior junto con lockdown=integrity, iommu.passthrough=0 y sysctl.kernel.kexec_load_disabled=1. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
 var bootMastag$4 = "Opciones del kernel de MastaG";
 var bootMitigationsWarning$4 = "Desactivar las mitigaciones reduce la protección contra vulnerabilidades del procesador.";
 var bootMuteMessages$4 = "Ocultar mensajes de arranque";
@@ -3917,12 +3973,12 @@ var sleepOff$4 = "Inactivo";
 var sleepPauseNow$4 = "Pausa rápida";
 var sleepPowerOff$4 = "COMPORTAMIENTO AL APAGAR";
 var sleepReady$4 = "Listo";
+var sleepRefresh$4 = "Actualizar estado";
 var sleepResumeNow$4 = "Reanudar pausa";
 var sleepShutdownDefault$4 = "Normal";
 var sleepShutdownDefaultDesc$4 = "Apagado S5 normal con GPE desactivado (evita encendidos espontáneos).";
 var sleepShutdownWake$4 = "Activación por USB";
 var sleepShutdownWakeDesc$4 = "Usa S4 con zram (~5 W). Puedes encender la placa con un mando con cable o un receptor de 2,4 GHz en un puerto azul USB 3.0.";
-var sleepRefresh$4 = "Actualizar estado";
 var sleepStatus$4 = "ESTADO DEL ARRANQUE";
 var sleepTab$4 = "Suspensión";
 var sleepThreads$4 = "Hilos de CPU";
@@ -4028,9 +4084,17 @@ var es419 = {
 	bootHdr10: bootHdr10$4,
 	bootHdrFormat: bootHdrFormat$4,
 	bootInvalidValue: bootInvalidValue$4,
+	bootIommu: bootIommu$4,
+	bootIommuWarning: bootIommuWarning$4,
 	bootIsUnsupported: bootIsUnsupported$4,
+	bootKexec: bootKexec$4,
+	bootKexecWarning: bootKexecWarning$4,
 	bootLoader: bootLoader$4,
 	bootLoading: bootLoading$4,
+	bootLockdown: bootLockdown$4,
+	bootLockdownWarning: bootLockdownWarning$4,
+	bootLsm: bootLsm$4,
+	bootLsmWarning: bootLsmWarning$4,
 	bootMastag: bootMastag$4,
 	bootMitigationsWarning: bootMitigationsWarning$4,
 	bootMuteMessages: bootMuteMessages$4,
@@ -4407,12 +4471,12 @@ var es419 = {
 	sleepPauseNow: sleepPauseNow$4,
 	sleepPowerOff: sleepPowerOff$4,
 	sleepReady: sleepReady$4,
+	sleepRefresh: sleepRefresh$4,
 	sleepResumeNow: sleepResumeNow$4,
 	sleepShutdownDefault: sleepShutdownDefault$4,
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$4,
 	sleepShutdownWake: sleepShutdownWake$4,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$4,
-	sleepRefresh: sleepRefresh$4,
 	sleepStatus: sleepStatus$4,
 	sleepTab: sleepTab$4,
 	sleepThreads: sleepThreads$4,
@@ -4519,9 +4583,17 @@ var bootGddr6Warning$3 = "Czujnik GDDR6 współdzieli skrzynkę SMU z Cyan, gdy 
 var bootHdr10$3 = "Stałe dane HDR10+ (eksperymentalne)";
 var bootHdrFormat$3 = "54 cyfry szesnastkowe zaczynające się od 8b8490.";
 var bootInvalidValue$3 = "Sprawdź format parametru.";
+var bootIommu$3 = "Ścisły tryb IOMMU (Anti-cheat / EAC)";
+var bootIommuWarning$3 = "Dodaje iommu.passthrough=0 do parametrów jądra, wymagane przez Easy Anti-Cheat (np. Fortnite) w systemie Linux. Upewnij się, że poprawka IOMMU GPU od Ciphay jest zainstalowana, aby GPU BC-250 pozostało w trybie identity. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
 var bootIsUnsupported$3 = "Niedostępne w bieżącym jądrze";
+var bootKexec$3 = "Wyłącz kexec przy rozruchu (Anti-cheat / EAC)";
+var bootKexecWarning$3 = "Ustawia sysctl.kernel.kexec_load_disabled=1 w wierszu poleceń jądra, aby działającego jądra nie można było zastąpić przez kexec. Wymagane przez Easy Anti-Cheat (np. Fortnite) w systemie Linux. Zmiana zacznie obowiązywać po ponownym uruchomieniu i można ją przywrócić w Control Center.";
 var bootLoader$3 = "Program rozruchowy";
 var bootLoading$3 = "Sprawdzanie opcji rozruchu…";
+var bootLockdown$3 = "Blokada jądra · integrity (Anti-cheat / EAC)";
+var bootLockdownWarning$3 = "Dodaje lockdown=integrity do parametrów jądra, aby zablokować niepodpisane modyfikacje jądra, wymagane przez Easy Anti-Cheat (np. Fortnite) w systemie Linux. Uwaga: gdy opcja jest aktywna, bezpośredni zapis przez flashrom jest zablokowany do czasu jej wyłączenia. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
+var bootLsm$3 = "Stos BPF LSM (Ubuntu 26.04 lub starsze · EAC)";
+var bootLsmWarning$3 = "Dodaje lsm=landlock,lockdown,yama,integrity,apparmor,bpf do parametrów jądra. Easy Anti-Cheat Linux v2 wymaga tego na Ubuntu 26.04 lub starszych wraz z lockdown=integrity, iommu.passthrough=0 i sysctl.kernel.kexec_load_disabled=1. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
 var bootMastag$3 = "Opcje jądra MastaG";
 var bootMitigationsWarning$3 = "Wyłączenie zabezpieczeń zmniejsza ochronę przed lukami procesora.";
 var bootMuteMessages$3 = "Ukryj komunikaty rozruchu";
@@ -4898,12 +4970,12 @@ var sleepOff$3 = "Wyłączone";
 var sleepPauseNow$3 = "Szybka pauza";
 var sleepPowerOff$3 = "ZACHOWANIE PRZY WYŁĄCZANIU";
 var sleepReady$3 = "Gotowe";
+var sleepRefresh$3 = "Odśwież stan";
 var sleepResumeNow$3 = "Wznów po pauzie";
 var sleepShutdownDefault$3 = "Normalne";
 var sleepShutdownDefaultDesc$3 = "Standardowe wyłączenie S5 z wyłączonym wybudzaniem przez GPE, aby zapobiec samoczynnemu włączaniu.";
 var sleepShutdownWake$3 = "Wybudzanie przez USB";
 var sleepShutdownWakeDesc$3 = "Korzysta z S4 z zram (~5 W). Przewodowy pad lub odbiornik 2,4 GHz w niebieskim porcie USB 3.0 może włączyć płytę.";
-var sleepRefresh$3 = "Odśwież stan";
 var sleepStatus$3 = "GOTOWOŚĆ PO URUCHOMIENIU";
 var sleepTab$3 = "Uśpienie";
 var sleepThreads$3 = "Wątki CPU";
@@ -5009,9 +5081,17 @@ var pl = {
 	bootHdr10: bootHdr10$3,
 	bootHdrFormat: bootHdrFormat$3,
 	bootInvalidValue: bootInvalidValue$3,
+	bootIommu: bootIommu$3,
+	bootIommuWarning: bootIommuWarning$3,
 	bootIsUnsupported: bootIsUnsupported$3,
+	bootKexec: bootKexec$3,
+	bootKexecWarning: bootKexecWarning$3,
 	bootLoader: bootLoader$3,
 	bootLoading: bootLoading$3,
+	bootLockdown: bootLockdown$3,
+	bootLockdownWarning: bootLockdownWarning$3,
+	bootLsm: bootLsm$3,
+	bootLsmWarning: bootLsmWarning$3,
 	bootMastag: bootMastag$3,
 	bootMitigationsWarning: bootMitigationsWarning$3,
 	bootMuteMessages: bootMuteMessages$3,
@@ -5388,12 +5468,12 @@ var pl = {
 	sleepPauseNow: sleepPauseNow$3,
 	sleepPowerOff: sleepPowerOff$3,
 	sleepReady: sleepReady$3,
+	sleepRefresh: sleepRefresh$3,
 	sleepResumeNow: sleepResumeNow$3,
 	sleepShutdownDefault: sleepShutdownDefault$3,
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$3,
 	sleepShutdownWake: sleepShutdownWake$3,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$3,
-	sleepRefresh: sleepRefresh$3,
 	sleepStatus: sleepStatus$3,
 	sleepTab: sleepTab$3,
 	sleepThreads: sleepThreads$3,
@@ -5500,9 +5580,17 @@ var bootGddr6Warning$2 = "O sensor GDDR6 compartilha a caixa de mensagens da SMU
 var bootHdr10$2 = "Carga fixa HDR10+ (experimental)";
 var bootHdrFormat$2 = "54 dígitos hexadecimais começando por 8b8490.";
 var bootInvalidValue$2 = "Verifique o formato do parâmetro.";
+var bootIommu$2 = "Modo IOMMU restrito (Anti-cheat / EAC)";
+var bootIommuWarning$2 = "Define iommu.passthrough=0 na linha de comandos do kernel, exigido pelo Easy Anti-Cheat (como Fortnite) em Linux. Certifique-se de que a correção IOMMU de GPU de Ciphay está instalada para que a GPU da BC-250 permaneça em modo identity. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
 var bootIsUnsupported$2 = "Indisponível no kernel atual";
+var bootKexec$2 = "Desativar kexec no arranque (Anti-cheat / EAC)";
+var bootKexecWarning$2 = "Define sysctl.kernel.kexec_load_disabled=1 na linha de comandos do kernel para que o kernel em execução não possa ser substituído via kexec. Exigido pelo Easy Anti-Cheat (como Fortnite) em Linux. A alteração aplica-se após reiniciar e pode ser restaurada a partir do Control Center.";
 var bootLoader$2 = "Carregador de inicialização";
 var bootLoading$2 = "Verificando opções de inicialização…";
+var bootLockdown$2 = "Bloqueio do kernel · integrity (Anti-cheat / EAC)";
+var bootLockdownWarning$2 = "Define lockdown=integrity na linha de comandos do kernel para bloquear modificações não assinadas no kernel, exigido pelo Easy Anti-Cheat (como Fortnite) em Linux. Nota: enquanto ativo, as escritas diretas com flashrom ficam bloqueadas até o desativar. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
+var bootLsm$2 = "Pilha BPF LSM (Ubuntu 26.04 ou anterior · EAC)";
+var bootLsmWarning$2 = "Define lsm=landlock,lockdown,yama,integrity,apparmor,bpf na linha de comandos do kernel. O Easy Anti-Cheat Linux v2 exige isto no Ubuntu 26.04 ou anterior em conjunto com lockdown=integrity, iommu.passthrough=0 e sysctl.kernel.kexec_load_disabled=1. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
 var bootMastag$2 = "Opções do kernel de MastaG";
 var bootMitigationsWarning$2 = "Desativar as mitigações reduz a proteção contra vulnerabilidades do processador.";
 var bootMuteMessages$2 = "Ocultar mensagens de inicialização";
@@ -5879,12 +5967,12 @@ var sleepOff$2 = "Inativo";
 var sleepPauseNow$2 = "Pausa rápida";
 var sleepPowerOff$2 = "COMPORTAMENTO AO DESLIGAR";
 var sleepReady$2 = "Pronto";
+var sleepRefresh$2 = "Atualizar estado";
 var sleepResumeNow$2 = "Retomar pausa";
 var sleepShutdownDefault$2 = "Normal";
 var sleepShutdownDefaultDesc$2 = "Desligamento S5 padrão com ativação por GPE desabilitada para evitar que a placa ligue sozinha.";
 var sleepShutdownWake$2 = "Ativação por USB";
 var sleepShutdownWakeDesc$2 = "Usa S4 com zram (~5 W). É possível ligar a placa com um controle com fio ou um receptor de 2,4 GHz em uma porta azul USB 3.0.";
-var sleepRefresh$2 = "Atualizar estado";
 var sleepStatus$2 = "ESTADO DA INICIALIZAÇÃO";
 var sleepTab$2 = "Suspensão";
 var sleepThreads$2 = "Threads da CPU";
@@ -5990,9 +6078,17 @@ var pt = {
 	bootHdr10: bootHdr10$2,
 	bootHdrFormat: bootHdrFormat$2,
 	bootInvalidValue: bootInvalidValue$2,
+	bootIommu: bootIommu$2,
+	bootIommuWarning: bootIommuWarning$2,
 	bootIsUnsupported: bootIsUnsupported$2,
+	bootKexec: bootKexec$2,
+	bootKexecWarning: bootKexecWarning$2,
 	bootLoader: bootLoader$2,
 	bootLoading: bootLoading$2,
+	bootLockdown: bootLockdown$2,
+	bootLockdownWarning: bootLockdownWarning$2,
+	bootLsm: bootLsm$2,
+	bootLsmWarning: bootLsmWarning$2,
 	bootMastag: bootMastag$2,
 	bootMitigationsWarning: bootMitigationsWarning$2,
 	bootMuteMessages: bootMuteMessages$2,
@@ -6369,12 +6465,12 @@ var pt = {
 	sleepPauseNow: sleepPauseNow$2,
 	sleepPowerOff: sleepPowerOff$2,
 	sleepReady: sleepReady$2,
+	sleepRefresh: sleepRefresh$2,
 	sleepResumeNow: sleepResumeNow$2,
 	sleepShutdownDefault: sleepShutdownDefault$2,
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$2,
 	sleepShutdownWake: sleepShutdownWake$2,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$2,
-	sleepRefresh: sleepRefresh$2,
 	sleepStatus: sleepStatus$2,
 	sleepTab: sleepTab$2,
 	sleepThreads: sleepThreads$2,
@@ -6481,9 +6577,17 @@ var bootGddr6Warning$1 = "Датчик GDDR6 использует тот же п
 var bootHdr10$1 = "Фиксированные данные HDR10+ (экспериментально)";
 var bootHdrFormat$1 = "54 шестнадцатеричные цифры, начиная с 8b8490.";
 var bootInvalidValue$1 = "Проверьте формат параметра.";
+var bootIommu$1 = "Строгий режим IOMMU (Anti-cheat / EAC)";
+var bootIommuWarning$1 = "Добавляет iommu.passthrough=0 в параметры ядра — требуется для Easy Anti-Cheat (например, Fortnite) в Linux. Убедитесь, что фикс IOMMU GPU от Ciphay установлен, чтобы GPU BC-250 оставался в режиме identity. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
 var bootIsUnsupported$1 = "Недоступно в текущем ядре";
+var bootKexec$1 = "Отключить kexec при загрузке (Anti-cheat / EAC)";
+var bootKexecWarning$1 = "Добавляет sysctl.kernel.kexec_load_disabled=1 в командную строку ядра, чтобы запущенное ядро нельзя было заменить через kexec. Требуется для Easy Anti-Cheat (например, Fortnite) в Linux. Изменение вступает в силу после перезагрузки и может быть отменено в Control Center.";
 var bootLoader$1 = "Загрузчик";
 var bootLoading$1 = "Проверка параметров загрузки…";
+var bootLockdown$1 = "Блокировка ядра · integrity (Anti-cheat / EAC)";
+var bootLockdownWarning$1 = "Добавляет lockdown=integrity в параметры ядра для блокировки неподписанных изменений ядра — требуется для Easy Anti-Cheat (например, Fortnite) в Linux. Примечание: пока режим активен, прямая запись через flashrom заблокирована до его отключения. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
+var bootLsm$1 = "Стек BPF LSM (Ubuntu 26.04 и старше · EAC)";
+var bootLsmWarning$1 = "Добавляет lsm=landlock,lockdown,yama,integrity,apparmor,bpf в параметры ядра. Easy Anti-Cheat Linux v2 требует этого на Ubuntu 26.04 и старше вместе с lockdown=integrity, iommu.passthrough=0 и sysctl.kernel.kexec_load_disabled=1. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
 var bootMastag$1 = "Параметры ядра MastaG";
 var bootMitigationsWarning$1 = "Отключение защитных мер снижает защиту от уязвимостей процессора.";
 var bootMuteMessages$1 = "Скрыть сообщения загрузки";
@@ -6860,12 +6964,12 @@ var sleepOff$1 = "Выключено";
 var sleepPauseNow$1 = "Быстрая пауза";
 var sleepPowerOff$1 = "ПОВЕДЕНИЕ ПРИ ВЫКЛЮЧЕНИИ";
 var sleepReady$1 = "Готово";
+var sleepRefresh$1 = "Обновить статус";
 var sleepResumeNow$1 = "Снять с паузы";
 var sleepShutdownDefault$1 = "Обычное";
 var sleepShutdownDefaultDesc$1 = "Обычное выключение S5 с отключённым пробуждением по GPE, чтобы избежать самопроизвольного включения.";
 var sleepShutdownWake$1 = "Пробуждение по USB";
 var sleepShutdownWakeDesc$1 = "Использует S4 с zram (~5 Вт). Плату можно включить проводным геймпадом или через приёмник 2,4 ГГц в синем порту USB 3.0.";
-var sleepRefresh$1 = "Обновить статус";
 var sleepStatus$1 = "ГОТОВНОСТЬ ПОСЛЕ ЗАГРУЗКИ";
 var sleepTab$1 = "Сон";
 var sleepThreads$1 = "Потоки ЦП";
@@ -6971,9 +7075,17 @@ var ru = {
 	bootHdr10: bootHdr10$1,
 	bootHdrFormat: bootHdrFormat$1,
 	bootInvalidValue: bootInvalidValue$1,
+	bootIommu: bootIommu$1,
+	bootIommuWarning: bootIommuWarning$1,
 	bootIsUnsupported: bootIsUnsupported$1,
+	bootKexec: bootKexec$1,
+	bootKexecWarning: bootKexecWarning$1,
 	bootLoader: bootLoader$1,
 	bootLoading: bootLoading$1,
+	bootLockdown: bootLockdown$1,
+	bootLockdownWarning: bootLockdownWarning$1,
+	bootLsm: bootLsm$1,
+	bootLsmWarning: bootLsmWarning$1,
 	bootMastag: bootMastag$1,
 	bootMitigationsWarning: bootMitigationsWarning$1,
 	bootMuteMessages: bootMuteMessages$1,
@@ -7350,12 +7462,12 @@ var ru = {
 	sleepPauseNow: sleepPauseNow$1,
 	sleepPowerOff: sleepPowerOff$1,
 	sleepReady: sleepReady$1,
+	sleepRefresh: sleepRefresh$1,
 	sleepResumeNow: sleepResumeNow$1,
 	sleepShutdownDefault: sleepShutdownDefault$1,
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc$1,
 	sleepShutdownWake: sleepShutdownWake$1,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc$1,
-	sleepRefresh: sleepRefresh$1,
 	sleepStatus: sleepStatus$1,
 	sleepTab: sleepTab$1,
 	sleepThreads: sleepThreads$1,
@@ -7462,9 +7574,17 @@ var bootGddr6Warning = "Датчик GDDR6 використовує ту сам�
 var bootHdr10 = "Фіксовані дані HDR10+ (експериментально)";
 var bootHdrFormat = "54 шістнадцяткові цифри, починаючи з 8b8490.";
 var bootInvalidValue = "Перевірте формат параметра.";
+var bootIommu = "Суворий режим IOMMU (Anti-cheat / EAC)";
+var bootIommuWarning = "Додає iommu.passthrough=0 у параметри ядра, що вимагається Easy Anti-Cheat (наприклад, Fortnite) у Linux. Переконайтеся, що фікс IOMMU GPU від Ciphay встановлено, щоб GPU BC-250 залишався в режимі identity. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
 var bootIsUnsupported = "Недоступно в поточному ядрі";
+var bootKexec = "Вимкнути kexec під час завантаження (Anti-cheat / EAC)";
+var bootKexecWarning = "Додає sysctl.kernel.kexec_load_disabled=1 до командного рядка ядра, щоб запущене ядро не можна було замінити через kexec. Вимагається Easy Anti-Cheat (наприклад, Fortnite) у Linux. Зміна набуває чинності після перезавантаження і може бути скасована в Control Center.";
 var bootLoader = "Завантажувач";
 var bootLoading = "Перевірка параметрів завантаження…";
+var bootLockdown = "Блокування ядра · integrity (Anti-cheat / EAC)";
+var bootLockdownWarning = "Додає lockdown=integrity у параметри ядра для блокування непідписаних змін ядра, що вимагається Easy Anti-Cheat (наприклад, Fortnite) у Linux. Примітка: поки режим активний, прямий запис через flashrom заблоковано до його вимкнення. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
+var bootLsm = "Стек BPF LSM (Ubuntu 26.04 або старіша · EAC)";
+var bootLsmWarning = "Додає lsm=landlock,lockdown,yama,integrity,apparmor,bpf у параметри ядра. Easy Anti-Cheat Linux v2 вимагає цього в Ubuntu 26.04 або старіших разом із lockdown=integrity, iommu.passthrough=0 і sysctl.kernel.kexec_load_disabled=1. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
 var bootMastag = "Параметри ядра MastaG";
 var bootMitigationsWarning = "Вимкнення захисних заходів знижує захист від вразливостей процесора.";
 var bootMuteMessages = "Приховати повідомлення завантаження";
@@ -7841,12 +7961,12 @@ var sleepOff = "Вимкнено";
 var sleepPauseNow = "Швидка пауза";
 var sleepPowerOff = "ПОВЕДІНКА ПІД ЧАС ВИМКНЕННЯ";
 var sleepReady = "Готово";
+var sleepRefresh = "Оновити стан";
 var sleepResumeNow = "Відновити після паузи";
 var sleepShutdownDefault = "Звичайне";
 var sleepShutdownDefaultDesc = "Звичайне вимкнення S5 з вимкненим пробудженням через GPE, щоб запобігти самовільному ввімкненню.";
 var sleepShutdownWake = "Пробудження через USB";
 var sleepShutdownWakeDesc = "Використовує S4 із zram (~5 Вт). Плату можна ввімкнути дротовим геймпадом або приймачем 2,4 ГГц у синьому порту USB 3.0.";
-var sleepRefresh = "Оновити стан";
 var sleepStatus = "ГОТОВНІСТЬ ПІСЛЯ ЗАВАНТАЖЕННЯ";
 var sleepTab = "Сон";
 var sleepThreads = "Потоки ЦП";
@@ -7952,9 +8072,17 @@ var uk = {
 	bootHdr10: bootHdr10,
 	bootHdrFormat: bootHdrFormat,
 	bootInvalidValue: bootInvalidValue,
+	bootIommu: bootIommu,
+	bootIommuWarning: bootIommuWarning,
 	bootIsUnsupported: bootIsUnsupported,
+	bootKexec: bootKexec,
+	bootKexecWarning: bootKexecWarning,
 	bootLoader: bootLoader,
 	bootLoading: bootLoading,
+	bootLockdown: bootLockdown,
+	bootLockdownWarning: bootLockdownWarning,
+	bootLsm: bootLsm,
+	bootLsmWarning: bootLsmWarning,
 	bootMastag: bootMastag,
 	bootMitigationsWarning: bootMitigationsWarning,
 	bootMuteMessages: bootMuteMessages,
@@ -8331,12 +8459,12 @@ var uk = {
 	sleepPauseNow: sleepPauseNow,
 	sleepPowerOff: sleepPowerOff,
 	sleepReady: sleepReady,
+	sleepRefresh: sleepRefresh,
 	sleepResumeNow: sleepResumeNow,
 	sleepShutdownDefault: sleepShutdownDefault,
 	sleepShutdownDefaultDesc: sleepShutdownDefaultDesc,
 	sleepShutdownWake: sleepShutdownWake,
 	sleepShutdownWakeDesc: sleepShutdownWakeDesc,
-	sleepRefresh: sleepRefresh,
 	sleepStatus: sleepStatus,
 	sleepTab: sleepTab,
 	sleepThreads: sleepThreads,
@@ -8498,6 +8626,10 @@ const switches = [
     { argument: "loglevel=0", label: "bootMuteMessages" },
     { argument: "amdgpu.sched_policy=2", label: "bootNonHws" },
     { argument: "nvme.poll_queues=1", label: "bootNvmePollQueues" },
+    { argument: "sysctl.kernel.kexec_load_disabled=1", label: "bootKexec", warning: "bootKexecWarning" },
+    { argument: "iommu.passthrough=0", label: "bootIommu", warning: "bootIommuWarning" },
+    { argument: "lockdown=integrity", label: "bootLockdown", warning: "bootLockdownWarning" },
+    { argument: "lsm=landlock,lockdown,yama,integrity,apparmor,bpf", label: "bootLsm", warning: "bootLsmWarning" },
     { argument: "modules-load=bc250_memory", label: "bootGddr6", warning: "bootGddr6Warning" },
     { argument: "modprobe.blacklist=bc250_memory", label: "bootSmuGuard" },
     { argument: "amdgpu.bc250_cc_write_mode=3", label: "bootUnlockCu", mastag: true, warning: "bootCuWarning" },
@@ -8580,6 +8712,8 @@ function BootParameters({ busy }) {
     };
     const switchRows = (mastag) => boot && boot.available ? switches.flatMap((spec) => {
         if (Boolean(spec.mastag) !== mastag)
+            return [];
+        if (spec.label === "bootLsm" && boot.distro !== "ubuntu" && !boot.arguments[spec.argument]?.managed)
             return [];
         if (spec.argument === "modules-load=bc250_memory" && boot.arguments["modprobe.blacklist=bc250_memory"]?.configured)
             return [];
@@ -8816,6 +8950,24 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-VRAM-002",
+		markers: [
+			"bc250_memory: SMU debug access is locked"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-OSTREE-002",
+		markers: [
+			"rpm-ostree cannot verify the signature"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-CONTAINER-001",
 		markers: [
 			"insufficient UIDs or GIDs available in user namespace",
@@ -8847,6 +8999,15 @@ var codes = [
 		code: "BC250-BUILD-001",
 		markers: [
 			"STEAMOS_BUILD_RUNTIME_INCOMPATIBLE"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-KERNEL-003",
+		markers: [
+			"BC250_SENSOR_LOCKDOWN_INTEGRITY"
 		],
 		exit_statuses: [
 		],
@@ -9018,6 +9179,16 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-CONFIG-002",
+		markers: [
+			"supposedly safe voltage",
+			"The active Cyan voltage curve decreases as frequency rises"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-PKG-007",
 		markers: [
 			"database already registered",
@@ -9034,6 +9205,18 @@ var codes = [
 			"SteamOS read-only state",
 			"Failed to restore SteamOS read-only protection",
 			"systemd-sysext or another immutable layer"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-OSTREE-001",
+		markers: [
+			"Cannot read rpm-ostree deployments",
+			"Malformed overlay initrd filename",
+			"error: Loading sysroot:",
+			"rpm-ostree returned invalid deployment data"
 		],
 		exit_statuses: [
 		],
@@ -9237,6 +9420,18 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-FW-001",
+		markers: [
+			"BC250_IOMMU_FAILURE",
+			"remove amdgpu from MODULES in mkinitcpio",
+			"mkinitcpio.conf uses kms without modconf",
+			"bc250-iommu-gpu-passthrough"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-AI-004",
 		markers: [
 			"BC250_TOOL_AI_BUILD"
@@ -9341,6 +9536,18 @@ var codes = [
 			"sudo: a password is required",
 			"Error executing command as another user: Not authorized",
 			"QUICK_ACCESS_AUTH"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-FW-002",
+		markers: [
+			"BC250_SECUREBOOT_FAILURE",
+			"System is not in Setup Mode",
+			"sbctl enroll-keys",
+			"limine-enroll-config"
 		],
 		exit_statuses: [
 		],
@@ -9503,6 +9710,15 @@ var codes = [
 			"Send failure: Connection reset",
 			"Usable URL not found",
 			"Cannot prepare internal mirrorlist"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-SLEEP-001",
+		markers: [
+			"bc250-s3[.]cpio"
 		],
 		exit_statuses: [
 		],
@@ -9699,6 +9915,7 @@ var codes = [
 var markers_longest_first = [
 	"reviewed root-owned SteamOS graphics backend is unavailable or changed",
 	"per-game install unexpectedly enabled the driver system-wide",
+	"The active Cyan voltage curve decreases as frequency rises",
 	"skipping ABI check (stock module or objdump unavailable)",
 	"Error executing command as another user: Not authorized",
 	"insufficient UIDs or GIDs available in user namespace",
@@ -9729,13 +9946,18 @@ var markers_longest_first = [
 	"Another BC250 system setup change is running",
 	"to install the protected system setup helper",
 	"the reviewed SteamOS kernel backend supports",
+	"rpm-ostree returned invalid deployment data",
 	"Oberon profile changes require an idle GPU",
 	"DKMS installation did not produce a module",
 	"systemd-sysext or another immutable layer",
+	"remove amdgpu from MODULES in mkinitcpio",
+	"mkinitcpio.conf uses kms without modconf",
+	"bc250_memory: SMU debug access is locked",
 	"cannot execute: required file not found",
 	"Another git process seems to be running",
 	"fork: Resource temporarily unavailable",
 	"package keyring could not be refreshed",
+	"rpm-ostree cannot verify the signature",
 	"has no subordinate user and group IDs",
 	"chip ID 0xffff is outside the Nuvoton",
 	"The GPU driver (amdgpu) did not start",
@@ -9751,9 +9973,11 @@ var markers_longest_first = [
 	"stress is required by bc250-detect",
 	"pacman database is still read-only",
 	"Cannot prepare internal mirrorlist",
+	"Cannot read rpm-ostree deployments",
 	"STEAMOS_BUILD_RUNTIME_INCOMPATIBLE",
 	"shared contract could not be read",
 	"match the active immutable kernel",
+	"Malformed overlay initrd filename",
 	"Cyan configuration is not usable",
 	"disagrees with this system about",
 	"shared contract is not installed",
@@ -9763,6 +9987,7 @@ var markers_longest_first = [
 	"QUICK_ACCESS_CU_SERVICE_PROFILE",
 	"kernel and headers do not match",
 	"installed for the active kernel",
+	"BC250_SENSOR_LOCKDOWN_INTEGRITY",
 	"probe with driver amdgpu failed",
 	"install the LAN firewall helper",
 	"SteamOS reports a writable root",
@@ -9800,6 +10025,8 @@ var markers_longest_first = [
 	"corrupted package .checksum",
 	"cannot be verified and repo",
 	"Could not connect to server",
+	"bc250-iommu-gpu-passthrough",
+	"System is not in Setup Mode",
 	"STEAMOS_AMDGPU_BUILD_FAILED",
 	"headers for another kernel",
 	"DKMS tree already contains",
@@ -9830,6 +10057,7 @@ var markers_longest_first = [
 	"QUICK_ACCESS_GPU_VOLTAGE",
 	"UMR still does not start",
 	"QUICK_ACCESS_CPU_SERVICE",
+	"BC250_SECUREBOOT_FAILURE",
 	"does not apply to linux-",
 	"unable to lock database",
 	"could not lock database",
@@ -9840,6 +10068,7 @@ var markers_longest_first = [
 	"No space left on device",
 	"Transaction in progress",
 	"QUICK_ACCESS_GPU_CONFIG",
+	"supposedly safe voltage",
 	"are different versions.",
 	"QUICK_ACCESS_GPU_VERIFY",
 	"QUICK_ACCESS_CU_BACKEND",
@@ -9850,6 +10079,7 @@ var markers_longest_first = [
 	"Database should be null",
 	"SteamOS read-only state",
 	"compilation terminated.",
+	"error: Loading sysroot:",
 	"QUICK_ACCESS_PRIVILEGE",
 	"Cannot allocate memory",
 	"Waiting for cache lock",
@@ -9887,6 +10117,7 @@ var markers_longest_first = [
 	"Connection timed out",
 	"Usable URL not found",
 	"ninja: build stopped",
+	"limine-enroll-config",
 	"BC250_TOOL_AI_VULKAN",
 	"Timeout was reached",
 	"smu timed out after",
@@ -9899,6 +10130,7 @@ var markers_longest_first = [
 	"returned error: 404",
 	"Operation timed out",
 	"cannot find -lgcc_s",
+	"BC250_IOMMU_FAILURE",
 	"BC250_TOOL_AI_BUILD",
 	"BC250_TOOL_AI_INPUT",
 	"BC250_TOOL_BATOCERA",
@@ -9920,6 +10152,7 @@ var markers_longest_first = [
 	"CU_HELPER_MISSING",
 	"FIRMA: INCORRECTO",
 	"returned error: 5",
+	"sbctl enroll-keys",
 	"BC250_TOOL_AI_SMU",
 	"BC250_TOOL_AI_RUN",
 	"QUICK_ACCESS_TTM",
@@ -9936,6 +10169,7 @@ var markers_longest_first = [
 	"Missing action.",
 	"Unknown action.",
 	"collect2: error",
+	"bc250-s3[.]cpio",
 	"has anti-cheat",
 	"fan/PWM hwmon",
 	"unknown trust",

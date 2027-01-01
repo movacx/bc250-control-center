@@ -263,6 +263,8 @@ def test_the_32_bit_driver_is_not_offered_without_a_32_bit_userland(family):
 def test_the_32_bit_build_is_checked_for_class_relocations_and_a_real_32_bit_start():
     command = vaapi.build_vaapi_command("install32", family="steamos")
     assert "-DBUILD_32BIT=ON" in command and vaapi.ARCHIVE_SHA256 in command, "the reviewed source, 32-bit"
+    assert command.index('install -m 0644 -- ') < command.index('"$bc250_stage/probe.c":/probe.c:ro,Z')
+    assert f"{vaapi.PROBE32_SOURCE}:/probe.c" not in command
     for check in ("Class: *ELF32", "TEXTREL", "bc250-vaapi-probe32", "gcc -m32"):
         assert check in command, check
     # Nothing is installed before the 32-bit program has started the driver on the real render node.

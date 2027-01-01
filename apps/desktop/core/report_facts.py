@@ -11,7 +11,7 @@ from bc250cc.application.system.feedback import reports as form
 from .diagnostic_history import history_entries
 
 
-def read_report_facts(attachments: bool = True) -> dict[str, object]:
+def read_report_facts(attachments: bool = True, *, sleep_diagnostics: bool = False) -> dict[str, object]:
     """Everything the app knows about this system, read off the UI thread.
 
     Without ``attachments`` nothing here can ask for a password.
@@ -50,6 +50,20 @@ def read_report_facts(attachments: bool = True) -> dict[str, object]:
         }
     except Exception:  # noqa: BLE001 - the report goes without it
         firmware = {}
+    captured = _attachments_or_none(collect_attachments) if attachments else []
+    capture_status = "included" if captured else "unavailable"
+    if attachments and sleep_diagnostics:
+        from bc250cc.infrastructure.reports.report_attachments import (
+            sleep_diagnostics as read_sleep,
+        )
+        try:
+            captured.append(("Native sleep diagnostics", read_sleep()))
+        except Exception:  # noqa: BLE001 - preserve the rest of the report
+            captured.append(("Native sleep diagnostics", "Diagnostics unavailable"))
+            capture_status = "partial" if capture_status == "included" else "unavailable"
+        else:
+            if capture_status == "unavailable":
+                capture_status = "partial"
     return {
         # The version is the report's own, and the BIOS is in ``firmware``.
         "identity": report_identity(),
@@ -59,7 +73,8 @@ def read_report_facts(attachments: bool = True) -> dict[str, object]:
         "history": history_entries(),
         # The diagnosis, one entry per section: the unfiltered kernel log,
         # service journals, configuration, storage, the last workflow logs.
-        "attachments": _attachments_or_none(collect_attachments) if attachments else [],
+        "attachments": captured,
+        "diagnostics_status": capture_status,
         "version": str(facts.get("Control Center", "")),
         "install": form.suggested_install(str(facts.get("Installation", ""))),
         "distribution": form.suggested_distribution(release),

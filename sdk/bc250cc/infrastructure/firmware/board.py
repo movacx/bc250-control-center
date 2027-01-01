@@ -16,6 +16,7 @@ from bc250cc.shared.paths import state_root
 
 DMI_ROOT = Path("/sys/class/dmi/id")
 EFIVARS_ROOT = Path("/sys/firmware/efi/efivars")
+TPM_ROOT = Path("/sys/class/tpm")
 
 # The VRAM carve-out is deliberately not evidence: the CMOS UMA_SIZE write
 # (fanoush/bc250_memcfg, and this application's VRAM setting) sets any size
@@ -113,6 +114,18 @@ def efi_variable_names(root: Path = EFIVARS_ROOT) -> tuple[str, ...]:
         return ()
 
 
+def read_tpm_version(root: Path = TPM_ROOT) -> str:
+    """Major TPM version reported by sysfs ('2' on Ciphay fTPM BIOS), or ''."""
+    try:
+        for device in sorted(root.glob("tpm[0-9]*")):
+            version = _read(device, "tpm_version_major")
+            if version in {"1", "2"}:
+                return version
+    except OSError:
+        pass
+    return ""
+
+
 _STOCK = {
     "P2": ("p2-stock", "ASRock"),
     "P5": ("p5-stock", "ASRock"),
@@ -122,6 +135,7 @@ _P3_VARIANTS = {
     "p3-chipset-menu": "Chipset Menu",
     "meimeidxe-v3": "MeiMeiDXE v3",
     "bc250-native": "BC250 Native",
+    "p3-ftpm-secureboot": "fTPM 2.0 & Secure Boot",
 }
 
 
@@ -130,6 +144,7 @@ def identify_installed_bios(
     *,
     efi_variables: tuple[str, ...] = (),
     prepared_kit: dict[str, str] | None = None,
+    tpm_version: str = "",
 ) -> InstalledBios:
     """Name the image as far as the evidence goes, and never further."""
     version = board.version.strip()
@@ -142,6 +157,15 @@ def identify_installed_bios(
         return InstalledBios(version, variant, family, "Only ASRock publishes this version.")
     if major != "P3":
         return InstalledBios(version, evidence="Not a version any known BC-250 image reports.")
+
+    # Ciphay's P3.00 fTPM & Secure Boot image is the only BC-250 BIOS that
+    # exposes an active TPM 2.0 device. Check this before MeiMeiDXE EFI
+    # variables, because flashing over MeiMeiDXE preserves NVRAM variables.
+    if tpm_version == "2":
+        return InstalledBios(
+            version, _P3_VARIANTS["p3-ftpm-secureboot"], "p3-ftpm-secureboot",
+            "The board exposes an active TPM 2.0 device on P3.00 (Ciphay fTPM & Secure Boot).",
+        )
 
     # MeiMeiDXE v3 keeps its menu in EFI variables of its own, named
     # MeiMeiDXEv3CoreVar, MeiMeiDXEv3SmuUnlockVar... under the vendor GUID
@@ -183,9 +207,15 @@ def read_installed_bios(
     dmi_root: Path = DMI_ROOT,
     efivars_root: Path = EFIVARS_ROOT,
     kit_path: Path | None = None,
+    tpm_root: Path | None = None,
 ) -> InstalledBios:
+    effective_tpm_root = (
+        tpm_root if tpm_root is not None
+        else (TPM_ROOT if dmi_root == DMI_ROOT else dmi_root.parent / "tpm")
+    )
     return identify_installed_bios(
         read_board_firmware(dmi_root),
         efi_variables=efi_variable_names(efivars_root),
         prepared_kit=load_prepared_kit(kit_path),
+        tpm_version=read_tpm_version(effective_tpm_root),
     )

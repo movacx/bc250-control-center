@@ -635,7 +635,7 @@ def _rpm_ostree_install(path: str) -> str:
     bc250_unsigned="$(grep -m1 -oE 'package [^ ]+ cannot be verified' "$bc250_log" | sed 's/^package //; s/ cannot be verified$//')"
     bc250_unsigned_repo="$(grep -m1 -oE 'and repo [^ ]+ is GPG enabled' "$bc250_log" | sed 's/^and repo //; s/ is GPG enabled$//')"
     echo "ERROR: rpm-ostree cannot verify the signature of $bc250_unsigned from the repository $bc250_unsigned_repo"
-    echo "Control Center did not install it. Its repository key is missing or changed: refresh the repository (rpm-ostree refresh-md --force) or remove that package with rpm-ostree uninstall, then update again."
+    echo "[ERROR] Refresh repository metadata with rpm-ostree refresh-md --force and retry. If verification still fails, check the package and signing key with the repository maintainer."
   fi
   rm -f "$bc250_log"
   return "$bc250_rc"

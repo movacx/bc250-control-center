@@ -16,7 +16,7 @@ from ._shared import shell_header
 
 UPSTREAM = "https://github.com/movacx/bc250-native-sleep"
 BRANCH = "main"
-REVIEWED_REVISION = "ee3de2a64456d53f4ddf2b24ca825905ce0271d0"
+REVIEWED_REVISION = "1d91378ebdcb4cf2fc7209cccf7314dcaebd84b7"
 VERSION = "0.1.0"
 
 ARCH_FAMILIES = frozenset({"arch", "cachyos", "manjaro", "endeavouros", "garuda"})
@@ -263,6 +263,7 @@ def _checkout(family: str) -> list[str]:
         f'git -c core.hooksPath=/dev/null clone --branch {shlex.quote(BRANCH)} {shlex.quote(UPSTREAM)} "$bc250_stage/source"',
         'cd "$bc250_stage/source"',
         f'git -c core.hooksPath=/dev/null checkout --detach {shlex.quote(REVIEWED_REVISION)}',
+        'printf "BC250_UPSTREAM movacx/bc250-native-sleep %s\\n" "$(git rev-parse HEAD)"',
         '[ -f Cargo.toml ] || { echo "ERROR: Cargo.toml not found in bc250-native-sleep."; exit 29; }',
     ]
 
@@ -270,8 +271,14 @@ def _checkout(family: str) -> list[str]:
 def _build_binary_commands(family: str) -> list[str]:
     fam = str(family or "").strip().lower()
     if fam in IMAGE_FAMILIES:
+        lock_compat = (
+            '    if grep -qx "version = 4" Cargo.lock 2>/dev/null && ! cargo metadata --offline --format-version 1 >/dev/null 2>&1; then\n'
+            '        sed -i "s/^version = 4$/version = 3/" Cargo.lock\n'
+            '    fi'
+        )
         return [
             'if command -v cargo >/dev/null 2>&1; then',
+            lock_compat,
             '    cargo build --release',
             'elif command -v podman >/dev/null 2>&1; then',
             '    echo "Building bc250-native-sleep inside a temporary Rust container (podman)..."',
@@ -281,6 +288,7 @@ def _build_binary_commands(family: str) -> list[str]:
             '    [ "$bc250_ro" = "enabled" ] && sudo steamos-readonly disable',
             '    sudo pacman -S --needed --noconfirm rust',
             '    [ "$bc250_ro" = "enabled" ] && sudo steamos-readonly enable',
+            lock_compat,
             '    cargo build --release',
             'else',
             '    echo "ERROR: cargo (Rust) or podman is required to build bc250-native-sleep on this immutable image." >&2',
@@ -295,8 +303,75 @@ def _build_binary_commands(family: str) -> list[str]:
         install_cmd = "sudo apt-get update && sudo apt-get install -y cargo rustc"
     return [
         f'if ! command -v cargo >/dev/null 2>&1; then\n    {install_cmd}\nfi',
+        'if grep -qx "version = 4" Cargo.lock 2>/dev/null && ! cargo metadata --offline --format-version 1 >/dev/null 2>&1; then\n'
+        '    sed -i "s/^version = 4$/version = 3/" Cargo.lock\n'
+        'fi',
         "cargo build --release",
     ]
+
+
+# Bazzite bootc mounts /boot read-only. Keep the writable window inside the
+# privileged operation, independent of the checkout's EXIT cleanup trap.
+_BAZZITE_BOOT_OPERATION = """
+import fcntl
+import os
+import signal
+import subprocess
+import sys
+
+def readonly():
+    return bool(os.statvfs("/boot").f_flag & os.ST_RDONLY)
+
+def remount(mode):
+    subprocess.run(["mount", "-o", "remount," + mode, "/boot"], check=True)
+    if readonly() != (mode == "ro"):
+        raise OSError("Unexpected /boot mount state after remount")
+
+def interrupted(signum, frame):
+    if child is not None:
+        child.send_signal(signum)
+        return
+    raise SystemExit(128 + signum)
+
+child = None
+signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+for sig in signals:
+    signal.signal(sig, interrupted)
+
+with open("/run/bc250-native-sleep.lock", "a") as lock:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit("ERROR: Another native sleep operation is running.")
+    was_readonly = readonly()
+    if was_readonly and subprocess.call(["findmnt", "-n", "--mountpoint", "/boot"], stdout=subprocess.DEVNULL):
+        sys.exit("ERROR: /boot/bc250-s3.cpio: Read-only file system. /boot is not a separate mount.")
+    try:
+        if was_readonly:
+            print("Temporarily enabling writes to /boot for native sleep.", flush=True)
+            try:
+                remount("rw")
+            except (OSError, subprocess.CalledProcessError):
+                sys.exit("ERROR: /boot/bc250-s3.cpio: Read-only file system. Could not remount /boot writable.")
+        child = subprocess.Popen(sys.argv[1:])
+        result = child.wait()
+    finally:
+        for sig in signals:
+            signal.signal(sig, signal.SIG_IGN)
+        if was_readonly and not readonly():
+            try:
+                remount("ro")
+                print("Restored /boot to read-only.", flush=True)
+            except (OSError, subprocess.CalledProcessError):
+                sys.exit("ERROR: Could not restore /boot to read-only. Check the mount before rebooting.")
+    sys.exit(result if result >= 0 else 128 - result)
+"""
+
+
+def _native_operation(family: str, command: str) -> str:
+    if family != "bazzite":
+        return f"sudo {command}"
+    return f"sudo /usr/bin/python3 -I -c {shlex.quote(_BAZZITE_BOOT_OPERATION)} {command}"
 
 
 def install_command(family: str, *, mode: str = "s3", core_mask: int | None = None) -> str:
@@ -315,7 +390,7 @@ def install_command(family: str, *, mode: str = "s3", core_mask: int | None = No
     commands += _build_binary_commands(norm_family)
     commands += [_preflight(norm_family)]
     commands += [
-        "sudo ./target/release/bc250-native-sleep install .",
+        _native_operation(norm_family, "./target/release/bc250-native-sleep install ."),
         f"if ! grep -Exq 's3|hibernate|pause' {mode_file} 2>/dev/null; then sudo {BINARY} mode {mode}; fi",
         "echo 'OK: bc250-native-sleep installed. Reboot once so the ACPI table and boot parameters take effect before using Sleep.'",
     ]
@@ -405,9 +480,10 @@ def remove_command(family: str) -> str:
     norm_family = str(family or "").strip().lower()
     if norm_family not in FAMILIES:
         raise RuntimeError("This distribution is not supported by bc250-native-sleep.")
+    uninstall = _native_operation(norm_family, f"{BINARY} uninstall")
     return "\n".join(_header("Remove bc250-native-sleep") + [
         _board_check(),
-        f'if [ -x {BINARY} ]; then\n    sudo {BINARY} uninstall\nelse\n    echo "bc250-native-sleep binary not found; nothing to uninstall."\nfi',
+        f'if [ -x {BINARY} ]; then\n    {uninstall}\nelse\n    echo "bc250-native-sleep binary not found; nothing to uninstall."\nfi',
         "echo 'OK: bc250-native-sleep removed and BIOS option restored.'",
     ])
 

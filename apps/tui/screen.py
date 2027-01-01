@@ -737,6 +737,8 @@ class Screen(PaletteSupport, PointerSupport):
                 self.put(top + 2 + line, width - 1, "┃" if start <= line < start + thumb else self.glyphs.v,
                          self.attrs["accent" if start <= line < start + thumb else "dim"])
         hints = [("Enter Esc", "Close")] if done else [("Esc Ctrl+C", "Cancel"), ("F6", "Hide")]
+        if console.protected and not done:
+            hints = []
         if self._can_report_console(console):
             hints.append(("r", "Report this problem"))
         self._draw_hints(hints + [("PgUp", "Scroll"), ("PgDn", "Scroll")], y=height - self._bottom())
@@ -1313,7 +1315,7 @@ class Screen(PaletteSupport, PointerSupport):
 
     # ------------------------------------------------------------- console
 
-    def run(self, label: str, work: Callable[[], Any]) -> tuple[bool, Any]:
+    def run(self, label: str, work: Callable[[], Any], *, protected: bool = False) -> tuple[bool, Any]:
         """Run a service call or workflow with its output in the console pane.
 
         Workflows the repositories start reach the same pane through
@@ -1326,6 +1328,7 @@ class Screen(PaletteSupport, PointerSupport):
             self.notify(tr_format("Another action is running: {name}", name=self.job.label), "warn")
             return False, OperationCancelled()
         console = Console(label, *self._console_size())  # the pty starts at the pane's size, not 80x24
+        console.protected = protected
         self.job = self.active_console = console
         self.console_scroll, self.console_hidden = 0, False
         job = Job(label, self.page_key, time.time(), console)
@@ -1423,7 +1426,7 @@ class Screen(PaletteSupport, PointerSupport):
         if key == "mouse":
             key = self._console_mouse()
             code = {"esc": 27, "enter": 10}.get(key, 0)
-        if key == "f6" and not console.done.is_set():
+        if key == "f6" and not console.done.is_set() and not console.protected:
             return "hide"
         if key in ("pgup", "pgdn"):
             self.console_scroll += (1 if key == "pgup" else -1) * max(1, self.size()[0] - 6)

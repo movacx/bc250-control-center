@@ -19,6 +19,26 @@ def test_sensor_installation_is_not_added_to_legacy_default():
     assert normalize_components(["board_sensors"]) == {"runtime", "board_sensors"}
 
 
+@pytest.mark.parametrize("reason,integrity,expected", [
+    ("Operation not permitted", "1", 62),
+    ("Operation not permitted", "0", 69),
+    ("Required key not available", "1", 69),
+    ("No such device", "1", 69),
+])
+@pytest.mark.parametrize("loader", ["sudo modprobe bc250_vrm", "sudo insmod bc250_vrm.ko"])
+def test_board_sensor_load_failure_preserves_the_actual_reason(loader, reason, integrity, expected):
+    from bc250cc.infrastructure.accessories import _dkms, vrm_sensor
+
+    script = 'sudo() { echo "$reason" >&2; return 1; }; ' + _dkms._load_sensor(loader, vrm_sensor.DRIVER)
+    result = subprocess.run(
+        ["bash", "-ec", script], capture_output=True, text=True,
+        env={**os.environ, "reason": reason, "bc250_sensor_integrity": integrity},
+    )
+    assert result.returncode == expected
+    assert reason in result.stdout
+    assert ("BC250_SENSOR_LOCKDOWN_INTEGRITY" in result.stdout) == (expected == 62)
+
+
 @pytest.mark.parametrize(
     ("vrm_loaded", "memory_loaded", "bios", "expected"),
     [
@@ -138,7 +158,7 @@ def test_bazzite_multi_component_preparation_does_not_abort_on_missing_sensors(t
     repo._hardware_source_checkout_command = lambda *a: "true"
     repo._generic_cu_privileged_backend_stage_command = lambda *a: "true"
     repo._cyan_upstream_runtime_command = lambda *a: "true"
-    repo._cyan_runtime_verification_command = lambda *a: "true"
+    repo._cyan_runtime_verification_command = lambda **kwargs: "true"
     repo._comando_preparar_nct6687_control_pwm = lambda: "true"
 
     os_repo = SimpleNamespace(
@@ -188,3 +208,46 @@ def test_bazzite_multi_component_preparation_does_not_abort_on_missing_sensors(t
     assert "PENDING: power and VRAM kernel sensors will be built after the Bazzite reboot activates kernel-devel." not in solo
     assert "Bazzite per-kernel build" in solo
     assert "exit 67" in solo
+
+
+@pytest.mark.parametrize("key", ["vrm_sensor", "vram_sensor"])
+def test_bazzite_compatibility_uses_only_the_running_kernels_managed_build(tmp_path, monkeypatch, key):
+    from bc250cc.infrastructure import accessories
+    from bc250cc.infrastructure.accessories import _dkms, vram_sensor, vrm_sensor
+
+    sensor = {"vrm_sensor": vrm_sensor, "vram_sensor": vram_sensor}[key]
+    driver = sensor.DRIVER
+    (tmp_path / "board").write_text("AMD BC-250")
+    (tmp_path / "bios").write_text("P3.00")
+    monkeypatch.setattr(sensor, "BOARD_NAME_PATH", tmp_path / "board")
+    monkeypatch.setattr(sensor, "BIOS_VERSION_PATH", tmp_path / "bios")
+    monkeypatch.setattr(sensor, "HWMON_ROOT", tmp_path / "empty")
+    monkeypatch.setattr(sensor, "_module_file", lambda: "")
+    monkeypatch.setattr(_dkms, "ATOMIC_MODULES", tmp_path)
+    for kernel in ("previous", os.uname().release):
+        folder = tmp_path / kernel
+        folder.mkdir()
+        (folder / f"{driver.module}.ko").touch()
+        assert sensor.inventory("bazzite")["state"] == "not-installed"
+        marker = folder / f"{driver.module}.build"
+        marker.write_text(driver.build_id)
+    assert sensor.inventory("bazzite")["state"] == "installed"
+    marker.write_text("older-build")
+    assert sensor.inventory("bazzite")["state"] == "update-available"
+    for action in ("install", "remove"):
+        command = accessories.accessory_command(key, action, family="bazzite", tool_dir=tmp_path)
+        subprocess.run(["bash", "-n"], input=command, text=True, check=True)
+        assert "sudo dkms" not in command and "sudo dnf" not in command
+        if action == "install":
+            assert 'sudo insmod "$bc250_module_dest"' in command
+            assert "sha256sum --check" in command
+            if key == "vram_sensor":
+                assert "P3.00" in command
+            else:
+                assert "bc250_restore_reader" in command and "podman run" in command
+        else:
+            assert command.index("command -v modinfo") < command.index("exit 69") < command.index("sudo rmmod")
+            assert command.index('[ -s "$base.build" ]') < command.index("sudo rmmod")
+            assert 'sudo rm -f -- "$base.ko" "$base.build"' in command
+    monkeypatch.setattr(sensor, "_module_file", lambda: "/kernel/drivers/hwmon/bundled.ko")
+    assert sensor.inventory("bazzite")["state"] == "managed-elsewhere"

@@ -21,6 +21,9 @@ temporary="$target.tmp.$$"
 stage="$(mktemp -d)"
 trap 'rm -f -- "$temporary"; rm -rf -- "$stage"' EXIT
 bash "$SCRIPT_DIR/build-revision.sh" "$ROOT_DIR" > "$stage/BUILD_REVISION"
+# Source updaters through 1.23.1 invoke this path after extraction.
+mkdir "$stage/scripts"
+ln -s ../tools/install-local.sh "$stage/scripts/install-local.sh"
 # --format=gnu: openSUSE builds GNU tar with posix (pax) as its default,
 # and pax headers record atime and ctime, so two builds of the same tree
 # differed byte for byte there and nowhere else. --mode: a file left 0600 in
@@ -34,10 +37,10 @@ tar --create --file - --format=gnu \
   --exclude 'apps/web/app/build' --exclude 'apps/web/app/*/build' --exclude 'daemon/target' --exclude '.gradle' --exclude '.kotlin' --exclude 'local.properties' \
   --exclude 'packaging/BUILD_REVISION' \
   --transform 's,^BUILD_REVISION$,packaging/BUILD_REVISION,' \
-  --transform "s,^,bc250-control-center-$VERSION/," \
+  --transform "flags=r;s,^,bc250-control-center-$VERSION/," \
   -C "$ROOT_DIR" \
   README.md LICENSE pyproject.toml docs/SECURITY.md docs/THIRD_PARTY_NOTICES.md docs/core-unlock \
-  assets apps sdk platform daemon tools packaging -C "$stage" BUILD_REVISION \
+  assets apps sdk platform daemon tools packaging -C "$stage" BUILD_REVISION scripts \
   | gzip -n -9 > "$temporary"
 mv -- "$temporary" "$target"
 rm -rf -- "$stage"

@@ -1,8 +1,10 @@
-"""Catálogo BIOS y preparación USB. Nunca graba la BIOS ni la NVRAM.
+"""Catálogo BIOS, preparación USB y operaciones Linux de Ciphay.
 
 La identidad opaca liga la confirmación a la unidad completa (no a una ruta
 que mande el navegador). UsbPreparation comprueba otra vez esa identidad
 inmediatamente antes de borrar. SIGINT solo cancela antes de tocar el USB.
+El respaldo de Linux se guarda en un destino elegido de la lista del servidor.
+El navegador nunca envía una ruta ni el contenido de una imagen para grabar.
 """
 from __future__ import annotations
 
@@ -14,14 +16,22 @@ import struct
 import threading
 from dataclasses import asdict
 from datetime import datetime
+from pathlib import Path
 
 from bc250cc.application.firmware import (
     PreparationCancelled,
     firmware_snapshot,
     firmware_store,
+    linux_session,
     logo_codec_error,
     prepare_web_plan,
     usb_service_available,
+)
+from bc250cc.application.firmware.guide import (
+    BIOS_PHOTOS,
+    MANUAL_STEPS,
+    RECOVERY_NOTES,
+    WEB_RECOVERY_NOTICE,
 )
 from bc250cc.domain.firmware.boot_logo import MAX_LOGO_BYTES, check_logo_jpeg
 from bc250cc.domain.firmware.catalog import (
@@ -103,6 +113,16 @@ def catalogo(store):
     return familias
 
 
+def backup_destinations() -> dict[str, Path]:
+    """Only fixed host folders, never a path supplied by the browser."""
+    private = linux_session.bios.recovery_path().parent
+    home = Path.home()
+    destinations = {"private": private}
+    if home.is_dir() and home != private:
+        destinations["home"] = home
+    return destinations
+
+
 def leer(ctx, live):
     try:
         estado = snapshot(ctx)
@@ -111,8 +131,31 @@ def leer(ctx, live):
             unidades.append({"id": identidad(unidad), "name": unidad.display_name, "path": unidad.path,
                 "size_text": format_size(unidad.size), "labels": list(unidad.volume_labels),
                 "eligible": unidad.eligible, "blocker": tr(unidad.blocker()), "warning": tr(unidad.warning())})
-        return {"board": {**asdict(estado.board), "is_bc250": estado.board.is_bc250},
-            "installed": asdict(estado.installed), "drives": unidades, "families": catalogo(almacen(ctx)),
+        store = almacen(ctx)
+        linux = linux_session.status(estado.board, store)
+        linux["destinations"] = [{"id": key, "path": str(folder)} for key, folder in backup_destinations().items()]
+        for field in ("fix_step", "fix_notice", "signer_hint", "error", "detail"):
+            if linux.get(field):
+                linux[field] = tr(linux[field])
+        linux["check_notice"] = tr(linux_session.CHECK_NOTICE)
+        linux["sign_notice"] = tr(linux_session.SIGN_NOTICE)
+        linux["guide"] = [{"title": tr(title), "body": tr(body)} for title, body in MANUAL_STEPS]
+        linux["recovery"] = [{"title": tr(title), "body": tr(body)}
+                             for title, body in (WEB_RECOVERY_NOTICE, *RECOVERY_NOTES[1:])]
+        linux["photos"] = [{"file": name, "caption": tr(caption)} for name, caption in BIOS_PHOTOS]
+        linux["security"] = [{**row, "value": tr(row["value"])} for row in linux["security"]]
+        families = catalogo(store)
+        families.sort(key=lambda family: family["key"] != "meimeidxe-v3")
+        families.insert(1, {
+            "key": "ciphay-linux", "title": "P3.00 · fTPM 2.0 & Secure Boot", "version": "P3.00", "origin": "modded",
+            "summary": tr("Ciphay’s modified P3.00 BIOS adds firmware TPM and Secure Boot. The Linux installer preserves your settings."),
+            "highlights": [tr(item) for item in ("TPM 2.0 built into the APU", "Secure Boot key management",
+                                                "Keeps the VRAM split", "Optional GPU fix for IOMMU")],
+            "project": "Ciphay", "project_url": linux["project"], "images": [],
+            "download": tr("Already downloaded") if linux["cached"] else "16.8 MB",
+        })
+        return {"linux": linux, "board": {**asdict(estado.board), "is_bc250": estado.board.is_bc250},
+            "installed": asdict(estado.installed), "drives": unidades, "families": families,
             "default_family": DEFAULT_FAMILY.key, "steps": [{"key": clave, "title": tr(titulo)} for clave, titulo in PASOS.items()],
             "udisks": servicio(ctx, "udisks_firmware_web", usb_service_available), "cmos_warning": tr(AVISO_CMOS),
             "logo_codec": tr(AVISO_CODEC) if logo_codec_error() else ""}
@@ -215,6 +258,28 @@ def preparar(ctx, p, shell):
     return 2, ejecutar
 
 
+def linux_action(ctx, p, shell):
+    action = choice(p, "operation", ("tools", "check", "install", "restore", "iommu-install", "iommu-remove",
+                                    "install-sbctl", "verify", "enroll-and-sign", "log"))
+    if action in linux_session.WRITE_ACTIONS:
+        if (set(p) != {"operation", "reference", "confirmation"}
+                or p["confirmation"] != linux_session.WRITE_ACTIONS[action]
+                or not isinstance(p["reference"], str) or len(p["reference"]) != 64):
+            raise Invalid("confirmation")
+        return 2, lambda: linux_session.write(action, p["reference"], p["confirmation"])
+    if action == "check":
+        if set(p) - {"operation", "destination"}:
+            raise Invalid("params")
+        destinations = backup_destinations()
+        destination = choice({"id": p.get("destination", "private")}, "id", tuple(destinations))
+        return 1, lambda: linux_session.check(almacen(ctx), destinations[destination])
+    if set(p) != {"operation"}:
+        raise Invalid("params")
+    if action == "log":
+        return 0, lambda: "\n".join(linux_session.bios.recovery_log())
+    return 2, lambda: linux_session.configure(action, almacen(ctx))
+
+
 LECTURAS = {"firmware": (3, leer)}
-ACCIONES = {"firmware.prepare": preparar, "firmware.download": descargar}
+ACCIONES = {"firmware.prepare": preparar, "firmware.download": descargar, "firmware.linux": linux_action}
 AJUSTES = {"firmware.logo": guardar_logo}

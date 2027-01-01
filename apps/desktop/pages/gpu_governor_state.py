@@ -1277,6 +1277,26 @@ class GpuGovernorStateMixin:
             )
             return
         if action in {
+            "bazzite_eac_enable",
+            "bazzite_eac_revert",
+            "bazzite_eac_status",
+        }:
+            self._manage_bazzite_eac(
+                action.removeprefix("bazzite_eac_"),
+                dialog_parent=dialog_parent,
+            )
+            return
+        if action in {
+            "cachyos_eac_setup",
+            "cachyos_eac_boot",
+            "cachyos_eac_status",
+        }:
+            self._manage_cachyos_eac(
+                action.removeprefix("cachyos_eac_"),
+                dialog_parent=dialog_parent,
+            )
+            return
+        if action in {
             "cachyos_bc250_kernel",
             "cachyos_bc250_pahole",
             "cachyos_bc250_mesa",

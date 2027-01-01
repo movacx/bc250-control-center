@@ -229,7 +229,7 @@ def test_prepare_everything_keeps_cyan_frequency_fix_ready_in_automatic_path():
     assert "build_preparation_command(context)" in facade
     assert "context.selected_governor == CYAN_GOVERNOR" in source
     assert "commands.append(repo._cyan_upstream_runtime_command(os_repo))" in source
-    assert "commands.append(repo._cyan_runtime_verification_command())" in source
+    assert "commands.append(repo._cyan_runtime_verification_command(atomic=True))" in source
 
 
 def test_cyan_upstream_installer_preserves_switches_across_core_unlock():

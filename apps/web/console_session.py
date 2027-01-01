@@ -53,6 +53,7 @@ class ConsoleSession:
         self._active = False
         self._answered_prompt = ""
         self._kind = ""
+        self._firmware_write = False
         self._sample = {}
         self._sample_at = 0.0
         self._sample_buffer = b""
@@ -213,6 +214,8 @@ class ConsoleSession:
                 return {"ok": True}
         if op == "interrupt":
             with self._state_lock:
+                if self._active and self._firmware_write:
+                    return {"ok": False, "error": "A BIOS write cannot be interrupted."}
                 if self._active and not self.job_console.interrupted:
                     self._monitor_stopped = self._kind == "gddr6.monitor"
                     # The line selector has its own cancellation path. Let the
@@ -232,6 +235,9 @@ class ConsoleSession:
             self._log_head = None
             self._log_epoch = 0
             self._kind = values["action"]
+            self._firmware_write = self._kind == "firmware.linux" and (
+                values.get("params") or {}
+            ).get("operation") in {"install", "restore"}
             self._answered_prompt = ""
             self._sample, self._sample_at, self._sample_buffer = {}, 0.0, b""
             self._sample_prompt_fed = 0
@@ -280,6 +286,9 @@ class ConsoleSession:
         waiting = pending and text.rstrip().endswith(WEB_SUDO_PROMPT.rstrip())
         interactive = pending and (waiting or bool(re.search(
             r"[:?：？→]\s*$|\[[yYnN/]+\]\s*$|\b(?:press|hit)\s+(?:the\s+)?enter\b[^\n]*$", text, re.I)))
+        protected = getattr(self, "_firmware_write", False) and self._active
+        if protected:
+            interactive = waiting
         return {"id": self._job_id, "kind": getattr(self, "_kind", ""),
                 "sample": getattr(self, "_sample", {}), "sample_age": time.monotonic() - getattr(self, "_sample_at", 0.0),
                 "log_pages": pages, "log_epoch": epoch, "log_overlap": pages * LOG_ROWS - start,
@@ -289,10 +298,11 @@ class ConsoleSession:
                 "cancelled": console.done.is_set() and not console.succeeded and console.exit_status == OperationExit.CANCELLED,
                 "action_needed": action_needed, "stopping": stopping,
                 "patch_selector": interactive and text.rstrip().endswith("Selection (numbers, all, none, done, cancel):"),
-                "text": visible, "waiting": waiting, "interactive": interactive}
+                "text": visible, "waiting": waiting, "interactive": interactive,
+                "protected": protected}
 
     def close(self) -> None:
-        if self.closed:
+        if self.closed or (self._firmware_write and self._active):
             return
         self.closed = True
         if self.console.process.poll() is None:

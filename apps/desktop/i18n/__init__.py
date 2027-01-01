@@ -648,6 +648,42 @@ _EXACT.update(MEMORY_TRANSLATIONS)
 _EXACT.update(SYSTEM_SETUP_TRANSLATIONS)
 _EXACT.update(DIALOG_TRANSLATIONS)
 
+# Release note shown after the first welcome page.
+_EXACT.update({
+    "The Firmware page now includes Ciphay's P3.00 BIOS with fTPM 2.0 and Secure Boot.": {
+        "es": "La sección Firmware incluye la BIOS P3.00 de Ciphay con fTPM 2.0 y Secure Boot.",
+        "es-419": "La sección Firmware incluye la BIOS P3.00 de Ciphay con fTPM 2.0 y Secure Boot.",
+    },
+    "fTPM 2.0 and Secure Boot": {
+        "es": "fTPM 2.0 y Secure Boot",
+        "es-419": "fTPM 2.0 y Secure Boot",
+    },
+    "I tested this firmware on my personal BC-250 with CachyOS and was able to play Fortnite. Results may vary. Installing firmware is at your own risk; BC250CC is not responsible for damage. Keep a verified backup and a 3.3 V SPI programmer available.": {
+        "es": "Probé este firmware en mi BC-250 personal con CachyOS y pude jugar Fortnite. Los resultados pueden variar. La instalación del firmware es bajo tu propio riesgo; BC250CC no se hace responsable por daños. Ten a mano una copia de seguridad verificada y una programadora SPI de 3,3 V.",
+        "es-419": "Probé este firmware en mi BC-250 personal con CachyOS y pude jugar Fortnite. Los resultados pueden variar. La instalación del firmware es bajo tu propio riesgo; BC250CC no se hace responsable por daños. Ten a mano una copia de seguridad verificada y una programadora SPI de 3,3 V.",
+    },
+    "The CachyOS EAC kernel is available in Additional settings under Compatibility. Several boot parameters related to EAC anti-cheat were also added under Boot parameters. Read the firmware guide before making changes.": {
+        "es": "El kernel EAC de CachyOS está disponible en Ajustes adicionales → Compatibilidad. También se agregaron unos cuantos parámetros de arranque relacionados al anticheat de EAC; se encuentran en Parámetros de arranque. Lee la guía de firmware antes de hacer cambios.",
+        "es-419": "El kernel EAC de CachyOS está disponible en Ajustes adicionales → Compatibilidad. También se agregaron unos cuantos parámetros de arranque relacionados al anticheat de EAC; se encuentran en Parámetros de arranque. Lee la guía de firmware antes de hacer cambios.",
+    },
+})
+
+# Reviewed Spanish and Polish text for the BIOS safety diagnostics in 2.0.1.
+_EXACT.update({
+    source: {"es": spanish, "es-419": spanish, "pl": polish}
+    for source, (spanish, polish) in {
+        "The BIOS backup could not be verified.": ("No se pudo verificar la copia de seguridad de la BIOS.", "Nie można zweryfikować kopii zapasowej BIOS-u."),
+        "The chip reading or backup did not pass a required identity or integrity check.": ("La lectura del chip o la copia no superó una comprobación de identidad o integridad.", "Odczyt układu lub kopia zapasowa nie przeszły wymaganej kontroli tożsamości lub integralności."),
+        "Do not write to the chip. Preserve the original backup and read the technical detail; if an installation was interrupted, keep the board powered on and follow the recovery guide.": ("No escribas en el chip. Conserva la copia original y lee el detalle técnico; si se interrumpió una instalación, mantén la placa encendida y sigue la guía de recuperación.", "Nie zapisuj danych do układu. Zachowaj oryginalną kopię zapasową i przeczytaj szczegóły techniczne; jeśli instalacja została przerwana, pozostaw płytę włączoną i postępuj zgodnie z instrukcją odzyskiwania."),
+        "The BIOS recovery needs attention.": ("La recuperación de la BIOS requiere atención.", "Odzyskiwanie BIOS-u wymaga uwagi."),
+        "A previous BIOS operation requires recovery, or its recovery information could not be verified.": ("Una operación anterior de BIOS requiere recuperación o no se pudieron verificar sus datos de recuperación.", "Poprzednia operacja BIOS-u wymaga odzyskania albo nie można zweryfikować informacji odzyskiwania."),
+        "Keep the board powered on, preserve the original backup and follow the recovery guide. Do not write an unverified backup.": ("Mantén la placa encendida, conserva la copia original y sigue la guía de recuperación. No escribas una copia que no esté verificada.", "Pozostaw płytę włączoną, zachowaj oryginalną kopię zapasową i postępuj zgodnie z instrukcją odzyskiwania. Nie zapisuj niezweryfikowanej kopii."),
+        "The BIOS operation cannot start yet.": ("La operación de BIOS todavía no puede comenzar.", "Nie można jeszcze rozpocząć operacji BIOS-u."),
+        "A required board, boot, tool, confirmation or IOMMU check has not passed.": ("No se superó una comprobación necesaria de la placa, el arranque, las herramientas, la confirmación o IOMMU.", "Nie powiodła się wymagana kontrola płyty, rozruchu, narzędzi, potwierdzenia lub IOMMU."),
+        "Review the detailed message and the firmware guide, then check the requirements again before proceeding.": ("Revisa el mensaje detallado y la guía del firmware; después vuelve a comprobar los requisitos antes de continuar.", "Przeczytaj szczegółowy komunikat i instrukcję firmware, a następnie ponownie sprawdź wymagania przed kontynuowaniem."),
+    }.items()
+})
+
 @lru_cache(maxsize=2)
 def _reverse_locale_catalog(language: str) -> dict[str, str]:
     """Build reverse indexes lazily so startup does not parse every locale."""

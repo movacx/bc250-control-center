@@ -213,7 +213,7 @@ private fun AccionesConsola(aplicacion: Aplicacion, trabajo: Trabajo) {
     ) {
         if (!trabajo.terminado && trabajo.deteniendo) {
             Texto(t("Stopping"), tamano = 13, color = paleta.naranja)
-        } else if (!trabajo.terminado) {
+        } else if (!trabajo.terminado && !trabajo.protegido) {
             AccionConsola(Res.drawable.stop_red, t("Stop"), aplicacion::interrumpirTrabajo)
         }
         if (hayTerminados) {

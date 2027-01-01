@@ -120,6 +120,10 @@ def main(argv: list[str] | None = None) -> int:
         check_in_background(ctx)  # the title bar names a newer version when there is one
         ctx.state("ui")["theme"] = theme
         first = args.page or (screen.prefs["tui_last_page"] if screen.prefs["tui_reopen"] else "") or screen.prefs["tui_start_page"]
+        from bc250cc.application.firmware.secure_boot import recovery_path
+
+        if recovery_path().exists():
+            first = "firmware"
         if first in screen.order:
             screen.focus = "content" if args.page or screen.collapsed else "sidebar"
             screen._go(screen.order.index(first))

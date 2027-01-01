@@ -53,6 +53,7 @@ def test_where_it_cannot_install_the_card_says_why(sidebar):
         "state": "unsupported", "device": True,
         "blocked_reason": "This kernel already reads the VRM itself (bc250_vrm).",
     })
+    assert not sidebar.apu_telemetry_card.isHidden()
     # The row keeps its button, greyed, with the reason on hover and in the note.
     install = sidebar.accessory_buttons["apu_telemetry"]["install"]
     assert "install" in _visible(sidebar, "apu_telemetry") and not install.isEnabled()
@@ -158,5 +159,8 @@ def test_the_kernel_headers_row_offers_repair_only_when_needed(qtbot):
     assert "7.3.5" in page.kernel_headers_detail.text()
     page.refresh_kernel_headers({"state": "ok", "kernel": "7.3.5-arch1-1"})
     assert page.kernel_headers_repair_button.isHidden()
+    page.refresh_kernel_headers({"state": "ok", "external_modules": ("xone",)})
+    assert page.kernel_headers_repair_button.isHidden()
+    assert "xone" in page.kernel_headers_detail.text()
     page.refresh_kernel_headers({"state": "not-applicable"})
     assert page.kernel_headers_card.isHidden()

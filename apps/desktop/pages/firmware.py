@@ -33,6 +33,7 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
+from bc250cc.application.firmware import secure_boot
 from bc250cc.domain.firmware.boot_logo import LOGO_HEIGHT, LOGO_WIDTH
 from bc250cc.domain.firmware.catalog import (
     DEFAULT_FAMILY,
@@ -53,10 +54,19 @@ from bc250cc.infrastructure.firmware.board import (
 )
 from bc250cc.infrastructure.firmware.preparation import STEPS, UsbPreparation, steps_for
 from bc250cc.infrastructure.firmware.store import FirmwareStore
-from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, QUrl, QVariantAnimation, pyqtSignal
+from PyQt6.QtGui import (
+    QColor,
+    QDesktopServices,
+    QImage,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+)
 from PyQt6.QtWidgets import (
     QComboBox,
+    QDialog,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -75,6 +85,7 @@ from ..components.busy_spinner import BusySpinner
 from ..components.buttons import WrappingButton as QPushButton
 from ..components.dashboard_instruments import HeadingLabel
 from ..components.page_widgets import ConfirmDialog, SectionCard, caption
+from ..components.sidebar import SidebarButton
 from ..components.wheel_guard import GuardedComboBox
 from ..components.widgets import InfoDialog, icon
 from ..core.boot_logo_image import (
@@ -90,7 +101,10 @@ from ..core.diagnostic_history import record_diagnosis
 from ..core.error_diagnostics import diagnose_error
 from ..core.external_links import open_external_url
 from ..core.firmware_session import UsbDriveWatcher, UsbPreparationJob
+from ..core.workflow_watch import read_exit_status
 from ..i18n import tr, tr_format
+from ..secure_boot_guide import SecureBootGuideDialog
+from ..secure_boot_guide import text as linux_text
 from ..theme import COLORS
 
 logger = logging.getLogger(__name__)
@@ -173,6 +187,14 @@ def _heading(text: str, role: str = "groupTitle") -> HeadingLabel:
     label.setProperty(role, True)
     label.setMinimumWidth(0)
     return label
+
+
+def _result_action(key: str, label: str, glyph: str) -> SidebarButton:
+    button = SidebarButton(key, label, glyph, "blue")
+    button.setCheckable(False)
+    button.set_collapsed(True)
+    button.setAccessibleName(button.toolTip())
+    return button
 
 
 def _hairline() -> QFrame:
@@ -275,13 +297,16 @@ class _FactStrip(QWidget):
         box.setSpacing(10)
         self.title = _heading(title)
         box.addWidget(self.title)
-        row = QHBoxLayout()
+        row = QGridLayout()
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(18)
+        row.setHorizontalSpacing(18)
+        row.setVerticalSpacing(10)
         self.facts: dict[str, _FactCell] = {}
-        for key, label in labels:
+        for index, (key, label) in enumerate(labels):
             self.facts[key] = _FactCell(label)
-            row.addWidget(self.facts[key], 1, Qt.AlignmentFlag.AlignTop)
+            line, column = divmod(index, 3)
+            row.addWidget(self.facts[key], line, column, Qt.AlignmentFlag.AlignTop)
+            row.setColumnStretch(column, 1)
         box.addLayout(row)
 
     def set(self, key: str, value: str) -> None:
@@ -356,10 +381,8 @@ class _SelectableCard(QFrame):
             area.ensureWidgetVisible(self, 0, 12)
 
 
-class FirmwareCard(_SelectableCard):
+class _ImageCard(_SelectableCard):
     """One firmware image: what it is, and the four facts it is chosen by."""
-
-    variant_changed = pyqtSignal(str)
 
     #: key, label: the columns every card shares, so a choice is made by
     #: reading down them.
@@ -370,16 +393,15 @@ class FirmwareCard(_SelectableCard):
         ("after", "After flashing"),
     )
 
-    def __init__(self, family: FirmwareFamily, parent: QWidget | None = None) -> None:
+    def __init__(self, title: str, highlights: tuple[str, ...] | tuple[tuple[str, str], ...], parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.family = family
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 12, 14, 13)
         root.setSpacing(6)
 
         head = QHBoxLayout()
         head.setSpacing(10)
-        self.title = QLabel(family.title)
+        self.title = QLabel(title)
         self.title.setProperty("profileTitle", True)
         self.title.setProperty("i18nLiteral", True)
         self.title.setWordWrap(True)
@@ -405,7 +427,7 @@ class FirmwareCard(_SelectableCard):
         self.highlights_grid.setContentsMargins(0, 2, 0, 0)
         self.highlights_grid.setHorizontalSpacing(18)
         self.highlights_grid.setVerticalSpacing(3)
-        self.highlight_rows = [_Highlight() for _line in family.highlights]
+        self.highlight_rows = [_Highlight() for _line in highlights]
         self._highlight_columns = 0
         self.highlights.setVisible(bool(self.highlight_rows))
         root.addWidget(self.highlights)
@@ -428,44 +450,6 @@ class FirmwareCard(_SelectableCard):
         self._place_facts(4)
         self._place_highlights(2)
         root.addLayout(self.facts_grid)
-
-        self.variant_row = QWidget()
-        variant = QHBoxLayout(self.variant_row)
-        variant.setContentsMargins(0, 6, 0, 0)
-        variant.setSpacing(10)
-        self.variant_label = QLabel()
-        self.variant_label.setProperty("fieldLabel", True)
-        variant.addWidget(self.variant_label, 0)
-        self.variant_combo = GuardedComboBox()
-        self.variant_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.variant_combo.setMinimumWidth(0)
-        for image in family.images:
-            self.variant_combo.addItem(tr(image.label), image.key)
-        default = family.image().key
-        self.variant_combo.setCurrentIndex(max(0, self.variant_combo.findData(default)))
-        self.variant_combo.currentIndexChanged.connect(
-            lambda _index: self.variant_changed.emit(str(self.variant_combo.currentData()))
-        )
-        variant.addWidget(self.variant_combo, 0)
-        variant.addStretch(1)
-        self.variant_row.setVisible(False)
-        root.addWidget(self.variant_row)
-
-        # Said once the image is chosen, not on every card: five warnings in
-        # a list read as none.
-        self.caution = _note()
-        self.caution.setVisible(False)
-        root.addWidget(self.caution)
-        self.retranslate()
-
-    @property
-    def image_key(self) -> str:
-        return str(self.variant_combo.currentData() or self.family.image().key)
-
-    def set_selected(self, selected: bool) -> None:
-        super().set_selected(selected)
-        self.variant_row.setVisible(selected and self.family.has_variants)
-        self.caution.setVisible(selected and bool(self.family.caution))
 
     def set_status(self, text: str, tone: str = "") -> None:
         self.status.setText(text)
@@ -508,6 +492,79 @@ class FirmwareCard(_SelectableCard):
         value.setText(text)
         value.setProperty("tone", tone or None)
         _repolish(value)
+
+class SecureBootCard(_ImageCard):
+    FACTS = (
+        ("method", "Installation"), ("tpm", "fTPM"), ("boot", "Secure Boot"), ("iommu", "IOMMU"),
+    )
+
+    HIGHLIGHTS = (
+        ("TPM 2.0 built into the APU", "TPM 2.0 integrado en la APU"),
+        ("Secure Boot key management", "Gestión de claves de Secure Boot"),
+        ("Keeps the VRAM split", "Conserva el reparto de VRAM"),
+        ("Optional GPU fix for IOMMU", "Ajuste opcional de IOMMU para la GPU"),
+    )
+
+    def __init__(self) -> None:
+        super().__init__("P3.00 · fTPM 2.0 & Secure Boot", self.HIGHLIGHTS)
+        self.retranslate()
+
+    def retranslate(self) -> None:
+        self.summary.setText(linux_text(
+            "Ciphay’s modified P3.00 BIOS adds firmware TPM and Secure Boot. The Linux installer preserves your settings.",
+            "La BIOS P3.00 modificada por Ciphay añade fTPM y Secure Boot. El instalador de Linux conserva tus ajustes.",
+        ))
+        for row, labels in zip(self.highlight_rows, self.HIGHLIGHTS):
+            row.text.setText(linux_text(*labels))
+        self._set_fact("method", "Linux · flashrom")
+        self._set_fact("tpm", "2.0")
+        self._set_fact("boot", linux_text("Off by default", "Inicialmente inactivo"))
+        self._set_fact("iommu", linux_text("Optional", "Opcional"))
+
+class FirmwareCard(_ImageCard):
+    variant_changed = pyqtSignal(str)
+
+    def __init__(self, family: FirmwareFamily, parent: QWidget | None = None) -> None:
+        super().__init__(family.title, family.highlights, parent)
+        self.family = family
+        root = self.layout()
+        self.variant_row = QWidget()
+        variant = QHBoxLayout(self.variant_row)
+        variant.setContentsMargins(0, 6, 0, 0)
+        variant.setSpacing(10)
+        self.variant_label = QLabel()
+        self.variant_label.setProperty("fieldLabel", True)
+        variant.addWidget(self.variant_label, 0)
+        self.variant_combo = GuardedComboBox()
+        self.variant_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.variant_combo.setMinimumWidth(0)
+        for image in family.images:
+            self.variant_combo.addItem(tr(image.label), image.key)
+        default = family.image().key
+        self.variant_combo.setCurrentIndex(max(0, self.variant_combo.findData(default)))
+        self.variant_combo.currentIndexChanged.connect(
+            lambda _index: self.variant_changed.emit(str(self.variant_combo.currentData()))
+        )
+        variant.addWidget(self.variant_combo, 0)
+        variant.addStretch(1)
+        self.variant_row.setVisible(False)
+        root.addWidget(self.variant_row)
+
+        # Said once the image is chosen, not on every card: five warnings in
+        # a list read as none.
+        self.caution = _note()
+        self.caution.setVisible(False)
+        root.addWidget(self.caution)
+        self.retranslate()
+
+    @property
+    def image_key(self) -> str:
+        return str(self.variant_combo.currentData() or self.family.image().key)
+
+    def set_selected(self, selected: bool) -> None:
+        super().set_selected(selected)
+        self.variant_row.setVisible(selected and self.family.has_variants)
+        self.caution.setVisible(selected and bool(self.family.caution))
 
     def retranslate(self) -> None:
         family = self.family
@@ -746,9 +803,11 @@ class _FirmwareList(QScrollArea):
 
 
 class FirmwarePage(QWidget):
+    flash_progressed = pyqtSignal(str)
+
     """Firmware (BIOS): prepare a USB drive that updates the board's BIOS."""
 
-    def __init__(self, controller=None, parent: QWidget | None = None) -> None:
+    def __init__(self, controller=None, parent: QWidget | None = None, *, console=None) -> None:
         super().__init__(parent)
         self.controller = controller
         self.setProperty("redesignedModule", True)
@@ -759,6 +818,29 @@ class FirmwarePage(QWidget):
         self._board = BoardFirmware()
         self._udisks_ready: bool | None = None
         self._family_key = DEFAULT_FAMILY.key
+        self._linux_selected = False
+        self._linux_kit: Path | None = None
+        self._checked: secure_boot.ChipResult | None = None
+        self._flash_step = ""
+        self._flash_finished = False
+        self._recovery_needed = False
+        self._console = console
+        self._monitor = None
+        self._monitor_id = None
+        self._log_lines: list[str] = []
+        self._restoring = False
+        self.flash_progressed.connect(self._update_flash_progress)
+        self._package_status = ""
+        self._package_reboot = False
+        self._restart_pending = False
+        self._package_message = ""
+        self._linux_task_kind = ""
+        self._align_card_timer = QTimer(self)
+        self._align_card_timer.setSingleShot(True)
+        self._align_card_timer.timeout.connect(lambda: self.firmware_list.ensureWidgetVisible(self.linux_card))
+        self._package_timer = QTimer(self)
+        self._package_timer.setInterval(750)
+        self._package_timer.timeout.connect(self._poll_packages)
         self._drive_name = ""
         self._job: UsbPreparationJob | None = None
         self._stacked: bool | None = None
@@ -808,6 +890,8 @@ class FirmwarePage(QWidget):
         self._reflow(1400)
         self._select_family(self._family_key)
         self._sync_board()
+        if secure_boot.recovery_path().exists():
+            self._resume_recovery()
 
     # ------------------------------------------------------------ building
 
@@ -816,10 +900,8 @@ class FirmwarePage(QWidget):
         card.drop_header()
         card.body.setSpacing(6)
         card.body.addWidget(_heading("Firmware"))
-        card.body.addWidget(caption(
-            "Every file comes from the project that publishes it and is checked "
-            "against its SHA-256 before it reaches the USB."
-        ))
+        self.catalog_caption = caption("")
+        card.body.addWidget(self.catalog_caption)
         self.firmware_list = _FirmwareList()
         self.firmware_list.setWidgetResizable(True)
         self.firmware_list.setFrameShape(QFrame.Shape.NoFrame)
@@ -834,12 +916,14 @@ class FirmwarePage(QWidget):
         rows.setSpacing(8)
         self.firmware_cards: dict[str, FirmwareCard] = {}
         self.category_headings: dict[str, HeadingLabel] = {}
+        modded_order = ("meimeidxe-v3", "linux_ftpm", "p3-chipset-menu", "bc250-native")
         for origin, title in CATEGORIES:
             heading = _heading(title, "firmwareCategory")
             if self.category_headings:
                 rows.addSpacing(8)
             rows.addWidget(heading)
             self.category_headings[origin] = heading
+            origin_cards: dict[str, QWidget] = {}
             for family in FIRMWARE_FAMILIES:
                 if family.origin != origin:
                     continue
@@ -847,11 +931,987 @@ class FirmwarePage(QWidget):
                 firmware_card.activated.connect(lambda key=family.key: self._select_family(key))
                 firmware_card.variant_changed.connect(lambda _key: self._sync_selection())
                 self.firmware_cards[family.key] = firmware_card
-                rows.addWidget(firmware_card)
+                origin_cards[family.key] = firmware_card
+            if origin == "modded":
+                self.linux_card = SecureBootCard()
+                self.linux_card.activated.connect(self._select_linux)
+                origin_cards["linux_ftpm"] = self.linux_card
+                for key in modded_order:
+                    if key in origin_cards:
+                        rows.addWidget(origin_cards.pop(key))
+            for widget in origin_cards.values():
+                rows.addWidget(widget)
         rows.addStretch(1)
         self.firmware_list.setWidget(holder)
         card.body.addWidget(self.firmware_list, 1)
         return card
+
+    def _select_linux(self) -> None:
+        if self.busy:
+            return
+        self._linux_selected = True
+        self.guide_motion.start()
+        self._board = read_board_firmware()
+        self.linux_card.set_selected(True)
+        for card in self.firmware_cards.values():
+            card.set_selected(False)
+        self._sync_selection()
+
+    def _build_linux_panel(self) -> QWidget:
+        panel = QWidget()
+        box = QVBoxLayout(panel)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(8)
+        header = QHBoxLayout()
+        header.addWidget(_heading("Installation from Linux"), 1)
+        self.linux_guide = QPushButton()
+        self.guide_icon = QLabel(self.linux_guide)
+        self.guide_icon.setPixmap(icon("guide_book_blue").pixmap(18, 18))
+        self.guide_icon.setFixedSize(18, 18)
+        self.guide_icon.move(8, 8)
+        self.guide_icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.guide_motion = QVariantAnimation(self)
+        self.guide_motion.setDuration(2200)
+        self.guide_motion.setLoopCount(-1)
+        for position, height in ((0, 0), (0.10, 5), (0.20, 0), (0.27, 2), (0.35, 0), (1, 0)):
+            self.guide_motion.setKeyValueAt(position, height)
+        self.guide_motion.valueChanged.connect(lambda height: self.guide_icon.move(8, 8 - height))
+        self.linux_guide.setFixedSize(34, 34)
+        self.linux_guide.setProperty("ghostButton", True)
+        self.linux_guide.setCursor(Qt.CursorShape.PointingHandCursor)
+        guide = linux_text("Installation and recovery guide", "Guía de instalación y recuperación")
+        self.linux_guide.setToolTip(guide)
+        self.linux_guide.setAccessibleName(guide)
+        self.linux_guide.clicked.connect(self._show_secure_boot)
+        self.guide_callout = QLabel("Read first →")
+        self.guide_callout.setProperty("firmwareHintCallout", True)
+        self.guide_callout.setStyleSheet(
+            f"color: {COLORS['muted']}; font-size: 11.5px; font-weight: 700; padding-right: 4px;"
+        )
+        header.addWidget(self.guide_callout, 0, Qt.AlignmentFlag.AlignVCenter)
+        header.addWidget(self.linux_guide)
+        box.addLayout(header)
+        self.linux_facts = _FactStrip("System requirements", (
+            ("board", "Board"), ("version", "Version"), ("tools", "Tools"),
+        ))
+        box.addWidget(self.linux_facts)
+        self.linux_warning = _note()
+        box.addWidget(self.linux_warning)
+        self.package_actions = QWidget()
+        actions = QHBoxLayout(self.package_actions)
+        actions.setContentsMargins(0, 0, 0, 0)
+        self.install_button = QPushButton("Install missing tools")
+        self.install_button.setProperty("primaryAction", True)
+        self.install_button.setObjectName("PrimaryAction")
+        self.install_button.clicked.connect(self._install_linux_tools)
+        actions.addWidget(self.install_button, 1)
+        self.recheck_button = QPushButton()
+        self.recheck_button.setIcon(icon("refresh_gray"))
+        self.recheck_button.setFixedSize(34, 34)
+        self.recheck_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        refresh = linux_text("Check again", "Volver a comprobar")
+        self.recheck_button.setToolTip(refresh)
+        self.recheck_button.setAccessibleName(refresh)
+        self.recheck_button.setProperty("ghostButton", True)
+        self.recheck_button.clicked.connect(self._recheck_linux)
+        self.recheck_button.hide()
+        header.insertWidget(1, self.recheck_button)
+        box.addWidget(self.package_actions)
+        self.boot_facts = _FactStrip("Current boot", (
+            ("tpm", "TPM"), ("secure", "Secure Boot"), ("lockdown", "Kernel lockdown"),
+            ("iommu", "IOMMU · GPU"), ("driver", "GPU driver"),
+        ))
+        self._section_divider(box)
+        box.addWidget(self.boot_facts)
+        self._section_divider(box)
+        self.linux_plan = _FactStrip("Preparation", (
+            ("source", "Project"), ("size", "Download"),
+        ))
+        self.linux_plan.set("source", f"Ciphay · {secure_boot.REVISION[:7]}")
+        box.addWidget(self.linux_plan)
+        self.kit_path = caption("")
+        self.kit_path.setTextFormat(Qt.TextFormat.PlainText)
+        self.kit_path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        box.addWidget(self.kit_path)
+        self.check_button = QPushButton("Check chip and back up")
+        self.check_button.setObjectName("PrimaryAction")
+        self.check_button.setProperty("primaryAction", True)
+        self.check_button.clicked.connect(self._check_chip)
+        box.addWidget(self.check_button)
+        self.linux_hint = caption("")
+        box.addWidget(self.linux_hint)
+        self.check_result = QWidget()
+        result = QVBoxLayout(self.check_result)
+        result.setContentsMargins(0, 8, 0, 0)
+        result.setSpacing(9)
+        result.addWidget(_hairline())
+        result_header = QHBoxLayout()
+        result_header.setContentsMargins(0, 4, 0, 0)
+        result_header.addWidget(_heading("BIOS check"), 1)
+        self.show_log = _result_action("firmware-log", "View log", "logs_gray")
+        self.show_log.clicked.connect(self._show_log)
+        self.show_log.hide()
+        result_header.addWidget(self.show_log)
+        result.addLayout(result_header)
+
+        self.result_facts = _FactStrip("", (
+            ("status", "Result"), ("chip", "SPI"),
+            ("backup", "Backup"),
+        ))
+        self.result_facts.title.hide()
+        self.result_title = self.result_facts.facts["status"].value
+        result.addWidget(self.result_facts)
+        self.recovery_warning = _note(
+            "Do not power off or restart. Restore the original backup first.",
+            "danger",
+        )
+        self.recovery_warning.hide()
+        result.addWidget(self.recovery_warning)
+
+        location = QHBoxLayout()
+        location.setSpacing(10)
+        self.result_detail = QLabel()
+        self.result_detail.setProperty("firmwareHighlight", True)
+        self.result_detail.setProperty("i18nLiteral", True)
+        self.result_detail.setMinimumWidth(0)
+        self.result_detail.setWordWrap(True)
+        self.result_detail.setTextFormat(Qt.TextFormat.PlainText)
+        self.result_detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        location.addWidget(self.result_detail, 1)
+        self.open_backup = _result_action(
+            "firmware-backup", "Open backup folder", "nav_folder"
+        )
+        self.open_backup.clicked.connect(self._open_backup)
+        location.addWidget(self.open_backup, 0, Qt.AlignmentFlag.AlignVCenter)
+        result.addLayout(location)
+        self.flash_label = caption("")
+        self.flash_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.flash_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.flash_label.hide()
+        result.addWidget(self.flash_label)
+        self.flash_button = QPushButton("Install firmware")
+        self.flash_button.setObjectName("PrimaryAction")
+        self.flash_button.setProperty("primaryAction", True)
+        self.flash_button.clicked.connect(self._install_firmware)
+        self.flash_button.hide()
+        result.addWidget(self.flash_button)
+        self.restore_button = QPushButton("Restore backup")
+        self.restore_button.setObjectName("PrimaryAction")
+        self.restore_button.setProperty("primaryAction", True)
+        self.restore_button.clicked.connect(self._restore_firmware)
+        self.restore_button.hide()
+        result.addWidget(self.restore_button)
+        self.check_result.hide()
+        box.addWidget(self.check_result)
+        self._backup: Path | None = None
+
+        self._section_divider(box)
+        self.iommu_facts = _FactStrip("IOMMU · GPU passthrough", (
+            ("fix", "Fix status"),
+            ("next", "Next step"),
+        ))
+        box.addWidget(self.iommu_facts)
+        self.iommu_button = QPushButton("Install IOMMU fix")
+        self.iommu_button.setProperty("ghostButton", True)
+        self.iommu_button.clicked.connect(self._toggle_iommu_fix)
+        box.addWidget(self.iommu_button)
+        self.iommu_hint = caption("")
+        box.addWidget(self.iommu_hint)
+
+        self._section_divider(box)
+        self.sb_facts = _FactStrip("Secure Boot", (
+            ("mode", "BIOS mode"),
+            ("tool", "Signer"),
+            ("boot", "Bootloader"),
+        ))
+        box.addWidget(self.sb_facts)
+        sb_row = QHBoxLayout()
+        self.sb_primary_button = QPushButton("Create keys & sign boot")
+        self.sb_primary_button.setProperty("ghostButton", True)
+        self.sb_primary_button.clicked.connect(self._run_sb_primary)
+        self.sb_verify_button = QPushButton("Verify signatures")
+        self.sb_verify_button.setProperty("ghostButton", True)
+        self.sb_verify_button.clicked.connect(self._run_sb_verify)
+        sb_row.addWidget(self.sb_primary_button, 1)
+        sb_row.addWidget(self.sb_verify_button, 1)
+        box.addLayout(sb_row)
+        self.sb_hint = caption("")
+        box.addWidget(self.sb_hint)
+        return panel
+
+    def _recheck_linux(self) -> None:
+        if self._recovery_needed and self._checked is None and not self.busy:
+            self._resume_recovery()
+            return
+        if not self._restart_pending:
+            self._package_message = ""
+        self._refresh_board()
+
+    def _install_linux_tools(self) -> None:
+        if self.busy or not self._linux_selected:
+            return
+        plan = secure_boot.package_plan(secure_boot.missing_tools())
+        if plan is None:
+            self._sync_linux()
+            return
+        notice = linux_text(
+            "Restart to activate the packages, then check again.",
+            "Reinicia para activar los paquetes y vuelve a comprobarlos.",
+        ) if plan.reboot else ""
+        dialog = ConfirmDialog(
+            linux_text("Prepare firmware tools", "Preparar herramientas de firmware"),
+            linux_text(
+                "Your package manager will install the missing tools in the terminal. It may ask for your password and list additional dependencies. This step only installs packages.",
+                "El gestor de paquetes instalará las herramientas que faltan en la terminal. Puede pedirte la contraseña y mostrar dependencias adicionales. Este paso solo instala paquetes.",
+            ),
+            summary=((linux_text("Packages", "Paquetes"), ", ".join(plan.packages)),
+                     (linux_text("Command", "Comando"), plan.command)),
+            notice=notice, eyebrow=secure_boot.TITLE, parent=self, cancel_default=True,
+            confirm_text=linux_text("Install", "Instalar"),
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            result = secure_boot.install_tools(plan)
+        except (OSError, RuntimeError) as error:
+            self._package_message = str(error)
+            self._sync_linux()
+            return
+        self._package_status = result.status_file
+        self._package_reboot = plan.reboot
+        self._linux_task_kind = "packages"
+        self._package_message = linux_text("Installing in the terminal…", "Instalando en la terminal…")
+        self._package_timer.start()
+        self._set_controls_enabled(False)
+
+    def _poll_packages(self) -> None:
+        code = read_exit_status(self._package_status)
+        if code is None:
+            return
+        self._package_timer.stop()
+        kind = self._linux_task_kind or "packages"
+        self._package_status = ""
+        self._linux_task_kind = ""
+        self._package_message = ""
+        if code:
+            self._package_message = linux_text(
+                f"Operation ended with code {code}. Check the terminal output.",
+                f"La operación terminó con el código {code}. Revisa la salida de la terminal.",
+            )
+        elif kind in {"iommu-install", "iommu-remove"}:
+            fix = secure_boot.iommu_fix_status()
+            if kind == "iommu-remove":
+                if fix.state == "not-installed":
+                    self._package_message = linux_text("IOMMU fix removed.", "Ajuste IOMMU retirado.")
+                elif fix.atomic_or_fedora:
+                    self._package_message = linux_text(
+                        "Keep IOMMU off. Restart and remove the fix again to finish removing the service.",
+                        "Mantén IOMMU desactivado. Reinicia y vuelve a retirar el ajuste para eliminar el servicio.",
+                    )
+                else:
+                    self._package_message = linux_text("Removal incomplete. Check the log.", "Retirada incompleta. Revisa el registro.")
+            elif fix.state == "pending-reboot":
+                self._package_message = linux_text(
+                    "IOMMU fix staged. Restart once with IOMMU still off and verify 'Active' before enabling it in the BIOS.",
+                    "Ajuste IOMMU preparado. Reinicia una vez con IOMMU aún desactivado y comprueba «Activo» antes de habilitarlo en la BIOS.",
+                )
+            elif fix.state == "active" or (fix.state == "installed" and fix.can_remove):
+                self._package_message = linux_text(
+                    "IOMMU fix installed. Check the GPU status below.",
+                    "Ajuste IOMMU instalado. Comprueba el estado de la GPU abajo.",
+                )
+            else:
+                self._package_message = linux_text(
+                    "IOMMU fix not verified. Keep IOMMU off and check the service.",
+                    "Ajuste IOMMU sin verificar. Mantén IOMMU desactivado y revisa el servicio.",
+                )
+        elif kind == "sb-install":
+            self._package_message = linux_text("sbctl installed.", "sbctl instalado.")
+        elif kind == "sb-enroll":
+            self._package_message = linux_text(
+                "Keys enrolled and boot signed. Enable Security › Secure Boot in the BIOS.",
+                "Claves registradas y arranque firmado. Activa Security › Secure Boot en la BIOS.",
+            )
+        elif kind == "sb-verify":
+            self._package_message = linux_text("Signature check finished.", "Comprobación de firmas terminada.")
+        elif not secure_boot.missing_tools():
+            self._package_message = linux_text("Tools verified.", "Herramientas verificadas.")
+        elif self._package_reboot:
+            self._restart_pending = True
+            self._package_message = linux_text(
+                "Restart to activate the packages.", "Reinicia para activar los paquetes.",
+            )
+        else:
+            self._package_message = linux_text(
+                "Some tools are still missing. Check the terminal output.",
+                "Todavía faltan herramientas. Revisa la salida de la terminal.",
+            )
+        self._set_controls_enabled(True)
+        self._refresh_board()
+
+    def _toggle_iommu_fix(self) -> None:
+        if self.busy or not self._linux_selected:
+            return
+        fix = secure_boot.iommu_fix_status()
+        removing = fix.state != "not-installed"
+        if not fix.can_remove:
+            InfoDialog(
+                linux_text("IOMMU · GPU passthrough", "IOMMU · GPU en passthrough"),
+                linux_text(
+                    "Disable IOMMU in the BIOS before removing the fix, or the screen may stay black.",
+                    "Desactiva primero IOMMU en la BIOS antes de retirar el ajuste, o la pantalla puede quedarse en negro.",
+                ),
+                parent=self,
+                tone="orange",
+            ).exec()
+            return
+        if removing:
+            dialog = ConfirmDialog(
+                linux_text("Remove IOMMU GPU fix", "Retirar ajuste IOMMU de la GPU"),
+                linux_text(
+                    "This removes the early GPU passthrough service and rebuilds the initramfs or kernel arguments in the embedded terminal.",
+                    "Se retirará el servicio de passthrough temprano para la GPU y se actualizará el initramfs o los parámetros del kernel en la terminal integrada.",
+                ),
+                notice=linux_text(
+                    "Keep IOMMU disabled in the BIOS while removing this fix.",
+                    "Mantén IOMMU desactivado en la BIOS mientras retiras este ajuste.",
+                ),
+                eyebrow=secure_boot.TITLE, parent=self, cancel_default=True,
+                confirm_text=linux_text("Remove", "Retirar"),
+            )
+        else:
+            notice = linux_text(
+                "After this finishes with OK, restart once with IOMMU still off and verify 'Active' before enabling IOMMU in the BIOS.",
+                "Cuando termine con OK, reinicia una vez con IOMMU aún desactivado y comprueba «Activo» antes de activarlo en la BIOS.",
+            ) if fix.atomic_or_fedora else linux_text(
+                "Keep IOMMU disabled in the BIOS until this finishes with OK, then enable AMD CBS › NB Configuration › IOMMU.",
+                "Mantén IOMMU desactivado en la BIOS hasta que termine con OK; después activa AMD CBS › NB Configuration › IOMMU.",
+            )
+            dialog = ConfirmDialog(
+                linux_text("Install IOMMU GPU fix", "Instalar ajuste IOMMU para la GPU"),
+                linux_text(
+                    "Verifies Ciphay’s pinned linux/iommu.sh script (SHA-256) and installs the early GPU identity-mode service so Linux boots with video when IOMMU is enabled.",
+                    "Verifica el script fijado linux/iommu.sh de Ciphay (SHA-256) e instala el servicio de modo identity para la GPU para que Linux arranque con vídeo al activar IOMMU.",
+                ),
+                notice=notice, eyebrow=secure_boot.TITLE, parent=self, cancel_default=True,
+                confirm_text=linux_text("Install", "Instalar"),
+            )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        action = "remove" if removing else "install"
+        try:
+            result = secure_boot.run_iommu_action(action, self.store)
+        except (OSError, RuntimeError, ValueError) as error:
+            InfoDialog(secure_boot.TITLE, str(error), parent=self, tone="red").exec()
+            return
+        self._package_status = result.status_file
+        self._package_reboot = False
+        self._linux_task_kind = f"iommu-{action}"
+        self._package_message = linux_text("Running IOMMU setup in the terminal…", "Ejecutando ajuste IOMMU en la terminal…")
+        self._package_timer.start()
+        self._set_controls_enabled(False)
+
+    def _run_sb_primary(self) -> None:
+        if self.busy or not self._linux_selected:
+            return
+        sb = secure_boot.secure_boot_setup_status()
+        if sb.uses_distribution_keys:
+            return
+        if not sb.sbctl_available:
+            plan = sb.sbctl_plan
+            if plan is None:
+                InfoDialog(
+                    "Secure Boot",
+                    linux_text(
+                        "Install sbctl with your distribution’s package manager, then check again.",
+                        "Instala sbctl con el gestor de paquetes de tu distribución y vuelve a comprobar.",
+                    ),
+                    parent=self,
+                ).exec()
+                return
+            dialog = ConfirmDialog(
+                linux_text("Install sbctl", "Instalar sbctl"),
+                linux_text(
+                    "Your package manager will install sbctl in the embedded terminal to create Secure Boot keys and sign boot files.",
+                    "El gestor de paquetes instalará sbctl en la terminal integrada para crear claves de Secure Boot y firmar el arranque.",
+                ),
+                summary=((linux_text("Command", "Comando"), plan.command),),
+                eyebrow=secure_boot.TITLE, parent=self, cancel_default=True,
+                confirm_text=linux_text("Install", "Instalar"),
+            )
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            action = "install-sbctl"
+            kind = "sb-install"
+            msg = linux_text("Installing sbctl in the terminal…", "Instalando sbctl en la terminal…")
+        else:
+            notice = linux_text(
+                "If enrollment asks for Setup Mode, open BIOS › Security › Secure Boot › Custom › Reset To Setup Mode first. Microsoft keys are preserved (-m).",
+                "Si el registro pide Setup Mode, abre antes BIOS › Security › Secure Boot › Custom › Reset To Setup Mode. Se conservan las claves de Microsoft (-m).",
+            )
+            dialog = ConfirmDialog(
+                linux_text("Create Secure Boot keys and sign boot", "Crear claves de Secure Boot y firmar arranque"),
+                linux_text(
+                    "Runs sbctl create-keys, sbctl enroll-keys -m and signs your bootloader/kernel in the embedded terminal. Secure Boot stays off until you enable it in the BIOS.",
+                    "Ejecuta sbctl create-keys, sbctl enroll-keys -m y firma tu gestor de arranque/kernel en la terminal integrada. Secure Boot seguirá desactivado hasta que lo actives en la BIOS.",
+                ),
+                notice=notice, eyebrow=secure_boot.TITLE, parent=self, cancel_default=True,
+                confirm_text=linux_text("Enroll and sign", "Registrar y firmar"),
+            )
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            action = "enroll-and-sign"
+            kind = "sb-enroll"
+            msg = linux_text("Enrolling Secure Boot keys and signing boot…", "Registrando claves de Secure Boot y firmando el arranque…")
+        try:
+            result = secure_boot.run_secure_boot_action(action)
+        except (OSError, RuntimeError, ValueError) as error:
+            InfoDialog("Secure Boot", str(error), parent=self, tone="red").exec()
+            return
+        self._package_status = result.status_file
+        self._package_reboot = False
+        self._linux_task_kind = kind
+        self._package_message = msg
+        self._package_timer.start()
+        self._set_controls_enabled(False)
+
+    def _run_sb_verify(self) -> None:
+        if self.busy or not self._linux_selected:
+            return
+        try:
+            result = secure_boot.run_secure_boot_action("verify")
+        except (OSError, RuntimeError, ValueError) as error:
+            InfoDialog("Secure Boot", str(error), parent=self, tone="red").exec()
+            return
+        self._package_status = result.status_file
+        self._package_reboot = False
+        self._linux_task_kind = "sb-verify"
+        self._package_message = linux_text("Checking Secure Boot signatures…", "Comprobando firmas de Secure Boot…")
+        self._package_timer.start()
+        self._set_controls_enabled(False)
+
+    def _show_secure_boot(self) -> None:
+        SecureBootGuideDialog(self._linux_kit, parent=self).exec()
+
+    def _refresh_linux_status(self) -> None:
+        pending = sum(source.size for source in secure_boot.sources() if not self.store.is_cached(source))
+        size = _megabytes(pending) if pending else tr("Already downloaded")
+        self.linux_card.set_status(tr_format("{size} to download.", size=size) if pending else size)
+        self.linux_plan.set("size", linux_text("Verified", "Verificada") if self._linux_kit else size)
+
+    def _sync_linux(self) -> None:
+        board = self._board
+        self.linux_facts.set("board", board.board or "--")
+        self.linux_facts.set("version", board.version or "--")
+        missing = secure_boot.missing_tools()
+        plan = secure_boot.package_plan(missing)
+        if not missing:
+            self._restart_pending = False
+        tools = ", ".join(missing) if missing else linux_text("Available", "Disponibles")
+        self.linux_facts.set("tools", tools)
+        status = secure_boot.boot_status()
+        unknown = linux_text("Unknown", "Sin datos")
+        on = linux_text("Enabled", "Activado")
+        off = linux_text("Disabled", "Desactivado")
+        self.boot_facts.set("tpm", {
+            "1": "TPM 1.x", "2": "TPM 2.0", "detected": linux_text("Detected", "Detectado"),
+            "absent": linux_text("Not detected", "No detectado"),
+        }.get(status.tpm, unknown))
+        self.boot_facts.set("secure", unknown if status.secure_boot is None else on if status.secure_boot else off)
+        self.boot_facts.set("lockdown", unknown if status.lockdown is None else on if status.lockdown else off)
+        self.boot_facts.set("iommu", {
+            "unknown": unknown, "no-group": linux_text("No group", "Sin grupo"),
+            "identity": linux_text("Active · identity", "Activo · identity"),
+        }.get(status.iommu, status.iommu))
+        self.boot_facts.set("driver", linux_text("None", "Ninguno") if status.gpu_driver == "none"
+                            else status.gpu_driver or unknown)
+        self.install_button.setVisible(bool(missing) and plan is not None and not self._restart_pending)
+        self.package_actions.setVisible(not self.install_button.isHidden())
+        self.install_button.setEnabled(not self.busy)
+        self.recheck_button.setEnabled(not self.busy)
+        warning = ""
+        if not secure_boot.supported_board(board):
+            warning = linux_text("Checking requires an AMD BC-250 with P3.00.", "La comprobación requiere una AMD BC-250 con BIOS P3.00.")
+        elif status.lockdown or status.secure_boot:
+            warning = linux_text(
+                "Boot the regular kernel with Secure Boot off before checking the chip.",
+                "Arranca con el kernel normal y Secure Boot desactivado antes de comprobar el chip.",
+            )
+        elif missing and plan and not self._restart_pending:
+            warning = linux_text("Packages to install", "Paquetes por instalar") + " · " + ", ".join(plan.packages)
+        elif missing and not self._restart_pending:
+            warning = linux_text(
+                "Install these tools with your distribution’s package manager.",
+                "Instala estas herramientas con el gestor de paquetes de tu distribución.",
+            )
+        elif not secure_boot.regular_user():
+            warning = linux_text("Use a regular user session.", "Usa una sesión de usuario normal.")
+        if self._package_message and not warning:
+            warning = self._package_message
+        elif self._package_message:
+            warning = self._package_message + "\n" + warning
+        self.linux_warning.setProperty("firmwareNote", "neutral" if not missing and not status.lockdown else "caution")
+        self.linux_warning.setText(warning)
+        self.linux_warning.setVisible(bool(warning))
+        self.kit_path.setVisible(self._linux_kit is not None and self.check_result.isHidden())
+        self.kit_path.setText(str(self._linux_kit or ""))
+        self.linux_guide.setEnabled(not self.busy)
+        ready = secure_boot.can_check(board, status) and not self.busy
+        self.check_button.setEnabled(ready and not self._flash_finished)
+        primary = self.check_result.isHidden() and not self._flash_finished
+        if self.check_button.property("primaryAction") != primary:
+            self.check_button.setObjectName("PrimaryAction" if primary else "")
+            self.check_button.setProperty("primaryAction", primary)
+            self.check_button.setProperty("ghostButton", not primary)
+            _repolish(self.check_button)
+        self.install_button.setEnabled(not self.busy and not self._recovery_needed)
+        self.flash_button.setVisible(bool(self._checked and self._checked.compatible and self._checked.digest
+                                          and self._checked.backup.is_file() and not self._flash_finished and not self.busy))
+        self.flash_button.setEnabled(ready)
+        self.restore_button.setVisible(self._recovery_needed and self._checked is not None and not self.busy)
+        backup_present = bool(self._backup and self._backup.is_file())
+        self.restore_button.setEnabled(ready and backup_present)
+        if self._recovery_needed and not backup_present:
+            self.linux_warning.setText(linux_text(
+                "Original backup missing. Return it to its original path and check again.",
+                "Falta la copia original. Devuélvela a su ruta original y vuelve a comprobar.",
+            ))
+            self.linux_warning.show()
+        self.open_backup.setEnabled(not self.busy)
+        self.check_button.setText(linux_text("Checking chip…", "Comprobando chip…")
+                                  if self._background.is_running("chip-check") else
+                                  linux_text("Check chip and back up", "Comprobar chip y guardar copia"))
+        self.linux_hint.setVisible(not self._flash_finished and self.check_result.isHidden())
+        self.linux_hint.setText(linux_text(
+            "Two reads, one verified backup. The chip stays unchanged.",
+            "Se lee el chip dos veces y se verifica la copia. La BIOS queda intacta.",
+        ))
+
+        fix = secure_boot.iommu_fix_status(status=status)
+        self.iommu_facts.set("fix", {
+            "not-installed": linux_text("Not installed", "No instalado"),
+            "installed": linux_text("Installed", "Instalado"),
+            "active": linux_text("Active", "Activo"),
+            "pending-reboot": linux_text("Restart needed", "Requiere reinicio"),
+            "failed": linux_text("Service failed", "Error en servicio"),
+        }.get(fix.state, unknown))
+        if not fix.iommu_known:
+            next_step = linux_text("Check GPU IOMMU status", "Comprobar el estado IOMMU de la GPU")
+        elif fix.state == "not-installed" and fix.iommu_active:
+            next_step = linux_text("Disable IOMMU and restart first", "Desactivar IOMMU y reiniciar primero")
+        elif fix.state == "not-installed":
+            next_step = linux_text("Install fix before enabling BIOS IOMMU", "Instalar ajuste antes de activar en BIOS")
+        elif fix.state == "pending-reboot":
+            next_step = linux_text("Restart with IOMMU still off", "Reiniciar con IOMMU desactivado")
+        elif fix.state == "failed":
+            next_step = linux_text("Leave IOMMU off and inspect service", "Dejar IOMMU desactivado y revisar servicio")
+        elif fix.iommu_active and status.iommu != "identity":
+            next_step = linux_text("Check GPU group before continuing", "Revisar el grupo de la GPU antes de continuar")
+        elif fix.iommu_active and status.iommu == "identity":
+            next_step = linux_text("Ready · GPU in identity mode", "Listo · GPU en modo identity")
+        else:
+            next_step = linux_text("Enable AMD CBS › NB Configuration › IOMMU", "Activar AMD CBS › NB Configuration › IOMMU")
+        self.iommu_facts.set("next", next_step)
+        removing_iommu = fix.state != "not-installed"
+        self.iommu_button.setText(
+            linux_text("Remove IOMMU fix", "Retirar ajuste IOMMU") if removing_iommu else
+            linux_text("Install IOMMU fix", "Instalar ajuste IOMMU")
+        )
+        iommu_primary = not removing_iommu and status.tpm == "2" and not self._recovery_needed
+        if self.iommu_button.property("primaryAction") != iommu_primary:
+            self.iommu_button.setObjectName("PrimaryAction" if iommu_primary else "")
+            self.iommu_button.setProperty("primaryAction", iommu_primary)
+            self.iommu_button.setProperty("ghostButton", not iommu_primary)
+            _repolish(self.iommu_button)
+        self.iommu_button.setEnabled(
+            secure_boot.supported_board(board) and secure_boot.regular_user()
+            and not self.busy and not self._recovery_needed
+            and fix.can_remove
+        )
+        if not fix.iommu_known:
+            self.iommu_hint.setText(linux_text(
+                "Linux could not confirm the GPU group. Check again before changing the fix.",
+                "Linux no pudo confirmar el grupo de la GPU. Vuelve a comprobarlo antes de cambiar el ajuste.",
+            ))
+        elif not removing_iommu and fix.iommu_active:
+            self.iommu_hint.setText(linux_text(
+                "Disable IOMMU in the BIOS and reboot before installation.",
+                "Desactiva IOMMU en la BIOS y reinicia antes de instalar el ajuste.",
+            ))
+        elif removing_iommu and not fix.can_remove:
+            self.iommu_hint.setText(linux_text(
+                "Disable IOMMU in the BIOS, reboot and verify the GPU has no IOMMU group before removal.",
+                "Desactiva IOMMU en la BIOS, reinicia y comprueba que la GPU no tenga grupo IOMMU antes de retirar el ajuste.",
+            ))
+        elif fix.state in {"failed", "pending-reboot"}:
+            self.iommu_hint.setText(linux_text(
+                "Keep IOMMU disabled until the service is active.",
+                "Mantén IOMMU desactivado hasta que el servicio esté activo.",
+            ))
+        elif removing_iommu:
+            self.iommu_hint.setText(linux_text(
+                "In BIOS: AMD CBS › NB Configuration › IOMMU: Enabled, then press F10.",
+                "En BIOS: AMD CBS › NB Configuration › IOMMU: Enabled y guarda con F10.",
+            ))
+        else:
+            self.iommu_hint.setText(linux_text(
+                "Required before enabling IOMMU in the BIOS so amdgpu keeps video output.",
+                "Necesario antes de activar IOMMU en la BIOS para que amdgpu mantenga vídeo.",
+            ))
+
+        sb = secure_boot.secure_boot_setup_status()
+        self.sb_facts.set("mode", (
+            unknown if sb.setup_mode is None else
+            "Setup Mode" if sb.setup_mode else "User Mode"
+        ))
+        self.sb_facts.set("tool", (
+            linux_text("sbctl ready", "sbctl disponible") if sb.sbctl_available else
+            linux_text("sbctl missing", "sbctl no instalado")
+        ))
+        self.sb_facts.set("boot", {
+            "limine": "Limine", "systemd-boot": "systemd-boot", "grub": "GRUB", "ostree": "OSTree",
+        }.get(sb.bootloader, unknown))
+        distro_keys = sb.uses_distribution_keys
+        self.sb_primary_button.setVisible(not distro_keys)
+        if distro_keys:
+            self.sb_verify_button.hide()
+            self.sb_facts.set("tool", linux_text("Distribution keys", "Claves de la distribución"))
+            if sb.distribution == "bazzite":
+                self.sb_hint.setText(linux_text(
+                    "Use Bazzite’s Secure Boot guide to enroll its key with ujust enroll-secure-boot-key. EAC requires distribution-managed keys.",
+                    "Sigue la guía de Bazzite para registrar su clave con ujust enroll-secure-boot-key. EAC requiere claves gestionadas por la distribución.",
+                ))
+            elif sb.distribution == "steamos":
+                self.sb_hint.setText(linux_text(
+                    "SteamOS has no verified EAC Linux v2 setup on the BC-250.",
+                    "SteamOS no tiene una configuración de EAC Linux v2 verificada en la BC-250.",
+                ))
+            else:
+                self.sb_hint.setText(linux_text(
+                    "Use the distribution’s signed boot chain. Personal sbctl keys do not meet EAC requirements.",
+                    "Usa el arranque firmado de la distribución. Las claves personales de sbctl no cumplen los requisitos de EAC.",
+                ))
+        elif not sb.sbctl_available:
+            self.sb_primary_button.setText(linux_text("Install sbctl", "Instalar sbctl"))
+            self.sb_primary_button.setEnabled(
+                sb.sbctl_plan is not None and not self.busy and not self._recovery_needed
+            )
+            self.sb_verify_button.hide()
+            self.sb_hint.setText(
+                linux_text(
+                    "Install sbctl to create keys and sign your bootloader without using the terminal.",
+                    "Instala sbctl para crear claves y firmar el arranque sin usar la terminal.",
+                ) if sb.sbctl_plan is not None else linux_text(
+                    "Install sbctl with your distribution’s package manager to manage Secure Boot keys.",
+                    "Instala sbctl con el gestor de paquetes de tu distribución para gestionar claves.",
+                )
+            )
+        else:
+            iommu_ready_for_sb = fix.state in {"active", "installed"} or bool(status.secure_boot)
+            self.sb_primary_button.setText(linux_text("Enroll keys & sign boot", "Crear claves y firmar arranque"))
+            self.sb_primary_button.setEnabled(
+                secure_boot.regular_user() and not self.busy and not self._recovery_needed and iommu_ready_for_sb
+            )
+            self.sb_verify_button.show()
+            self.sb_verify_button.setEnabled(
+                secure_boot.regular_user() and not self.busy and not self._recovery_needed
+            )
+            if status.secure_boot:
+                self.sb_hint.setText(linux_text(
+                    "Secure Boot is active on this boot.",
+                    "Secure Boot está activo en este arranque.",
+                ))
+            elif not iommu_ready_for_sb:
+                self.sb_hint.setText(linux_text(
+                    "Install the IOMMU fix above first so the updated initramfs is included before signing.",
+                    "Instala primero el ajuste IOMMU arriba antes de registrar claves y firmar el arranque.",
+                ))
+            elif sb.setup_mode is False:
+                self.sb_hint.setText(linux_text(
+                    "In BIOS › Security › Secure Boot, switch to Custom › Reset To Setup Mode before enrolling keys.",
+                    "En BIOS › Security › Secure Boot, selecciona Custom › Reset To Setup Mode antes de registrar claves.",
+                ))
+            else:
+                self.sb_hint.setText(linux_text(
+                    "Enroll keys (keeping Microsoft keys) and sign boot, then enable Security › Secure Boot in the BIOS.",
+                    "Registra las claves (conservando Microsoft) y firma el arranque; luego activa Security › Secure Boot en la BIOS.",
+                ))
+
+    def _check_chip(self) -> None:
+        if self.busy or not self._linux_selected or not self.check_button.isEnabled():
+            return
+        kit = self._linux_kit
+        folder = None
+        if kit is None:
+            chosen = QFileDialog.getExistingDirectory(self, tr("Backup folder"), str(Path.home()))
+            if not chosen:
+                return
+            folder = Path(chosen)
+        dialog = ConfirmDialog(
+            linux_text("Read the BIOS chip", "Leer el chip de la BIOS"),
+            linux_text(
+                "Control Center will verify the files, ask for administrator access and read the chip twice. It will save a backup only if both reads match.",
+                "Control Center verificará los archivos, pedirá autorización y leerá el chip dos veces. Guardará la copia solo si coinciden ambas lecturas.",
+            ),
+            summary=((linux_text("Destination", "Destino"), str(kit or folder)),),
+            notice=linux_text("Use the regular kernel with Secure Boot off.", "Usa el kernel normal con Secure Boot desactivado."),
+            confirm_text=linux_text("Check and back up", "Comprobar y guardar"), parent=self, cancel_default=True,
+            eyebrow=secure_boot.TITLE,
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        def work():
+            target = kit if kit is not None else secure_boot.prepare(folder, self.store)
+            return secure_boot.check_chip(target)
+
+        self.check_result.hide()
+        self._backup = None
+        self._checked = None
+        self.flash_label.hide()
+        self.show_log.hide()
+        self._background.start("chip-check", work, self._chip_ready, self._chip_failed,
+                               lambda: self._set_controls_enabled(True))
+        self._set_controls_enabled(False)
+
+    def _chip_ready(self, result: secure_boot.ChipResult) -> None:
+        self._linux_kit = result.backup.parent
+        self._backup = result.backup
+        self._checked = result
+        self.result_title.setText(linux_text("Compatible", "Compatible") if result.compatible else
+                                  linux_text("Incompatible", "Incompatible"))
+        self._show_backup(result)
+        self.flash_label.setText(result.detail or linux_text(
+            "Copy the backup to another device before installing.",
+            "Copia el respaldo a otro dispositivo antes de instalar.",
+        ))
+        self.flash_label.show()
+        self.check_result.show()
+        self._refresh_cache_status()
+        self._sync_linux()
+        self.scroll.ensureWidgetVisible(self.check_result)
+
+    def _show_backup(self, result: secure_boot.ChipResult) -> None:
+        self.result_facts.set("chip", result.chip)
+        self.result_facts.set("backup", linux_text("Verified", "Verificada"))
+        self.result_detail.setText(str(result.backup))
+        self.open_backup.show()
+
+    def _chip_failed(self, message: str) -> None:
+        self.result_title.setText(linux_text("Interrupted", "Interrumpida"))
+        self.result_facts.set("chip", "—")
+        self.result_facts.set("backup", "—")
+        self.result_detail.setText(message)
+        self.open_backup.hide()
+        self.check_result.show()
+        self._sync_linux()
+        self.scroll.ensureWidgetVisible(self.check_result)
+
+    def _install_firmware(self) -> None:
+        checked = self._checked
+        if self.busy or not self._linux_selected or self.flash_button.isHidden() or not checked:
+            return
+        dialog = ConfirmDialog(
+            linux_text("Install Ciphay firmware", "Instalar firmware de Ciphay"),
+            linux_text(
+                "This writes four BIOS regions. A power loss may prevent booting. Keep the board powered on until verification ends.",
+                "Se escribirán cuatro regiones de la BIOS. Un corte de energía puede impedir el arranque. Mantén la placa encendida hasta que termine la verificación.",
+            ),
+            summary=(("Firmware", secure_boot.TITLE), ("SPI", checked.chip),
+                     (linux_text("Backup", "Copia"), str(checked.backup))),
+            notice=linux_text(
+                "Copy the backup to another device and have a 3.3 V SPI programmer ready. Suspend BitLocker if used. Type FLASH to confirm.",
+                "Copia el respaldo a otro dispositivo y ten a mano un programador SPI de 3,3 V. Suspende BitLocker si lo usas. Escribe FLASH para confirmar.",
+            ),
+            required_text="FLASH", cancel_default=True, tone="orange", parent=self, eyebrow="Ciphay · P3.00",
+            confirm_text=linux_text("Install firmware", "Instalar firmware"),
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.confirmation.text() != "FLASH":
+            return
+        self._start_write(restoring=False)
+
+    def _append_log(self, text: str) -> None:
+        for line in text.splitlines():
+            self._log_lines.append(line)
+            if self._monitor is not None and self._monitor.monitoring:
+                self._monitor.append_monitor(line)
+
+    def _show_log(self) -> None:
+        title = linux_text("BIOS recovery", "Restauración de BIOS") if self._restoring else secure_boot.TITLE
+        if self._console is not None:
+            if self._monitor is not None and self._console.show_monitor(self._monitor, self._monitor_id):
+                return
+            if self._background.is_running("firmware-write") or not self._log_lines:
+                self._monitor = self._console.start_monitor(title)
+                if self._monitor is not None:
+                    self._monitor_id = self._monitor.monitor_id
+                    for line in self._log_lines:
+                        self._monitor.append_monitor(line)
+                    return
+            elif self._console.show_text("\n".join(self._log_lines), title=title):
+                return
+        if self._log_lines:
+            InfoDialog(title, "\n".join(self._log_lines), parent=self).exec()
+
+    def _resume_recovery(self) -> None:
+        self._select_linux()
+        self._recovery_needed = True
+        self._flash_finished = True
+        self.check_result.show()
+        self.recovery_warning.show()
+        self.result_title.setText(linux_text("Pending recovery", "Recuperación pendiente"))
+        self.result_facts.set("chip", "—")
+        self.result_facts.set("backup", "—")
+        self.result_detail.setText(linux_text("Verifying the original backup…", "Verificando la copia original…"))
+        self.open_backup.hide()
+        self._background.start("recovery-check", secure_boot.pending_recovery,
+                               self._resume_ready, self._resume_failed, lambda: self._set_controls_enabled(True))
+        self._set_controls_enabled(False)
+
+    def _resume_ready(self, checked: secure_boot.ChipResult | None) -> None:
+        if checked is None:
+            self._flash_finished = self._recovery_needed = False
+            self.check_result.hide()
+            self.recovery_warning.hide()
+            return
+        self._checked = checked
+        self._log_lines = secure_boot.recovery_log()
+        self.show_log.setVisible(bool(self._log_lines))
+        self._backup = checked.backup
+        self._linux_kit = checked.backup.parent
+        self._show_backup(checked)
+        self._refresh_cache_status()
+        self._sync_linux()
+
+    def _resume_failed(self, message: str) -> None:
+        self._checked = None
+        self.result_detail.setText(message)
+        self.result_title.setText(linux_text("Recovery blocked", "Recuperación bloqueada"))
+        self._log_lines = secure_boot.recovery_log()
+        self.show_log.setVisible(bool(self._log_lines))
+
+    def _restore_firmware(self) -> None:
+        checked = self._checked
+        if self.busy or not self._linux_selected or not self._recovery_needed or checked is None:
+            return
+        if not self.restore_button.isEnabled() or self.restore_button.isHidden():
+            return
+        dialog = ConfirmDialog(
+            linux_text("Restore the original BIOS", "Restaurar la BIOS anterior"),
+            linux_text(
+                "Keep the board powered on. Control Center will save the current chip separately, then restore the four regions from your original backup and verify them.",
+                "Mantén la placa encendida. Control Center guardará el estado actual del chip por separado y restaurará las cuatro regiones de tu copia original. Después verificará la BIOS.",
+            ),
+            summary=(("SPI", checked.chip), (linux_text("Original backup", "Copia original"), str(checked.backup))),
+            notice=linux_text(
+                "You may be asked to authorize reading and writing separately. Type RESTORE to confirm.",
+                "El sistema puede pedir autorización para leer y para escribir por separado. Escribe RESTORE para confirmar.",
+            ),
+            required_text="RESTORE", cancel_default=True, tone="orange", parent=self, eyebrow="Ciphay · P3.00",
+            confirm_text=linux_text("Restore backup", "Restaurar copia de seguridad"),
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.confirmation.text() != "RESTORE":
+            return
+        self._start_write(restoring=True)
+
+    def _start_write(self, *, restoring: bool) -> None:
+        checked = self._checked
+        if checked is None or self.busy or restoring != self._recovery_needed:
+            return
+        self._restoring = restoring
+        self.result_title.setText(linux_text("Restoring", "Restaurando") if restoring else
+                                  linux_text("Installing", "Instalando"))
+        self._flash_step = ""
+        self._log_lines.clear()
+        self._monitor = None
+        self._monitor_id = None
+        self.show_log.show()
+        self._show_log()
+        self.flash_label.setText(linux_text("Checking the backup…", "Verificando la copia…"))
+        self.flash_label.show()
+        operation = secure_boot.restore_firmware if restoring else secure_boot.install_firmware
+        self._append_log(self.flash_label.text())
+        self._background.start(
+            "firmware-write", lambda: operation(checked, self.flash_progressed.emit),
+            self._flash_done, self._flash_error, lambda: self._set_controls_enabled(True),
+        )
+        self._set_controls_enabled(False)
+        self.scroll.ensureWidgetVisible(self.check_result)
+        self._align_card_timer.start(360)
+
+    def _update_flash_progress(self, step: str) -> None:
+        if step.startswith("log:"):
+            self._append_log(step[4:])
+            return
+        self._flash_step = step
+        if step == "snapshot":
+            self.flash_label.setText(linux_text("Backing up the current chip…", "Guardando el estado actual del chip…"))
+            self._append_log(self.flash_label.text())
+            return
+        if step == "complete":
+            return
+        index = secure_boot.FLASH_STEPS.index(step)
+        action, _, region = step.partition("-")
+        message = {
+            "read": linux_text("Reading the chip twice", "Leyendo el chip dos veces"),
+            "compare": linux_text("Comparing with the backup", "Comparando con la copia"),
+            "write": linux_text("Writing", "Escribiendo"),
+            "verify": linux_text("Verifying", "Verificando"),
+            "final": linux_text("Reading back the BIOS", "Verificación final de la BIOS"),
+        }[action]
+        if self._restoring and action == "write":
+            message = linux_text("Restoring", "Restaurando")
+        self.flash_label.setText(f"{message} {region} · {index + 1}/{len(secure_boot.FLASH_STEPS)}")
+        self._append_log(self.flash_label.text())
+
+    def _flash_error(self, message: str) -> None:
+        started = self._flash_step.startswith(("write-", "verify-")) or self._flash_step in {"final", "complete"}
+        self._flash_done(secure_boot.FlashResult(False, started or secure_boot.recovery_path().exists(), message))
+
+    def _flash_done(self, result: secure_boot.FlashResult) -> None:
+        self._recovery_needed = not result.success and (self._restoring or result.writing_started)
+        self._flash_finished = result.success or self._recovery_needed
+        self.recovery_warning.setVisible(self._recovery_needed)
+        if self._recovery_needed and self._backup:
+            self.result_detail.setText(str(self._backup))
+        if not self._recovery_needed:
+            self._checked = None
+        if result.success:
+            if self._restoring:
+                self.result_title.setText(linux_text("Restored", "Restaurada"))
+            else:
+                self.result_title.setText(linux_text("Installed", "Instalada"))
+            message = linux_text("Power off completely, then turn the board back on.",
+                                 "Apaga la placa por completo y vuelve a encenderla.")
+        elif self._recovery_needed:
+            if self._restoring:
+                self.result_title.setText(linux_text("Recovery incomplete", "Restauración incompleta"))
+            else:
+                self.result_title.setText(linux_text("Writing interrupted", "Escritura interrumpida"))
+            message = linux_text("Last step", "Último paso") + " · " + self._flash_step if self._flash_step else ""
+            self.guide_motion.start()
+        else:
+            self.result_title.setText(linux_text("Installation stopped", "Instalación detenida"))
+            message = linux_text("Check the chip again before installing.", "Vuelve a comprobar el chip antes de instalar.")
+        if result.snapshot:
+            message += "\n" + linux_text("Before restoration", "Antes de restaurar") + " · " + str(result.snapshot)
+        if result.detail:
+            message = (message + "\n" + result.detail).strip()
+        self.flash_label.setText(message)
+        self._append_log(self.result_title.text())
+        self._append_log(message)
+        if self._monitor is not None and self._monitor.monitoring:
+            self._monitor.finish_monitor(result.success)
+        self.flash_label.setVisible(bool(message))
+        self.flash_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.flash_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.flash_button.hide()
+        self._sync_linux()
+        self.scroll.ensureWidgetVisible(self.check_result)
+
+    def _open_backup(self) -> None:
+        if self._backup and self._backup.is_file():
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._backup.parent)))
 
     def _build_side_panel(self) -> SectionCard:
         """Everything done with the chosen image, top to bottom: the logo that
@@ -861,12 +1921,19 @@ class FirmwarePage(QWidget):
         card.drop_header()
         card.body.setSpacing(0)
 
+        self.linux_panel = self._build_linux_panel()
+        card.body.addWidget(self.linux_panel)
+        self.usb_workflow = QWidget()
+        usb_body = QVBoxLayout(self.usb_workflow)
+        usb_body.setContentsMargins(0, 0, 0, 0)
+        usb_body.setSpacing(0)
+        card.body.addWidget(self.usb_workflow)
         # Sections keep a compact, natural rhythm separated by clean hairlines;
         # the card sizes dynamically to its content instead of stretching huge
         # empty voids when the window is maximized.
         self.logo_panel = self._build_logo_section()
-        card.body.addWidget(self.logo_panel)
-        self._section_divider(card.body)
+        usb_body.addWidget(self.logo_panel)
+        self._section_divider(usb_body)
 
         board = QWidget()
         board_box = QVBoxLayout(board)
@@ -882,8 +1949,8 @@ class FirmwarePage(QWidget):
         ))
         self.board_note.hide()
         board_box.addWidget(self.board_note)
-        card.body.addWidget(board)
-        self._section_divider(card.body)
+        usb_body.addWidget(board)
+        self._section_divider(usb_body)
 
         self.usb_panel = QWidget()
         usb_box = QVBoxLayout(self.usb_panel)
@@ -910,8 +1977,8 @@ class FirmwarePage(QWidget):
             "Everything on it will be erased."
         ))
         self.usb_cards: dict[str, UsbDriveCard] = {}
-        card.body.addWidget(self.usb_panel)
-        self._section_divider(card.body)
+        usb_body.addWidget(self.usb_panel)
+        self._section_divider(usb_body)
 
         self.prepare_panel = QWidget()
         prepare_box = QVBoxLayout(self.prepare_panel)
@@ -976,7 +2043,7 @@ class FirmwarePage(QWidget):
         self.prepare_button.clicked.connect(self._prepare)
         actions.addWidget(self.prepare_button, 1)
         prepare_box.addLayout(actions)
-        card.body.addWidget(self.prepare_panel)
+        usb_body.addWidget(self.prepare_panel)
         return card
 
     @staticmethod
@@ -1189,10 +2256,15 @@ class FirmwarePage(QWidget):
         # From the moment a preparation is set up until it has finished, not
         # only while its thread runs: the controls are disabled right before
         # the thread starts, and they must stay disabled.
-        return self._job is not None
+        return bool(self._package_status) or self._job is not None or any(
+            self._background.is_running(key) for key in ("secure-boot-kit", "chip-check", "firmware-write", "recovery-check")
+        )
 
     def close_blocker(self) -> str:
         """Why the window must not close now, or ""."""
+        if self._background.is_running("firmware-write"):
+            return linux_text("Wait until BIOS verification finishes before closing.",
+                              "Espera a que termine la verificación de la BIOS antes de cerrar.")
         if self._job is not None and self._job.isRunning() and not self._job.can_cancel:
             return (
                 "A USB drive is being written. Closing now would leave it unusable. "
@@ -1222,8 +2294,11 @@ class FirmwarePage(QWidget):
         self.board_facts.facts["board"].value.setToolTip(board.vendor)
         # Only once DMI has been read: before that nothing is known either way.
         self.board_note.setVisible(bool(board.board or board.version) and not board.is_bc250)
+        if self._linux_selected:
+            self._sync_linux()
 
     def _refresh_cache_status(self) -> None:
+        self._refresh_linux_status()
         for firmware_card in self.firmware_cards.values():
             family = firmware_card.family
             image = family.image(firmware_card.image_key)
@@ -1263,6 +2338,10 @@ class FirmwarePage(QWidget):
     def _select_family(self, key: str) -> None:
         if self.busy or key not in self.firmware_cards:
             return
+        self._linux_selected = False
+        self.guide_motion.stop()
+        self.guide_icon.move(8, 8)
+        self.linux_card.set_selected(False)
         self._family_key = key
         for family_key, firmware_card in self.firmware_cards.items():
             firmware_card.set_selected(family_key == key)
@@ -1315,6 +2394,17 @@ class FirmwarePage(QWidget):
         return self._image_title(family, image)
 
     def _sync_selection(self) -> None:
+        self.catalog_caption.setText(linux_text(
+            "Control Center verifies each file against the SHA-256 of the selected revision.",
+            "Control Center comprueba el SHA-256 de cada archivo de la revisión seleccionada.",
+        ))
+        self.linux_panel.setVisible(self._linux_selected)
+        self.usb_workflow.setVisible(not self._linux_selected)
+        self._refresh_linux_status()
+        if self._linux_selected:
+            self._sync_linux()
+            self.prepare_button.setEnabled(False)
+            return
         family, image = self.selected_family(), self.selected_image()
         drive = self.selected_drive()
         self.firmware_cards[family.key].set_status(*self._cache_status(family, image))
@@ -1451,7 +2541,7 @@ class FirmwarePage(QWidget):
 
     def _prepare(self) -> None:
         drive = self.selected_drive()
-        if drive is None or self.busy:
+        if self._linux_selected or drive is None or self.busy:
             return
         family, image = self.selected_family(), self.selected_image()
         missing = self._missing_bytes(family, image)
@@ -1509,6 +2599,7 @@ class FirmwarePage(QWidget):
         self._job.start()
 
     def _set_controls_enabled(self, enabled: bool) -> None:
+        self.linux_card.setEnabled(enabled)
         for firmware_card in self.firmware_cards.values():
             firmware_card.setEnabled(enabled)
         for drive_card in self.usb_cards.values():
@@ -1599,7 +2690,26 @@ class FirmwarePage(QWidget):
 
     # -------------------------------------------------------- translation
 
+    def _refresh_palette(self) -> None:
+        self.open_backup.apply_appearance()
+        self.show_log.apply_appearance()
+
     def retranslate_dynamic_copy(self) -> None:
+        self.linux_card.retranslate()
+        guide = tr("Installation and recovery guide")
+        self.linux_guide.setToolTip(guide)
+        self.linux_guide.setAccessibleName(guide)
+        refresh = tr("Check again")
+        self.recheck_button.setToolTip(refresh)
+        self.recheck_button.setAccessibleName(refresh)
+        for action, label in (
+            (self.show_log, "View log"),
+            (self.open_backup, "Open backup folder"),
+        ):
+            action.source_text = label
+            action.retranslate()
+            action.setAccessibleName(action.toolTip())
+            action.apply_appearance()
         for firmware_card in self.firmware_cards.values():
             firmware_card.retranslate()
         for drive_card in self.usb_cards.values():
@@ -1607,6 +2717,7 @@ class FirmwarePage(QWidget):
         for row in self.step_rows.values():
             row.retranslate()
         self._sync_board()
+        self._sync_linux()
         self._refresh_cache_status()
         self._sync_selection()
 

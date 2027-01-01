@@ -226,6 +226,23 @@ def _log_session():
     return session
 
 
+def test_active_firmware_writer_rejects_interrupts_and_unrelated_input():
+    import threading
+
+    session = _log_session()
+    session._state_lock = threading.RLock()
+    session._active = session._firmware_write = True
+    session._kind = "firmware.linux"
+    session.closed = False
+    session.job_console.write("Verifying BIOS region: ")
+    assert not session.view()["interactive"]
+    assert session.view()["protected"]
+    assert not session.request("interrupt")["ok"]
+    assert not session.job_console.interrupted
+    session.close()
+    assert not session.closed
+
+
 def test_paged_log_reassembles_every_retained_line_without_overlap():
     from apps.web.console_session import VIEW_ROWS
     session = _log_session()

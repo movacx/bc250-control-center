@@ -47,7 +47,7 @@ from ..components.style_state import offscreen_in_shown_window
 from ..components.toast import Toast, show_toast
 from ..components.widgets import InfoDialog
 from ..core.attention import attention_items
-from ..core.dashboard_presenter import FAN_OWNER_LABELS
+from ..core.dashboard_presenter import FAN_OWNER_LABELS, present_bios
 from ..core.error_diagnostics import (
     TELEMETRY_GUIDE_BAZZITE_NOTE,
     TELEMETRY_GUIDE_BODY,
@@ -261,6 +261,9 @@ class DashboardPage(QWidget):
             ("mclk", "MCLK", "Clocks", 0),
             ("socclk", "SOCCLK", "Clocks", 0),
             ("fclk", "FCLK", "Clocks", 0),
+            ("tpm", "TPM", "Security", 0),
+            ("secure_boot", "Secure Boot", "Security", 0),
+            ("iommu", "IOMMU", "Security", 0),
             ("vram", "VRAM", "Memory", 1),
             ("gtt", "GTT", "Memory", 1),
             ("ram", "System memory", "Memory", 1),
@@ -522,6 +525,9 @@ class DashboardPage(QWidget):
 
     def retranslate_dynamic_copy(self) -> None:
         self.readiness.retranslate_dynamic_copy()
+        self._apply_boot_security_rows(self.gpu_card.details)
+        if getattr(self.state, "loaded", False):
+            self._apply_bios_row(self.fan_card.details["bios"], self.state)
 
     def _apply_smu_contention(self, status: Contention | None) -> None:
         if status is None:
@@ -1384,6 +1390,7 @@ class DashboardPage(QWidget):
             self._heat(state.nvme_hotspot_temperature_c, warm=75, hot=82)
         )
         self._apply_bios_row(details["bios"], state)
+        self._apply_boot_security_rows(self.gpu_card.details)
         for panel, key, summary, percent in (
             (self.gpu_card, "ram", state.memory_summary, state.memory_percent),
             (self.fan_card, "swap", state.swap_summary, 0.0),
@@ -1424,25 +1431,19 @@ class DashboardPage(QWidget):
             reading.set_value(used, total)
             reading.set_tone("warning" if percent >= 90 else "")
 
-    #: What each variant is called under the version. "" is DMI's version
-    #: shared by two images that nothing on the running system separates.
-    BIOS_VARIANT_LABELS = {
-        "ASRock": "ASRock stock",
-        "Chipset Menu": "Chipset Menu",
-        "MeiMeiDXE v3": "MeiMeiDXE v3",
-    }
-
     def _apply_bios_row(self, reading, state) -> None:
         """"P3.00" over "Chipset Menu"; the evidence one hover away."""
-        if not state.bios_version:
-            reading.set_value("Not detected")
-            reading.setToolTip(tr(state.bios_evidence) if state.bios_evidence else "")
-            return
-        variant = self.BIOS_VARIANT_LABELS.get(state.bios_variant, "")
-        if not variant and state.bios_version.upper().startswith("P3"):
-            variant = "Stock or modded"
-        reading.set_value(state.bios_version, variant)
+        version, variant = present_bios(state.bios_version, state.bios_variant)
+        reading.set_value(version, variant)
         reading.setToolTip(tr(state.bios_evidence) if state.bios_evidence else "")
+
+    def _apply_boot_security_rows(self, details) -> None:
+        """TPM, Secure Boot and IOMMU status for the current boot (cached once)."""
+        if not hasattr(self, "_boot_security_cache"):
+            from bc250cc.application.firmware.secure_boot import boot_status
+            self._boot_security_cache = boot_status()
+        for key, _, value, detail in self._boot_security_cache.security_rows():
+            details[key].set_value(value, detail)
 
     @classmethod
     def _capacity(cls, summary: str) -> str:

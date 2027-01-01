@@ -105,7 +105,7 @@ if [[ "$action" == status ]]; then
     fi
     command -v rpmbuild >/dev/null || command -v podman >/dev/null ||
       echo "Building a kmod package requires rpmbuild or Podman."
-    rpm-ostree status
+    rpm-ostree status || die "Cannot read rpm-ostree deployments. Check systemctl status rpm-ostreed.service before retrying UMA."
   elif [[ "$route" == dkms ]]; then
     built_ko="$state/out/amdgpu-$kernel.ko"
     dkms_installed=0
@@ -200,17 +200,25 @@ fi
 [[ "$route" == atomic ]] || die "This deployment is read-only and has no rpm-ostree route."
 
 # The first deployment is the next boot. Leave an existing pending deployment alone.
-regenerate="$(rpm-ostree status --json | python3 -c '
+deployment_status="$(rpm-ostree status --json)" ||
+  die "Cannot read rpm-ostree deployments. Check systemctl status rpm-ostreed.service before retrying UMA."
+regenerate="$(python3 -c '
 import json, sys
-status = json.load(sys.stdin)
-deployments = status.get("deployments")
+invalid = "ERROR: rpm-ostree returned invalid deployment data. Check rpm-ostreed.service before retrying."
+try:
+    status = json.load(sys.stdin)
+except ValueError:
+    sys.exit(invalid)
+deployments = status.get("deployments") if isinstance(status, dict) else None
+if not isinstance(deployments, list) or not all(isinstance(dep, dict) for dep in deployments):
+    sys.exit(invalid)
 if status.get("transaction") or not deployments or not deployments[0].get("booted") or deployments[0].get("staged"):
     sys.exit("ERROR: Finish the pending deployment or transaction before changing the UMA module.")
 print("yes" if deployments[0].get("regenerate-initramfs") is True else "no")
-')"
+' <<< "$deployment_status")"
 
 if [[ "$action" == remove ]]; then
-  staged_pkg="$(rpm-ostree status --json | python3 -c '
+  staged_pkg="$(python3 -c '
 import json, sys
 pkg = sys.argv[1]
 for dep in (json.load(sys.stdin).get("deployments") or []):
@@ -220,7 +228,7 @@ for dep in (json.load(sys.stdin).get("deployments") or []):
     if any(str(n).startswith(pkg) for n in names):
         print("yes")
         break
-' "$package")"
+' "$package" <<< "$deployment_status")"
   if ! rpm -q "$package" >/dev/null 2>&1 && [[ "$staged_pkg" != yes ]]; then
     die "The kmod is not installed in the booted or pending deployment."
   fi

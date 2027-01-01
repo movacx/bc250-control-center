@@ -115,11 +115,15 @@ def _resolved_repository_valid(anchor: str) -> bool:
         names = repositories.stdout.splitlines()
         if repositories.returncode != 0:
             return False
+        if names.count(CACHYOS_BC250_PACMAN_REPOSITORY) != 1:
+            return False
+        if anchor != "core":
+            anchor = next(name for name in names if _CACHYOS_ANCHOR_RE.fullmatch(f"[{name}]"))
         repository_index = names.index(CACHYOS_BC250_PACMAN_REPOSITORY)
         anchor_index = names.index(anchor)
         server = query("-r", CACHYOS_BC250_PACMAN_REPOSITORY, "Server")
         signature = query("-r", CACHYOS_BC250_PACMAN_REPOSITORY, "SigLevel")
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, subprocess.SubprocessError, ValueError, StopIteration):
         return False
     expected_signature = {
         "PackageOptional", "PackageTrustAll", "DatabaseOptional", "DatabaseTrustAll",
@@ -213,10 +217,7 @@ def _masta_bc250_stack_state(*, distro_id: str, family: str) -> dict:
         family=family,
     )
     anchor = "core" if str(distro_id).strip().lower() == "arch" else _detect_cachyos_anchor()
-    repository_configured = bool(
-        Path(CACHYOS_BC250_INCLUDE).is_file()
-        or (supported and _resolved_repository_valid(anchor))
-    )
+    repository_configured = supported and _resolved_repository_valid(anchor)
 
     present = _installed_packages((
         *CACHYOS_BC250_KERNEL_VARIANTS.values(), "mesa", "vulkan-radeon", "mesa-git",
@@ -480,53 +481,74 @@ echo "[WARN] Pacman performs a full system upgrade. Other installed packages, in
 bc250_packages=({targets})
 {scope_guard}
 {mesa_selection}
-bc250_repo_file="$(mktemp)"
+bc250_stage="$(mktemp -d)"
+bc250_repo_file="$bc250_stage/repository.conf"
 bc250_pacman_conf=''
 bc250_plan=''
-trap 'rm -f -- "$bc250_repo_file" "$bc250_pacman_conf" "$bc250_plan"' EXIT
-bc250_pacman_conf="$(mktemp)"
-awk '$0 != "Include = {include}"' /etc/pacman.conf > "$bc250_pacman_conf"
-if [ "$bc250_anchor" = cachyos-v3 ] && ! grep -Eq '^[[:space:]]*\\[cachyos-v3\\][[:space:]]*$' "$bc250_pacman_conf"; then
-  # CachyOS installations can use generic, v3/v4 or znver* repository layouts.
-  # Use the first explicitly configured official repository, preserving priority.
-  bc250_fallback_anchor="$(awk '
-    {{ line=$0; sub(/^[[:space:]]*/, "", line); sub(/[[:space:]]*$/, "", line) }}
-    line ~ /^\\[cachyos(-((extra|core)-)?(v[34]|znver[1-5])|-(extra|core))?\\]$/ || line == "[core]" {{
-      gsub(/[][]/, "", line); print line; exit
-    }}' "$bc250_pacman_conf")"
-  if [ -n "$bc250_fallback_anchor" ]; then bc250_anchor="$bc250_fallback_anchor"; fi
+trap 'rm -rf -- "$bc250_stage"; rm -f -- "$bc250_plan"' EXIT
+bc250_pacman_conf="$bc250_stage/pacman.conf"
+bc250_original_hash="$(sha256sum /etc/pacman.conf)"
+# Remove only our own Include directives, including whitespace and comments.
+awk -v managed='{include}' '
+  {{ line=$0; sub(/#.*/, "", line); gsub(/[[:space:]]/, "", line) }}
+  line != "Include=" managed {{ print }}
+' /etc/pacman.conf > "$bc250_pacman_conf"
+bc250_repo_order="$(pacman-conf --config "$bc250_pacman_conf" --repo-list)" || {{
+  echo "ERROR: Could not resolve pacman repositories. Check pacman.conf and its Include files."; exit 65
+}}
+if [ "$bc250_anchor" = cachyos-v3 ]; then
+  bc250_anchor="$(printf '%s\\n' "$bc250_repo_order" | awk '
+    /^(cachyos(-((extra|core)-)?(v[34]|znver[1-5])|-(extra|core))?|core)$/ {{ print; exit }}
+  ')"
 fi
-grep -Eq "^[[:space:]]*\\[$bc250_anchor\\][[:space:]]*$" "$bc250_pacman_conf" || {{ echo "ERROR: [$bc250_anchor] was not found; refusing to guess repository priority."; exit 65; }}
+if [ -z "$bc250_anchor" ] || ! grep -Fxq "$bc250_anchor" <<< "$bc250_repo_order"; then
+  echo "ERROR: No supported CachyOS or core repository was found. Check pacman.conf and its Include files."; exit 65
+fi
 bc250_manage_repo=1
-if pacman-conf --repo-list | grep -Fxq '{repository}' && ! grep -Fqx 'Include = {include}' /etc/pacman.conf; then
+bc250_count="$(grep -Fxc '{repository}' <<< "$bc250_repo_order" || true)"
+if [ "$bc250_count" -gt 1 ]; then
+  echo "ERROR: Multiple unmanaged [{repository}] entries. Review pacman.conf and its Include files before retrying."; exit 65
+fi
+if [ "$bc250_count" = 1 ]; then
   bc250_expected_server='https://github.com/MastaG/linux-cachyos-bc250/releases/download/repo'
-  bc250_server="$(pacman-conf -r '{repository}' Server 2>/dev/null || true)"
-  bc250_siglevel="$(pacman-conf -r '{repository}' SigLevel 2>/dev/null || true)"
-  bc250_repo_order="$(pacman-conf --repo-list)"
-  bc250_priority_ok="$(printf '%s\n' "$bc250_repo_order" | awk -v repo='{repository}' -v anchor="$bc250_anchor" '
+  bc250_server="$(pacman-conf --config "$bc250_pacman_conf" -r '{repository}' Server)"
+  bc250_siglevel="$(pacman-conf --config "$bc250_pacman_conf" -r '{repository}' SigLevel)"
+
+  bc250_priority_ok="$(printf '%s\\n' "$bc250_repo_order" | awk -v repo='{repository}' -v anchor="$bc250_anchor" '
     $0 == repo && !repo_position {{ repo_position=NR }}
     $0 == anchor && !anchor_position {{ anchor_position=NR }}
     END {{ print(repo_position && anchor_position && repo_position < anchor_position ? 1 : 0) }}
   ')"
   if [ "$bc250_server" = "$bc250_expected_server" ] \
-    && printf '%s\n' "$bc250_siglevel" | grep -Fxq PackageOptional \
-    && printf '%s\n' "$bc250_siglevel" | grep -Fxq PackageTrustAll \
-    && printf '%s\n' "$bc250_siglevel" | grep -Fxq DatabaseOptional \
-    && printf '%s\n' "$bc250_siglevel" | grep -Fxq DatabaseTrustAll \
+    && printf '%s\\n' "$bc250_siglevel" | grep -Fxq PackageOptional \
+    && printf '%s\\n' "$bc250_siglevel" | grep -Fxq PackageTrustAll \
+    && printf '%s\\n' "$bc250_siglevel" | grep -Fxq DatabaseOptional \
+    && printf '%s\\n' "$bc250_siglevel" | grep -Fxq DatabaseTrustAll \
     && [ "$bc250_priority_ok" = 1 ]; then
     bc250_manage_repo=0
+    if ! cmp -s /etc/pacman.conf "$bc250_pacman_conf"; then
+      bc250_manage_repo=2
+    fi
     echo "[INFO] Reusing the existing verified MastaG BC-250 repository configuration."
   else
     echo "ERROR: The existing BC-250 repository has an unexpected server, signature policy, or priority. Review pacman.conf before continuing."; exit 65
   fi
 fi
 if [ "$bc250_manage_repo" = 1 ]; then
-if ! awk -v anchor="$bc250_anchor" -v include_line='Include = {include}' '
+# For an anchor in an Include file, place our entry before the first
+# Include and verify the resulting order before installing it.
+bc250_indirect=0
+if ! grep -Eq "^[[:space:]]*\\[$bc250_anchor\\][[:space:]]*(#.*)?$" "$bc250_pacman_conf"; then
+  bc250_indirect=1
+fi
+if ! awk -v indirect="$bc250_indirect" -v anchor="$bc250_anchor" -v include_line='Include = {include}' '
   {{
     normalized=$0
     sub(/^[[:space:]]*/, "", normalized)
+    sub(/#.*/, "", normalized)
     sub(/[[:space:]]*$/, "", normalized)
-    if (normalized == "[" anchor "]" && !inserted) {{ print include_line; inserted=1 }}
+    if (!inserted && (normalized == "[" anchor "]" ||
+        (indirect && normalized ~ /^Include[[:space:]]*=/))) {{ print include_line; inserted=1 }}
     print
   }}
   END {{ if (!inserted) exit 42 }}
@@ -534,13 +556,28 @@ if ! awk -v anchor="$bc250_anchor" -v include_line='Include = {include}' '
   echo "ERROR: Could not place the BC-250 repository before [$bc250_anchor]."; exit 65
 fi
 mv "$bc250_repo_file.inserted" "$bc250_pacman_conf"
+# Resolve the candidate against a temporary copy of the managed repository.
+printf '%s\\n' '[{repository}]' 'SigLevel = Optional TrustAll' 'Server = https://github.com/MastaG/linux-cachyos-bc250/releases/download/repo' > "$bc250_repo_file"
+awk -v path="$bc250_repo_file" '$0 == "Include = {include}" {{ print "Include = " path; next }} {{ print }}' "$bc250_pacman_conf" > "$bc250_repo_file.check"
+bc250_candidate="$(pacman-conf --config "$bc250_repo_file.check" --repo-list)"
+if ! printf '%s\\n' "$bc250_candidate" | awk -v anchor="$bc250_anchor" '
+  $0 == "{repository}" {{ count++ }}
+  $0 == anchor && !seen {{ seen=1; ordered=(count==1) }}
+  END {{ exit !(ordered && count==1) }}
+'; then
+  echo "ERROR: Could not verify the BC-250 repository order. No changes made."; exit 65
+fi
+fi
+if [ "$bc250_manage_repo" != 0 ]; then
 sudo install -d -m 0755 /var/backups
 bc250_backup="$(sudo mktemp -d /var/backups/bc250-pacman.XXXXXX)"
 sudo cp -a /etc/pacman.conf "$bc250_backup/pacman.conf"
 if sudo test -e '{include}'; then sudo cp -a '{include}' "$bc250_backup/bc250-repository.conf"; fi
 echo "[INFO] Original pacman configuration preserved in $bc250_backup"
-printf '%s\\n' '[{repository}]' 'SigLevel = Optional TrustAll' 'Server = https://github.com/MastaG/linux-cachyos-bc250/releases/download/repo' > "$bc250_repo_file"
+if [ "$bc250_manage_repo" = 1 ]; then
 sudo install -D -m 0644 "$bc250_repo_file" "{include}"
+fi
+[ "$(sha256sum /etc/pacman.conf)" = "$bc250_original_hash" ] || {{ echo "ERROR: pacman.conf changed during setup."; exit 65; }}
 sudo install -m 0644 "$bc250_pacman_conf" /etc/pacman.conf
 fi
 echo "== Installing selected BC-250 packages in one system-upgrade transaction =="

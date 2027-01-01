@@ -122,8 +122,7 @@ HELIXSR_REVIEWED: dict[str, dict] = {
         "dll_sha256": "745477ee77c5cccd2de4bd251fc950d33895387f411815e889625fbbdc12a7e4",
     },
 }
-#: The release installed unless the user picks another: the newest stable
-#: one checked on a BC-250 with this module (2.0.0, tested by the maintainer).
+#: Default reviewed release. Keep the source revision in the external tool catalog in sync.
 HELIXSR_TAG = "v3.4.1"
 HELIXSR_VERSION = HELIXSR_TAG.removeprefix("v")
 HELIXSR_SHA256 = HELIXSR_REVIEWED[HELIXSR_TAG]["sha256"]
@@ -2062,13 +2061,27 @@ def _setup_block(target: str, *, options: tuple[str, ...] = ()) -> str:
     otherwise the one this terminal downloads from NVIDIA's GitHub after the
     user says yes, checked the same way. ``--yes`` is never passed.
 
-    Since 1.7 the setup goes on to its own list of games once the network is
-    built. Control Center adds HelixSR to games itself and records every
-    change, so the setup runs with no input: its list stops at the first
-    question (end of input) and changes no game.
+    Keep the game installer out of the build. Version 3.1.0 needs a terminal
+    to ask for permission to download AMD's driver for HLX FSR 4.
     """
     candidates = " ".join(shlex.quote(str(path)) for path in local_dlss_candidates())
     version = helixsr_release()["version"]
+    setup = f"bash {target}/{HELIXSR_SETUP}"
+    stdin = "</dev/null"
+    build_function = ""
+    if version == "3.1.0":
+        # The script resolves its package relative to BASH_SOURCE. Use a private
+        # sibling copy and require the exact game handoff before allowing input.
+        setup = "bc250_build_only"
+        build_function = f"""bc250_build_only() (
+    umask 077
+    build_script=$(mktemp {target}/.bc250-build.XXXXXX) || exit 1
+    trap 'rm -f -- "$build_script"' EXIT
+    sed '/^exec .*helixsr_install[.]py/,$d' {target}/{HELIXSR_SETUP} > "$build_script" || exit 1
+    grep -Fxq 'exec "$PY" "$PKG/helixsr_install.py" "$HERE" "${{INST[@]}}"' {target}/{HELIXSR_SETUP} || exit 1
+    bash "$build_script" "$@"
+  )"""
+        stdin = ""
     flags = "".join(" --" + option.replace("_", "-") for option in options)
     dll_name = "helixsr.dll" if _layout3() else HELIXSR_DLL
     build_folder = "HelixSR" if _layout3() else HELIXSR_BUILD_FOLDER
@@ -2122,7 +2135,11 @@ if test "${{#bc250_dlss_args[@]}}" -eq 0; then
       echo "Nothing was downloaded. HelixSR is installed; use Build network files when you want the network."
       exit 130 ;;
   esac
-  bc250_fetch "$bc250_dlss_dir/nvngx_dlss.dll" {shlex.quote(DLSS_DLL_URL)}
+  bc250_fetch "$bc250_dlss_dir/nvngx_dlss.dll" {shlex.quote(DLSS_DLL_URL)} || {{
+    rm -rf -- "$bc250_dlss_dir"
+    echo "ERROR: NVIDIA DLSS download failed. Check the connection and retry Build network files."
+    exit 1
+  }}
   printf '%s  %s\\n' {DLSS_DLL_SHA256} "$bc250_dlss_dir/nvngx_dlss.dll" | sha256sum -c - || {{
     rm -rf -- "$bc250_dlss_dir"; echo "ERROR: the download is not NVIDIA's DLSS 310.7.0 DLL."; exit 29; }}
   bc250_dlss_args=(--dlss "$bc250_dlss_dir/nvngx_dlss.dll")
@@ -2154,11 +2171,12 @@ test ! -d {target}/{HELIXSR_BUILD_FOLDER} || bc250_fg_args=(--no-fg)
 # 99% ("failed: .../dxc-wine.sh ..."); the same shader builds on a second run,
 # so that is retried once too. Both streams go to the log: the setup prints
 # its "failed:" line on either.
+{build_function}
 bc250_attempt=1
 bc250_wine_log="$bc250_work/setup-errors.log"
 while :; do
   : > "$bc250_wine_log"
-  if TMPDIR="$bc250_work" PATH="$bc250_shim:$PATH" HELIXSR_FORCE_PORTABLE="$bc250_portable" bash {target}/{HELIXSR_SETUP} "${{bc250_dlss_args[@]}}" "${{bc250_fg_args[@]}}"{flags} </dev/null > >(tee -a "$bc250_wine_log") 2> >(tee -a "$bc250_wine_log" >&2); then
+  if TMPDIR="$bc250_work" PATH="$bc250_shim:$PATH" HELIXSR_FORCE_PORTABLE="$bc250_portable" {setup} "${{bc250_dlss_args[@]}}" "${{bc250_fg_args[@]}}"{flags} {stdin} > >(tee -a "$bc250_wine_log") 2> >(tee -a "$bc250_wine_log" >&2); then
     break
   fi
   sleep 1
@@ -2177,6 +2195,9 @@ while :; do
     continue
   fi
   kill "$bc250_progress" 2>/dev/null || true
+  if grep -Fq "AMD's file is needed for HLX FSR 4" "$bc250_wine_log"; then
+    echo "ERROR: HelixSR needs the AMD FSR 4 DLL for HLX FSR 4. Check the AMD download prompt and retry Build network files."
+  fi
   # What the setup wrote, kept for a problem report: the work folder goes away.
   bc250_kept="${{XDG_DATA_HOME:-$HOME/.local/share}}/HelixSR/last-failed-build.log"
   {{ echo "HelixSR {version}"; tail -c 400000 -- "$bc250_wine_log"

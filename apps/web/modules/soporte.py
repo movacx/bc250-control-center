@@ -443,7 +443,7 @@ def formulario_reporte(ctx, p, parametros, *, report_job=None) -> list:
     anteriores = formulario.history_items(hechos.get("history") or (), exclude_raw="", exclude_title="")
     automatico = [
         (tr("System specifications"), tr("Included") if hechos.get("system") else "…"),
-        (tr("Hardware diagnostics"), tr("Included")),
+        (tr("Hardware diagnostics"), tr("Collected when sending")),
         (tr("Recent errors"), str(len(anteriores)) if anteriores else tr("None recorded"))]
     return [{
         "tipo": "reporte", "valores": borrador.values, "otro": formulario.OTHER,

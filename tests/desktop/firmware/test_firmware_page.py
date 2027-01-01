@@ -860,3 +860,222 @@ def test_no_wrapped_text_on_the_page_is_cut_off(qtbot, page, monkeypatch, tmp_pa
         and label.height() < label.heightForWidth(label.width())
     ]
     assert clipped == []
+
+
+def test_linux_card_switches_workflow_and_only_offers_checked_kit(qtbot, page, monkeypatch, tmp_path):
+    _plug(qtbot, page, KINGSTON)
+    page.linux_card.gamepad_activate()
+    assert page.linux_panel.isVisibleTo(page)
+    assert page.usb_workflow.isHidden() and not page.prepare_button.isEnabled()
+    assert not page.check_button.isEnabled()
+    page._prepare()
+    assert not _Preparation.plans
+
+    service = firmware_module.secure_boot
+    monkeypatch.setattr(service, "missing_tools", lambda: ())
+    monkeypatch.setattr(service, "regular_user", lambda: True)
+    monkeypatch.setattr(firmware_module.QFileDialog, "getExistingDirectory", lambda *args: str(tmp_path))
+    monkeypatch.setattr(service, "prepare", lambda folder, store: folder / "verified kit")
+    monkeypatch.setattr(service, "boot_status", lambda: service.BootStatus("2", False, "no-group", "amdgpu", False))
+    assert not page.check_button.isEnabled()
+    page._board = BoardFirmware(board="AMD BC-250", version="P3.00")
+    page._sync_board()
+    assert page.check_button.isEnabled()
+    assert page.linux_guide.toolTip()
+    assert not page.linux_guide.text()
+    backup = tmp_path / "verified kit" / "bios-backup.rom"
+    monkeypatch.setattr(service, "check_chip", lambda kit: service.ChipResult("W25Q128.V", backup, True))
+    _Dialog.answer = QDialog.DialogCode.Rejected
+    page.check_button.click()
+    assert page.check_result.isHidden()
+    _Dialog.answer = QDialog.DialogCode.Accepted
+    page.check_button.click()
+    qtbot.waitUntil(lambda: not page.busy and not page.check_result.isHidden())
+    assert str(backup) in page.result_detail.text()
+    assert _fact(page.result_facts, "chip") == "W25Q128.V"
+    assert _fact(page.result_facts, "backup") == "Verified"
+    for button in (page.open_backup, page.show_log):
+        assert not button.text() and not button.icon().isNull()
+        assert button.toolTip() == button.accessibleName() and button.toolTip()
+    assert not page.open_backup.isHidden()
+    page.firmware_cards["p3-chipset-menu"].gamepad_activate()
+    assert page.linux_panel.isHidden() and page.usb_workflow.isVisibleTo(page)
+    assert page.selected_drive() == KINGSTON and page.prepare_button.isEnabled()
+
+
+def test_linux_tools_preview_cancel_and_refresh(page, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    service = firmware_module.secure_boot
+    missing = ["flashrom"]
+    plan = service.PackagePlan(("flashrom",), "sudo pacman -S --needed flashrom")
+    monkeypatch.setattr(service, "missing_tools", lambda: tuple(missing))
+    monkeypatch.setattr(service, "package_plan", lambda tools: plan if tools else None)
+    calls = []
+    status = tmp_path / "exit"
+    monkeypatch.setattr(service, "install_tools", lambda arg: calls.append(arg) or SimpleNamespace(status_file=str(status)))
+    page.linux_card.gamepad_activate()
+    _Dialog.answer = QDialog.DialogCode.Rejected
+    page.install_button.click()
+    assert not calls and not page.busy
+    assert plan.command in str(_Dialog.shown[-1])
+    _Dialog.answer = QDialog.DialogCode.Accepted
+    page.install_button.click()
+    assert calls == [plan] and page.busy
+    missing.clear()
+    status.write_text("0")
+    page._poll_packages()
+    assert not page.busy and page.install_button.isHidden()
+    assert _fact(page.linux_facts, "tools") == "Available"
+
+
+@pytest.mark.parametrize(("kind", "state", "message"), [
+    ("iommu-install", "failed", "not verified"),
+    ("iommu-install", "pending-reboot", "Restart once"),
+    ("iommu-remove", "active", "remove the fix again"),
+    ("iommu-remove", "not-installed", "fix removed"),
+])
+def test_iommu_terminal_success_requires_verified_state(page, monkeypatch, tmp_path, kind, state, message):
+    service = firmware_module.secure_boot
+    fix = service.IommuFixStatus(state, True, False, True)
+    monkeypatch.setattr(service, "iommu_fix_status", lambda **kw: fix)
+    page.linux_card.gamepad_activate()
+    status = tmp_path / "exit"
+    status.write_text("0")
+    page._package_status = str(status)
+    page._linux_task_kind = kind
+    page._poll_packages()
+    assert message in page._package_message
+
+
+@pytest.mark.parametrize("family", ["fedora", "bazzite"])
+def test_distribution_keys_replace_personal_signing_controls(page, monkeypatch, family):
+    service = firmware_module.secure_boot
+    status = service.SecureBootSetupStatus(True, None, False, "grub", False, family)
+    monkeypatch.setattr(service, "secure_boot_setup_status", lambda: status)
+    page.linux_card.gamepad_activate()
+    assert page.sb_primary_button.isHidden()
+    assert page.sb_verify_button.isHidden()
+    if family == "bazzite":
+        assert "ujust enroll-secure-boot-key" in page.sb_hint.text()
+
+
+def test_install_requires_checked_backup_and_exact_confirmation(page, qtbot, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    service = firmware_module.secure_boot
+    monkeypatch.setattr(service, "can_check", lambda *args: True)
+    page.linux_card.gamepad_activate()
+    backup = tmp_path / "backup.rom"
+    backup.touch()
+    page._chip_ready(service.ChipResult("W25Q128.V", backup, False, "Mismatch", "digest"))
+    assert page.flash_button.isHidden()
+    checked = service.ChipResult("W25Q128.V", backup, True, "", "digest")
+    page._chip_ready(checked)
+    assert not page.flash_button.isHidden()
+    calls = []
+
+    def install(result, progress):
+        calls.append(result)
+        for step in (*service.FLASH_STEPS, "complete"):
+            progress(step)
+        return service.FlashResult(True, True)
+
+    monkeypatch.setattr(service, "install_firmware", install)
+    monkeypatch.setattr(_Dialog, "confirmation", SimpleNamespace(text=lambda: "flash"), raising=False)
+    page.flash_button.click()
+    assert not calls
+    monkeypatch.setattr(_Dialog, "confirmation", SimpleNamespace(text=lambda: "FLASH"))
+    page.flash_button.click()
+    qtbot.waitUntil(lambda: not page.busy)
+    assert calls == [checked]
+    assert page._flash_step == "complete"
+    assert page.flash_button.isHidden() and not page.check_button.isEnabled()
+
+
+def test_installation_guide_and_boot_grid(page, qtbot, monkeypatch):
+    from PyQt6.QtCore import QTimer
+
+    page.linux_card.gamepad_activate()
+    assert page.guide_motion.state() == page.guide_motion.State.Running
+    assert page.boot_facts.facts["tpm"].x() == page.boot_facts.facts["iommu"].x()
+    assert page.boot_facts.facts["secure"].x() == page.boot_facts.facts["driver"].x()
+    opened = []
+    monkeypatch.setattr("apps.desktop.secure_boot_guide.open_external_url", opened.append)
+
+    def read_dialog():
+        dialog = page.findChild(firmware_module.SecureBootGuideDialog)
+        for button in dialog.findChildren(firmware_module.QPushButton):
+            if "GitHub" in button.text():
+                button.click()
+        dialog.accept()
+
+    QTimer.singleShot(10, read_dialog)
+    page.linux_guide.click()
+    assert opened == ["https://github.com/Ciphay/bc250-bios-ftpm-secureboot"]
+
+
+def test_recovery_requires_confirmation_and_keeps_original_on_retry(page, qtbot, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    service = firmware_module.secure_boot
+    monkeypatch.setattr(service, "can_check", lambda *args: True)
+    page.linux_card.gamepad_activate()
+    backup = tmp_path / "original.rom"
+    backup.write_bytes(b"original")
+    checked = service.ChipResult("W25Q128.V", backup, True, "", "digest")
+    page._chip_ready(checked)
+    page._flash_done(service.FlashResult(False, False, "Cancelled"))
+    assert page.restore_button.isHidden()
+    page._chip_ready(checked)
+    page._flash_done(service.FlashResult(False, True, "write-directory"))
+    assert not page.restore_button.isHidden() and page.flash_button.isHidden()
+    assert not page.check_button.isEnabled()
+    calls = []
+
+    def restore(result, progress):
+        calls.append(result)
+        progress("snapshot")
+        if len(calls) == 1:
+            return service.FlashResult(False, False, "Authorization cancelled.")
+        for step in (*service.FLASH_STEPS, "complete"):
+            progress(step)
+        return service.FlashResult(True, True, snapshot=tmp_path / "before.rom")
+
+    monkeypatch.setattr(service, "restore_firmware", restore)
+    monkeypatch.setattr(_Dialog, "confirmation", SimpleNamespace(text=lambda: "FLASH"), raising=False)
+    page.restore_button.click()
+    assert not calls
+    monkeypatch.setattr(_Dialog, "confirmation", SimpleNamespace(text=lambda: "RESTORE"))
+    page.restore_button.click()
+    qtbot.waitUntil(lambda: not page.busy)
+    assert not page.restore_button.isHidden()
+    assert page._checked is checked
+    page.restore_button.click()
+    qtbot.waitUntil(lambda: not page.busy)
+    assert calls == [checked, checked]
+    assert page.restore_button.isHidden() and page._flash_step == "complete"
+    assert "before.rom" in page.flash_label.text()
+    assert backup.read_bytes() == b"original"
+
+
+def test_new_page_resumes_recovery_without_authorizing_writes(qtbot, tmp_path, monkeypatch):
+    service = firmware_module.secure_boot
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    backup = tmp_path / "original.rom"
+    backup.touch()
+    checked = service.ChipResult("W25Q128.V", backup, True, digest="a" * 64)
+    with service.recovery_lock():
+        service._record_recovery(checked)
+    monkeypatch.setattr(service, "pending_recovery", lambda: checked)
+    monkeypatch.setattr(service, "can_check", lambda *args: True)
+    monkeypatch.setattr(service, "read_chip", lambda: pytest.fail("Unexpected hardware access"))
+    monkeypatch.setattr(service, "restore_firmware", lambda *args: pytest.fail("Unexpected restore"))
+    service.recovery_path().with_suffix(".log").write_text("write-directory\n")
+    widget = FirmwarePage()
+    qtbot.addWidget(widget)
+    qtbot.waitUntil(lambda: not widget.busy)
+    assert widget._linux_selected and widget._recovery_needed
+    assert not widget.restore_button.isHidden() and not widget.show_log.isHidden()
+    assert widget.flash_button.isHidden() and not widget.check_button.isEnabled()
+    assert widget._log_lines == ["write-directory"]

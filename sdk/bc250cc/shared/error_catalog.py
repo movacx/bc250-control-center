@@ -287,6 +287,13 @@ _CODES: tuple[ErrorCode, ...] = (
         markers=('QUICK_ACCESS_GPU_CONFIG', 'Cyan configuration is not usable', 'QUICK_ACCESS_GPU_SAFE_POINT: invalid TOML ceiling'),
     ),
     ErrorCode(
+        "BC250-CONFIG-002",
+        "Cyan rejected the GPU voltage curve.",
+        "An active safe-point has a lower voltage than a point at a lower frequency.",
+        "Check the active safe-points in Cyan’s config.toml or restore a known working curve, then start Cyan again.",
+        markers=("supposedly safe voltage", "The active Cyan voltage curve decreases as frequency rises"),
+    ),
+    ErrorCode(
         "BC250-PROTOCOL-001",
         "The interface and protected helper are different versions.",
         "An older Desktop or Decky component is still running after an update, or only part of the application was replaced.",
@@ -423,6 +430,15 @@ _CODES: tuple[ErrorCode, ...] = (
             'Kernel lockdown is active',
             'DKMS tree already contains',
         ),
+    ),
+    # The preparation workflow emits this marker only after a failed load
+    # with both the boot argument and the live integrity mode confirmed.
+    ErrorCode(
+        "BC250-KERNEL-003",
+        "Linux refused to load the sensor driver.",
+        "Active lockdown=integrity may block sensor drivers.",
+        "If you do not need EAC or lockdown, open Additional settings > Boot parameters, select Disable lockdown, reboot and retry.",
+        markers=("BC250_SENSOR_LOCKDOWN_INTEGRITY",),
     ),
     # After FAN-001 and KERNEL-001, whose words the same output carries
     # (R-e33c7380, R-adbf79fa: the computer was not a BC-250).
@@ -663,6 +679,62 @@ _CODES: tuple[ErrorCode, ...] = (
         "A file of the compiler (libgcc_s) is missing or does not match the compiler. An interrupted or partial system update usually causes it.",
         "Update the whole system (sudo pacman -Syu on Arch-based systems), reinstall the gcc and gcc-libs packages, then run the action again.",
         markers=("unable to find library -lgcc_s", "cannot find -lgcc_s"),
+    ),
+    ErrorCode(
+        "BC250-SLEEP-001",
+        "Native sleep could not write its boot archive.",
+        "The filesystem containing /boot was read-only when native sleep tried to write its archive. The reason is not known from this error alone.",
+        "Check the mount and system logs for /boot, then report this error with the diagnostics. Do not change mount settings without identifying the cause.",
+        markers=("bc250-s3[.]cpio",),
+        requires="Read-only file system",
+    ),
+    ErrorCode(
+        "BC250-FW-001",
+        "The IOMMU GPU passthrough workflow failed.",
+        "Ciphay's linux/iommu.sh script stopped while configuring the early GPU identity-mode service, kernel arguments or initramfs.",
+        "Keep IOMMU disabled in the BIOS, review the terminal output above and send a report with the log.",
+        markers=(
+            "BC250_IOMMU_FAILURE",
+            "remove amdgpu from MODULES in mkinitcpio",
+            "mkinitcpio.conf uses kms without modconf",
+            "bc250-iommu-gpu-passthrough",
+        ),
+    ),
+    ErrorCode(
+        "BC250-FW-002",
+        "The Secure Boot key enrollment or boot signing workflow failed.",
+        "sbctl or the bootloader signing step reported an error (for example, the BIOS is not in Setup Mode or a boot image could not be signed).",
+        "Keep Secure Boot disabled in the BIOS until all boot images are signed. If Setup Mode is required, open BIOS › Security › Secure Boot › Custom › Reset To Setup Mode and try again.",
+        markers=(
+            "BC250_SECUREBOOT_FAILURE",
+            "System is not in Setup Mode",
+            "sbctl enroll-keys",
+            "limine-enroll-config",
+        ),
+    ),
+    ErrorCode(
+        "BC250-VRAM-002",
+        "The GDDR6 driver is installed but SMU debug access is locked.",
+        "The firmware blocked the driver's SMU patch.",
+        "Use Monitor live on the Dashboard after power-on to initialize GDDR6 readings.",
+        markers=("bc250_memory: SMU debug access is locked",),
+    ),
+    ErrorCode(
+        "BC250-OSTREE-001",
+        "rpm-ostree could not read the system deployment.",
+        "The deployment service failed to start or load its sysroot.",
+        "Check systemctl status rpm-ostreed.service and the journal for the first failure before retrying.",
+        markers=(
+            "Cannot read rpm-ostree deployments", "Malformed overlay initrd filename",
+            "error: Loading sysroot:", "rpm-ostree returned invalid deployment data",
+        ),
+    ),
+    ErrorCode(
+        "BC250-OSTREE-002",
+        "rpm-ostree could not verify a package signature.",
+        "A layered package failed repository signature verification.",
+        "Refresh the repository metadata and check the package signing key with the repository maintainer.",
+        markers=("rpm-ostree cannot verify the signature",),
     ),
     # The workflow printed its own [ERROR] lines, so its wording is shown
     # instead of a rule. This entry exists so the identifier is a registered

@@ -65,12 +65,17 @@ _CYAN_TOML_CHECK = (
 )
 
 
-def cyan_runtime_verification_command() -> str:
+def cyan_runtime_verification_command(*, atomic: bool = False) -> str:
+    binary = "  bc250_cyan_binary=/var/usrlocal/bin/cyan-skillfish-governor-smu;"
+    if not atomic:
+        binary = (
+            "  bc250_cyan_binary=/usr/local/bin/cyan-skillfish-governor-smu; "
+            "if [ -r /etc/os-release ] && grep -Eq '^ID=\"?bazzite\"?$|^VARIANT_ID=\"?bazzite\"?$' /etc/os-release; then "
+            + binary + " fi;"
+        )
     return " ".join(  # noqa: FLY002
         (
-            "  bc250_cyan_binary=/usr/local/bin/cyan-skillfish-governor-smu;",
-            "  if [ -r /etc/os-release ] && grep -Eq '^ID=\"?bazzite\"?$|^VARIANT_ID=\"?bazzite\"?$' /etc/os-release; then "
-            "bc250_cyan_binary=/var/usrlocal/bin/cyan-skillfish-governor-smu; fi;",
+            binary,
             '  test -x "$bc250_cyan_binary" ||',
             '    { echo "ERROR: Cyan frequency-fix binary is missing"; exit 61; };',
             '  LC_ALL=C grep -aFq "GPU frequency fix enabled" "$bc250_cyan_binary" ||',

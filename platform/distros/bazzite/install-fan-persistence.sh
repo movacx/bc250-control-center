@@ -41,9 +41,10 @@ fi
 # deployment through modprobe. A per-kernel module under /var is a fallback for
 # kernels where Bazzite does not ship nct6687, and persisted source can rebuild
 # that fallback after a kernel upgrade.
-# Written beside the loader and renamed over it: nct6687-load.service restarts
-# on failure, and bash reading a loader that tee was still rewriting failed
-# with "syntax error near unexpected token &&" on a real Bazzite board.
+# Written beside the loader and renamed over it: the unit's loader retries its
+# own transient module load failures, and bash reading a loader that tee was
+# still rewriting failed with "syntax error near unexpected token &&" on a real
+# Bazzite board.
 as_root tee "$LOADER_PATH.new" >/dev/null <<'LOADER'
 #!/usr/bin/env bash
 set -Eeuo pipefail
@@ -226,8 +227,8 @@ if [[ -r "$MODULE_PATH" ]]; then
   ls -lZ "$MODULE_PATH" >&2 2>/dev/null || ls -l "$MODULE_PATH" >&2 || true
 fi
 if [[ -r /sys/kernel/security/lockdown ]] && grep -qE '\[(integrity|confidentiality)\]' /sys/kernel/security/lockdown && grep -qi 'Operation not permitted' "$ERRLOG" 2>/dev/null; then
-  echo "[ERROR] Kernel lockdown is active ($(cat /sys/kernel/security/lockdown)), so Linux rejected loading unsigned out-of-tree nct6687.ko (Operation not permitted). Remove lockdown=integrity from your kernel boot arguments and reboot before loading custom kernel modules." >&2
-  exit 1
+  echo "[ERROR] Kernel lockdown is active ($(cat /sys/kernel/security/lockdown)), so Linux rejected loading nct6687.ko (Operation not permitted)." >&2
+  exit 62
 fi
 echo "[ERROR] nct6687 could not be loaded for $KVER" >&2
 exit 1
@@ -255,7 +256,7 @@ ExecStartPre=/usr/bin/sleep 5
 ExecStart=/usr/local/sbin/bc250-load-nct6687
 TimeoutStartSec=180
 RemainAfterExit=yes
-Restart=on-failure
+Restart=no
 RestartSec=15
 
 [Install]
@@ -264,7 +265,9 @@ UNIT
 as_root systemctl daemon-reload
 as_root systemctl enable nct6687-load.service
 as_root systemctl reset-failed nct6687-load.service || true
-as_root systemctl restart nct6687-load.service || warn "nct6687 service did not become ready immediately; final verification will show its journal"
+# The loader waits for udev and may retry for several minutes. Queue it so
+# preparing dependencies can continue and report the actual readiness below.
+as_root systemctl restart --no-block nct6687-load.service || warn "nct6687 service could not be queued; final verification will show its journal"
 
 FAN_PWM_HELPER=/usr/libexec/bc250-control-center/bc250-fan-pwm-helper
 if [[ -x "$FAN_PWM_HELPER" ]]; then
@@ -288,5 +291,5 @@ UNIT
   as_root systemctl daemon-reload
   as_root systemctl enable bc250-fan-pwm-restore.service
   as_root systemctl reset-failed bc250-fan-pwm-restore.service || true
-  as_root systemctl restart bc250-fan-pwm-restore.service || true
+  as_root systemctl restart --no-block bc250-fan-pwm-restore.service || true
 fi

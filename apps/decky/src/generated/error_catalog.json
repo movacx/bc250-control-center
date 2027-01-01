@@ -27,6 +27,22 @@
       "retryable": false
     },
     {
+      "code": "BC250-VRAM-002",
+      "markers": [
+        "bc250_memory: SMU debug access is locked"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-OSTREE-002",
+      "markers": [
+        "rpm-ostree cannot verify the signature"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
       "code": "BC250-CONTAINER-001",
       "markers": [
         "insufficient UIDs or GIDs available in user namespace",
@@ -55,6 +71,14 @@
       "code": "BC250-BUILD-001",
       "markers": [
         "STEAMOS_BUILD_RUNTIME_INCOMPATIBLE"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-KERNEL-003",
+      "markers": [
+        "BC250_SENSOR_LOCKDOWN_INTEGRITY"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -209,6 +233,15 @@
       "retryable": false
     },
     {
+      "code": "BC250-CONFIG-002",
+      "markers": [
+        "supposedly safe voltage",
+        "The active Cyan voltage curve decreases as frequency rises"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
       "code": "BC250-PKG-007",
       "markers": [
         "database already registered",
@@ -224,6 +257,17 @@
         "SteamOS read-only state",
         "Failed to restore SteamOS read-only protection",
         "systemd-sysext or another immutable layer"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-OSTREE-001",
+      "markers": [
+        "Cannot read rpm-ostree deployments",
+        "Malformed overlay initrd filename",
+        "error: Loading sysroot:",
+        "rpm-ostree returned invalid deployment data"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -414,6 +458,17 @@
       "retryable": false
     },
     {
+      "code": "BC250-FW-001",
+      "markers": [
+        "BC250_IOMMU_FAILURE",
+        "remove amdgpu from MODULES in mkinitcpio",
+        "mkinitcpio.conf uses kms without modconf",
+        "bc250-iommu-gpu-passthrough"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
       "code": "BC250-AI-004",
       "markers": [
         "BC250_TOOL_AI_BUILD"
@@ -511,6 +566,17 @@
         "sudo: a password is required",
         "Error executing command as another user: Not authorized",
         "QUICK_ACCESS_AUTH"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-FW-002",
+      "markers": [
+        "BC250_SECUREBOOT_FAILURE",
+        "System is not in Setup Mode",
+        "sbctl enroll-keys",
+        "limine-enroll-config"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -666,6 +732,14 @@
         "Send failure: Connection reset",
         "Usable URL not found",
         "Cannot prepare internal mirrorlist"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-SLEEP-001",
+      "markers": [
+        "bc250-s3[.]cpio"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -856,6 +930,7 @@
   "markers_longest_first": [
     "reviewed root-owned SteamOS graphics backend is unavailable or changed",
     "per-game install unexpectedly enabled the driver system-wide",
+    "The active Cyan voltage curve decreases as frequency rises",
     "skipping ABI check (stock module or objdump unavailable)",
     "Error executing command as another user: Not authorized",
     "insufficient UIDs or GIDs available in user namespace",
@@ -886,13 +961,18 @@
     "Another BC250 system setup change is running",
     "to install the protected system setup helper",
     "the reviewed SteamOS kernel backend supports",
+    "rpm-ostree returned invalid deployment data",
     "Oberon profile changes require an idle GPU",
     "DKMS installation did not produce a module",
     "systemd-sysext or another immutable layer",
+    "remove amdgpu from MODULES in mkinitcpio",
+    "mkinitcpio.conf uses kms without modconf",
+    "bc250_memory: SMU debug access is locked",
     "cannot execute: required file not found",
     "Another git process seems to be running",
     "fork: Resource temporarily unavailable",
     "package keyring could not be refreshed",
+    "rpm-ostree cannot verify the signature",
     "has no subordinate user and group IDs",
     "chip ID 0xffff is outside the Nuvoton",
     "The GPU driver (amdgpu) did not start",
@@ -908,9 +988,11 @@
     "stress is required by bc250-detect",
     "pacman database is still read-only",
     "Cannot prepare internal mirrorlist",
+    "Cannot read rpm-ostree deployments",
     "STEAMOS_BUILD_RUNTIME_INCOMPATIBLE",
     "shared contract could not be read",
     "match the active immutable kernel",
+    "Malformed overlay initrd filename",
     "Cyan configuration is not usable",
     "disagrees with this system about",
     "shared contract is not installed",
@@ -920,6 +1002,7 @@
     "QUICK_ACCESS_CU_SERVICE_PROFILE",
     "kernel and headers do not match",
     "installed for the active kernel",
+    "BC250_SENSOR_LOCKDOWN_INTEGRITY",
     "probe with driver amdgpu failed",
     "install the LAN firewall helper",
     "SteamOS reports a writable root",
@@ -957,6 +1040,8 @@
     "corrupted package .checksum",
     "cannot be verified and repo",
     "Could not connect to server",
+    "bc250-iommu-gpu-passthrough",
+    "System is not in Setup Mode",
     "STEAMOS_AMDGPU_BUILD_FAILED",
     "headers for another kernel",
     "DKMS tree already contains",
@@ -987,6 +1072,7 @@
     "QUICK_ACCESS_GPU_VOLTAGE",
     "UMR still does not start",
     "QUICK_ACCESS_CPU_SERVICE",
+    "BC250_SECUREBOOT_FAILURE",
     "does not apply to linux-",
     "unable to lock database",
     "could not lock database",
@@ -997,6 +1083,7 @@
     "No space left on device",
     "Transaction in progress",
     "QUICK_ACCESS_GPU_CONFIG",
+    "supposedly safe voltage",
     "are different versions.",
     "QUICK_ACCESS_GPU_VERIFY",
     "QUICK_ACCESS_CU_BACKEND",
@@ -1007,6 +1094,7 @@
     "Database should be null",
     "SteamOS read-only state",
     "compilation terminated.",
+    "error: Loading sysroot:",
     "QUICK_ACCESS_PRIVILEGE",
     "Cannot allocate memory",
     "Waiting for cache lock",
@@ -1044,6 +1132,7 @@
     "Connection timed out",
     "Usable URL not found",
     "ninja: build stopped",
+    "limine-enroll-config",
     "BC250_TOOL_AI_VULKAN",
     "Timeout was reached",
     "smu timed out after",
@@ -1056,6 +1145,7 @@
     "returned error: 404",
     "Operation timed out",
     "cannot find -lgcc_s",
+    "BC250_IOMMU_FAILURE",
     "BC250_TOOL_AI_BUILD",
     "BC250_TOOL_AI_INPUT",
     "BC250_TOOL_BATOCERA",
@@ -1077,6 +1167,7 @@
     "CU_HELPER_MISSING",
     "FIRMA: INCORRECTO",
     "returned error: 5",
+    "sbctl enroll-keys",
     "BC250_TOOL_AI_SMU",
     "BC250_TOOL_AI_RUN",
     "QUICK_ACCESS_TTM",
@@ -1093,6 +1184,7 @@
     "Missing action.",
     "Unknown action.",
     "collect2: error",
+    "bc250-s3[.]cpio",
     "has anti-cheat",
     "fan/PWM hwmon",
     "unknown trust",

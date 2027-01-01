@@ -9,6 +9,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -75,11 +77,16 @@ private fun InstrumentosPanel(aplicacion: Aplicacion, datos: JsonObject, alTelem
     val tarjetas = datos.objetos("cards")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= M.anchoColumnas) {
+            val density = LocalDensity.current
+            var altura by remember(maxWidth) { mutableIntStateOf(0) }
+            val alturaMinima = maxOf(M.altoInstrumento, with(density) { altura.toDp() })
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Medidas.espacio)) {
                 for (tarjeta in tarjetas) {
                     val ancho = if (tarjeta.texto("key") == "gpu") 628f else 482f
                     InstrumentoPanel(aplicacion, tarjeta, datos,
-                        Modifier.weight(ancho).heightIn(min = M.altoInstrumento), alTelemetria)
+                        Modifier.weight(ancho).heightIn(min = alturaMinima).onSizeChanged {
+                            if (it.height > altura) altura = it.height
+                        }, alTelemetria)
                 }
             }
         } else {
@@ -143,7 +150,7 @@ private fun InstrumentoPanel(aplicacion: Aplicacion, tarjeta: JsonObject, datos:
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             for ((titulo, destino) in acciones) {
                 val esPrincipal = titulo == acciones.first().first
-                BotonPanel(t(titulo), esPrincipal, Modifier.weight(1f)) { aplicacion.irA(destino) }
+                BotonPanel(t(titulo), esPrincipal, Modifier.weight(1f)) { aplicacion.irA(destino, if (titulo == "Automatic curve") "curve" else "") }
             }
         }
     }

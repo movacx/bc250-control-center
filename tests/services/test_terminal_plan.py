@@ -302,3 +302,18 @@ def test_a_leftover_lock_is_not_contradicted_by_the_general_advice(tmp_path, mon
 def test_parus_words_for_a_repeated_repository(tmp_path):
     output = _run_wrapper(tmp_path, "echo ' -> Database should be null: failed to register sync database'; exit 1").stdout
     assert "BC250-PKG-007" in output
+
+
+@pytest.mark.parametrize(("message", "code"), [
+    ("ERROR: bc250_memory: SMU debug access is locked", "BC250-VRAM-002"),
+    ("error: loading sysroot: Malformed overlay initrd filename: initramfs.img", "BC250-OSTREE-001"),
+    ("ERROR: rpm-ostree returned invalid deployment data.", "BC250-OSTREE-001"),
+    ("ERROR: rpm-ostree cannot verify the signature of wine-core", "BC250-OSTREE-002"),
+    ("sudo: timed out reading password\nERROR: Administrator authorization failed", "BC250-AUTH-002"),
+    ("curl: (56) Recv failure: Connection reset by peer\nERROR: NVIDIA DLSS download failed", "BC250-NET-001"),
+])
+def test_release_201_terminal_diagnostics(tmp_path, message, code):
+    import shlex
+
+    result = _run_wrapper(tmp_path, f"printf '%s\\n' {shlex.quote(message)}; exit 1")
+    assert f"Diagnostic code: {code}" in result.stdout

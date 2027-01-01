@@ -1,6 +1,6 @@
-"""VRAM temperature through Hexxeh's bc250-memory driver, built with DKMS.
+"""VRAM temperature through Hexxeh's bc250-memory driver.
 
-The card offers it on Arch-based systems only, on the BIOS its SMU payload
+The card offers it only on the BIOS its SMU payload
 was reviewed for, and leaves MastaG's kernels (which carry the driver) alone.
 """
 
@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 from bc250cc.infrastructure import accessories
-from bc250cc.infrastructure.accessories import vram_sensor
+from bc250cc.infrastructure.accessories import _dkms, vram_sensor
 
 
 @pytest.fixture
@@ -22,6 +22,7 @@ def board(tmp_path, monkeypatch):
     bios.write_text("P3.00\n")
     hwmon = tmp_path / "hwmon"
     hwmon.mkdir()
+    monkeypatch.setattr(_dkms, "ATOMIC_MODULES", tmp_path / "modules")
     monkeypatch.setattr(vram_sensor, "BOARD_NAME_PATH", name)
     monkeypatch.setattr(vram_sensor, "BIOS_VERSION_PATH", bios)
     monkeypatch.setattr(vram_sensor, "HWMON_ROOT", hwmon)
@@ -37,12 +38,12 @@ def _sensor(root, celsius):
     (device / "temp1_input").write_text(f"{int(celsius * 1000)}\n")
 
 
-@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu", "steamos"])
+@pytest.mark.parametrize("family", ["arch", "cachyos", "manjaro", "fedora", "debian", "ubuntu", "steamos", "bazzite"])
 def test_supported_bc250_distributions_can_install_it(board, family):
     assert vram_sensor.inventory(family)["state"] == "not-installed"
 
 
-@pytest.mark.parametrize("family", ["bazzite", "alpine", "gentoo"])
+@pytest.mark.parametrize("family", ["alpine", "gentoo"])
 def test_other_distributions_are_told_it_is_not_for_them(board, family):
     assert vram_sensor.inventory(family)["state"] == "unsupported"
 
@@ -118,7 +119,7 @@ def test_the_makefile_uses_the_compiler_the_kernel_was_built_with(tmp_path, clan
     assert chosen == ("LLVM=1" if flag else "")
 
 
-@pytest.mark.parametrize("family", ["bazzite", "alpine"])
+@pytest.mark.parametrize("family", ["alpine"])
 def test_other_families_get_a_plain_answer(family):
     with pytest.raises(RuntimeError, match="Fedora, Debian, Ubuntu"):
         vram_sensor.install_command(family)
@@ -173,3 +174,20 @@ def test_removing_takes_the_build_and_the_source_away():
     script = vram_sensor.remove_command("cachyos")
     assert "dkms remove bc250-memory/1.0.0 --all" in script
     assert str(vram_sensor.SOURCE_DIRECTORY) in script
+
+
+@pytest.mark.parametrize(("module", "message", "expected"), [
+    ("bc250_memory", "SMU debug access is locked", "Monitor live"),
+    ("bc250_memory", "sensor missing", "The driver is installed but is not reading yet"),
+    ("bc250_vrm", "sensor missing", "voltage regulator did not answer"),
+])
+def test_missing_reading_advice_is_driver_specific(tmp_path, module, message, expected):
+    from bc250cc.infrastructure.accessories import _dkms, vrm_sensor
+
+    driver = vram_sensor.DRIVER if module == "bc250_memory" else vrm_sensor.DRIVER
+    script = 'sleep() { :; }\nsudo() { echo "$diagnostic"; }\n' + "\n".join(_dkms._reading_check(driver, tmp_path))
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True,
+                            env={"diagnostic": f"{driver.module}: {message}", "PATH": "/usr/bin:/bin"})
+    assert result.returncode == 69
+    assert expected in result.stdout
+    assert ("Monitor live" in result.stdout) == (expected == "Monitor live")

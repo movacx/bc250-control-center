@@ -621,10 +621,12 @@ def _install32(family: str) -> str:
         "{ echo 'ERROR: the source archive does not have the expected layout.'; exit 29; }",
         f"mkdir -p {cache}",
         'echo "== Building the 32-bit driver in a Fedora container (a few minutes; nothing is installed yet) =="',
+        # Podman can relabel the temporary copy, never the system package's file.
+        f'install -m 0644 -- {shlex.quote(str(PROBE32_SOURCE))} "$bc250_stage/probe.c"',
         container_network.PICK_PODMAN,
         *container_network.setup_lines('"$bc250_podman_mode"'),
         f'"${{bc250_podman[@]}}" run --rm $bc250_net --pull=missing -v "$bc250_stage/src":/src:ro,Z -v "$bc250_stage/out":/out:Z '
-        f"-v {shlex.quote(str(PROBE32_SOURCE))}:/probe.c:ro,Z {BUILD_IMAGE} bash -c {shlex.quote(build)}",
+        f'-v "$bc250_stage/probe.c":/probe.c:ro,Z {BUILD_IMAGE} bash -c {shlex.quote(build)}',
         'test -s "$bc250_stage/out/bc250_drv_video.so" || { echo "ERROR: the build produced no driver."; exit 31; }',
         'echo "== Checking the 32-bit driver before switching it on =="',
         # The render node comes from the 64-bit check; the 32-bit program is the one the driver is for.

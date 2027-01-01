@@ -51,6 +51,7 @@ data class Trabajo(
     val solapadas: Int = 0,
     val prefijo: List<String> = emptyList(),
     val tieneMuestra: Boolean = false,
+    val protegido: Boolean = false,
 ) {
     /** Monitoreo pasivo en vivo (GDDR6) ya autenticado: no debe bloquear controles de otras páginas. */
     val enSegundoPlano: Boolean
@@ -595,7 +596,8 @@ class Aplicacion(private val tareas: CoroutineScope) {
             if (respuesta.correcta) {
                 // La operación se ve desde el toque, sin esperar a la primera lectura.
                 val mostrarConsola = !enTelefono && respuesta.datos.logico("show_console", defecto = true)
-                trabajo = Trabajo(id = respuesta.datos.entero("job"), titulo = titulo, accion = accion, terminado = false)
+                trabajo = Trabajo(id = respuesta.datos.entero("job"), titulo = titulo, accion = accion, terminado = false,
+                    protegido = accion == "firmware.linux" && parametros["operation"] in listOf(JsonPrimitive("install"), JsonPrimitive("restore")))
                 if (mostrarConsola) anotarTrabajo(trabajo)
                 consolaVisible = mostrarConsola
                 seguirTrabajo()
@@ -711,6 +713,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
             requiereAccion = datos.logico("action_needed"),
             accion = datos.texto("kind"),
             deteniendo = datos.logico("stopping"),
+            protegido = datos.logico("protected"),
             selectorParches = datos.logico("patch_selector"),
             esperaClave = datos.logico("waiting"),
             esperaRespuesta = datos.logico("interactive"),
@@ -797,7 +800,7 @@ class Aplicacion(private val tareas: CoroutineScope) {
 
     fun interrumpirTrabajo() {
         val id = trabajo.id
-        if (trabajo.deteniendo || trabajo.terminado) return
+        if (trabajo.deteniendo || trabajo.terminado || trabajo.protegido) return
         trabajo = trabajo.copy(deteniendo = true)
         anotarTrabajo(trabajo)
         tareas.launch {

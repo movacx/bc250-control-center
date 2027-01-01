@@ -580,3 +580,19 @@ def test_report_button_follows_the_selected_failed_workflow(qtbot, panel, monkey
     assert opened[-1]["opened_from"] == "Terminal"
     assert opened[-1]["workflow_details"]["exit_status"] == 69
     assert "BC250-AI-002" in opened[-1]["terminal"]
+
+
+def test_read_only_monitor_is_protected_and_can_be_reopened(panel, qtbot):
+    tab = panel.start_monitor("BIOS")
+    assert tab is not None and tab.session is None and not tab.is_reusable()
+    monitor_id = tab.monitor_id
+    tab.append_monitor("Verifying modules")
+    assert not panel.stop_button.isEnabled() and not panel.external_button.isEnabled()
+    panel.close_tab(tab)
+    assert tab.monitoring and tab.title == "BIOS"
+    panel.slide_out()
+    assert panel.show_monitor(tab, monitor_id)
+    assert panel.shown
+    tab.finish_monitor(True)
+    assert panel.show_text("Other operation", title="Other")
+    assert not panel.show_monitor(tab, monitor_id)

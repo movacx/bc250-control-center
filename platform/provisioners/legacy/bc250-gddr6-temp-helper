@@ -658,6 +658,30 @@ def kernel_driver_silent(module: pathlib.Path | None = None, root: pathlib.Path 
     return (module or KERNEL_DRIVER_MODULE).is_dir() and kernel_driver_hwmon(root) is None
 
 
+def _driver_load_command() -> list[str]:
+    """Prefer the system driver. Bazzite stores a marked module outside modprobe's tree."""
+    normal = ["modprobe", KERNEL_DRIVER_NAME]
+    directory = pathlib.Path("/var/lib/bc250-control-center/kernel-modules") / os.uname().release
+    module = directory / "bc250_memory.ko"
+    marker = directory / "bc250_memory.build"
+    if not marker.is_file() or not module.is_file():
+        return normal
+    if not _bc250_identity_present() or bios_version().strip().lower() not in SUPPORTED_BIOS_VERSIONS:
+        return normal
+    try:
+        for part in (module, marker, *module.parents):
+            info = part.lstat()
+            if stat.S_ISLNK(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+                return normal
+        if not marker.stat().st_size:
+            return normal
+        probe = subprocess.run(["modinfo", "-F", "filename", KERNEL_DRIVER_NAME],
+                               capture_output=True, text=True, check=False, timeout=10, env=TOOL_ENV)
+    except (OSError, subprocess.SubprocessError):
+        return normal
+    return normal if probe.returncode == 0 else ["insmod", str(module)]
+
+
 def _wake_kernel_driver() -> None:
     """Reload a silent bc250_memory once the SMU carries a payload.
 
@@ -670,7 +694,7 @@ def _wake_kernel_driver() -> None:
     if smu_guard_enabled() or not kernel_driver_silent():
         return
     with smn_window_lock():
-        for argv in (["modprobe", "-r", KERNEL_DRIVER_NAME], ["modprobe", KERNEL_DRIVER_NAME]):
+        for argv in (["modprobe", "-r", KERNEL_DRIVER_NAME], _driver_load_command()):
             subprocess.run(argv, capture_output=True, text=True, check=False, timeout=30,
                            env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"})
     if kernel_driver_loaded():
@@ -732,7 +756,7 @@ def _resume_kernel_driver(*, ignore_governor: bool = False) -> bool:
                 "the SMU queue these readings go through while it does. Try again "
                 "once it is running."
             )
-        subprocess.run(["modprobe", KERNEL_DRIVER_NAME], capture_output=True, text=True, check=False,
+        subprocess.run(_driver_load_command(), capture_output=True, text=True, check=False,
                        timeout=30, env=TOOL_ENV)
     if kernel_driver_loaded():
         return True

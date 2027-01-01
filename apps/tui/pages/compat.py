@@ -242,7 +242,7 @@ def sleep_row(service, info: dict, action, make_row, *, web=False) -> Choice | N
 
 def accessory(service, key: str, title: str, detail: str, info: dict) -> Choice | None:
     state = str(info.get("state") or "")
-    if state == "unsupported" or state not in accessory_rows.STATES:
+    if state not in accessory_rows.STATES:
         return None
     status, tone, install = accessory_rows.STATES[state]
     note = accessory_rows.NOTES.get((key, state), "")
@@ -294,6 +294,7 @@ def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | No
     state = setup.get("kernel_options") or {}
     if not (setup.get("helper_available") and state.get("available")):
         return None
+    is_rpm_ostree = state.get("backend") == "rpm-ostree"
     arguments = state.get("arguments") or {}
     allowed = set(state.get("allowed") or (row[0] for row in kernel_option_rows.ROWS))
     managed = {key for key, value in arguments.items() if (value or {}).get("managed")}
@@ -317,8 +318,11 @@ def kernel_options(service, setup: dict, mine: dict | None = None) -> Panel | No
         wanted = tuple(sorted(managed - {option} if on else managed | {option}))
         name, text, button, weight = kernel_option_rows.CONFIRMATIONS.get(option, kernel_option_rows.CONFIRMATIONS["nosmt"])
         question = "" if on else tr(text)
-        actions = [] if item.get("external") or not offered else [Action(tr(restore if on else add), lambda w=wanted: service.gestionar_opciones_kernel(w),
-                                                          question, not on and weight == "red", confirm=not on)]
+        work = (kernel_option_rows.bazzite_toggle_work(service, option, on) if is_rpm_ostree
+                else lambda w=wanted: service.gestionar_opciones_kernel(w))
+        actions = [] if item.get("external") or not offered or work is None else [
+            Action(tr(restore if on else add), work, question, not on and weight == "red", confirm=not on)
+        ]
         row = component(tr(title if option in TITLED or not offered else add), "" if status in ("Enabled", "Disabled") else tr(status), tone,
                         f"{tr(title)} · {tr('Kernel argument')}: {option}\n\n{tr(text)}", actions, undo=tr(restore), on=bool(item.get("configured")) if offered else None,
                         blocked=tr("Set outside Control Center") if item.get("external") else

@@ -456,7 +456,7 @@ fun EstadoMovil.abrirConsola(aplicacion: Aplicacion) {
                     RegistroMovil(actual, aplicacion)
                     if (actual.esperaClave || actual.esperaRespuesta) RespuestaMovil(aplicacion, actual)
                     if (actual.esperaClave) NotaMovil(t("The password goes straight to the board and is not saved."))
-                    if (!actual.terminado && !actual.deteniendo) {
+                    if (!actual.terminado && !actual.deteniendo && !actual.protegido) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             AccionRegistro(t("Stop")) { aplicacion.interrumpirTrabajo() }
                         }

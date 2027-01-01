@@ -296,12 +296,13 @@ def test_dashboard_compact_cards_and_preparation_grid_keep_equal_edges(qtbot):
     page.resize(1600, 1000)
     page.show()
     qtbot.wait(150)
-    # The hero now carries every graphics reading in two boards instead of
-    # two strips, so its ceiling rose with the content it owns.
-    assert page.gpu_card.height() < 520
+    # Security adds three readings to the graphics card; keep it compact
+    # while ensuring those readings remain present and visible.
+    assert page.gpu_card.height() < 600
+    for key in ("tpm", "secure_boot", "iommu"):
+        assert page.gpu_card.details[key].isVisible()
     # Each panel is as tall as its own content; they share a top edge, not a
     # bottom one, so no panel ends in a quarter-height void.
-    assert len({card.y() for card in page.instruments}) == 1
     assert len({card.y() for card in page.instruments}) == 1
     assert page.readiness._component_columns == 4
     assert len({card.height() for card in page.readiness.rows}) == 1

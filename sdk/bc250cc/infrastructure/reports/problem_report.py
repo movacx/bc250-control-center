@@ -201,6 +201,7 @@ class Report:
     history: list[dict[str, str]] = field(default_factory=list)
     #: (section title, text) of the diagnosis.
     attachments: list[tuple[str, str]] = field(default_factory=list)
+    diagnostics_status: str = ""
 
     @property
     def is_problem(self) -> bool:
@@ -294,7 +295,7 @@ def payload(report: Report, *, now: datetime | None = None) -> dict:
         if timing:
             workflow_details["exit_status"] = int(timing[1])
             workflow_details.setdefault("duration_seconds", int(timing[2]))
-        marker = re.fullmatch(r"BC250_UPSTREAM ([\w.-]{1,100}) ([\w.@+-]{1,150})", line.strip())
+        marker = re.fullmatch(r"BC250_UPSTREAM ([\w./-]{1,100}) ([\w.@+-]{1,150})", line.strip())
         if marker:
             revisions[marker[1]] = marker[2]
         reviewed = re.fullmatch(r"\[INFO\] (?:Reviewed source|Current upstream source): https://github\.com/([\w.-]+/[\w.-]+) @ ([a-f0-9]{7,64})", line.strip())
@@ -306,6 +307,8 @@ def payload(report: Report, *, now: datetime | None = None) -> dict:
         "title": _short(report.workflow_title),
         "log": _long(condense_log(report.workflow_log), keep_end=True),
     }
+    if report.diagnostics_status:
+        document["diagnostics"] = {"status": _short(report.diagnostics_status)}
     document["system"] = {_short(key): _short(value) for key, value in report.system.items()}
     document["os_release"] = {key: _short(value) for key, value in report.os_release.items()}
     document["firmware"] = {key: _short(value) for key, value in report.firmware.items()}
@@ -648,6 +651,20 @@ def condense_log(text: str, limit: int = LOG_LIMIT) -> str:
     after the one that failed (R-b94fbe2e, R-6d239d09).
     """
     text = str(text or "")
+    if "bc250-native-sleep" in text.lower():
+        filtered = []
+        skipped = 0
+        for line in text.splitlines():
+            if re.match(r"^Copying blob [0-9a-f]+ (?:\[|done\s*\|)", line):
+                skipped += 1
+                continue
+            if skipped:
+                filtered.append(f"… ({skipped} container progress lines omitted) …")
+                skipped = 0
+            filtered.append(line)
+        if skipped:
+            filtered.append(f"… ({skipped} container progress lines omitted) …")
+        text = "\n".join(filtered)
     if len(text) <= limit:
         return text
     lines = text.splitlines()

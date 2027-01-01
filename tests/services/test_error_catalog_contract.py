@@ -269,7 +269,8 @@ _AUDITED = {
     "[ERROR] umr is installed but does not start: a library it needs is missing.": "BC250-UMR-001",
     "GPU load or live clock telemetry is unavailable. The Oberon profile was not changed; close 3D applications and refresh before retrying.": "BC250-GPU-001",
     "Oberon profile changes require an idle GPU (observed 45% load, 1850 MHz). Wait for the GPU to return to 1000 MHz, then retry.": "BC250-BUSY-001",
-    "[ERROR] Kernel lockdown is active (none [integrity] confidentiality), so Linux rejected loading unsigned out-of-tree nct6687.ko": "BC250-KERNEL-001",
+    "ERROR: BC250_SENSOR_LOCKDOWN_INTEGRITY: nct6687": "BC250-KERNEL-003",
+    "[ERROR] Kernel lockdown is active (none [confidentiality]), so Linux rejected loading nct6687.ko": "BC250-KERNEL-001",
     "Error! DKMS tree already contains: bc250-memory/1.0.0": "BC250-KERNEL-001",
 }
 
@@ -282,6 +283,18 @@ def test_audited_messages_get_the_same_right_code_everywhere(message, code):
 
     assert (error_catalog.for_marker(message) or error_catalog.GENERAL_FAILURE).code == code
     assert diagnose_error(message, context="GPU governor").code == code
+
+
+def test_preparation_terminal_explains_integrity_in_spanish(tmp_path):
+    from apps.desktop.i18n import tr
+
+    script = "echo 'ERROR: BC250_SENSOR_LOCKDOWN_INTEGRITY: nct6687'; exit 62"
+    wrapped = workflow_wrapper(script, tmp_path / "s", tmp_path / "l", translate=lambda text: tr(text, "es"))
+    output = subprocess.run(["bash", "-c", wrapped], input="\n", capture_output=True, text=True).stdout
+    assert "BC250-KERNEL-003" in output
+    assert "Ajustes adicionales > Parámetros de arranque" in output
+    assert "Desactivar bloqueo" in output
+    assert "BC250-KERNEL-001" not in output
 
 
 @pytest.mark.parametrize("outer", ["QUICK_ACCESS_CPU", "QUICK_ACCESS_FAN", "HELPER_RANGE"])

@@ -32,6 +32,14 @@ from bc250cc.infrastructure.distros.bazzite.bazzite_boot_messages import (
 from bc250cc.infrastructure.distros.bazzite.bazzite_deployment import (
     probe_bazzite_reboot_pending,
 )
+from bc250cc.infrastructure.distros.bazzite.bazzite_eac import (
+    REQUIRED_KARGS as BAZZITE_EAC_ARGUMENTS,
+)
+from bc250cc.infrastructure.distros.bazzite.bazzite_eac import (
+    bazzite_eac_state,
+    bazzite_eac_supported,
+    build_bazzite_eac_command,
+)
 from bc250cc.infrastructure.distros.bazzite.bazzite_memory_tuning import (
     build_bazzite_memory_tuning_command,
 )
@@ -48,6 +56,11 @@ from bc250cc.infrastructure.distros.cachyos.cachyos_bc250_kernel import (
     build_cachyos_bc250_kernel_command,
     masta_bc250_stack_state,
     masta_bc250_stack_supported,
+)
+from bc250cc.infrastructure.distros.cachyos.cachyos_eac import (
+    build_cachyos_eac_command,
+    cachyos_eac_state,
+    cachyos_eac_supported,
 )
 from bc250cc.infrastructure.distros.common import batocera_tools
 from bc250cc.infrastructure.distros.common.dependencies_constants import (  # noqa: F401  (re-exported for callers and tests)
@@ -219,6 +232,7 @@ from bc250cc.infrastructure.gpu.stack.vaapi_video import (
     vaapi_supported32,
 )
 from bc250cc.infrastructure.ipc.system_setup import (
+    EAC_LSM_OPTION,
     MEMORY_SENSOR_OPTION,
     MEMORY_SMU_GUARD_OPTION,
 )
@@ -513,7 +527,8 @@ class DependenciasRepository(SteamosDependenciesMixin):
             'mitigations=off', 'nosmt', 'loglevel=0', 'nvme.poll_queues=1',
             MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION,
         }:
-            # SteamOS's boot menu takes everything here except the CU unlock.
+            if set(options).intersection((*BAZZITE_EAC_ARGUMENTS, EAC_LSM_OPTION)):
+                raise RuntimeError('SteamOS has no verified EAC Linux v2 boot setup on the BC-250.')
             raise RuntimeError('Only mitigations=off, nosmt, loglevel=0 and the GDDR6 module options can be managed on SteamOS.')
         wanted = set(options)
         memory = "" if MEMORY_SMU_GUARD_OPTION in wanted else memory_autoload.steps(MEMORY_SENSOR_OPTION in wanted)
@@ -625,8 +640,8 @@ class DependenciasRepository(SteamosDependenciesMixin):
         )
 
     @staticmethod
-    def _cyan_runtime_verification_command():
-        return cyan_runtime_verification_command()
+    def _cyan_runtime_verification_command(*, atomic=False):
+        return cyan_runtime_verification_command(atomic=atomic)
 
     def _oberon_install_command(self, os_repository):
         destination = self._tool_dir() / OBERON_DIRECTORY
@@ -768,6 +783,36 @@ class DependenciasRepository(SteamosDependenciesMixin):
             tool = "QuarkStar" if action.endswith("q36") else "PyTorch · ROCm"
             return self._abrir_terminal(command, tool)
         return self._abrir_terminal(command, labels[action])
+
+    def gestionar_cachyos_eac(self, action: str) -> object:
+        """Install, check or one-time boot CachyOS's official signed EAC kernel."""
+        os_info = self._os_repository().info
+        if not cachyos_eac_supported(distro_id=os_info.distro_id, family=os_info.family):
+            raise RuntimeError('The CachyOS Easy Anti-Cheat kernel workflow is available only on CachyOS.')
+        key = str(action or '').strip().lower()
+        labels = {
+            'setup': 'CachyOS Easy Anti-Cheat kernel setup',
+            'boot': 'Reboot into CachyOS EAC kernel',
+            'status': 'CachyOS Easy Anti-Cheat status',
+        }
+        if key not in labels:
+            raise ValueError('Unsupported CachyOS EAC action.')
+        return self._abrir_terminal(build_cachyos_eac_command(key), labels[key])
+
+    def gestionar_bazzite_eac(self, action: str) -> object:
+        """Enable, revert or check Bazzite's official Easy Anti-Cheat kargs via ujust."""
+        os_info = self._os_repository().info
+        if not bazzite_eac_supported(distro_id=os_info.distro_id, family=os_info.family):
+            raise RuntimeError('The Bazzite Easy Anti-Cheat workflow is available only on Bazzite.')
+        key = str(action or '').strip().lower()
+        labels = {
+            'enable': 'Enable Bazzite EAC boot args',
+            'revert': 'Revert Bazzite EAC boot args',
+            'status': 'Check Bazzite EAC status',
+        }
+        if key not in labels:
+            raise ValueError('Unsupported Bazzite EAC action.')
+        return self._abrir_terminal(build_bazzite_eac_command(key), labels[key])
 
     def gestionar_fsr4_bc250(self, action: str) -> object:
         """FSR4 INT8 through the pinned BC250 OptiScaler Client.
@@ -1528,7 +1573,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
                 'board_sensors': _board_sensor_component_ready(
                     vrm_driver_loaded=Path('/sys/module/bc250_vrm').is_dir(),
                     memory_driver_loaded=(
-                        Path('/sys/module/bc250_memory').is_dir() or vram_sensor.available_on_demand()
+                        Path('/sys/module/bc250_memory').is_dir() or vram_sensor.available_on_demand(os_info.family)
                     ),
                     bios_version=board_sensor_bios,
                 ),
@@ -1615,6 +1660,23 @@ class DependenciasRepository(SteamosDependenciesMixin):
                 ),
                 {'supported': False, 'kernel_installed': False,
                  'kernel_active': False, 'mesa_installed': False},
+            ),
+            'cachyos_eac': self._optional_inventory_probe(
+                lambda: cachyos_eac_state(
+                    distro_id=os_info.distro_id,
+                    family=os_info.family,
+                ),
+                {'supported': False, 'eac_setup_available': False,
+                 'eac_status_available': False, 'kernel_installed': False,
+                 'kernel_active': False},
+            ),
+            'bazzite_eac': self._optional_inventory_probe(
+                lambda: bazzite_eac_state(
+                    distro_id=os_info.distro_id,
+                    family=os_info.family,
+                ),
+                {'supported': False, 'ujust_available': False,
+                 'kargs_active': False, 'missing_kargs': []},
             ),
             # simpmix's VA-API driver: read from files only, never started here.
             'vaapi_video': self._optional_inventory_probe(
@@ -2125,7 +2187,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
         )
         if selected == CYAN_GOVERNOR:
             comando += '; ' + self._cyan_upstream_runtime_command(os_repository)
-            comando += '; ' + self._cyan_runtime_verification_command()
+            comando += '; ' + self._cyan_runtime_verification_command(atomic=os_repository.info.family == 'bazzite')
         if desactivar_conflictos and conflicts:
             comando = self._comando_desactivar_gobernadores_incompatibles(conflicts) + '; ' + comando
         comando = wrap_steamos_writable_command(comando, family=os_repository.info.family)
@@ -2158,7 +2220,7 @@ class DependenciasRepository(SteamosDependenciesMixin):
         )
         if selected == CYAN_GOVERNOR:
             install += '; ' + self._cyan_upstream_runtime_command(os_repository)
-            install += '; ' + self._cyan_runtime_verification_command()
+            install += '; ' + self._cyan_runtime_verification_command(atomic=os_repository.info.family == 'bazzite')
         disable = self._comando_desactivar_gobernadores_incompatibles(conflicts)
         service = str(GOVERNOR_SPECS[selected]['service'])
         activate = self._governor_activation_command(selected, service, '')

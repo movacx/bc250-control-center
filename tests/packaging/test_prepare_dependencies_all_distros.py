@@ -130,6 +130,21 @@ def _build_prepare_command(tmp_path, release, has_rpm_ostree, governor, monkeypa
     )
 
 
+@pytest.mark.parametrize("components,count", [
+    (["runtime"], 0), (["runtime", "fan_pwm"], 1),
+    (["board_sensors"], 1), (["board_sensors", "fan_pwm"], 1),
+])
+def test_integrity_warning_only_for_selected_drivers(tmp_path, monkeypatch, components, count):
+    command = _build_prepare_command(
+        tmp_path, {"ID": "cachyos", "ID_LIKE": "arch"}, False, CYAN_GOVERNOR, monkeypatch, components,
+    )
+    assert command.count("Active lockdown=integrity may block sensor drivers.") == count
+    if "fan_pwm" in components:
+        assert command.index("lockdown=integrity") < command.index("== Automatic setup:")
+    elif "board_sensors" in components:
+        assert command.index("lockdown=integrity") < command.index("== Preparing the power sensor ==")
+
+
 @pytest.mark.parametrize("governor", (CYAN_GOVERNOR, OBERON_GOVERNOR))
 @pytest.mark.parametrize("_name,release,has_rpm_ostree", DISTROS)
 def test_complete_prepare_command_is_valid_bash_for_every_supported_distribution(
@@ -547,3 +562,27 @@ def test_all_distribution_shell_scripts_are_valid_bash():
         if result.returncode != 0:
             failures.append(f"{script}: {result.stderr}")
     assert failures == []
+
+
+@pytest.mark.parametrize("distro", ["bazzite", "kinoite"])
+def test_atomic_preparation_checks_cyan_and_stages_the_selected_gddr6_reader(tmp_path, monkeypatch, distro):
+    release = next(release for name, release, _ in DISTROS if name == distro)
+    command = _build_prepare_command(tmp_path, release, True, CYAN_GOVERNOR, monkeypatch,
+                                     components={"governor", "gddr6_temp"})
+    assert _bash_syntax(command).returncode == 0
+    assert "command -v /var/usrlocal/bin/cyan-skillfish-governor-smu" in command
+    assert "bc250_cyan_binary=/var/usrlocal/bin/cyan-skillfish-governor-smu" in command
+    assert "SMUPayload.symbols" in command and "SMUPayload.bin" in command
+    assert "git" in command and "ls-files -z" in command
+    assert "Preparing 40CU live manager" not in command
+
+
+def test_board_sensors_only_skip_unrelated_dkms_builds(tmp_path, monkeypatch):
+    command = _build_prepare_command(
+        tmp_path, {"ID": "cachyos", "ID_LIKE": "arch"}, False, CYAN_GOVERNOR, monkeypatch,
+        components=["board_sensors"],
+    )
+    assert "dkms build bc250-vrm/" in command and "dkms build bc250-memory/" in command
+    assert "dkms autoinstall" not in command and "dkms install nct6687d" not in command
+    assert "WARNING: external DKMS module" in command
+    assert subprocess.run(["bash", "-n"], input=command, text=True, capture_output=True).returncode == 0

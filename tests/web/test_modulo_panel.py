@@ -34,6 +34,56 @@ class PruebasPanel(unittest.TestCase):
         codigo = "import sys, apps.web.modules; sys.exit(any(n.startswith('PyQt6') for n in sys.modules))"
         self.assertEqual(subprocess.run([sys.executable, "-c", codigo], timeout=60, env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "sdk")}).returncode, 0)
 
+    def test_graphics_security_group_shows_the_current_boot(self):
+        from bc250cc.application.firmware.secure_boot import BootStatus
+
+        with patch("bc250cc.application.firmware.secure_boot.boot_status",
+                   return_value=BootStatus("2", True, "identity", "amdgpu", True)):
+            cards = Live(self.ctx).reading("dashboard")["cards"]
+        groups = cards[1]["groups"]
+        security = next(group for group in groups if group["title"] == "Security")
+        self.assertEqual(security["column"], 0)
+        self.assertEqual([row["value"] for row in security["rows"]], ["TPM 2.0", "Enabled", "Enabled"])
+        self.assertEqual(security["rows"][-1]["detail"], "identity")
+
+    def test_dashboard_reports_ciphay_variant_separately_from_version(self):
+        with patch.object(self.ctx.service, "rendimiento", return_value={
+            "bios_version": "P3.00", "bios_variant": "fTPM 2.0 & Secure Boot",
+        }):
+            cards = Live(self.ctx).reading("dashboard")["cards"]
+        group = next(group for group in cards[2]["groups"] if group["title"] == "BIOS")
+        self.assertEqual(group["rows"][0]["value"], "P3.00")
+        self.assertEqual(group["rows"][0]["detail"], "Ciphay · fTPM 2.0")
+
+    def test_firmware_keeps_linux_separate_from_usb_and_opens_pending_recovery(self):
+        from apps.web.modules import configuracion, firmware
+
+        with patch("bc250cc.application.firmware.secure_boot.recovery_path") as recovery:
+            recovery.return_value.exists.return_value = True
+            self.assertEqual(configuracion.lectura_preferencias(self.ctx, None)["valores"]["start_page"], "firmware")
+        data = firmware.leer(self.ctx, None)
+        self.assertEqual([item["key"] for item in data["families"][:3]],
+                         ["meimeidxe-v3", "ciphay-linux", "p3-chipset-menu"])
+        self.assertEqual(len(data["linux"]["photos"]), 4)
+        self.assertEqual(len(data["linux"]["guide"]), 9)
+        with self.assertRaises(Invalid):
+            firmware.seleccion({"family": "ciphay-linux", "image": "test"})
+
+    def test_firmware_backup_destination_is_selected_on_the_host(self):
+        from apps.web.modules import firmware
+
+        folder = Path("/tmp/mock-host")
+        with patch.object(firmware, "backup_destinations", return_value={"home": folder}), \
+                patch.object(firmware.linux_session, "check") as check:
+            for destination in ("/tmp/other", "../", "private"):
+                with self.assertRaises(Invalid):
+                    firmware.linux_action(self.ctx, {"operation": "check", "destination": destination}, None)
+            level, work = firmware.linux_action(self.ctx, {"operation": "check", "destination": "home"}, None)
+            self.assertEqual(level, 1)
+            check.assert_not_called()
+            work()
+            self.assertEqual(check.call_args.args[1], folder)
+
     def test_rechaza_componentes_sin_ejecutar(self):
         for seleccion in ([], ["runtime", "evil"], ["runtime", "runtime"], ["umr"],
                           ["runtime", "cu_manager"], "runtime", [True], ["runtime", {}]):
@@ -42,7 +92,8 @@ class PruebasPanel(unittest.TestCase):
         self.assertFalse(self.ctx.service.llamadas)
 
     def test_preparar_componentes_exactos_y_confirmacion(self):
-        for seleccion in (["runtime"], ["runtime", "umr", "cu_manager"], list(panel.CLAVES)):
+        for seleccion in (["runtime"], ["runtime", "fan_pwm", "board_sensors"],
+                          ["runtime", "umr", "cu_manager"], list(panel.CLAVES)):
             with self.subTest(seleccion=seleccion):
                 nivel, trabajo = panel.preparar(self.ctx, {"components": seleccion, "governor": "auto"}, None)
                 self.assertEqual(nivel, 1)

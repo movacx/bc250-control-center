@@ -161,8 +161,10 @@ class ReportPage(Page):
             rows.append(Field(tr(label), value))
         rows += [Field(tr("System specifications"), tr("Included") if facts.get("system") else "…"),
                  Field(tr("Hardware diagnostics"), tr_format("{count} sections · {size} KB", count=len(attachments), size=size)
-                       if attachments else "…"),
+                       if attachments else (tr("Diagnostics unavailable") if draft.complete else "…")),
                  Field(tr("Terminal output"), tr("Included") if draft.get("terminal") else "—")]
+        if facts.get("diagnostics_status") == "partial":
+            rows.append(Field(tr("Diagnostics"), tr("Some diagnostics could not be collected")))
         return Panel(tr("Automatic report"), rows)
 
     @staticmethod

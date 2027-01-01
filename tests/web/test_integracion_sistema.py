@@ -69,6 +69,9 @@ def test_firmware_traduce_pasos_y_aviso_codec(contexto, monkeypatch, espanol):
     monkeypatch.setattr(firmware, "snapshot", Mock(return_value=estado))
     monkeypatch.setattr(firmware, "almacen", Mock(return_value=None))
     monkeypatch.setattr(firmware, "catalogo", Mock(return_value=[]))
+    monkeypatch.setattr(firmware.linux_session, "status", Mock(return_value={
+        "security": [], "cached": False, "project": firmware.linux_session.PROJECT,
+    }))
     monkeypatch.setattr(firmware, "servicio", Mock(return_value=True))
     monkeypatch.setattr(firmware, "logo_codec_error", Mock(return_value="detalle privado"))
     datos = firmware.leer(contexto, None)
@@ -335,3 +338,12 @@ def test_procesos_admite_nombre_de_consulta_del_handler(contexto):
 def test_soporte_rechaza_documentos_malformados(parametros):
     with pytest.raises(Invalid):
         soporte._borrador(parametros)
+
+
+def test_sensor_sin_soporte_muestra_el_requisito_sin_ofrecer_instalacion():
+    from apps.web.modules import additional_settings_compat
+
+    estado = {"state": "unsupported", "blocked_reason": "BIOS P3.00"}
+    fila = additional_settings_compat.accessory(None, "vram_sensor", "GDDR6", "Sensor", estado)
+    assert fila.info.blocked == "BIOS P3.00"
+    assert not fila.acciones

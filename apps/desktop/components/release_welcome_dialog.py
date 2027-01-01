@@ -6,13 +6,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QIcon, QMovie
+from PyQt6.QtGui import QIcon, QMovie, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -24,7 +25,7 @@ from .dialogs import center_dialog, enable_adaptive_dialog
 from .widgets import ICON_DIR, dialog_card
 
 KOFI_URL = "https://ko-fi.com/movacx"
-RELEASE_WELCOME_KEY = "announcements/welcome_2_0_seen"
+RELEASE_WELCOME_KEY = "announcements/welcome_2_0_1_seen"
 
 
 def release_welcome_pending(settings) -> bool:
@@ -94,7 +95,7 @@ class ReleaseWelcomeDialog(QDialog):
         eyebrow.setObjectName("DialogEyebrow")
         top_row.addWidget(eyebrow)
         top_row.addStretch(1)
-        self.step_label = QLabel("1 / 2")
+        self.step_label = QLabel("1 / 3")
         self.step_label.setObjectName("DialogSubtitle")
         self.step_label.setProperty("i18nLiteral", True)
         top_row.addWidget(self.step_label)
@@ -175,6 +176,50 @@ class ReleaseWelcomeDialog(QDialog):
         p1.addWidget(decky_box)
         p1.addStretch(1)
         self.pages.addWidget(page1)
+
+        # Page 2: Ciphay firmware and the optional EAC setup.
+        firmware_page = QWidget()
+        firmware_layout = QVBoxLayout(firmware_page)
+        firmware_layout.setContentsMargins(0, 2, 0, 0)
+        firmware_layout.setSpacing(10)
+        firmware_layout.addWidget(_body_label(
+            "The Firmware page now includes Ciphay's P3.00 BIOS with fTPM 2.0 and Secure Boot."
+        ))
+        firmware_box = QFrame()
+        firmware_box.setObjectName("DialogDetail")
+        firmware_column = QVBoxLayout(firmware_box)
+        firmware_column.setContentsMargins(18, 14, 18, 16)
+        firmware_column.setSpacing(8)
+        firmware_title = QLabel(tr("fTPM 2.0 and Secure Boot"))
+        firmware_title.setObjectName("DialogDetailText")
+        firmware_column.addWidget(firmware_title)
+        firmware_column.addWidget(_body_label(
+            "I tested this firmware on my personal BC-250 with CachyOS and was able to play Fortnite. "
+            "Results may vary. Installing firmware is at your own risk; BC250CC is not responsible for "
+            "damage. Keep a verified backup and a 3.3 V SPI programmer available."
+        ))
+        firmware_column.addWidget(_body_label(
+            "The CachyOS EAC kernel is available in Additional settings under Compatibility. "
+            "Several boot parameters related to EAC anti-cheat were also added under Boot parameters. "
+            "Read the firmware guide before making changes."
+        ))
+        self.firmware_preview = QLabel()
+        self.firmware_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.firmware_preview.setAccessibleName(tr("Firmware (BIOS)"))
+        screenshot = Path(__file__).resolve().parents[3] / "assets" / "screenshots" / "firmware-2.0.1.png"
+        self._firmware_pixmap = QPixmap(str(screenshot))
+        if not self._firmware_pixmap.isNull():
+            self.firmware_preview.setPixmap(self._firmware_pixmap.scaled(
+                640, 365, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+            ))
+            firmware_column.addWidget(self.firmware_preview)
+        firmware_layout.addWidget(firmware_box)
+        firmware_layout.addStretch(1)
+        firmware_scroll = QScrollArea()
+        firmware_scroll.setWidgetResizable(True)
+        firmware_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        firmware_scroll.setWidget(firmware_page)
+        self.pages.addWidget(firmware_scroll)
 
         # Page 2: Additional settings / sensors notice + community feedback screen
         page2 = QWidget()
@@ -258,14 +303,14 @@ class ReleaseWelcomeDialog(QDialog):
         self.back_button = QPushButton(tr("Back"))
         self.back_button.setObjectName("DialogSecondary")
         self.back_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.back_button.clicked.connect(lambda: self._go_to_page(0))
+        self.back_button.clicked.connect(lambda: self._go_to_page(self.pages.currentIndex() - 1))
         footer.addWidget(self.back_button)
 
         self.next_button = QPushButton(tr("Next"))
         self.next_button.setObjectName("DialogPrimary")
         self.next_button.setDefault(True)
         self.next_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.next_button.clicked.connect(lambda: self._go_to_page(1))
+        self.next_button.clicked.connect(lambda: self._go_to_page(self.pages.currentIndex() + 1))
         footer.addWidget(self.next_button)
 
         self.close_button = QPushButton(tr("Close"))
@@ -280,11 +325,11 @@ class ReleaseWelcomeDialog(QDialog):
 
     def _go_to_page(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
-        self.step_label.setText(f"{index + 1} / 2")
+        self.step_label.setText(f"{index + 1} / {self.pages.count()}")
         on_first = index == 0
         self.back_button.setVisible(not on_first)
-        self.next_button.setVisible(on_first)
-        self.close_button.setVisible(not on_first)
+        self.next_button.setVisible(index < self.pages.count() - 1)
+        self.close_button.setVisible(index == self.pages.count() - 1)
         if self._decky_movie is not None:
             if on_first:
                 self._decky_movie.start()

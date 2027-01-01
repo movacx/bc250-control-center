@@ -5,9 +5,50 @@ import pytest
 
 from apps.tui.pages import compat as tui_compat
 from apps.tui.pages import extras as tui
+from apps.tui.pages.compatibility_catalog import _eac_row
 from apps.web.modules import additional_settings_compat as web_compat
 from apps.web.modules import additional_settings_presentation as web
 from apps.web.modules.additional_settings import Invalid, Pendiente, Selector
+from tests.tui.fakes import FakeUI
+
+
+@pytest.mark.parametrize("frontend", [tui, web])
+def test_bazzite_eac_switch_uses_the_rpm_ostree_route_once(frontend):
+    calls = []
+    service = SimpleNamespace(gestionar_karg_bazzite=lambda key, action: calls.append((key, action)))
+    ctx = SimpleNamespace(service=service, state=lambda key: {})
+    data = {"tools": {
+        "system_setup": {"helper_available": True, "kernel_options": {
+            "available": True, "backend": "rpm-ostree", "allowed": ["iommu.passthrough=0", "intel_iommu=on"],
+            "arguments": {"intel_iommu=on": {"managed": True, "active": True}}}},
+        "bazzite_extra": {"iommu_passthrough_off": {"available": True, "supported": True}},
+    }}
+    panels = frontend.AdditionalSettingsPage()._boot_options(ctx, data, "bazzite")
+    rows = [row for panel in panels for row in panel.blocks if "IOMMU" in getattr(row, "label", "")]
+    assert len(rows) == 1
+    if frontend is tui:
+        rows[0].handler(FakeUI())
+    else:
+        rows[0].acciones[0].work()
+    assert calls == [("iommu_passthrough_off", "enable")]
+
+
+def test_eac_rows_offer_only_supported_distribution_actions():
+    calls = []
+    service = SimpleNamespace(gestionar_cachyos_eac=calls.append, gestionar_bazzite_eac=calls.append)
+    assert _eac_row(service, {"os_family": "steamos"}, web_compat) is None
+    cachy = {"supported": True, "kernel_installed": True, "eac_setup_available": True, "eac_status_available": True}
+    row = _eac_row(service, {"cachyos_eac": cachy}, web_compat)
+    assert "Limine" in row.acciones[1].question
+    assert row.acciones[1].confirm and not row.acciones[2].confirm
+    bazzite = {"supported": True, "ujust_available": True}
+    other = _eac_row(service, {"bazzite_eac": bazzite}, web_compat)
+    assert "--set-kargs" in other.acciones[0].question
+    assert "--unset-kargs" in other.acciones[1].question
+    assert not calls
+    for action in [*row.acciones, *other.acciones]:
+        action.work()
+    assert calls == ["setup", "boot", "status", "enable", "revert", "status"]
 
 
 @pytest.mark.parametrize("frontend", [tui_compat, web_compat])

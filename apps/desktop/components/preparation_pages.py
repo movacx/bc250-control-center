@@ -1029,13 +1029,58 @@ class PreparationPagesMixin:
         )
         self.fsr4_card.action_requested.connect(self._forward_dependency_action)
         self.fsr4_card.setEnabled(FSR4_UI_ENABLED)
+
+        self.cachyos_eac_card = PreparationInfoCard(
+            "Easy Anti-Cheat kernel (CachyOS)",
+            "Installs CachyOS's signed EAC kernel (linux-cachyos-eac) and a separate UEFI boot entry via eac-setup for Easy Anti-Cheat Linux v2 games such as Fortnite. Boot it with the launch button below (starting it from Limine does not pass EAC); the next reboot returns to your normal kernel.",
+            scope_text="CachyOS · EAC v2",
+            status_text="Checking",
+        )
+        self.cachyos_eac_setup_button = self.cachyos_eac_card.add_action(
+            "Install / repair EAC kernel",
+            {"action": "cachyos_eac_setup", "governor": ""},
+        )
+        self.cachyos_eac_boot_button = self.cachyos_eac_card.add_action(
+            "Reboot into EAC kernel",
+            {"action": "cachyos_eac_boot", "governor": ""},
+        )
+        self.cachyos_eac_status_button = self.cachyos_eac_card.add_action(
+            "Check EAC status",
+            {"action": "cachyos_eac_status", "governor": ""},
+        )
+        self.cachyos_eac_card.primary_button = self.cachyos_eac_setup_button
+        self.cachyos_eac_card.secondary_button = self.cachyos_eac_boot_button
+        self.cachyos_eac_card.action_requested.connect(self._forward_dependency_action)
+
+        self.bazzite_eac_card = PreparationInfoCard(
+            "Easy Anti-Cheat (Bazzite)",
+            "Applies or reverts Bazzite's official Easy Anti-Cheat Linux v2 kernel arguments via ujust check-anticheat. Reboot after changing them.",
+            scope_text="Bazzite · EAC v2",
+            status_text="Checking",
+        )
+        self.bazzite_eac_enable_button = self.bazzite_eac_card.add_action(
+            "Enable EAC boot args",
+            {"action": "bazzite_eac_enable", "governor": ""},
+        )
+        self.bazzite_eac_revert_button = self.bazzite_eac_card.add_action(
+            "Revert EAC boot args",
+            {"action": "bazzite_eac_revert", "governor": ""},
+        )
+        self.bazzite_eac_status_button = self.bazzite_eac_card.add_action(
+            "Check EAC status",
+            {"action": "bazzite_eac_status", "governor": ""},
+        )
+        self.bazzite_eac_card.primary_button = self.bazzite_eac_enable_button
+        self.bazzite_eac_card.secondary_button = self.bazzite_eac_revert_button
+        self.bazzite_eac_card.action_requested.connect(self._forward_dependency_action)
+
         self.cachyos_cards = (self.cachyos_stack_card,)
         # MastaG's kernel and Mesa: the project they come from.
         self.cachyos_stack_card.add_action(
             "Open upstream project", {"action": "cachyos_stack_upstream", "governor": ""}
         )
         self._build_helixsr_card()
-        for card in self.cachyos_cards:
+        for card in (*self.cachyos_cards, self.cachyos_eac_card, self.bazzite_eac_card):
             layout.addWidget(card)
         self._build_mesa_card()
         layout.addWidget(self.mesa_card)
@@ -1959,6 +2004,10 @@ class PacmanLockCardMixin:
             detail = tr("The kernel was updated. Restart the computer to use it.")
         else:
             card.set_status("Ready", "green")
+        external = current.get("external_modules")
+        if external:
+            warning = tr_format("Not built for this kernel: {names}.", names=", ".join(external))
+            detail = (detail + "\n" + tr("Warning") + " · DKMS · " + warning).strip()
         self.kernel_headers_detail.setText(detail)
         self.kernel_headers_detail.setVisible(bool(detail))
         repairable = kind in {headers.MISMATCH, headers.MISSING, headers.MODULES_MISSING}

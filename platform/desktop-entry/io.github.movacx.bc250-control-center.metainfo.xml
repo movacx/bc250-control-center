@@ -32,6 +32,9 @@
   </categories>
   <url type="homepage">https://github.com/movacx/bc250-control-center</url>
   <releases>
+    <release version="2.0.1" date="2026-12-30">
+      <description><p>Mejoras de suspensión y UMA en Bazzite, validación de la curva de voltaje de Cyan y correcciones de HelixSR y de los diagnósticos de memoria.</p></description>
+    </release>
     <release version="2.0.0" date="2026-12-13">
       <description><p>Reorganización de BC250 Control Center y mejoras de compatibilidad y telemetría.</p></description>
     </release>

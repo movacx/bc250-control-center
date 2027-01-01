@@ -161,7 +161,8 @@ def main():
             elif args.action == "telemetry-restore":
                 result = telemetry.restore(host)
             elif args.action == "kernel-options-set":
-                wanted = [item for item in args.kernel_options.split(",") if item]
+                sep = ";" if ";" in args.kernel_options else ","
+                wanted = [item for item in args.kernel_options.split(sep) if item]
                 result = kernel_args.apply(host, wanted)
             elif args.action == "kernel-option-toggle":
                 if args.kernel_option_state is None:
@@ -271,8 +272,11 @@ def uninstall_blockers(host, memory, state_dir):
         kernel = host.state("kernel-options")
     except Exception:  # an unreadable state is still a reason to stop
         kernel = {"arguments": ["unreadable state"]}
-    if kernel.get("arguments"):
-        blockers.append("Kernel boot options: " + ", ".join(str(item) for item in kernel["arguments"]))
+    # A retired Intel flag can remain in state until the first boot edit.
+    # Only options that the restore action can clear should block removal.
+    options = [item for item in kernel.get("arguments") or () if item != "intel_iommu=on"]
+    if options:
+        blockers.append("Kernel boot options: " + ", ".join(str(item) for item in options))
         steps.append("Dashboard > Prepare BC250 system > Kernel options > restore")
         commands.append(f"sudo {HELPER} kernel-options-set --kernel-options ''")
     values = kernel.get("values") or {}
