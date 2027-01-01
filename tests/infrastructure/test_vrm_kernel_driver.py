@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from bc250cc.infrastructure import vrm_telemetry_reader as reader
+from bc250cc.infrastructure.telemetry import vrm_telemetry_reader as telemetry_reader
 from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
     MARKER,
     apu_telemetry_state,
@@ -28,10 +29,15 @@ from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
 
 
 @pytest.fixture(autouse=True)
-def _no_cache():
+def _no_cache(tmp_path, monkeypatch):
+    lock = tmp_path / "smu.lock"
+    monkeypatch.setattr(reader, "SMU_RUN_LOCK", lock)
+    monkeypatch.setattr(telemetry_reader, "SMU_RUN_LOCK", lock)
     reader._kernel_cache.clear()
+    telemetry_reader._kernel_cache.clear()
     yield
     reader._kernel_cache.clear()
+    telemetry_reader._kernel_cache.clear()
 
 
 def _driver(root: Path, *, name="bc250_vrm", attributes=None, index=3) -> Path:
@@ -337,6 +343,7 @@ def test_cached_vrm_sample_is_available_without_touching_busy_hardware(tmp_path,
 def test_a_wedged_bus_reads_as_no_reading_not_797_degrees(tmp_path):
     """2026-11-21: bc250_vrm returned the raw word 797 for every register."""
     from bc250cc.infrastructure import vrm_telemetry_reader as reader
+from bc250cc.infrastructure.telemetry import vrm_telemetry_reader as telemetry_reader
 
     device = tmp_path / "hwmon4"
     device.mkdir()
@@ -363,6 +370,7 @@ def test_a_wedged_bus_reads_as_no_reading_not_797_degrees(tmp_path):
 def test_a_driver_whose_every_read_fails_is_reported_as_unresponsive(tmp_path):
     """The device exists (its regulator answered at load) but every attribute errors now."""
     from bc250cc.infrastructure import vrm_telemetry_reader as reader
+from bc250cc.infrastructure.telemetry import vrm_telemetry_reader as telemetry_reader
 
     device = tmp_path / "hwmon4"
     device.mkdir()
@@ -375,6 +383,7 @@ def test_a_driver_whose_every_read_fails_is_reported_as_unresponsive(tmp_path):
 def test_a_loaded_driver_with_no_regulator_is_reported_as_unresponsive(tmp_path):
     """After a restart the regulator did not answer, so no hwmon device exists."""
     from bc250cc.infrastructure import vrm_telemetry_reader as reader
+from bc250cc.infrastructure.telemetry import vrm_telemetry_reader as telemetry_reader
 
     module = tmp_path / "module"
     module.mkdir()

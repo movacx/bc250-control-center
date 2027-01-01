@@ -264,7 +264,7 @@ def _smu_sample_lock(lock: Path):
 
 
 def _kernel_vrm_hardware(
-    root: Path = HWMON_ROOT, *, run_lock: Path = SMU_RUN_LOCK
+    root: Path = HWMON_ROOT, *, run_lock: Path | None = None
 ) -> dict[str, Any] | None:
     """The rails as the daemon's snapshot would show them, from the kernel driver.
 
@@ -277,7 +277,8 @@ def _kernel_vrm_hardware(
     cached = _kernel_cache.get(str(root))
     if cached is not None and time.monotonic() - cached[0] < _KERNEL_CACHE_SECONDS:
         return cached[1]
-    with _smu_sample_lock(run_lock) as available:
+    lock_path = SMU_RUN_LOCK if run_lock is None else run_lock
+    with _smu_sample_lock(lock_path) as available:
         if not available:
             return None
         return _kernel_vrm_hardware_locked(root)
@@ -339,7 +340,7 @@ def leer_telemetria_vrm(
     *,
     max_age: float = DEFAULT_MAX_AGE_SECONDS,
     hwmon_root: Path = HWMON_ROOT,
-    run_lock: Path = SMU_RUN_LOCK,
+    run_lock: Path | None = None,
 ) -> dict[str, Any]:
     """Return fresh CPU/GPU VRM readings from kernel hwmon or the daemon.
 
@@ -404,7 +405,7 @@ def sondear_telemetria_vrm(
     *,
     max_age: float = DEFAULT_MAX_AGE_SECONDS,
     hwmon_root: Path = HWMON_ROOT,
-    run_lock: Path = SMU_RUN_LOCK,
+    run_lock: Path | None = None,
     module: Path = KERNEL_VRM_MODULE,
 ) -> dict[str, Any]:
     """What the rails report right now, from the daemon or else from the kernel.
@@ -413,13 +414,14 @@ def sondear_telemetria_vrm(
     "kernel" (the bc250_vrm driver, when the daemon has nothing valid), or why
     there is nothing: "missing", "unreadable" or "stale".
     """
+    lock_path = SMU_RUN_LOCK if run_lock is None else run_lock
     probe = _probe_daemon(path, max_age=max_age)
     device = _kernel_vrm_device(hwmon_root)
     if device is None and any(rail.get("valid") for rail in probe["rails"].values()):
         return probe
-    hardware = _kernel_vrm_hardware(hwmon_root, run_lock=run_lock)
+    hardware = _kernel_vrm_hardware(hwmon_root, run_lock=lock_path)
     if hardware is None:
-        if kernel_vrm_driver_present(module) and not _smu_run_in_progress(run_lock):
+        if kernel_vrm_driver_present(module) and not _smu_run_in_progress(lock_path):
             # Loaded, but no regulator answered when it started: on a BC-250
             # the regulator is always there, so its bus is wedged (seen right
             # after restarting a driver whose reads were timing out).
