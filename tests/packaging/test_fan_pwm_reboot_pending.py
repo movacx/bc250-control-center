@@ -10,11 +10,10 @@ from __future__ import annotations
 import subprocess
 from types import SimpleNamespace
 
-import pytest
-from bc250cc.infrastructure.terminal.terminal_plan import sensor_lockdown_preflight
-
 import bc250cc.infrastructure.fan.fan_repository as fan_repository_module
+import pytest
 from bc250cc.infrastructure.fan.fan_repository import FanRepository
+from bc250cc.infrastructure.terminal.terminal_plan import sensor_lockdown_preflight
 
 
 class _Repo(FanRepository):
