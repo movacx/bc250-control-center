@@ -458,20 +458,23 @@ def _board_sensor_commands(family: str) -> list[str]:
             '[ "$bc250_sensors_missing" = 0 ] || { echo "ERROR: one or more requested sensor drivers remain unavailable."; exit 67; }',
         ]
     return [
-        'echo "== Preparing the power sensor =="',
-        '(\n' + vrm_sensor.install_command(family) + '\n)',
-        'echo "== Power sensor preparation finished. Checking VRAM support =="',
-        'bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"',
-        (
-            'if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'
-            '  echo "== Preparing the VRAM temperature sensor =="\n'
-            '  (\n'
-            + vram_sensor.install_command(family)
-            + '\n  )\n'
-            'else\n'
-            '  echo "SKIPPED: power readings are prepared; GDDR6 temperature needs the reviewed P3.00 BIOS."\n'
-            'fi'
-        ),
+        'case "$(uname -r)" in\n'
+        '  *-cachyos-eac)\n'
+        '    echo "SKIPPED: $(uname -r) is the signed CachyOS Easy Anti-Cheat kernel; DKMS sensor drivers are not supported on it. Boot your normal kernel to prepare board sensors."\n'
+        '    ;;\n'
+        '  *)\n'
+        '    echo "== Preparing the power sensor =="\n'
+        '    (\n' + vrm_sensor.install_command(family) + '\n    )\n'
+        '    echo "== Power sensor preparation finished. Checking VRAM support =="\n'
+        '    bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"\n'
+        '    if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'
+        '      echo "== Preparing the VRAM temperature sensor =="\n'
+        '      (\n' + vram_sensor.install_command(family) + '\n      )\n'
+        '    else\n'
+        '      echo "SKIPPED: power readings are prepared; GDDR6 temperature needs the reviewed P3.00 BIOS."\n'
+        '    fi\n'
+        '    ;;\n'
+        'esac',
     ]
 
 
@@ -560,8 +563,15 @@ def build_preparation_command(context: PreparationContext) -> str:
             )
         else:
             commands.extend([
-                'echo "== Automatic setup: preparing CPU sensors and fan PWM =="',
-                pwm_command,
+                'case "$(uname -r)" in\n'
+                '  *-cachyos-eac)\n'
+                '    echo "SKIPPED: $(uname -r) is the signed CachyOS Easy Anti-Cheat kernel; nct6687 DKMS fan module is not supported on it. Boot your normal kernel to prepare fan PWM."\n'
+                '    ;;\n'
+                '  *)\n'
+                '    echo "== Automatic setup: preparing CPU sensors and fan PWM =="\n'
+                + pwm_command + '\n'
+                '    ;;\n'
+                'esac',
             ])
     if 'board_sensors' in selected:
         sensor_commands = _board_sensor_commands(os_repo.info.family)

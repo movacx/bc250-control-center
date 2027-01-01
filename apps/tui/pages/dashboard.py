@@ -13,6 +13,7 @@ from bc250cc.shared.version import __version__
 from apps.desktop.core import compatibility_dialogs as dialogs
 from apps.desktop.core.dashboard_presenter import (
     FAN_OWNER_LABELS,
+    present_bios,
     present_memory_reader,
     present_memory_sample,
     present_power_sample,
@@ -135,6 +136,13 @@ class DashboardPage(Page):
                     elif result is not None or key != "tools":
                         state[key] = result or {}
         data = {key: state.get(key, {}) for key in ("daemon", "cu", "tools", "gddr6", "performance", "cpu_persistence", "fan_system")}
+        if "security" not in state:
+            from bc250cc.application.firmware.secure_boot import boot_status
+            state["security"] = boot_status().security_rows()
+        data["security"] = state["security"]
+        perf = data["performance"]
+        version = perf.get("bios_version") or data["tools"].get("bios_version")
+        data["bios"] = present_bios(str(version or ""), str(perf.get("bios_variant") or ""))
         data["fans"] = _safe(service.estado_fans_bc250)
         data["sample"] = _safe(service.ultima_temperatura_vram) or {}
         data["config"] = _safe(ctx.settings.read_local_config) if ctx.settings is not None else {}
@@ -169,7 +177,9 @@ class DashboardPage(Page):
         owner = pump.get("owner") or "manual"
         busy = gpu.get("usage_percent") if gpu.get("usage_percent") is not None else gpu.get("compute_busy_percent")
         cus = ((data.get("cu") or {}).get("rows")) or []
-        active_cus = sum(bin(int(row.get("mask", 0))).count("1") * 2 for row in cus) if cus else None
+        active_cus = (data.get("cu") or {}).get("active_cus")
+        if active_cus is None and cus:
+            active_cus = sum(int(row.get("mask", 0)).bit_count() * 2 for row in cus)
 
         cores = []
         usage = cpu.get("per_core_percent") or []
@@ -198,10 +208,17 @@ class DashboardPage(Page):
         ], number(cpu.get("frequency_mhz", 0) / 1000 if cpu.get("frequency_mhz") else None, "GHz", 2))
         gpu_card = Card(tr("Graphics"), [
             *heat(tr("Temperature"), gpu.get("temperature_c")),
+            *heat(tr("VRM MOS"), sensors.get("vrm_mos_temperature_c")),
+            *heat(tr("VRM GPU"), sensors.get("vrm_gpu_temperature_c")),
+            Field(tr("GPU power"), number(power.get("gpu_w", gpu.get("power_w")), "W")),
+            Field(tr("GPU voltage"), number(gpu["voltage_mv"] / 1000 if gpu.get("voltage_mv") else None, "V", 3)),
             load_meter(tr("GPU load"), busy),
-            *[Field(" · ".join(name for name, _v in clocks), " · ".join(number(v) for _n, v in clocks) + " MHz")
-              for clocks in [[(name, gpu[key]) for name, key in (("MCLK", "memory_frequency_mhz"), ("SOC", "soc_frequency_mhz"),
-                                                                 ("FCLK", "fabric_frequency_mhz")) if gpu.get(key)]] if clocks],
+            Heading(tr("Clocks")),
+            *(Field(name, number(gpu.get(key), "MHz")) for name, key in (
+                ("MCLK", "memory_frequency_mhz"), ("SOCCLK", "soc_frequency_mhz"), ("FCLK", "fabric_frequency_mhz"))),
+            Heading(tr("Security")),
+            *(Field(tr(label), " · ".join(filter(None, (tr(value), detail))))
+              for _, label, value, detail in data.get("security", ())),
             Heading(tr("Memory")),
             memory_meter("VRAM", gpu.get("vram_used"), gpu.get("vram_total")),
             memory_meter("GTT", gpu.get("gtt_used"), gpu.get("gtt_total")),
@@ -228,7 +245,7 @@ class DashboardPage(Page):
                          disk.get("total", performance.get("disco_total"))),
             memory_meter("Swap", memory.get("swap_used"), memory.get("swap_total")),
             *extra_disk_meters(disk.get("volumes", performance.get("discos"))),
-            Field("BIOS", str(data.get("bios") or ctx.state(self.key).get("bios") or self._bios(ctx))),
+            Field("BIOS", " · ".join(tr(item) for item in data.get("bios", ("Not detected",)) if item)),
         ])
 
         own = {"cpu_v": cpu_voltage / 1000 if cpu_voltage is not None else None,
@@ -240,9 +257,24 @@ class DashboardPage(Page):
         news = [Panel(tr("Update available"), [Note(f"{__version__} → {newer}. " + tr("Press U to read what is new and install it."))], badge=newer, badge_tone="warn")] if newer else []
         rails, rails_present, rails_waiting = present_power_sample(ctx.state(self.key), sensors)
         rails = {**rails, "vrm_mos_temperature_c": sensors.get("vrm_mos_temperature_c")}
-        page = [*news, cpu_card, self._gddr6(ctx, data.get("gddr6") or {}, data.get("sample") or {}), gpu_card,
+        graphics_actions = Buttons([
+            Choice(tr("Configure Governor"), lambda ui_: ui_.goto("gpu"), tone="primary"),
+            Choice(tr("Configure CUs"), lambda ui_: ui_.goto("cu")),
+        ])
+        def open_curve(ui_):
+            ctx.state("fans")["open_curve"] = True
+            ui_.goto("fans")
+            ui_.show_tab("channels")
+
+        cooling_actions = Buttons([
+            Choice(tr("Fan Control"), lambda ui_: ui_.goto("fans"), tone="primary"),
+            Choice(tr("Automatic curve"), open_curve),
+        ])
+        page = [*news, cpu_card, Choice(tr("Configure CPU"), lambda ui_: ui_.goto("cpu"), tone="primary"),
+                self._gddr6(ctx, data.get("gddr6") or {}, data.get("sample") or {}), gpu_card,
+                graphics_actions,
                 self._power(rails, ctx.service, (data.get("tools") or {}).get("accessories") or {}, own,
-                            present=rails_present, waiting=rails_waiting), cool_card, disk_card]
+                            present=rails_present, waiting=rails_waiting), cool_card, cooling_actions, disk_card]
         return [*page, *self._temperatures(ctx, ui, page)]
 
     @staticmethod
@@ -277,19 +309,6 @@ class DashboardPage(Page):
                                            Spans([[part for name, _values, tone in series for part in (
                                                ("● " if getattr(ui, "unicode", True) else "* ", tone), (f"{name}    ", "dim"))]])],
                       badge=window_text(window), wide=True)]
-
-    @staticmethod
-    def _bios(ctx):
-        state = ctx.state("dashboard")
-        if "bios" not in state:
-            try:
-                from bc250cc.application.firmware import firmware_snapshot
-
-                snapshot = firmware_snapshot()
-                state["bios"] = f"{snapshot.board.version} {snapshot.installed.variant}".strip()
-            except Exception:
-                state["bios"] = "--"
-        return state["bios"]
 
     # -- GDDR6 ---------------------------------------------------------------
 
@@ -402,6 +421,10 @@ class DashboardPage(Page):
 
             def toggle(ui_, key=key):
                 selected.symmetric_difference_update({key})
+                if key == "cu_manager" and key in selected:
+                    selected.add("umr")
+                elif key == "umr" and key not in selected:
+                    selected.discard("cu_manager")
 
             mark = "[x]" if on else "[ ]"
             note = tr("Installed") if installed.get(key) else (capabilities.get(key, {}).get("detail") if not available else "")
@@ -418,7 +441,9 @@ class DashboardPage(Page):
                 guarded(ui_, tr("Prepare BC250 system"), lambda: service.instalar_dependencias_bc250(
                     governor_preference=preference, include_pwm="fan_pwm" in components, components=components))
 
-        out.append(Choice(f"{tr('Prepare selected')} ({chosen})", prepare, enabled=bool(chosen) and "runtime" in selected, tone="accent"))
+        out.append(Choice(f"{tr('Prepare selected')} ({chosen})", prepare,
+                          enabled=bool(chosen) and "runtime" in selected and capabilities.get("runtime", {}).get("available", True),
+                          tone="accent"))
         quick = tools.get("quick_access") or {}
         if not quick.get("supported"):
             return out

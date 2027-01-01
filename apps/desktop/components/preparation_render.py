@@ -1297,6 +1297,14 @@ class PreparationRenderMixin:
         self.cachyos_stack_card.setVisible(show_all or (selected == "arch" and (
             preview or bool(stack.get("supported", self._tools.get("masta_bc250_stack_supported")))
         )))
+        eac_state = _mapping(self._tools.get("cachyos_eac"))
+        self.cachyos_eac_card.setVisible(
+            show_all or (selected == "arch" and (preview or bool(eac_state.get("supported"))))
+        )
+        bazzite_eac = _mapping(self._tools.get("bazzite_eac"))
+        self.bazzite_eac_card.setVisible(
+            show_all or (selected == "bazzite" and (preview or bool(bazzite_eac.get("supported"))))
+        )
         mesh = _mapping(self._tools.get("directmesh"))
         self.directmesh_card.setVisible(
             show_all or (preview and selected in {"arch", "bazzite", "fedora", "debian"})
@@ -1394,6 +1402,9 @@ class PreparationRenderMixin:
                 button.hide()
         if selected == "arch":
             self.cachyos_stack_card.set_status("Available on Arch family", "blue")
+            self.cachyos_eac_card.set_status("Available on CachyOS", "blue")
+        if selected == "bazzite":
+            self.bazzite_eac_card.set_status("Available on Bazzite", "blue")
         # A filter is allowed to demonstrate coverage, never to run another
         # distribution's installer on the detected host. Keep documentation
         # links usable and disable every mutating preview action.
@@ -1404,6 +1415,8 @@ class PreparationRenderMixin:
             self.gfx_card,
             self.directmesh_card,
             self.cachyos_stack_card,
+            self.cachyos_eac_card,
+            self.bazzite_eac_card,
             self.steamos_proton_card,
             *self.real_toolkit_rows.all_cards(),
             *self.steamos_alternative_rows.all_cards(),
@@ -1890,6 +1903,80 @@ class PreparationRenderMixin:
             else "Install kernel + Mesa",
             enabled=masta_supported,
             tooltip="" if masta_supported else unsupported_tip,
+        )
+
+        eac = _mapping(tools.get("cachyos_eac"))
+        eac_supported = bool(eac.get("supported"))
+        eac_installed = bool(eac.get("kernel_installed"))
+        eac_active = bool(eac.get("kernel_active"))
+        eac_setup_ok = bool(eac.get("eac_setup_available"))
+        eac_status_ok = bool(eac.get("eac_status_available"))
+        if not eac_supported:
+            self.cachyos_eac_card.set_status("CachyOS only", "gray")
+        elif eac_active:
+            self.cachyos_eac_card.set_status("Active · EAC kernel", "green")
+        elif eac_installed:
+            self.cachyos_eac_card.set_status("Installed", "blue")
+        elif eac_setup_ok:
+            self.cachyos_eac_card.set_status("Available", "blue")
+        else:
+            self.cachyos_eac_card.set_status("Update cachyos-settings", "orange")
+        eac_unsupported_tip = "Available only on CachyOS."
+        self.cachyos_eac_card.update_action(
+            self.cachyos_eac_setup_button,
+            text="Repair / update EAC kernel" if eac_installed else "Install / repair EAC kernel",
+            enabled=eac_supported,
+            tooltip="" if eac_supported else eac_unsupported_tip,
+        )
+        self.cachyos_eac_card.update_action(
+            self.cachyos_eac_boot_button,
+            text="Reboot into EAC kernel",
+            enabled=eac_supported and eac_installed and eac_setup_ok,
+            tooltip=(
+                "" if (eac_supported and eac_installed and eac_setup_ok)
+                else (
+                    eac_unsupported_tip if not eac_supported
+                    else "Install the EAC kernel first with eac-setup."
+                )
+            ),
+        )
+        self.cachyos_eac_card.update_action(
+            self.cachyos_eac_status_button,
+            text="Check EAC status",
+            enabled=eac_supported and eac_status_ok,
+            tooltip="" if (eac_supported and eac_status_ok) else eac_unsupported_tip,
+        )
+
+        bz_eac = _mapping(tools.get("bazzite_eac"))
+        bz_supported = bool(bz_eac.get("supported"))
+        bz_ujust = bool(bz_eac.get("ujust_available"))
+        bz_active = bool(bz_eac.get("kargs_active"))
+        if not bz_supported:
+            self.bazzite_eac_card.set_status("Bazzite only", "gray")
+        elif bz_active:
+            self.bazzite_eac_card.set_status("Active · EAC args", "green")
+        elif bz_ujust:
+            self.bazzite_eac_card.set_status("Available", "blue")
+        else:
+            self.bazzite_eac_card.set_status("Unavailable", "orange")
+        bz_tip = "Available only on Bazzite."
+        self.bazzite_eac_card.update_action(
+            self.bazzite_eac_enable_button,
+            text="Enable EAC boot args",
+            enabled=bz_supported and bz_ujust,
+            tooltip="" if (bz_supported and bz_ujust) else bz_tip,
+        )
+        self.bazzite_eac_card.update_action(
+            self.bazzite_eac_revert_button,
+            text="Revert EAC boot args",
+            enabled=bz_supported and bz_ujust,
+            tooltip="" if (bz_supported and bz_ujust) else bz_tip,
+        )
+        self.bazzite_eac_card.update_action(
+            self.bazzite_eac_status_button,
+            text="Check EAC status",
+            enabled=bz_supported and bz_ujust,
+            tooltip="" if (bz_supported and bz_ujust) else bz_tip,
         )
 
         gfx_state = _mapping(tools.get("gfx1013_compute"))

@@ -121,10 +121,10 @@ private fun InstrumentoMovil(aplicacion: Aplicacion, datos: JsonObject, tarjeta:
         val paginas = when (clave) {
             "cpu" -> listOf("Configure CPU" to "cpu")
             "gpu" -> listOf("Configure Governor" to "gpu", "Configure CUs" to "cu")
-            else -> listOf("Fan Control" to "fans")
+            else -> listOf("Fan Control" to "fans", "Automatic curve" to "fans")
         }
         for ((nombre, destino) in paginas) {
-            FilaAbrir(t(nombre), colorTitulo = paleta.acento) { aplicacion.irA(destino) }
+            FilaAbrir(t(nombre), colorTitulo = paleta.acento) { aplicacion.irA(destino, if (nombre == "Automatic curve") "curve" else "") }
         }
     }
 }

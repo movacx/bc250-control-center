@@ -386,7 +386,7 @@ class ControlCenterWindow(QMainWindow):
 
         def _make_firmware():
             from .pages.firmware import FirmwarePage
-            return FirmwarePage(controller)
+            return FirmwarePage(controller, console=self.console)
 
         self.pages = _LazyPagesMapping(
             {"dashboard": self.dashboard},
@@ -1363,6 +1363,11 @@ class ControlCenterWindow(QMainWindow):
             console.retranslate()
 
     def _restore_start_page(self) -> None:
+        from bc250cc.application.firmware.secure_boot import recovery_path
+
+        if recovery_path().exists():
+            self.navigate("firmware")
+            return
         start = str(self.settings.value("settings/start_page", "dashboard"))
         if self.preferences.bool_value("settings/reopen_last_module", True):
             start = str(self.settings.value("settings/last_module", start))

@@ -131,7 +131,7 @@ class Host:
         for line in self.read("/etc/os-release").splitlines():
             if "=" in line:
                 key, value = line.split("=", 1)
-                if key in {"ID", "ID_LIKE", "VARIANT_ID", "IMAGE_ID"}:
+                if key in {"ID", "ID_LIKE", "VARIANT_ID", "IMAGE_ID", "VERSION_ID"}:
                     values[key] = value.strip().strip('\"\'').lower()
         return values
 

@@ -38,6 +38,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 from pathlib import Path
 
 import system_setup_ttm as ttm
@@ -709,6 +710,13 @@ def _allocate(path: Path, size: int) -> None:
         os.close(fd)
 
 
+def _btrfs_cow_enabled(host: Host, swap_file: str) -> bool:
+    if not host.command("lsattr"):
+        return False
+    flags = host.run("lsattr", "-d", "--", swap_file, check=False).split()
+    return bool(flags and "-" in flags[0] and "C" not in flags[0])
+
+
 def _btrfs_swapfile(host: Host, swap_file: str, path: Path, size: int) -> None:
     """``btrfs filesystem mkswapfile``, or its manual equivalent.
 
@@ -718,9 +726,9 @@ def _btrfs_swapfile(host: Host, swap_file: str, path: Path, size: int) -> None:
     """
     try:
         host.run("btrfs", "filesystem", "mkswapfile", "--size", str(size), swap_file)
-        if host.command("btrfs"):
-            host.run("btrfs", "property", "set", swap_file, "compression", "", check=False)
-        return
+        if not _btrfs_cow_enabled(host, swap_file):
+            return
+        raise SetupError("Btrfs created a copy-on-write swapfile")
     except SetupError:
         if path.exists():
             path.unlink()
@@ -729,8 +737,9 @@ def _btrfs_swapfile(host: Host, swap_file: str, path: Path, size: int) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     os.close(fd)
     host.run("chattr", "+C", swap_file)
-    if host.command("btrfs"):
-        host.run("btrfs", "property", "set", swap_file, "compression", "", check=False)
+    host.run("btrfs", "property", "set", swap_file, "compression", "")
+    if _btrfs_cow_enabled(host, swap_file):
+        raise SetupError("Btrfs did not apply No-COW before allocation")
     fd = os.open(path, os.O_WRONLY | os.O_NOFOLLOW)
     try:
         os.posix_fallocate(fd, 0, size)
@@ -811,11 +820,23 @@ def create_swap(host: Host, size: int, state: dict, target_mount: str | None = N
     created_here = False
     created_directory = False
     # Ownership is recorded before creation, so an interrupted setup is recoverable.
+    filesystem = host.run("findmnt", "-n", "-o", "FSTYPE", "--target", mount)
     if path.exists():
         if not state.get("owns_swap") or state.get("swap_dir", SWAP_DIR) != requested or path.stat().st_size != size:
             raise SetupError("Existing swapfile is not owned by this setup or has a different size; restore it first")
+        if filesystem == "btrfs" and swap_file not in swaps(host) and _btrfs_cow_enabled(host, swap_file):
+            # The C flag cannot repair already allocated extents. Keep the old
+            # file until its replacement is formatted in the same subvolume.
+            if shutil.disk_usage(directory).free < size:
+                raise SetupError("Insufficient space to replace the inactive copy-on-write swapfile safely")
+            with tempfile.TemporaryDirectory(dir=directory) as staging:
+                replacement = Path(staging) / "swapfile"
+                _btrfs_swapfile(host, "/" + str(replacement.relative_to(host.root)), replacement, size)
+                replacement.chmod(0o600)
+                if swap_file in swaps(host):
+                    raise SetupError("Swap became active while preparing the replacement")
+                replacement.replace(path)
     else:
-        filesystem = host.run("findmnt", "-n", "-o", "FSTYPE", "--target", mount)
         if filesystem not in {"ext4", "btrfs"}:
             raise SetupError("Disk swap currently requires Ext4 or Btrfs")
         usage = shutil.disk_usage(host.path(mount))
@@ -840,10 +861,10 @@ def create_swap(host: Host, size: int, state: dict, target_mount: str | None = N
                 # An empty plain directory inside a snapshotted parent subvolume (@)
                 # makes Btrfs reject swapon with EINVAL. Upgrade it to a subvolume.
                 try:
-                    subvol_ok = bool(host.run("btrfs", "subvolume", "show", requested, check=False).strip())
-                except Exception:
-                    subvol_ok = True
-                if not subvol_ok and not any(directory.iterdir()):
+                    host.run("btrfs", "subvolume", "show", requested)
+                except SetupError:
+                    if any(directory.iterdir()):
+                        raise SetupError("The managed Btrfs swap directory is not an empty subvolume.")
                     directory.rmdir()
             if not directory.exists():
                 created_directory = True
@@ -866,7 +887,20 @@ def create_swap(host: Host, size: int, state: dict, target_mount: str | None = N
     _relabel_swap_dir(host, requested)
     try:
         if swap_file not in swaps(host):
-            host.run("swapon", "--priority", "-2", swap_file)
+            if filesystem == "btrfs":
+                # Older btrfs-progs lack map-swapfile. Let the kernel validate those.
+                help_text = host.run("btrfs", "inspect-internal", "--help", check=False)
+                if "map-swapfile" in help_text:
+                    host.run("btrfs", "inspect-internal", "map-swapfile", swap_file)
+            try:
+                host.run("swapon", "--priority", "-2", swap_file)
+            except SetupError as exc:
+                if "Invalid argument" not in str(exc):
+                    raise
+                hint = ("Check the Btrfs data profile, snapshots and No-COW extents "
+                        "with btrfs inspect-internal map-swapfile"
+                        if filesystem == "btrfs" else "Check for sparse extents and the swap header")
+                raise SetupError(f"{exc}. {hint}. See the kernel log for the exact rejection.") from exc
         if swap_file not in swaps(host):
             raise SetupError("The kernel did not activate the backing swapfile")
         if not _active_size_matches(host, swap_file, size):

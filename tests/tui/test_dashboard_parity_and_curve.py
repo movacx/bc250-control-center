@@ -10,6 +10,20 @@ from .fakes import FakeService, FakeUI, make_context
 from .test_pages import choice, render, text_of
 
 
+def test_dashboard_shortcuts_open_editors_without_applying_changes():
+    ctx, ui = make_context(), FakeUI()
+    pages = build_pages()
+    layout = render(pages["dashboard"], ctx, ui)
+    for label, target in (("Configure CPU", "cpu"), ("Configure Governor", "gpu"),
+                          ("Configure CUs", "cu"), ("Fan Control", "fans"), ("Automatic curve", "fans")):
+        choice(layout, label).handler(ui)
+        assert ui.page == target
+    assert ui.tab == "channels"
+    render(pages["fans"], ctx, ui, ui.tab)
+    assert ctx.state("fans")["draft"]["mode"] == "curve"
+    assert not ui.ran
+
+
 @pytest.mark.parametrize('present', [True, False])
 def test_dashboard_shows_voltage_registered_oc_vrm_and_storage_without_hiding_missing_sensors(present):
     service = FakeService()

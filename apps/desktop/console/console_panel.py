@@ -330,7 +330,7 @@ class ConsolePanel(QFrame):
         line. The last tab is reset instead, which is the state the panel
         starts in.
         """
-        if tab.running_workflow:
+        if tab.running_workflow or tab.monitoring:
             return
         was_shell = tab.interactive
         if len(self._tabs) <= 1:
@@ -378,7 +378,7 @@ class ConsolePanel(QFrame):
         # yet. Declining here is what puts the workflow in a terminal window
         # rather than losing it.
         for tab in self._tabs:
-            if not tab.running:
+            if not tab.running and not tab.monitoring:
                 return tab
         return None
 
@@ -554,7 +554,7 @@ class ConsolePanel(QFrame):
         shell_tab = next(
             (tab for tab in self._tabs if tab.interactive and tab.running), None
         )
-        if shell_tab is not None and not self.active_tab.running_workflow:
+        if shell_tab is not None and not self.active_tab.running_workflow and not self.active_tab.monitoring:
             self._activate(shell_tab)
         elif self.active_tab.is_empty():
             self.open_shell()
@@ -757,6 +757,23 @@ class ConsolePanel(QFrame):
         self.slide_in()
         self._announce_running_count()
         self.workflow_started.emit()
+        return True
+
+    def start_monitor(self, title: str) -> ConsoleTab | None:
+        """Display a page-owned operation without offering Stop or Relaunch."""
+        tab = next((item for item in self._tabs if item.is_reusable()), None)
+        if tab is None and len(self._tabs) < MAXIMUM_TABS:
+            tab = self._new_tab()
+        if tab is not None:
+            tab.start_monitor(title, self._grid_height(with_input=False))
+            self.show_monitor(tab)
+        return tab
+
+    def show_monitor(self, tab: ConsoleTab, monitor_id=None) -> bool:
+        if tab not in self._tabs or (monitor_id is not None and tab.monitor_id is not monitor_id):
+            return False
+        self._activate(tab)
+        self.slide_in()
         return True
 
     def show_text(self, text: str, *, title: str = "") -> bool:

@@ -16,7 +16,7 @@ from ._shared import shell_header
 
 UPSTREAM = "https://github.com/movacx/bc250-native-sleep"
 BRANCH = "main"
-REVIEWED_REVISION = "31d0b14f36b039b70c5db0f886cff3356673ee7b"
+REVIEWED_REVISION = "1d91378ebdcb4cf2fc7209cccf7314dcaebd84b7"
 VERSION = "0.1.0"
 
 ARCH_FAMILIES = frozenset({"arch", "cachyos", "manjaro", "endeavouros", "garuda"})
@@ -271,8 +271,14 @@ def _checkout(family: str) -> list[str]:
 def _build_binary_commands(family: str) -> list[str]:
     fam = str(family or "").strip().lower()
     if fam in IMAGE_FAMILIES:
+        lock_compat = (
+            '    if grep -qx "version = 4" Cargo.lock 2>/dev/null && ! cargo metadata --offline --format-version 1 >/dev/null 2>&1; then\n'
+            '        sed -i "s/^version = 4$/version = 3/" Cargo.lock\n'
+            '    fi'
+        )
         return [
             'if command -v cargo >/dev/null 2>&1; then',
+            lock_compat,
             '    cargo build --release',
             'elif command -v podman >/dev/null 2>&1; then',
             '    echo "Building bc250-native-sleep inside a temporary Rust container (podman)..."',
@@ -282,6 +288,7 @@ def _build_binary_commands(family: str) -> list[str]:
             '    [ "$bc250_ro" = "enabled" ] && sudo steamos-readonly disable',
             '    sudo pacman -S --needed --noconfirm rust',
             '    [ "$bc250_ro" = "enabled" ] && sudo steamos-readonly enable',
+            lock_compat,
             '    cargo build --release',
             'else',
             '    echo "ERROR: cargo (Rust) or podman is required to build bc250-native-sleep on this immutable image." >&2',
@@ -296,6 +303,9 @@ def _build_binary_commands(family: str) -> list[str]:
         install_cmd = "sudo apt-get update && sudo apt-get install -y cargo rustc"
     return [
         f'if ! command -v cargo >/dev/null 2>&1; then\n    {install_cmd}\nfi',
+        'if grep -qx "version = 4" Cargo.lock 2>/dev/null && ! cargo metadata --offline --format-version 1 >/dev/null 2>&1; then\n'
+        '    sed -i "s/^version = 4$/version = 3/" Cargo.lock\n'
+        'fi',
         "cargo build --release",
     ]
 

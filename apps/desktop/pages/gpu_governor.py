@@ -21,6 +21,12 @@ from bc250cc.application.gpu.telemetry import (
     present_gpu_telemetry,
 )
 from bc250cc.application.gpu.voltage_apply import plan_voltage_apply
+from bc250cc.application.preparation.distribution_rows import (
+    BAZZITE_EAC_ENABLE,
+    BAZZITE_EAC_REVERT,
+    CACHYOS_EAC_BOOT,
+    CACHYOS_EAC_SETUP,
+)
 from bc250cc.application.preparation.gpu_dependency_plan import (
     DEFAULT_PREPARATION_COMPONENTS,
     GpuDependencyPlan,
@@ -1726,6 +1732,77 @@ class GpuGovernorPage(GpuGovernorStateMixin, QWidget):
                 self, title, tr("The change was staged. Reboot after the terminal reports success."),
             ),
             tr("Could not change the kernel boot options"), controls=(), error_parent=parent,
+        )
+
+    def _manage_bazzite_eac(
+        self, action: str, *, dialog_parent: QWidget | None
+    ) -> None:
+        key = str(action or "status").strip().lower()
+        if key in {"enable", "revert"}:
+            enable = key == "enable"
+            confirmation = ConfirmDialog(
+                "Enable EAC boot args" if enable else "Revert EAC boot args",
+                tr(BAZZITE_EAC_ENABLE if enable else BAZZITE_EAC_REVERT),
+                summary=(
+                    (tr("Command"), "ujust check-anticheat --set-kargs" if enable else "ujust check-anticheat --unset-kargs"),
+                    (tr("Next reboot"), tr("Applies the updated boot arguments")),
+                ),
+                confirm_text=tr("Enable EAC boot args" if enable else "Revert EAC boot args"),
+                tone="orange",
+                parent=dialog_parent or self,
+            )
+            if confirmation.exec() != QDialog.DialogCode.Accepted:
+                return
+        self._run_backend_action(
+            lambda: self.controller.gestionar_bazzite_eac(key),
+            lambda _result: GpuGovernorPage._record_preparation_result(
+                self, "Easy Anti-Cheat (Bazzite)", "EAC workflow opened",
+            ),
+            "Bazzite EAC workflow failed",
+            controls=(),
+            error_parent=dialog_parent,
+        )
+
+    def _manage_cachyos_eac(
+        self, action: str, *, dialog_parent: QWidget | None
+    ) -> None:
+        key = str(action or "setup").strip().lower()
+        if key == "setup":
+            confirmation = ConfirmDialog(
+                "Install / repair EAC kernel",
+                tr(CACHYOS_EAC_SETUP),
+                summary=(
+                    (tr("Command"), "sudo eac-setup"),
+                    (tr("Requirements"), tr("TPM 2.0, Secure Boot and IOMMU enabled")),
+                ),
+                confirm_text=tr("Run eac-setup"),
+                tone="orange",
+                parent=dialog_parent or self,
+            )
+            if confirmation.exec() != QDialog.DialogCode.Accepted:
+                return
+        elif key == "boot":
+            confirmation = ConfirmDialog(
+                "Reboot into EAC kernel",
+                tr(CACHYOS_EAC_BOOT),
+                summary=(
+                    (tr("Command"), "sudo eac-setup boot"),
+                    (tr("Next reboot"), tr("Returns automatically to your normal kernel")),
+                ),
+                confirm_text=tr("Reboot into EAC"),
+                tone="orange",
+                parent=dialog_parent or self,
+            )
+            if confirmation.exec() != QDialog.DialogCode.Accepted:
+                return
+        self._run_backend_action(
+            lambda: self.controller.gestionar_cachyos_eac(key),
+            lambda _result: GpuGovernorPage._record_preparation_result(
+                self, "Easy Anti-Cheat kernel (CachyOS)", "EAC workflow opened",
+            ),
+            "CachyOS EAC workflow failed",
+            controls=(),
+            error_parent=dialog_parent,
         )
 
     def _prepare_cachyos_bc250(

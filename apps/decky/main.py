@@ -2253,6 +2253,7 @@ class Plugin:
         if (
             not isinstance(kind, str) or kind not in {"switch", "value", "smt-live"}
             or not isinstance(option, str) or not re.fullmatch(r"[a-zA-Z0-9_.=-]{1,80}", option)
+            and not (kind == "switch" and option == "lsm=landlock,lockdown,yama,integrity,apparmor,bpf")
             or not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9,]{0,64}", value)
             or (kind in {"switch", "smt-live"} and value not in {"on", "off"})
             or (kind == "smt-live" and option != "smt")

@@ -4,6 +4,25 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+CACHYOS_EAC_SETUP = (
+    "Runs CachyOS's official eac-setup tool to enroll the CachyOS EAC CA certificate, "
+    "install linux-cachyos-eac and systemd-boot-cachyos-signed, and create a separate "
+    "UEFI entry (CachyOS EAC). Your normal Limine boot entry stays untouched."
+)
+CACHYOS_EAC_BOOT = (
+    "Sets UEFI BootNext to CachyOS EAC and restarts the board once into the signed "
+    "Easy Anti-Cheat kernel. Do not pick linux-cachyos-eac from Limine; use this "
+    "one-time boot instead. The next normal reboot returns to your default kernel."
+)
+BAZZITE_EAC_ENABLE = (
+    "Runs Bazzite's official ujust check-anticheat --set-kargs command to apply the "
+    "Easy Anti-Cheat Linux v2 boot arguments. Reboot to apply."
+)
+BAZZITE_EAC_REVERT = (
+    "Runs Bazzite's official ujust check-anticheat --unset-kargs command to remove the "
+    "Easy Anti-Cheat Linux v2 boot arguments. Reboot to apply."
+)
+
 #: Where the SteamOS toolkit's own row replaces ours. Ours stays visible for
 #: anyone who already has it installed, so it can still be updated or removed.
 SUPERSEDED_WHEN = frozenset({"", "not-installed", "unsupported", "managed-elsewhere", "hardware-vcn", "unknown"})

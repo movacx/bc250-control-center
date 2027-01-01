@@ -450,6 +450,17 @@
       "retryable": false
     },
     {
+      "code": "BC250-FW-001",
+      "markers": [
+        "BC250_IOMMU_FAILURE",
+        "remove amdgpu from MODULES in mkinitcpio",
+        "mkinitcpio.conf uses kms without modconf",
+        "bc250-iommu-gpu-passthrough"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
       "code": "BC250-AI-004",
       "markers": [
         "BC250_TOOL_AI_BUILD"
@@ -547,6 +558,17 @@
         "sudo: a password is required",
         "Error executing command as another user: Not authorized",
         "QUICK_ACCESS_AUTH"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
+      "code": "BC250-FW-002",
+      "markers": [
+        "BC250_SECUREBOOT_FAILURE",
+        "System is not in Setup Mode",
+        "sbctl enroll-keys",
+        "limine-enroll-config"
       ],
       "exit_statuses": [],
       "retryable": false
@@ -935,6 +957,8 @@
     "Oberon profile changes require an idle GPU",
     "DKMS installation did not produce a module",
     "systemd-sysext or another immutable layer",
+    "remove amdgpu from MODULES in mkinitcpio",
+    "mkinitcpio.conf uses kms without modconf",
     "bc250_memory: SMU debug access is locked",
     "cannot execute: required file not found",
     "Another git process seems to be running",
@@ -1007,6 +1031,8 @@
     "corrupted package .checksum",
     "cannot be verified and repo",
     "Could not connect to server",
+    "bc250-iommu-gpu-passthrough",
+    "System is not in Setup Mode",
     "STEAMOS_AMDGPU_BUILD_FAILED",
     "headers for another kernel",
     "DKMS tree already contains",
@@ -1037,6 +1063,7 @@
     "QUICK_ACCESS_GPU_VOLTAGE",
     "UMR still does not start",
     "QUICK_ACCESS_CPU_SERVICE",
+    "BC250_SECUREBOOT_FAILURE",
     "does not apply to linux-",
     "unable to lock database",
     "could not lock database",
@@ -1096,6 +1123,7 @@
     "Connection timed out",
     "Usable URL not found",
     "ninja: build stopped",
+    "limine-enroll-config",
     "BC250_TOOL_AI_VULKAN",
     "Timeout was reached",
     "smu timed out after",
@@ -1108,6 +1136,7 @@
     "returned error: 404",
     "Operation timed out",
     "cannot find -lgcc_s",
+    "BC250_IOMMU_FAILURE",
     "BC250_TOOL_AI_BUILD",
     "BC250_TOOL_AI_INPUT",
     "BC250_TOOL_BATOCERA",
@@ -1129,6 +1158,7 @@
     "CU_HELPER_MISSING",
     "FIRMA: INCORRECTO",
     "returned error: 5",
+    "sbctl enroll-keys",
     "BC250_TOOL_AI_SMU",
     "BC250_TOOL_AI_RUN",
     "QUICK_ACCESS_TTM",

@@ -680,6 +680,30 @@ _CODES: tuple[ErrorCode, ...] = (
         requires="Read-only file system",
     ),
     ErrorCode(
+        "BC250-FW-001",
+        "The IOMMU GPU passthrough workflow failed.",
+        "Ciphay's linux/iommu.sh script stopped while configuring the early GPU identity-mode service, kernel arguments or initramfs.",
+        "Keep IOMMU disabled in the BIOS, review the terminal output above and send a report with the log.",
+        markers=(
+            "BC250_IOMMU_FAILURE",
+            "remove amdgpu from MODULES in mkinitcpio",
+            "mkinitcpio.conf uses kms without modconf",
+            "bc250-iommu-gpu-passthrough",
+        ),
+    ),
+    ErrorCode(
+        "BC250-FW-002",
+        "The Secure Boot key enrollment or boot signing workflow failed.",
+        "sbctl or the bootloader signing step reported an error (for example, the BIOS is not in Setup Mode or a boot image could not be signed).",
+        "Keep Secure Boot disabled in the BIOS until all boot images are signed. If Setup Mode is required, open BIOS › Security › Secure Boot › Custom › Reset To Setup Mode and try again.",
+        markers=(
+            "BC250_SECUREBOOT_FAILURE",
+            "System is not in Setup Mode",
+            "sbctl enroll-keys",
+            "limine-enroll-config",
+        ),
+    ),
+    ErrorCode(
         "BC250-VRAM-002",
         "The GDDR6 driver is installed but SMU debug access is locked.",
         "The firmware blocked the driver's SMU patch.",

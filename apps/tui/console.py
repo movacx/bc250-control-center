@@ -55,6 +55,7 @@ class Console:
         self.log_file = ""  # the last workflow's full log, named in the pane's header
         self.result: object = None
         self.process: subprocess.Popen | None = None
+        self.protected = False
         self.master: int | None = None
         self.started = time.monotonic()
         self.finished_at: float | None = None
@@ -148,7 +149,7 @@ class Console:
     # -- keyboard -------------------------------------------------------------
 
     def send(self, data: bytes) -> bool:
-        if self.master is None:
+        if self.master is None or (self.protected and data in (b"\x03", b"\x04", b"\x1a", b"\x1c")):
             return False
         try:
             os.write(self.master, data)
@@ -158,6 +159,8 @@ class Console:
 
     def interrupt(self) -> None:
         """Ctrl+C for whatever is waiting on the console (a command, or a password prompt)."""
+        if self.protected:
+            return
         self.interrupted = True
         if self.send(b"\x03"):  # the pty turns it into SIGINT for its foreground group
             return

@@ -83,6 +83,13 @@ internal fun PreparacionPanel(aplicacion: Aplicacion, datos: JsonObject, alDialo
                             }
                         }
                     }
+                    if (columnas == 4 && componentes.size % columnas == 0) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                            repeat(columnas - 1) { Spacer(Modifier.weight(1f)) }
+                            Boton(t("Prepare selected ({count})", "count" to seleccionados.size.toString()), ::preparar,
+                                Modifier.weight(1f), ClaseBoton.PRINCIPAL, libre && "runtime" in seleccionados)
+                        }
+                    }
                     if (columnas != 4) {
                         Boton(t("Prepare selected ({count})", "count" to seleccionados.size.toString()), ::preparar,
                             Modifier.fillMaxWidth(), ClaseBoton.PRINCIPAL, libre && "runtime" in seleccionados)

@@ -32,6 +32,8 @@ import org.bc250.controlcenter.datos.t
 import org.bc250.controlcenter.datos.texto
 import org.bc250.controlcenter.datos.textos
 import org.bc250.controlcenter.paginas.EleccionFirmware
+import org.bc250.controlcenter.paginas.LinuxFirmware
+import org.bc250.controlcenter.paginas.LinuxFirmwareDialogs
 import org.bc250.controlcenter.paginas.guardarLogoFirmware
 import org.bc250.controlcenter.paginas.prepararUsb
 import org.bc250.controlcenter.tema.ColoresActuales
@@ -47,7 +49,8 @@ fun PaginaFirmwareMovil(aplicacion: Aplicacion) {
         }
     }
     val datos = aplicacion.lectura("firmware")
-    LaunchedEffect(datos.texto("default_family")) {
+    LaunchedEffect(datos.texto("default_family"), datos.objeto("linux").logico("pending"), eleccion.familia) {
+        if (datos.objeto("linux").logico("pending")) eleccion.familia = "ciphay-linux"
         if (eleccion.familia.isEmpty()) eleccion.familia = datos.texto("default_family")
     }
     val familia = datos.objetos("families").firstOrNull { it.texto("key") == eleccion.familia }
@@ -57,7 +60,7 @@ fun PaginaFirmwareMovil(aplicacion: Aplicacion) {
     val libre = aplicacion.puedeControlar && aplicacion.trabajo.libre && !eleccion.guardandoLogo
     val lista = familia != null && imagen != null && unidad != null && unidad.logico("eligible") && imagen.logico("available")
     PaginaMovil("firmware", pie = {
-        BotonMovil(t("Prepare USB"), Modifier.weight(1f), ClaseBoton.PRINCIPAL, libre && lista && datos.logico("udisks")) {
+        if (eleccion.familia != "ciphay-linux") BotonMovil(t("Prepare USB"), Modifier.weight(1f), ClaseBoton.PRINCIPAL, libre && lista && datos.logico("udisks")) {
             prepararUsb(aplicacion, datos, familia, clave, unidad, eleccion)
         }
     }) {
@@ -65,9 +68,14 @@ fun PaginaFirmwareMovil(aplicacion: Aplicacion) {
         val familias = datos.objetos("families")
         CatalogoFirmware(t("Modded BIOS"), familias.filter { it.texto("origin") != "stock" }, eleccion)
         CatalogoFirmware(t("Stock BIOS (ASRock)"), familias.filter { it.texto("origin") == "stock" }, eleccion)
+        if (eleccion.familia == "ciphay-linux") {
+            val mobile = movil()
+            LinuxFirmware(aplicacion, datos.objeto("linux"), eleccion) { mobile.abrirConsola(aplicacion) }
+            return@PaginaMovil
+        }
         LogoFirmware(aplicacion, datos, familia, eleccion)
         UnidadesFirmware(datos, eleccion)
-        NotaMovil(t("Everything on it will be erased. The app never flashes the BIOS."), ColoresActuales.current.naranja)
+        NotaMovil(t("Everything on it will be erased and replaced by the BIOS update kit. This cannot be undone."), ColoresActuales.current.naranja)
         val movil = movil()
         GrupoMovil {
             FilaAbrir(t("Preparation"), valor = imagen?.texto("label") ?: "") {
@@ -87,6 +95,7 @@ fun PaginaFirmwareMovil(aplicacion: Aplicacion) {
             }
         }
     }
+    if (eleccion.familia == "ciphay-linux") LinuxFirmwareDialogs(aplicacion, datos.objeto("linux"), eleccion)
 }
 
 @Composable

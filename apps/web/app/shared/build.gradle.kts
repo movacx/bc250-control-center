@@ -74,7 +74,18 @@ kotlin {
     }
 }
 
+val firmwareGuideAssets = tasks.register<Sync>("firmwareGuideAssets") {
+    from(layout.projectDirectory.dir("src/commonMain/composeResources"))
+    from(rootProject.file("../../../assets/secure-boot-guide")) {
+        into("files/secure-boot-guide")
+    }
+    into(layout.buildDirectory.dir("generated/firmware-guide"))
+}
+
 compose.resources {
+    customDirectory(sourceSetName = "commonMain", directoryProvider = firmwareGuideAssets.map {
+        layout.buildDirectory.dir("generated/firmware-guide").get()
+    })
     packageOfResClass = "org.bc250.controlcenter.recursos"
 }
 

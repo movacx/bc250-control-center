@@ -108,12 +108,15 @@ def leer(ctx, live):
                         fila("GPU voltage", mostrar((gpu.get("voltage_mv") or 0) / 1000, "V", 3))]),
         grupo("Clocks", [fila(label, mostrar(gpu.get(key), "MHz")) for label, key in
                          (("MCLK", "memory_frequency_mhz"), ("SOCCLK", "soc_frequency_mhz"), ("FCLK", "fabric_frequency_mhz"))]),
+        grupo("Security", [fila(label, value, detail) for _, label, value, detail in datos["security"]]),
         grupo("Memory", [fila_memoria(label, obj.get(used), obj.get(total)) for label, obj, used, total in
                          (("VRAM", gpu, "vram_used", "vram_total"), ("GTT", gpu, "gtt_used", "gtt_total"),
                           ("System memory", ram, "used", "total"))], 1),
         grupo("Status", [fila("GPU load", mostrar(gpu.get("usage_percent"), "%", cero=True)),
                          fila("Compute Units", f"{activos} / 40" if activos is not None else "Not detected"),
-                         fila("Governor", daemon.get("governor_backend") or "Not detected"),
+                         fila("Governor", {"cyan-skillfish-governor-smu": "Cyan Skillfish",
+                                           "oberon-governor": "Oberon Governor"}.get(
+                                               daemon.get("governor_backend"), daemon.get("governor_backend") or "Not detected")),
                          fila("Requested range", f"{daemon.get('current_min', '--')} – {daemon.get('current_max', '--')} MHz",
                               tr_format("Accepted {maximum} MHz", maximum=daemon["current_max"]) if daemon.get("current_max") else ""),
                          fila("PCIe link", gpu.get("pcie_link") or "Not detected"),
@@ -121,7 +124,7 @@ def leer(ctx, live):
     ]
     pwm = ventilador.get("pwm")
     refrigeracion = [grupo("Fan", [fila("PWM duty", mostrar(pwm * 100 / 255 if isinstance(pwm, (int, float)) else None, "%", cero=True)),
-                                    fila("PWM mode", FAN_OWNER_LABELS.get(ventilador.get("owner"), "Not detected")),
+                                    fila("PWM mode", FAN_OWNER_LABELS.get(ventilador.get("owner")) or ventilador.get("mode") or "Not detected"),
                                     fila("Board temperature", mostrar(sensores.get("board_temperature_c"), "°C", 1))]),
                      grupo("M.2 drive", [fila("Temperature", mostrar(sensores.get("nvme_temperature_c"), "°C", 1)),
                                           fila("Hotspot", mostrar(sensores.get("nvme_hotspot_temperature_c"), "°C")),
@@ -131,7 +134,7 @@ def leer(ctx, live):
                    memoria(item.get("used"), item.get("total"))) for item in (disco.get("volumes") or [])[1:]]
     if extras:
         refrigeracion.append(dict(grupo("Storage", extras), collapsed=True))
-    refrigeracion.append(grupo("BIOS", [fila("Version", tools.get("bios_version") or DashboardPage._bios(ctx))]))
+    refrigeracion.append(grupo("BIOS", [fila("Version", *datos["bios"])]))
     nucleos = []
     cargas, frecuencias = cpu.get("per_core_percent") or [], cpu.get("per_core_frequency_mhz") or []
     for indice in range(8):
@@ -198,9 +201,9 @@ def leer(ctx, live):
             "cards": [{"key": "cpu", "title": "Processor", "primary": mostrar((cpu.get("frequency_mhz") or 0) / 1000,
                 "GHz", 2), "value": mostrar((cpu.get("frequency_mhz") or 0) / 1000, decimales=2), "unit": "GHz", "groups": cpu_grupos},
                       {"key": "gpu", "title": "Graphics", "primary": mostrar(gpu.get("frequency_mhz"), "MHz"),
-                          "value": mostrar(gpu.get("frequency_mhz")), "unit": "MHz", "groups": gpu_grupos},
+                          "value": mostrar(gpu.get("frequency_mhz")) if gpu.get("frequency_mhz") else "--", "unit": "MHz", "groups": gpu_grupos},
                       {"key": "fans", "title": "Cooling", "primary": mostrar(ventilador.get("rpm"), "RPM", cero=True),
-                          "value": mostrar(ventilador.get("rpm"), cero=True), "unit": "RPM", "groups": refrigeracion}],
+                          "value": mostrar(ventilador.get("rpm")) if ventilador.get("rpm") else "--", "unit": "RPM", "groups": refrigeracion}],
             "cores": nucleos, "topology": topologia, "telemetry": telemetria,
                 "preparation": conflictos_preparacion(tools), "components": componentes, "quick_access": quick,
             "system": tools.get("os_label") or tools.get("os_name") or tools.get("os_family") or "Not detected",

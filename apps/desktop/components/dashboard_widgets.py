@@ -3251,6 +3251,7 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
                 self.dynamic_uma_card,
                 self.advanced_tool_cards["hdr_dynamic"][0],
                 self.steamos_proton_card, *self.cachyos_cards,
+                self.cachyos_eac_card, self.bazzite_eac_card,
                 *self.real_toolkit_rows.cards_for("graphics"),
                 *self.steamos_alternative_rows.cards_for("graphics"),
             )),

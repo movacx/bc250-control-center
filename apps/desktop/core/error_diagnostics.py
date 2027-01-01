@@ -869,6 +869,34 @@ _RULES = tuple(
 # Two faults no rule above describes; first, as their patterns name nothing else.
 _RULES = (
     _Rule(
+        "BC250-FIRMWARE-003",
+        (r"incomplete bios read", r"backup verification failed", r"(?:verified|original) backup has changed",
+         r"invalid original backup", r"chip model does not match the backup",
+         r"selected backup does not match the interrupted installation",
+         r"compatible bios and a verified backup are required", r"invalid bios check result"),
+        "The BIOS backup could not be verified.",
+        "The chip reading or backup did not pass a required identity or integrity check.",
+        "Do not write to the chip. Preserve the original backup and read the technical detail; if an installation was interrupted, keep the board powered on and follow the recovery guide.",
+    ),
+    _Rule(
+        "BC250-FIRMWARE-004",
+        (r"resolve the pending bios recovery first", r"keep the board powered on\. open firmware to resume recovery",
+         r"board does not match the pending recovery", r"recovery information does not match this boot or firmware revision",
+         r"invalid recovery information"),
+        "The BIOS recovery needs attention.",
+        "A previous BIOS operation requires recovery, or its recovery information could not be verified.",
+        "Keep the board powered on, preserve the original backup and follow the recovery guide. Do not write an unverified backup.",
+    ),
+    _Rule(
+        "BC250-FIRMWARE-005",
+        (r"checking requires an amd bc-250 with p3\.00", r"check the board, tools and boot status again",
+         r"this action requires a regular user session on an amd bc-250 with p3\.00",
+         r"invalid firmware confirmation", r"verify the iommu fix first"),
+        "The BIOS operation cannot start yet.",
+        "A required board, boot, tool, confirmation or IOMMU check has not passed.",
+        "Review the detailed message and the firmware guide, then check the requirements again before proceeding.",
+    ),
+    _Rule(
         "BC250-RECOVERY-002",
         (r"recovery (?:file|entry|backup|manifest|files)", r"source changed and is no longer a regular file",
          r"non-captured recovery entry"),

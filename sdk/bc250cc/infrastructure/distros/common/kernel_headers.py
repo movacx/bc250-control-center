@@ -135,6 +135,11 @@ def headers_state(
               "kernel_package": "", "headers": "", "modules": ()}
     if not manager:
         return result
+    if kernel.endswith("-cachyos-eac"):
+        # The signed CachyOS Easy Anti-Cheat kernel rejects unsigned DKMS modules
+        # and CachyOS advises against installing linux-cachyos-eac-headers.
+        result["state"] = NOT_APPLICABLE
+        return result
     if not (modules_root / kernel).is_dir():
         # An update replaced the running kernel; its modules are gone from disk.
         result["state"] = REBOOT_PENDING
@@ -155,6 +160,9 @@ def headers_state(
 
 def _arch_steps() -> list[str]:
     return [
+        'case "$bc250_kernel" in *-cachyos-eac) '
+        'echo "INFO: $bc250_kernel is the signed CachyOS Easy Anti-Cheat kernel; headers and DKMS modules are not supported on it. Boot your normal kernel to repair headers or DKMS modules."; '
+        'exit 0 ;; esac',
         'bc250_owner="$(pacman -Qqo "/usr/lib/modules/$bc250_kernel/vmlinuz" 2>/dev/null || true)"',
         'if [ -z "$bc250_owner" ]; then echo "The running kernel $bc250_kernel is no longer installed: an update '
         'replaced it. Restart the computer to use the installed kernel, then check again."; exit 3; fi',
@@ -241,7 +249,13 @@ def external_dkms_warning() -> str:
 
 def _repair_registered_drivers() -> str:
     """Repair only registered BC250 drivers, never every package in the DKMS tree."""
-    return r"""bc250_rebuilt=0
+    return r"""case "$bc250_kernel" in
+    *-cachyos-eac)
+        echo "INFO: $bc250_kernel is the signed CachyOS Easy Anti-Cheat kernel; DKMS modules are not supported on it. Skipping DKMS repair (boot your normal kernel to repair DKMS modules)."
+        exit 0
+        ;;
+esac
+bc250_rebuilt=0
 for name in @PACKAGES@; do
     root="/var/lib/dkms/$name"
     [ -d "$root" ] || continue

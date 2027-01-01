@@ -93,6 +93,21 @@ EXTRAS: tuple[ExtraKarg, ...] = (
     _extra("nvme_poll_queues", "nvme.poll_queues=1", "NVMe polling queues (S3 sleep stability)",
            "Adds one dedicated NVMe polling queue to stabilize NVMe SSD resume from ACPI S3 sleep on the BC-250. "
            "Applies on next boot.", "Enable NVMe poll queues", "Restore default NVMe queues"),
+    _extra("kexec_load_disabled", "sysctl.kernel.kexec_load_disabled=1", "Disable kexec at boot (Anti-cheat / EAC)",
+           "Sets sysctl.kernel.kexec_load_disabled=1 at boot, required by Easy Anti-Cheat (such as Fortnite) "
+           "alongside TPM 2.0, Secure Boot and IOMMU. Applies on next boot.", "Disable kexec", "Allow kexec"),
+    _extra("iommu_passthrough_off", "iommu.passthrough=0", "Strict IOMMU mode (Anti-cheat / EAC)",
+           "Sets iommu.passthrough=0 at boot, required by Easy Anti-Cheat (such as Fortnite). Keep Ciphay's "
+           "IOMMU GPU fix installed so the BC-250 GPU stays in identity mode; applies on next boot.",
+           "Enable strict IOMMU", "Restore IOMMU mode"),
+    _extra("intel_iommu_on", "intel_iommu=on", "Intel IOMMU flag (Anti-cheat / EAC)",
+           "Sets intel_iommu=on at boot. Ignored by AMD hardware, but Easy Anti-Cheat (such as Fortnite) checks "
+           "for this flag on the kernel command line. Applies on next boot.",
+           "Enable intel_iommu=on", "Remove intel_iommu=on"),
+    _extra("lockdown_integrity", "lockdown=integrity", "Kernel lockdown · integrity (Anti-cheat / EAC)",
+           "Sets lockdown=integrity at boot to restrict unsigned kernel modifications, often required by Easy "
+           "Anti-Cheat (such as Fortnite) alongside Secure Boot. Applies on next boot.",
+           "Enable lockdown", "Disable lockdown"),
     _extra("cu_unlock", "amdgpu.bc250_cc_write_mode=3", "Compute Units unlock (kernel)",
            "Unlocks all 40 GPU compute units through the BC-250 kernel at boot without umr. Turn off the live CU "
            "service first; applies on next boot.", "Unlock all 40 CUs", "Restore CU lock",

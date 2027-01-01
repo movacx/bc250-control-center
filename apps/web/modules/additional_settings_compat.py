@@ -273,22 +273,6 @@ def _bazzite_kernel_options_state(tools: dict) -> dict | None:
     }
 
 
-def _bazzite_toggle_work(service, option: str, on: bool):
-    from bc250cc.infrastructure.distros.bazzite.bazzite_extra_kargs import EXTRAS
-
-    if option == "mitigations=off":
-        return lambda: service.gestionar_mitigaciones_bazzite("restore" if on else "disable")
-    if option == "nosmt":
-        return lambda: service.gestionar_smt_bazzite("restore" if on else "disable")
-    if option == "loglevel=0":
-        return lambda: service.gestionar_mensajes_arranque_bazzite("restore" if on else "hide")
-    by_arg = {spec.spec.argument: spec.key for spec in EXTRAS}
-    key = by_arg.get(option)
-    if key:
-        return lambda k=key, a=("restore" if on else "enable"): service.gestionar_karg_bazzite(k, a)
-    return None
-
-
 def kernel_options(service, setup: dict, mine: dict | None = None, *, bazzite_tools: dict | None = None) -> Panel | None:
     state = setup.get("kernel_options") or {}
     if not (setup.get("helper_available") and state.get("available")):
@@ -322,7 +306,7 @@ def kernel_options(service, setup: dict, mine: dict | None = None, *, bazzite_to
         question = "" if on else tr(text)
         is_danger = not on and (weight == "red" or option not in kernel_option_rows.NEUTRAL)
         work = (
-            _bazzite_toggle_work(service, option, on)
+            kernel_option_rows.bazzite_toggle_work(service, option, on)
             if is_rpm_ostree
             else (lambda w=wanted: service.gestionar_opciones_kernel(w))
         )

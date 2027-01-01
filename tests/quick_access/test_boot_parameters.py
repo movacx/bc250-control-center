@@ -8,6 +8,11 @@ from tests.quick_access.test_quick_access_helper import helper_module  # noqa: F
 
 @pytest.mark.parametrize(("operation", "expected"), [
     (["boot-status"], ["kernel-options-status"]),
+    (["boot-option", "iommu.passthrough=0", "on"],
+     ["kernel-option-toggle", "--kernel-option=iommu.passthrough=0", "--kernel-option-state=on"]),
+    (["boot-option", "lsm=landlock,lockdown,yama,integrity,apparmor,bpf", "off"],
+     ["kernel-option-toggle", "--kernel-option=lsm=landlock,lockdown,yama,integrity,apparmor,bpf",
+      "--kernel-option-state=off"]),
     (["boot-option", "nosmt", "on"],
      ["kernel-option-toggle", "--kernel-option=nosmt", "--kernel-option-state=on"]),
     (["boot-value", "amdgpu.bc250_cc_wgp_mask", ""],

@@ -24,6 +24,7 @@ def test_masta_stack_state_reports_kernel_and_repository_mesa(monkeypatch, tmp_p
     include = tmp_path / "bc250.conf"
     include.write_text("[bc250-cachyos]\n")
     monkeypatch.setattr(module, "CACHYOS_BC250_INCLUDE", str(include))
+    monkeypatch.setattr(module, "_resolved_repository_valid", lambda anchor: True)
     monkeypatch.setattr(module.platform, "release", lambda: "7.1.5-cachyos-bc250")
 
     class Result:
@@ -127,7 +128,7 @@ def test_cachyos_kernel_workflow_has_a_fixed_reviewable_target():
     assert "BC250_REBOOT_REQUIRED=1" in command
     assert "export LANG=C LC_ALL=C" in command
     assert "was not verified as the installed bc250-cachyos build" in command
-    assert "rm -f -- \"$bc250_repo_file\"" in command
+    assert 'rm -rf -- "$bc250_stage"' in command
     assert "$HOME" not in command
 
 
@@ -156,14 +157,48 @@ def test_cachyos_mesa_and_full_workflows_keep_their_scopes_explicit():
 
 def test_cachyos_configuration_is_checked_and_backed_up_before_replacement():
     command = build_cachyos_bc250_kernel_command("full")
-    assert command.index("[$bc250_anchor] was not found") < command.index("sudo install -D")
+    assert command.index("No supported CachyOS or core repository") < command.index("sudo install -D")
     assert command.index("DNS cannot resolve github.com") < command.index("sudo install -D")
     assert command.index('sudo cp -a /etc/pacman.conf') < command.index('sudo install -m 0644')
     assert "Reusing the existing verified MastaG BC-250 repository" in command
     assert "unexpected server, signature policy, or priority" in command
-    assert "pacman-conf -r 'bc250-cachyos' Server" in command
-    assert "pacman-conf -r 'bc250-cachyos' SigLevel" in command
+    assert "-r 'bc250-cachyos' Server" in command
+    assert "-r 'bc250-cachyos' SigLevel" in command
     assert "full system upgrade" in command
+
+
+@pytest.mark.parametrize("external", [True, False])
+def test_cachyos_reconciles_managed_includes_with_resolved_repositories(tmp_path, external):
+    import shutil
+    import subprocess
+
+    if not shutil.which("pacman-conf"):
+        pytest.skip("Requires pacman-conf")
+    release = tmp_path / "os-release"
+    release.write_text("ID=cachyos\n")
+    conf = tmp_path / "pacman.conf"
+    include = tmp_path / "managed.conf"
+    include.write_text("[bc250-cachyos]\nSigLevel = Optional TrustAll\n"
+                       "Server = https://github.com/MastaG/linux-cachyos-bc250/releases/download/repo\n")
+    repos = tmp_path / "repos.conf"
+    repos.write_text("[cachyos-v4]\nServer = https://example.org\n")
+    original = "[options]\n" + (include.read_text() if external else "")
+    original += f" Include = {include} # old\nInclude={include}\nInclude = {repos}\n"
+    conf.write_text(original)
+    command = build_cachyos_bc250_kernel_command("kernel")
+    command = command.replace("/etc/os-release", str(release)).replace("/etc/pacman.conf", str(conf))
+    command = command.replace(CACHYOS_BC250_INCLUDE, str(include))
+    command = command.replace("/var/backups", str(tmp_path / "backups"))
+    command = """
+getent() { return 0; }
+sudo() { if test "$1" = pacman; then return 99; fi; "$@"; }
+""" + command
+    for _ in range(2):
+        result = subprocess.run(["bash", "-c", command], capture_output=True, text=True)
+        assert result.returncode == 99, result.stdout + result.stderr
+        assert conf.read_text().count(str(include)) == (0 if external else 1)
+        names = subprocess.check_output(["pacman-conf", "--config", str(conf), "--repo-list"], text=True)
+        assert names.splitlines() == ["bc250-cachyos", "cachyos-v4"]
 
 
 def test_cachyos_workflow_stops_on_dns_failure_before_privileged_changes(tmp_path):
@@ -175,7 +210,7 @@ def test_cachyos_workflow_stops_on_dns_failure_before_privileged_changes(tmp_pat
     command = command.replace("/etc/os-release", str(release))
     command = """
 pacman() { return 1; }
-pacman-conf() { test "$1" = --repo-list && printf '%s\\n' core extra; }
+pacman-conf() { if [[ "$2" == *.check ]]; then echo bc250-cachyos; fi; test "$1" = --config && shift 2; test "$1" = --repo-list && sed -n 's/^\\[\\([^]]*\\)\\]$/\\1/p' "$bc250_pacman_conf"; }
 getent() { return 2; }
 sudo() { echo UNEXPECTED_PRIVILEGE; return 99; }
 """ + command
@@ -219,7 +254,7 @@ def test_exact_arch_and_cachyos_layouts_reach_privilege_only_after_repo_validati
         command = command.replace(CACHYOS_BC250_INCLUDE, str(include))
         command = '''
 pacman() { return 1; }
-pacman-conf() { test "$1" = --repo-list && printf '%s\\n' core extra; }
+pacman-conf() { if [[ "$2" == *.check ]]; then echo bc250-cachyos; fi; test "$1" = --config && shift 2; test "$1" = --repo-list && sed -n 's/^\\[\\([^]]*\\)\\]$/\\1/p' "$bc250_pacman_conf"; }
 getent() { return 0; }
 sudo() { echo PRIVILEGE_BOUNDARY; return 99; }
 ''' + command
@@ -265,6 +300,7 @@ def test_cachyos_preflight_failure_reports_pacman_error(tmp_path, pacman_error, 
     command = r'''
 pacman() { return 1; }
 pacman-conf() {
+  if test "$1" = --config; then shift 2; fi
   if test "$1" = --repo-list; then printf '%s\n' bc250-cachyos cachyos-v3; return; fi
   if test "$3" = Server; then printf '%s\n' 'https://github.com/MastaG/linux-cachyos-bc250/releases/download/repo'; return; fi
   printf '%s\n' PackageOptional PackageTrustAll DatabaseOptional DatabaseTrustAll

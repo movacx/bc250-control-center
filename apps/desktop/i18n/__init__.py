@@ -648,6 +648,22 @@ _EXACT.update(MEMORY_TRANSLATIONS)
 _EXACT.update(SYSTEM_SETUP_TRANSLATIONS)
 _EXACT.update(DIALOG_TRANSLATIONS)
 
+# Reviewed Spanish and Polish text for the BIOS safety diagnostics in 2.0.1.
+_EXACT.update({
+    source: {"es": spanish, "es-419": spanish, "pl": polish}
+    for source, (spanish, polish) in {
+        "The BIOS backup could not be verified.": ("No se pudo verificar la copia de seguridad de la BIOS.", "Nie można zweryfikować kopii zapasowej BIOS-u."),
+        "The chip reading or backup did not pass a required identity or integrity check.": ("La lectura del chip o la copia no superó una comprobación de identidad o integridad.", "Odczyt układu lub kopia zapasowa nie przeszły wymaganej kontroli tożsamości lub integralności."),
+        "Do not write to the chip. Preserve the original backup and read the technical detail; if an installation was interrupted, keep the board powered on and follow the recovery guide.": ("No escribas en el chip. Conserva la copia original y lee el detalle técnico; si se interrumpió una instalación, mantén la placa encendida y sigue la guía de recuperación.", "Nie zapisuj danych do układu. Zachowaj oryginalną kopię zapasową i przeczytaj szczegóły techniczne; jeśli instalacja została przerwana, pozostaw płytę włączoną i postępuj zgodnie z instrukcją odzyskiwania."),
+        "The BIOS recovery needs attention.": ("La recuperación de la BIOS requiere atención.", "Odzyskiwanie BIOS-u wymaga uwagi."),
+        "A previous BIOS operation requires recovery, or its recovery information could not be verified.": ("Una operación anterior de BIOS requiere recuperación o no se pudieron verificar sus datos de recuperación.", "Poprzednia operacja BIOS-u wymaga odzyskania albo nie można zweryfikować informacji odzyskiwania."),
+        "Keep the board powered on, preserve the original backup and follow the recovery guide. Do not write an unverified backup.": ("Mantén la placa encendida, conserva la copia original y sigue la guía de recuperación. No escribas una copia que no esté verificada.", "Pozostaw płytę włączoną, zachowaj oryginalną kopię zapasową i postępuj zgodnie z instrukcją odzyskiwania. Nie zapisuj niezweryfikowanej kopii."),
+        "The BIOS operation cannot start yet.": ("La operación de BIOS todavía no puede comenzar.", "Nie można jeszcze rozpocząć operacji BIOS-u."),
+        "A required board, boot, tool, confirmation or IOMMU check has not passed.": ("No se superó una comprobación necesaria de la placa, el arranque, las herramientas, la confirmación o IOMMU.", "Nie powiodła się wymagana kontrola płyty, rozruchu, narzędzi, potwierdzenia lub IOMMU."),
+        "Review the detailed message and the firmware guide, then check the requirements again before proceeding.": ("Revisa el mensaje detallado y la guía del firmware; después vuelve a comprobar los requisitos antes de continuar.", "Przeczytaj szczegółowy komunikat i instrukcję firmware, a następnie ponownie sprawdź wymagania przed kontynuowaniem."),
+    }.items()
+})
+
 @lru_cache(maxsize=2)
 def _reverse_locale_catalog(language: str) -> dict[str, str]:
     """Build reverse indexes lazily so startup does not parse every locale."""

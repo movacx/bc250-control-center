@@ -1621,6 +1621,28 @@ def test_a_swapfile_the_kernel_refuses_is_removed_again(sandbox):
     assert state.get("phase") == "incomplete"
 
 
+def test_btrfs_rebuilds_only_inactive_owned_cow_swap(sandbox, monkeypatch):
+    sandbox.fs = "btrfs"
+    memory.apply(sandbox.host, "swap-16")
+    path = sandbox.host.path(memory.SWAP)
+    original = path.stat().st_ino
+    run = sandbox.host.runner
+
+    def flags(*args, **kwargs):
+        if args[0] == "lsattr":
+            return "-------------" if args[-1] == memory.SWAP else "-------C-----"
+        return run(*args, **kwargs)
+
+    monkeypatch.setattr(sandbox.host, "runner", flags)
+    state = sandbox.host.state("memory")
+    memory.create_swap(sandbox.host, 16 * memory.GIB, state)
+    assert path.stat().st_ino == original
+    sandbox.host.run("swapoff", memory.SWAP)
+    memory.create_swap(sandbox.host, 16 * memory.GIB, state)
+    assert path.stat().st_ino != original
+    assert memory.SWAP in memory.swaps(sandbox.host)
+
+
 def test_btrfs_without_mkswapfile_uses_the_manual_nocow_sequence(sandbox):
     sandbox.fs = "btrfs"
     sandbox.fail = lambda args: args[:3] == ("btrfs", "filesystem", "mkswapfile")
@@ -1881,6 +1903,19 @@ def test_fedora_uses_grubby_with_only_the_arguments_it_added(sandbox):
         ("grubby", "--update-kernel=ALL", "--args=mitigations=off"),
         ("grubby", "--update-kernel=ALL", "--remove-args=mitigations=off nosmt"),
     ]
+
+
+def test_fedora_eac_preserves_gpu_blacklist(sandbox):
+    sandbox.put("/etc/os-release", "ID=fedora\n")
+    sandbox.put("/proc/cmdline", "quiet modprobe.blacklist=amdgpu")
+    options = [kernel_args.KEXEC_LOAD_DISABLED, kernel_args.IOMMU_PASSTHROUGH_OFF,
+               kernel_args.INTEL_IOMMU_ON, kernel_args.LOCKDOWN_INTEGRITY]
+    kernel_args.apply(sandbox.host, options)
+    kernel_args.apply(sandbox.host, [])
+    writes = [call[2] for call in sandbox.calls if call[:2] == ("grubby", "--update-kernel=ALL")]
+    assert len(writes) == 2
+    assert writes[0].startswith("--args=") and writes[1].startswith("--remove-args=")
+    assert all(set(write.split("=", 1)[1].split()) == set(options) for write in writes)
 
 
 def test_bazzite_keeps_its_own_boot_handling(sandbox):
@@ -2179,6 +2214,25 @@ def test_the_desktop_bridge_takes_the_new_switches_in_a_fixed_order():
     )
     with pytest.raises(ValueError):
         command("kernel-options-set", kernel_options=("amdgpu.sched_policy=0",))
+
+
+@pytest.mark.parametrize(("release", "allowed"), [("26.04", True), ("26.10", False)])
+def test_ubuntu_eac_lsm_is_only_offered_for_supported_versions(sandbox, release, allowed):
+    sandbox.grub()
+    sandbox.put("/etc/os-release", f"ID=ubuntu\nVERSION_ID={release}\n")
+    assert (kernel_args.EAC_LSM in kernel_args.status(sandbox.host)["allowed"]) == allowed
+    if not allowed:
+        with pytest.raises(SetupError, match="Ubuntu"):
+            kernel_args.apply(sandbox.host, [kernel_args.EAC_LSM])
+
+
+def test_the_desktop_bridge_keeps_the_lsm_list_as_one_argument():
+    import shlex
+
+    from bc250cc.infrastructure.ipc.system_setup import command
+
+    text = command("kernel-options-set", kernel_options=(kernel_args.EAC_LSM,))
+    assert kernel_args.EAC_LSM + ";" in shlex.split(text)
 
 
 def test_the_desktop_bridge_passes_only_the_reviewed_options():

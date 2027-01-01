@@ -9,6 +9,26 @@ from typing import Mapping, Sequence
 SENSOR_DISPLAY_GRACE_SECONDS = 10.0
 
 
+#: What each variant is called under the version. "" is DMI's version
+#: shared by two images that nothing on the running system separates.
+BIOS_VARIANT_LABELS = {
+    "ASRock": "ASRock stock",
+    "Chipset Menu": "Chipset Menu",
+    "MeiMeiDXE v3": "MeiMeiDXE v3",
+    "BC250 Native": "BC250 Native",
+    "fTPM 2.0 & Secure Boot": "Ciphay · fTPM 2.0",
+}
+
+
+def present_bios(version: str, variant: str) -> tuple[str, str]:
+    if not version:
+        return "Not detected", ""
+    label = BIOS_VARIANT_LABELS.get(variant, "")
+    if not label and version.upper().startswith("P3"):
+        label = "Stock or modded"
+    return version, label
+
+
 def present_power_sample(state: dict, sensors: dict) -> tuple[dict, bool, bool]:
     """Return readings, whether to keep the rail rows, and whether they're stale."""
     now = monotonic()

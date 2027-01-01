@@ -6,6 +6,10 @@ import os
 from pathlib import Path
 
 from bc250cc.application.preparation.distribution_rows import (
+    BAZZITE_EAC_ENABLE,
+    BAZZITE_EAC_REVERT,
+    CACHYOS_EAC_BOOT,
+    CACHYOS_EAC_SETUP,
     acpi_offered,
     directmesh_offered,
     distribution_group,
@@ -147,6 +151,51 @@ def steamos_driver_panels(service, tools, compat, panels):
             panels.append(panel)
 
 
+def _eac_row(service, tools, compat):
+    """Both frontends use the same distribution-specific operations and confirmations."""
+    cachy = tools.get("cachyos_eac") or {}
+    bazzite = tools.get("bazzite_eac") or {}
+    requirements = tr("TPM 2.0, Secure Boot and IOMMU enabled")
+    if cachy.get("supported"):
+        installed = bool(cachy.get("kernel_installed"))
+        active = bool(cachy.get("kernel_active"))
+        actions = [compat.Action(
+            tr("Repair / update EAC kernel" if installed else "Install / repair EAC kernel"),
+            lambda: service.gestionar_cachyos_eac("setup"),
+            f"{tr(CACHYOS_EAC_SETUP)}\n\nsudo eac-setup · {requirements}", True,
+        )]
+        if installed and cachy.get("eac_setup_available"):
+            actions.append(compat.Action(
+                tr("Reboot into EAC kernel"), lambda: service.gestionar_cachyos_eac("boot"),
+                f"{tr(CACHYOS_EAC_BOOT)}\n\nsudo eac-setup boot", True,
+            ))
+        if cachy.get("eac_status_available"):
+            actions.append(compat.Action(tr("Check EAC status"), lambda: service.gestionar_cachyos_eac("status"),
+                                         confirm=False))
+        status = "Active · EAC kernel" if active else "Installed" if installed else (
+            "Available" if cachy.get("eac_setup_available") else "Update cachyos-settings"
+        )
+        return compat.component(tr("Easy Anti-Cheat kernel (CachyOS)"), tr(status), "ok" if active else "dim",
+                                f"{requirements}\n{tr(CACHYOS_EAC_BOOT)}", actions, scope="CachyOS · EAC v2")
+    if bazzite.get("supported"):
+        active = bool(bazzite.get("kargs_active"))
+        available = bool(bazzite.get("ujust_available"))
+        actions = []
+        if available:
+            for op, label, description in (("enable", "Enable EAC boot args", BAZZITE_EAC_ENABLE),
+                                           ("revert", "Revert EAC boot args", BAZZITE_EAC_REVERT)):
+                actions.append(compat.Action(
+                    tr(label), lambda key=op: service.gestionar_bazzite_eac(key),
+                    tr(description), True,
+                ))
+            actions.append(compat.Action(tr("Check EAC status"), lambda: service.gestionar_bazzite_eac("status"),
+                                         confirm=False))
+        status = "Active · EAC args" if active else "Available" if available else "Unavailable"
+        return compat.component(tr("Easy Anti-Cheat (Bazzite)"), tr(status), "ok" if active else "dim",
+                                f"{requirements}\nujust check-anticheat", actions, blocked="" if available else "ujust", scope="Bazzite · EAC v2")
+    return None
+
+
 def compatibility_panels(service, tools, data, family, compat, graphics, *, acpi, governors, web=False):
     family = str(tools.get("os_family") or family)
     group = distribution_group(family)
@@ -159,6 +208,7 @@ def compatibility_panels(service, tools, data, family, compat, graphics, *, acpi
     system = [
         acpi(service, acpi_state, bool(setup.get("helper_available")))
         if acpi_offered(group, str(acpi_state.get("status") or "")) else None,
+        _eac_row(service, tools, compat),
         compat.pacman_lock(service, data.get("lock") or {}),
         compat.kernel_headers(service, data.get("headers") or {}),
         compat.real_sleep(service, accessories.get("real_sleep") or {}),

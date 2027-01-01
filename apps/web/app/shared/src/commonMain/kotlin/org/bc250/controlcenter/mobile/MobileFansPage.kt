@@ -65,6 +65,16 @@ fun PaginaVentiladoresMovil(aplicacion: Aplicacion) {
     val libre = ventiladoresLibres(aplicacion, datos)
     val perfiles = datos.objeto("profiles")
     val elegido = perfil.ifEmpty { perfiles.texto("active") }
+    val canales = datos.objetos("channels")
+    LaunchedEffect(aplicacion.partePedida, canales) {
+        if (aplicacion.partePedida == "curve" && canales.isNotEmpty()) {
+            val primero = canales.first()
+            editor.abrir(primero)
+            editor.elegirModo("curve")
+            movil.abrirDetalle(nombreVentilador(primero))
+            aplicacion.partePedida = ""
+        }
+    }
     val enDetalle = movil.detalle.isNotEmpty()
     val canal = datos.objetos("channels").firstOrNull { opcion -> opcion.entero("pwm") == editor.numero }
     if (enDetalle && canal != null) {

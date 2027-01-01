@@ -36,6 +36,11 @@ RELINK_AT_BOOT_OPTION = "amdgpu.cs_relink_at_boot=1"
 DYNAMIC_UMA_OPTION = "amdgpu.bc250_dynamic_uma=1"
 DYNAMIC_UMA_OPTOUT_OPTION = "amdgpu.cyan_skillfish_dynamic_uma=0"
 NVME_POLL_QUEUES_OPTION = "nvme.poll_queues=1"
+KEXEC_LOAD_DISABLED_OPTION = "sysctl.kernel.kexec_load_disabled=1"
+IOMMU_PASSTHROUGH_OFF_OPTION = "iommu.passthrough=0"
+INTEL_IOMMU_ON_OPTION = "intel_iommu=on"
+LOCKDOWN_INTEGRITY_OPTION = "lockdown=integrity"
+EAC_LSM_OPTION = "lsm=landlock,lockdown,yama,integrity,apparmor,bpf"
 MASTAG_VALUE_OPTIONS = {
     "wgp-mask": "amdgpu.bc250_cc_wgp_mask",
     "hdr10plus": "amdgpu.bc250_hdr10plus_vsif",
@@ -47,7 +52,10 @@ MEMORY_SMU_GUARD_OPTION = "modprobe.blacklist=bc250_memory"
 #: The only kernel boot options the helper manages.
 KERNEL_OPTIONS = (
     "mitigations=off", "nosmt", CU_UNLOCK_OPTION, HIDE_BOOT_MESSAGES_OPTION,
-    SCHED_POLICY_OPTION, NVME_POLL_QUEUES_OPTION, HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
+    SCHED_POLICY_OPTION, NVME_POLL_QUEUES_OPTION, KEXEC_LOAD_DISABLED_OPTION,
+    IOMMU_PASSTHROUGH_OFF_OPTION, INTEL_IOMMU_ON_OPTION, LOCKDOWN_INTEGRITY_OPTION,
+    EAC_LSM_OPTION,
+    HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
     CH7218_QUIRK_OPTION, CH7218_VRR_OPTION, PCON_FORCE_DSC_OPTION, RELINK_AT_BOOT_OPTION,
     MEMORY_SENSOR_OPTION, MEMORY_SMU_GUARD_OPTION, DYNAMIC_UMA_OPTION, DYNAMIC_UMA_OPTOUT_OPTION,
 )
@@ -118,7 +126,11 @@ def command(action: str, policy: str = "preserve", ttm_gib: int = 0, uma_size_mb
             raise ValueError("Invalid MastaG kernel value")
         args = f" --mastag-option {MASTAG_VALUE_OPTIONS[mastag_option]} --mastag-value {shlex.quote(mastag_value)}"
     elif action == "kernel-options-set":
-        wanted = ",".join(option for option in KERNEL_OPTIONS if option in kernel_options)
+        chosen = [option for option in KERNEL_OPTIONS if option in kernel_options]
+        sep = ";" if len(chosen) > 1 and any("," in option for option in chosen) else ","
+        wanted = sep.join(chosen)
+        if len(chosen) == 1 and "," in wanted:
+            wanted += ";"
         args = f" --kernel-options {shlex.quote(wanted)}"
     else:
         args = ""

@@ -648,7 +648,11 @@ for bc250_command in tar sha256sum mktemp; do
   command -v "$bc250_command" >/dev/null 2>&1 || {{ echo "ERROR: $bc250_command is required."; exit 69; }}
 done
 if command -v curl >/dev/null 2>&1; then
-  bc250_fetch() {{ curl -fL --retry 3 --connect-timeout 20 --progress-bar -o "$1" "$2"; }}
+  bc250_fetch() {{
+    curl -fL --retry 4 --retry-delay 2 --connect-timeout 20 --progress-bar -o "$1" "$2" \
+      || curl -fL --http1.1 -C - --retry 4 --retry-delay 2 --connect-timeout 20 --progress-bar -o "$1" "$2" \
+      || {{ rm -f -- "$1"; curl -fL --http1.1 --retry 4 --retry-delay 2 --connect-timeout 20 --progress-bar -o "$1" "$2"; }}
+  }}
 elif command -v wget >/dev/null 2>&1; then
   # BusyBox wget (Alpine) has no --show-progress and refuses the download.
   if wget --help 2>&1 | grep -q -- --show-progress; then

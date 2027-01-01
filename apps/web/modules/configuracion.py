@@ -768,7 +768,11 @@ def bienvenida(web, parametros) -> dict:
 
 
 def lectura_preferencias(ctx, live) -> dict:
+    from bc250cc.application.firmware.secure_boot import recovery_path
+
     valores = preferencias(ctx.settings.read_local_config())
+    if recovery_path().exists():
+        valores = {**valores, "start_page": "firmware"}
     use_unit(valores["temperature_unit"])
     return {"valores": valores, "terminales": {clave: {"fondo": tema["bg"], "texto": tema["text"], "borde": tema["border"]}
                                               for clave, tema in TERMINAL_THEMES.items()},

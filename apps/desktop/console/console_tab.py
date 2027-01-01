@@ -96,6 +96,8 @@ class ConsoleTab(QWidget):
         #: "busy", never holds the window open on close, and is never handed
         #: a workflow of its own.
         self.interactive = False
+        self.monitoring = False
+        self.monitor_id = None
         self._session: PtySession | None = None
         self._active = False
         self._in_a_strip = False
@@ -165,7 +167,7 @@ class ConsoleTab(QWidget):
         """
         if self.interactive and self.running:
             return False
-        return not self.running and self.exit_code in (None, 0)
+        return not self.monitoring and not self.running and self.exit_code in (None, 0)
 
     def set_active(self, active: bool) -> None:
         self._active = bool(active)
@@ -228,7 +230,7 @@ class ConsoleTab(QWidget):
         tab close that silently killed a half-applied patch would be the same
         action wearing a much smaller glyph.
         """
-        self.close_button.setVisible(not self.running_workflow)
+        self.close_button.setVisible(not self.running_workflow and not self.monitoring)
 
     # -------------------------------------------------------------------- run
 
@@ -246,6 +248,7 @@ class ConsoleTab(QWidget):
     ) -> bool:
         if self.running:
             return False
+        self.monitor_id = None
         self._release_session()
         self.set_title(title)
         self.log_file = str(log_file or "")
@@ -299,6 +302,7 @@ class ConsoleTab(QWidget):
     def show_text(self, text: str, *, title: str = "", grid_height: int = 0) -> None:
         """Display captured output with nothing listening behind it."""
         self._release_session()
+        self.monitor_id = None
         self.interactive = False
         self.set_title(title)
         self.log_file = ""
@@ -316,6 +320,29 @@ class ConsoleTab(QWidget):
         # a keystroke.
         self.view.screen.cursor_visible = False
         self.view.viewport().update()
+        self._sync_close_button()
+
+    def start_monitor(self, title: str, grid_height: int) -> None:
+        """A read-only stream owned by the page, with no PTY or launch script."""
+        self.show_text("", title=title, grid_height=grid_height)
+        self.view.clear()
+        self.view.screen.cursor_visible = False
+        self.monitoring = True
+        self.monitor_id = object()
+        self._authentication_failed = False
+        self.reportable_failure = False
+        self.set_state(tr("Running"), "running")
+        self._sync_close_button()
+
+    def append_monitor(self, line: str) -> None:
+        if self.monitoring:
+            plain = "".join(char for char in line if char.isprintable())
+            self.view.feed((plain + "\r\n").encode("utf-8"))
+
+    def finish_monitor(self, success: bool) -> None:
+        self.monitoring = False
+        self.exit_code = 0 if success else 1
+        self.set_state(tr("Completed") if success else tr("Failed"), "ok" if success else "error")
         self._sync_close_button()
 
     def release_session(self) -> PtySession | None:
@@ -351,6 +378,7 @@ class ConsoleTab(QWidget):
         the half of the install the user just watched is gone.
         """
         self._release_session()
+        self.monitor_id = None
         self.interactive = False
         self.set_title(title)
         self.exit_code = None

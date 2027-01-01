@@ -684,6 +684,12 @@ class SistemaService:
     def preparar_cachyos_bc250(self, action):
         return self.repo.preparar_cachyos_bc250(action)
 
+    def gestionar_cachyos_eac(self, action):
+        return self.repo.gestionar_cachyos_eac(action)
+
+    def gestionar_bazzite_eac(self, action):
+        return self.repo.gestionar_bazzite_eac(action)
+
     def gestionar_fsr4_bc250(self, action):
         return self.repo.gestionar_fsr4_bc250(action)
 

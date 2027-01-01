@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 OFFICIAL_REPOSITORIES = (
+    ("Ciphay fTPM and Secure Boot firmware", "Ciphay/bc250-bios-ftpm-secureboot", "https://github.com/Ciphay/bc250-bios-ftpm-secureboot"),
     ("CachyOS patched pahole build recipe", "CachyOS/CachyOS-PKGBUILDS", "https://github.com/CachyOS/CachyOS-PKGBUILDS"),
     ("BC250 Control Center", "movacx/bc250-control-center", "https://github.com/movacx/bc250-control-center"),
     ("cyan-skillfish-governor", "filippor/cyan-skillfish-governor/tree/smu", "https://github.com/filippor/cyan-skillfish-governor/tree/smu"),

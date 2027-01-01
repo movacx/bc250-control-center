@@ -86,7 +86,7 @@ On Arch derivatives, the optional [CachyOS pahole recipe](https://github.com/Cac
 
 | Project | Version / Pin | License | Notes |
 | --- | --- | --- | --- |
-| [bc250-native-sleep](https://github.com/movacx/bc250-native-sleep) | `main` (`31d0b14f36b039b70c5db0f886cff3356673ee7b`) | GPL-2.0-only | Native ACPI S3 sleep, S4 hibernation, Quick Pause, and S5 USB wake across SteamOS, Bazzite, Arch/CachyOS (GRUB/Limine), Fedora, Debian, and Ubuntu. Built from source (or via rootless Podman Rust container on immutable images without `cargo`). |
+| [bc250-native-sleep](https://github.com/movacx/bc250-native-sleep) | `main` (`1d91378ebdcb4cf2fc7209cccf7314dcaebd84b7`) | GPL-2.0-only | Native ACPI S3 sleep, S4 hibernation, Quick Pause, and S5 USB wake across SteamOS, Bazzite, Arch/CachyOS (GRUB/Limine), Fedora, Debian, and Ubuntu. Built from source (or via rootless Podman Rust container on immutable images without `cargo`). |
 | [bc250-sleep](https://github.com/superkeka/bc250-sleep) | `v1.2.5` (`06665a16ce15ead7d39b127910e61408855d9aa2`) | GPL-2.0-only | Optional S3, hibernation, and USB power-on provider for SteamOS, Bazzite, and CachyOS. |
 
 ### Video and HDMI
@@ -98,10 +98,11 @@ On Arch derivatives, the optional [CachyOS pahole recipe](https://github.com/Cac
 
 ### Firmware
 
-All BIOS files are downloaded from one pinned commit per source, verified by SHA-256, and written only to the USB drive confirmed by the user. Control Center never flashes the board directly.
+All BIOS files are downloaded from one pinned commit per source, verified by SHA-256, and saved to the confirmed USB drive or a new folder for the Linux kit. Control Center never flashes the board directly.
 
 | Project | Contents used |
 | --- | --- |
+| [Ciphay](https://github.com/Ciphay/bc250-bios-ftpm-secureboot/tree/8eb909f902d49800b02b6be547ae31b1d4207159) | Modified P3.00 ROM, flash tools, IOMMU script and guide. AMI and AMD code belongs to its owners. Downloaded on request. |
 | [bc250-bios](https://gitlab.com/TuxThePenguin0/bc250-bios) | Stock P3.00 and P3.00 Chipset Menu BIOS (community default). |
 | [AMD BC-250 UEFI Firmware Menu Script](https://github.com/Forbidden-Darkness/AMD-BC-250-UEFI-v2.2-Firmware-Menu-Script) | UEFI Shell 2.2, MeiMeiDXE v3 images (P3.00, 8 cores unlocked, 16 boot logos), and AFU build/flags. |
 | [BC-250](https://github.com/kenavru/BC-250) | Mirror of ASRock's 4U12G BIOS update kit (AFU flasher, P5.00 image) and P2.00 image. |

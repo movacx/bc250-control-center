@@ -161,7 +161,8 @@ def main():
             elif args.action == "telemetry-restore":
                 result = telemetry.restore(host)
             elif args.action == "kernel-options-set":
-                wanted = [item for item in args.kernel_options.split(",") if item]
+                sep = ";" if ";" in args.kernel_options else ","
+                wanted = [item for item in args.kernel_options.split(sep) if item]
                 result = kernel_args.apply(host, wanted)
             elif args.action == "kernel-option-toggle":
                 if args.kernel_option_state is None:

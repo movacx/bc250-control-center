@@ -48,6 +48,15 @@ def test_steamos_accepts_reviewed_gddr6_options(option, monkeypatch):
     assert option in repository.opened[0][0]
 
 
+def test_steamos_rejects_eac_boot_setup():
+    from bc250cc.infrastructure.distros.bazzite.bazzite_eac import REQUIRED_KARGS
+
+    repository = _repository("steamos")
+    with pytest.raises(RuntimeError, match="EAC Linux v2"):
+        repository.gestionar_opciones_kernel(REQUIRED_KARGS)
+    assert not repository.opened
+
+
 def test_bazzite_keeps_its_own_card():
     with pytest.raises(RuntimeError, match="managed differently"):
         _repository("bazzite").gestionar_opciones_kernel(["mitigations=off"])

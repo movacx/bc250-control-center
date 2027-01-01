@@ -78,6 +78,12 @@ internal fun EditorVentilador(aplicacion: Aplicacion, canal: JsonObject, datos: 
     LaunchedEffect(numero, guardada) {
         if (!sucio || normalizada == guardada) entrada = cambiarModo(guardada, guardada.texto("mode", "firmware"))
     }
+    LaunchedEffect(numero, aplicacion.partePedida) {
+        if (numero > 0 && aplicacion.partePedida == "curve") {
+            entrada = cambiarModo(entrada, "curve")
+            aplicacion.partePedida = ""
+        }
+    }
     LaunchedEffect(aplicacion.trabajo.id, aplicacion.trabajo.terminado) {
         if (ultimoIntento >= 0 && aplicacion.trabajo.id > ultimoIntento && aplicacion.trabajo.terminado && aplicacion.trabajo.titulo == t("Apply")) {
             reintentar = !aplicacion.trabajo.correcto

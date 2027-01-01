@@ -86,9 +86,12 @@ internal class EleccionFirmware {
     var logo by mutableStateOf<ImagenLogo?>(null)
     var tamano by mutableIntStateOf(TAMANO_MAYOR)
     var guardandoLogo by mutableStateOf(false)
+    var guide by mutableStateOf(false)
+    var chooseBackup by mutableStateOf(false)
+    var confirmation by mutableStateOf("")
 }
 
-/** Firmware: elegir la BIOS y preparar la memoria USB que la lleva. Nunca graba la BIOS. */
+/** Catálogo USB y flujo independiente de Ciphay para Linux. */
 @Composable
 fun PaginaFirmware(aplicacion: Aplicacion) {
     val eleccion = remember { EleccionFirmware() }
@@ -100,14 +103,16 @@ fun PaginaFirmware(aplicacion: Aplicacion) {
     }
     val datos = aplicacion.lectura("firmware")
     val porDefecto = datos.texto("default_family")
-    LaunchedEffect(porDefecto) {
-        if (eleccion.familia.isEmpty()) {
+    LaunchedEffect(porDefecto, datos.objeto("linux").logico("pending"), eleccion.familia) {
+        if (datos.objeto("linux").logico("pending")) {
+            eleccion.familia = "ciphay-linux"
+        } else if (eleccion.familia.isEmpty()) {
             eleccion.familia = porDefecto
         }
     }
     PaginaDesplazable(PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= 1000.dp) {
+            if (maxWidth >= 900.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -130,6 +135,7 @@ fun PaginaFirmware(aplicacion: Aplicacion) {
             }
         }
     }
+    if (eleccion.familia == "ciphay-linux") LinuxFirmwareDialogs(aplicacion, datos.objeto("linux"), eleccion)
 }
 
 @Composable
@@ -149,7 +155,7 @@ private fun TarjetaCatalogo(
 ) {
     TarjetaPagina(modifier, espacio = 6.dp) {
         Rotulo(t("Firmware"))
-        Leyenda(t("Every file comes from the project that publishes it and is checked against its SHA-256 before it reaches the USB."))
+        Leyenda(t("Control Center verifies each file against the SHA-256 of the selected revision."))
         val error = datos.texto("error")
         if (error.isNotEmpty()) {
             Texto(error, tamano = 12, color = ColoresActuales.current.naranja)
@@ -199,7 +205,14 @@ private fun TarjetaFamilia(familia: JsonObject, elegida: Boolean, alElegir: () -
         }
         Texto(familia.texto("summary"), tamano = 11, color = paleta.apagado)
         VentajasFirmware(familia.textos("highlights"))
-        HechosFirmware(familia)
+        if (familia.texto("key") == "ciphay-linux") {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(18.dp)) {
+                HechoFirmware(t("Installation"), "Linux · flashrom", true, Modifier.weight(1f))
+                HechoFirmware("fTPM", "2.0", true, Modifier.weight(1f))
+                HechoFirmware("Secure Boot", t("Off by default"), true, Modifier.weight(1f))
+                HechoFirmware("IOMMU", t("Optional"), true, Modifier.weight(1f))
+            }
+        } else HechosFirmware(familia)
         if (familia.texto("caution").isNotEmpty() && elegida) {
             Texto(familia.texto("caution"), tamano = 12, color = paleta.naranja)
         }
@@ -243,7 +256,7 @@ private fun HechosFirmware(familia: JsonObject) {
 }
 
 @Composable
-private fun HechoFirmware(nombre: String, valor: String, destacado: Boolean, modifier: Modifier, color: Color? = null) {
+internal fun HechoFirmware(nombre: String, valor: String, destacado: Boolean, modifier: Modifier, color: Color? = null) {
     val paleta = ColoresActuales.current
     val colorValor = color ?: if (destacado) paleta.texto else paleta.apagado
     Column(modifier, Arrangement.spacedBy(8.dp)) {
@@ -258,6 +271,10 @@ private fun HechoFirmware(nombre: String, valor: String, destacado: Boolean, mod
 private fun TarjetaPreparacion(aplicacion: Aplicacion, datos: JsonObject, eleccion: EleccionFirmware, modifier: Modifier) {
     val familia = datos.objetos("families").firstOrNull { item -> item.texto("key") == eleccion.familia }
     TarjetaPagina(modifier, espacio = 8.dp) {
+        if (eleccion.familia == "ciphay-linux") {
+            LinuxFirmware(aplicacion, datos.objeto("linux"), eleccion)
+            return@TarjetaPagina
+        }
         SeccionLogo(aplicacion, familia, eleccion)
         LineaDivisoria(Modifier.padding(vertical = 10.dp))
         SeccionInstalada(datos)

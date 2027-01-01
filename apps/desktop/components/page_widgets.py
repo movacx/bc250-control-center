@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QScrollArea,
     QSizePolicy,
     QSlider,
@@ -596,6 +597,7 @@ class ConfirmDialog(QDialog):
         parent: QWidget | None = None,
         secondary_text: str = "",
         cancel_default: bool = False,
+        required_text: str = "",
     ):
         title = tr(title)
         message = tr(message)
@@ -692,6 +694,11 @@ class ConfirmDialog(QDialog):
             notice_row.addWidget(notice_label, 1)
             content_layout.addWidget(notice_frame)
 
+        if required_text:
+            self.confirmation = QLineEdit()
+            self.confirmation.setPlaceholderText(required_text)
+            self.confirmation.setAccessibleName(required_text)
+            content_layout.addWidget(self.confirmation)
         content_layout.addStretch(1)
         content_scroll.setWidget(content)
         layout.addWidget(content_scroll)
@@ -711,6 +718,9 @@ class ConfirmDialog(QDialog):
         confirm = QPushButton(confirm_text)
         confirm.setObjectName("DialogDanger" if tone in {"orange", "red"} else "DialogPrimary")
         (cancel if cancel_default else confirm).setDefault(True)
+        if required_text:
+            confirm.setEnabled(False)
+            self.confirmation.textChanged.connect(lambda value: confirm.setEnabled(value == required_text))
         confirm.clicked.connect(self.accept)
         footer.addWidget(cancel)
         if secondary_text:

@@ -153,7 +153,7 @@ private fun HojaDeClave(aplicacion: Aplicacion, peticion: PeticionDeClave) {
             )
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-            BotonMovil(t("Cancel"), Modifier.weight(1f)) {
+            if (!aplicacion.trabajo.protegido) BotonMovil(t("Cancel"), Modifier.weight(1f)) {
                 aplicacion.interrumpirTrabajo()
                 movil.cerrarHoja()
             }
