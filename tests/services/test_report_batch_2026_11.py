@@ -73,12 +73,22 @@ def test_installing_async_compute_is_limited_to_bazzite_44_and_45():
     assert "supports Bazzite 44 and 45 only" in command
 
 
-def test_per_game_install_keeps_an_earlier_system_wide_activation():
+@pytest.mark.parametrize("override", ["environment.d", "profile.d"])
+@pytest.mark.parametrize("already_enabled", [True, False])
+def test_per_game_install_keeps_an_earlier_system_wide_activation(tmp_path, override, already_enabled):
     # R-c8e76285: the user had already enabled the driver, --per-game leaves
     # that file alone, and the check blamed the installer for it.
     command = bazzite_async_compute.build_bazzite_async_compute_command("install")
-    assert "bc250_enabled_before=1" in command
-    assert 'test "$bc250_enabled_before" = 0 && test -e /etc/environment.d/95-bc250-async-compute.conf' in command
+    before = next(line for line in command.splitlines() if line.startswith("bc250_enabled_before=0"))
+    after = next(line for line in command.splitlines() if "per-game install unexpectedly enabled" in line)
+    suffix = "conf" if override == "environment.d" else "sh"
+    path = tmp_path / override / f"95-bc250-async-compute.{suffix}"
+    path.parent.mkdir()
+    if already_enabled:
+        path.touch()
+    script = "\n".join((before, 'touch "$1"', after)).replace("/etc/", f"{shlex.quote(str(tmp_path))}/")
+    result = subprocess.run(["bash", "-ec", script, "test", str(path)], capture_output=True, text=True)
+    assert result.returncode == (0 if already_enabled else 29), result.stdout + result.stderr
 
 
 STALE = (

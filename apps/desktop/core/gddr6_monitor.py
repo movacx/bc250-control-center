@@ -37,6 +37,7 @@ from typing import Any
 from bc250cc.infrastructure.telemetry.gddr6_memory_temp_repository import (
     SMU_PROTECTION_MESSAGE,
 )
+from PyQt6 import sip
 from PyQt6.QtCore import QObject, QProcess, pyqtSignal
 
 from ..components.async_tools import BackgroundExecutor
@@ -559,7 +560,10 @@ class Gddr6Monitor(QObject):
         process.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
         process.readyReadStandardOutput.connect(self._read_session_output)
         process.finished.connect(self._session_finished)
-        process.errorOccurred.connect(lambda _error: self._session_finished(1, None))
+        process.errorOccurred.connect(
+            lambda _error: self._session_finished(1, None) if self._session is process else None
+        )
+        process.finished.connect(process.deleteLater)
         self._session = process
         self._session_buffer = ""
         self._live = True
@@ -569,7 +573,7 @@ class Gddr6Monitor(QObject):
     def stop_live(self) -> None:
         session, self._session = self._session, None
         self._live = False
-        if session is not None:
+        if session is not None and not sip.isdeleted(session):
             session.readyReadStandardOutput.disconnect()
             session.finished.disconnect()
             session.terminate()
@@ -585,7 +589,7 @@ class Gddr6Monitor(QObject):
     def _read_session_output(self) -> None:
         """Each line is one sample; the helper flushes them as it takes them."""
         process = self._session
-        if process is None:
+        if process is None or sip.isdeleted(process):
             return
         self._session_buffer += bytes(
             process.readAllStandardOutput()
@@ -610,7 +614,7 @@ class Gddr6Monitor(QObject):
         session, self._session = self._session, None
         self._live = False
         error = ""
-        if session is not None and exit_code != 0:
+        if session is not None and not sip.isdeleted(session) and exit_code != 0:
             error = bytes(session.readAllStandardError()).decode(
                 "utf-8", errors="replace"
             ).strip()

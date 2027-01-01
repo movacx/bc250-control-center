@@ -8,6 +8,9 @@ streams one JSON sample per line, and ends itself; the interface follows it.
 import json
 import sys
 
+from PyQt6 import sip
+from PyQt6.QtCore import QProcess
+
 from apps.desktop.core.gddr6_monitor import (
     LIVE_SESSION_SECONDS,
     Gddr6Monitor,
@@ -62,6 +65,16 @@ def _monitor(qtbot, controller) -> Gddr6Monitor:
     monitor._state.status = dict(READY)
     monitor._rebuild()
     return monitor
+
+
+def test_deleted_session_can_report_an_error_without_reading_a_dead_process(qtbot):
+    monitor = _monitor(qtbot, SessionController())
+    monitor._session = QProcess(monitor)
+    monitor._live = True
+    sip.delete(monitor._session)
+    monitor._session_finished(1, None)
+    assert monitor._session is None
+    assert not monitor.reading.live
 
 
 def test_a_session_streams_samples_and_ends_by_itself(qtbot):
