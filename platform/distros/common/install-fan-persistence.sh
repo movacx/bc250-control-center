@@ -2,6 +2,10 @@
 set -Eeuo pipefail
 echo "== Installing persistent nct6687 boot loader ==";
 echo "Please wait and do not close this terminal. Configuring the boot loader can take up to one minute.";
+# The driver build and loader verification can outlive sudo's timestamp. Ask
+# here, then refresh once more before the second unit so sudo cannot silently
+# wait for a password in the embedded console.
+sudo -v || { echo "[ERROR] Administrator authorization failed; fan PWM persistence was not installed." >&2; exit 77; };
 sudo install -d /usr/local/sbin;
 sudo tee /usr/local/sbin/bc250-load-nct6687 >/dev/null <<'EOF'
 #!/usr/bin/env bash
@@ -147,7 +151,8 @@ if [ -f /run/openrc/softlevel ] \
   sudo "$OPENRC_HELPER" install nct6687-load
   sudo rc-service nct6687-load restart 2>/dev/null || sudo rc-service nct6687-load start 2>/dev/null || true
   if [ -x "$FAN_PWM_HELPER" ]; then
-    echo "== Installing boot-time fan PWM restore (no password needed after this) ==";
+    echo "== Installing boot-time fan PWM restore (refreshing administrator authorization) ==";
+    sudo -v || { echo "[ERROR] Administrator authorization expired; fan PWM restore was not installed." >&2; exit 77; };
     sudo "$OPENRC_HELPER" install bc250-fan-pwm-restore
     sudo rc-service bc250-fan-pwm-restore restart 2>/dev/null || sudo rc-service bc250-fan-pwm-restore start 2>/dev/null || true
   fi
@@ -190,9 +195,10 @@ EOF
 sudo systemctl daemon-reload || true;
 sudo systemctl enable nct6687-load.service || true;
 sudo systemctl reset-failed nct6687-load.service 2>/dev/null || true;
-sudo systemctl restart nct6687-load.service 2>/dev/null || sudo systemctl start nct6687-load.service 2>/dev/null || true
+sudo systemctl restart --no-block nct6687-load.service 2>/dev/null || sudo systemctl start --no-block nct6687-load.service 2>/dev/null || true
 if [ -x "$FAN_PWM_HELPER" ]; then
-  echo "== Installing boot-time fan PWM restore (no password needed after this) ==";
+  echo "== Installing boot-time fan PWM restore (refreshing administrator authorization) ==";
+  sudo -v || { echo "[ERROR] Administrator authorization expired; fan PWM restore was not installed." >&2; exit 77; };
 # nct6687-load.service runs after graphical.target so its 20 s wait never
 # delays the login screen. A unit that is WantedBy=multi-user.target and ordered
 # after it closes an ordering cycle (multi-user.target is implicitly ordered
@@ -219,6 +225,6 @@ EOF
   sudo systemctl daemon-reload || true;
   sudo systemctl enable bc250-fan-pwm-restore.service || true;
   sudo systemctl reset-failed bc250-fan-pwm-restore.service 2>/dev/null || true;
-  sudo systemctl restart bc250-fan-pwm-restore.service 2>/dev/null || sudo systemctl start bc250-fan-pwm-restore.service 2>/dev/null || true
+  sudo systemctl restart --no-block bc250-fan-pwm-restore.service 2>/dev/null || sudo systemctl start --no-block bc250-fan-pwm-restore.service 2>/dev/null || true
 fi
 fi
