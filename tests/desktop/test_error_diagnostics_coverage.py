@@ -149,6 +149,9 @@ EVIDENCE: dict[str, tuple[str, ...]] = {
         "amdgpu: version magic does not match this kernel",
         "kernel headers for 7.2.0-ogc4.1 were not found",
     ),
+    "BC250-KERNEL-003": (
+        "modprobe: Operation not permitted\nERROR: BC250_SENSOR_LOCKDOWN_INTEGRITY: nct6687",
+    ),
     # -- hardware gating (upstream: bc250-cu-live-manager, bc250-fsr4) -------
     "BC250-HW-001": (
         "No device with PCI ID 1002:13FE was detected",

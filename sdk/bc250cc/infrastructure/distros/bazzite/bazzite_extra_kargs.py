@@ -100,10 +100,6 @@ EXTRAS: tuple[ExtraKarg, ...] = (
            "Sets iommu.passthrough=0 at boot, required by Easy Anti-Cheat (such as Fortnite). Keep Ciphay's "
            "IOMMU GPU fix installed so the BC-250 GPU stays in identity mode; applies on next boot.",
            "Enable strict IOMMU", "Restore IOMMU mode"),
-    _extra("intel_iommu_on", "intel_iommu=on", "Intel IOMMU flag (Anti-cheat / EAC)",
-           "Sets intel_iommu=on at boot. Ignored by AMD hardware, but Easy Anti-Cheat (such as Fortnite) checks "
-           "for this flag on the kernel command line. Applies on next boot.",
-           "Enable intel_iommu=on", "Remove intel_iommu=on"),
     _extra("lockdown_integrity", "lockdown=integrity", "Kernel lockdown · integrity (Anti-cheat / EAC)",
            "Sets lockdown=integrity at boot to restrict unsigned kernel modifications, often required by Easy "
            "Anti-Cheat (such as Fortnite) alongside Secure Boot. Applies on next boot.",

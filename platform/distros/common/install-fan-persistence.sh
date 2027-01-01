@@ -83,6 +83,15 @@ try_ready_after_load() {
   return 1
 }
 
+kernel_policy_blocks_module() {
+  local lockdown_state
+  lockdown_state="$(cat /sys/kernel/security/lockdown 2>/dev/null || true)"
+  [[ "$lockdown_state" == *"[integrity]"* || "$lockdown_state" == *"[confidentiality]"* ]] || return 1
+  grep -Eiq 'operation not permitted|required key|key was rejected' "$ERRLOG" 2>/dev/null || return 1
+  echo "[ERROR] Kernel lockdown is active ($lockdown_state), so Linux rejected loading nct6687.ko." >&2
+  return 0
+}
+
 if grep -q '^nct6687 ' /proc/modules; then
   if try_ready_after_load; then exit 0; fi
   echo "WARN: nct6687 was loaded but no NCT fan/PWM hwmon appeared; reloading." >&2
@@ -114,6 +123,7 @@ while [ "$attempt" -le 60 ]; do
 
   echo "Trying modprobe nct6687, attempt $attempt/60" >&2
   "$MODPROBE" nct6687 force=true 2>>"$ERRLOG" || "$MODPROBE" nct6687 2>>"$ERRLOG" || true
+  if kernel_policy_blocks_module; then exit 62; fi
   if grep -q '^nct6687 ' /proc/modules && try_ready_after_load; then exit 0; fi
 
   if [ -s "$ERRLOG" ]; then
@@ -186,7 +196,7 @@ ExecStartPre=/usr/bin/sleep 20
 ExecStart=/usr/local/sbin/bc250-load-nct6687
 TimeoutStartSec=300
 RemainAfterExit=yes
-Restart=on-failure
+Restart=no
 RestartSec=10
 
 [Install]

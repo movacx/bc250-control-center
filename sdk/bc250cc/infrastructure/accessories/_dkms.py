@@ -337,6 +337,19 @@ def _package_setup_lines(family: str) -> list[str]:
     ]
 
 
+def _load_sensor(command: str, driver: Driver) -> str:
+    # Standalone repairs have no preparation preflight. Preserve their error
+    # and keep a missing key distinct from a permission refusal.
+    return (
+        f'if ! bc250_load_error="$({command} 2>&1)"; then '
+        'printf "%s\\n" "$bc250_load_error"; '
+        'if [[ "${bc250_sensor_integrity:-0}" = 1 ]] && '
+        'grep -qiF "Operation not permitted" <<<"$bc250_load_error"; then '
+        f'echo "ERROR: BC250_SENSOR_LOCKDOWN_INTEGRITY: {driver.module}"; exit 62; fi; '
+        f'echo "ERROR: {driver.module} could not be loaded; inspect the kernel log."; exit 69; fi'
+    )
+
+
 def _reading_check(driver: Driver, hwmon_root: Path) -> list[str]:
     attribute, divisor, unit = driver.reading
     commands = [
@@ -421,8 +434,7 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         *(['  if $bc250_defer_load; then echo "OK: the kernel driver is available on demand."; exit 0; fi']
           if defer_load else []),
         f"  echo 'OK: this kernel already includes {driver.module}. Nothing to build; loading it.'",
-        f"  sudo modprobe {driver.module} || "
-        f"{{ echo 'ERROR: the existing {driver.module} driver could not be loaded.'; exit 69; }}",
+        _load_sensor(f"sudo modprobe {driver.module}", driver),
         *_reading_check(driver, hwmon_root),
         "  exit 0",
         "fi",
@@ -506,8 +518,7 @@ def install_command(driver: Driver, family: str, *, board_name_path: Path, bios_
         f"  sudo modprobe -r {driver.module} || "
         f"{{ echo 'ERROR: {driver.module} is in use. Close its readers before reloading the driver.'; exit 69; }}",
         'fi',
-        f"sudo modprobe {driver.module} || "
-        f"{{ echo 'ERROR: {driver.module} was built but could not be loaded; inspect the kernel log.'; exit 69; }}",
+        _load_sensor(f"sudo modprobe {driver.module}", driver),
     ]
     commands.extend(_reading_check(driver, hwmon_root))
     if family == "steamos":
@@ -562,8 +573,7 @@ def bazzite_install_command(
         *(['  if $bc250_defer_load; then echo "OK: the kernel driver is available on demand."; exit 0; fi']
           if defer_load else []),
         f"  echo 'OK: this kernel already includes {driver.module}. Nothing to build; loading it.'",
-        f"  sudo modprobe {driver.module} || "
-        f"{{ echo 'ERROR: the existing {driver.module} driver could not be loaded.'; exit 69; }}",
+        _load_sensor(f"sudo modprobe {driver.module}", driver),
         *_reading_check(driver, hwmon_root),
         "  exit 0",
         "fi",
@@ -634,8 +644,7 @@ def bazzite_install_command(
         f"  sudo rmmod {driver.module} || sudo modprobe -r {driver.module} || "
         f"{{ echo 'ERROR: {driver.module} is in use. Close its readers before reloading the driver.'; exit 69; }}",
         'fi',
-        'sudo insmod "$bc250_module_dest" || '
-        f"{{ echo 'ERROR: {driver.module} was built but could not be loaded; inspect the kernel log.'; exit 69; }}",
+        _load_sensor('sudo insmod "$bc250_module_dest"', driver),
     ]
     if persist:
         unit = f"bc250-load-{driver.module.replace('_', '-')}.service"

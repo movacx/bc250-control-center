@@ -19,6 +19,26 @@ def test_sensor_installation_is_not_added_to_legacy_default():
     assert normalize_components(["board_sensors"]) == {"runtime", "board_sensors"}
 
 
+@pytest.mark.parametrize("reason,integrity,expected", [
+    ("Operation not permitted", "1", 62),
+    ("Operation not permitted", "0", 69),
+    ("Required key not available", "1", 69),
+    ("No such device", "1", 69),
+])
+@pytest.mark.parametrize("loader", ["sudo modprobe bc250_vrm", "sudo insmod bc250_vrm.ko"])
+def test_board_sensor_load_failure_preserves_the_actual_reason(loader, reason, integrity, expected):
+    from bc250cc.infrastructure.accessories import _dkms, vrm_sensor
+
+    script = 'sudo() { echo "$reason" >&2; return 1; }; ' + _dkms._load_sensor(loader, vrm_sensor.DRIVER)
+    result = subprocess.run(
+        ["bash", "-ec", script], capture_output=True, text=True,
+        env={**os.environ, "reason": reason, "bc250_sensor_integrity": integrity},
+    )
+    assert result.returncode == expected
+    assert reason in result.stdout
+    assert ("BC250_SENSOR_LOCKDOWN_INTEGRITY" in result.stdout) == (expected == 62)
+
+
 @pytest.mark.parametrize(
     ("vrm_loaded", "memory_loaded", "bios", "expected"),
     [

@@ -29,7 +29,6 @@ const switches: { argument: string; label: QuickAccessTextKey; mastag?: boolean;
   { argument: "nvme.poll_queues=1", label: "bootNvmePollQueues" },
   { argument: "sysctl.kernel.kexec_load_disabled=1", label: "bootKexec", warning: "bootKexecWarning" },
   { argument: "iommu.passthrough=0", label: "bootIommu", warning: "bootIommuWarning" },
-  { argument: "intel_iommu=on", label: "bootIntelIommu", warning: "bootIntelIommuWarning" },
   { argument: "lockdown=integrity", label: "bootLockdown", warning: "bootLockdownWarning" },
   { argument: "lsm=landlock,lockdown,yama,integrity,apparmor,bpf", label: "bootLsm", warning: "bootLsmWarning" },
   { argument: "modules-load=bc250_memory", label: "bootGddr6", warning: "bootGddr6Warning" },

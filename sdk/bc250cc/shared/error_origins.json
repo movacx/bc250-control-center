@@ -4809,6 +4809,7 @@
    "_write": "DRV-0169",
    "telemetry_build_deps_command": "DRV-0203",
    "_package_setup_lines": "DRV-0204",
+   "_load_sensor": "DRV-0233",
    "_reading_check": "DRV-0225",
    "install_command": "DRV-0170",
    "bazzite_install_command": "DRV-0226",
@@ -7491,6 +7492,7 @@
   "bc250cc/infrastructure/terminal/terminal_plan.py": {
    "_identity": "SYS-0584",
    "set_translator": "SYS-0585",
+   "sensor_lockdown_preflight": "SYS-0649",
    "exit_explanation_shell": "SYS-0586",
    "_evidence_capture_shell": "SYS-0587",
    "_first_error_shell": "SYS-0588",

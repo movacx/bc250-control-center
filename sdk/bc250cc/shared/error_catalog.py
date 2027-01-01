@@ -431,6 +431,15 @@ _CODES: tuple[ErrorCode, ...] = (
             'DKMS tree already contains',
         ),
     ),
+    # The preparation workflow emits this marker only after a failed load
+    # with both the boot argument and the live integrity mode confirmed.
+    ErrorCode(
+        "BC250-KERNEL-003",
+        "Linux refused to load the sensor driver.",
+        "Active lockdown=integrity may block sensor drivers.",
+        "If you do not need EAC or lockdown, open Additional settings > Boot parameters, select Disable lockdown, reboot and retry.",
+        markers=("BC250_SENSOR_LOCKDOWN_INTEGRITY",),
+    ),
     # After FAN-001 and KERNEL-001, whose words the same output carries
     # (R-e33c7380, R-adbf79fa: the computer was not a BC-250).
     ErrorCode(

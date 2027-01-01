@@ -76,6 +76,14 @@
       "retryable": false
     },
     {
+      "code": "BC250-KERNEL-003",
+      "markers": [
+        "BC250_SENSOR_LOCKDOWN_INTEGRITY"
+      ],
+      "exit_statuses": [],
+      "retryable": false
+    },
+    {
       "code": "BC250-CMD-001",
       "markers": [],
       "exit_statuses": [
@@ -994,6 +1002,7 @@
     "QUICK_ACCESS_CU_SERVICE_PROFILE",
     "kernel and headers do not match",
     "installed for the active kernel",
+    "BC250_SENSOR_LOCKDOWN_INTEGRITY",
     "probe with driver amdgpu failed",
     "install the LAN firewall helper",
     "SteamOS reports a writable root",

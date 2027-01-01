@@ -1829,6 +1829,33 @@ def test_kernel_options_on_limine_are_one_removable_block(sandbox):
     assert sandbox.host.path(kernel_args.LIMINE_CONFIG).read_text() == original
 
 
+@pytest.mark.parametrize("saved", [False, True])
+def test_retired_intel_flag_survives_other_limine_changes(sandbox, saved):
+    flag = "intel_iommu=on"
+    sandbox.put(kernel_args.LIMINE_CONFIG, (
+        'KERNEL_CMDLINE[default]+="quiet"\n\n'
+        '# BEGIN BC250 KERNEL OPTIONS\n'
+        'KERNEL_CMDLINE[default]+=" sysctl.kernel.kexec_load_disabled=1 intel_iommu=on"\n'
+        '# END BC250 KERNEL OPTIONS\n'
+    ))
+    if saved:
+        sandbox.host.save("kernel-options", {
+            "backend": "limine", "arguments": [kernel_args.KEXEC_LOAD_DISABLED, flag],
+        })
+    state = kernel_args.status(sandbox.host)
+    assert flag not in state["allowed"] and flag not in state["arguments"]
+    with pytest.raises(SetupError):
+        kernel_args.toggle(sandbox.host, flag, False)
+    with pytest.raises(SetupError):
+        kernel_args.apply(sandbox.host, [flag])
+    kernel_args.toggle(sandbox.host, kernel_args.LOCKDOWN_INTEGRITY, True)
+    text = sandbox.host.read(kernel_args.LIMINE_CONFIG)
+    assert text.count(flag) == 1 and kernel_args.LOCKDOWN_INTEGRITY in text
+    kernel_args.apply(sandbox.host, [])
+    text = sandbox.host.read(kernel_args.LIMINE_CONFIG)
+    assert text.count(flag) == 1 and kernel_args.LOCKDOWN_INTEGRITY not in text
+
+
 def test_native_dynamic_uma_detects_runtime_state_and_respects_external_limine_config(sandbox):
     option = kernel_args.DYNAMIC_UMA
     sandbox.put(kernel_args.LIMINE_CONFIG, 'KERNEL_CMDLINE[default]+="quiet"\n')
@@ -1909,7 +1936,7 @@ def test_fedora_eac_preserves_gpu_blacklist(sandbox):
     sandbox.put("/etc/os-release", "ID=fedora\n")
     sandbox.put("/proc/cmdline", "quiet modprobe.blacklist=amdgpu")
     options = [kernel_args.KEXEC_LOAD_DISABLED, kernel_args.IOMMU_PASSTHROUGH_OFF,
-               kernel_args.INTEL_IOMMU_ON, kernel_args.LOCKDOWN_INTEGRITY]
+               kernel_args.LOCKDOWN_INTEGRITY]
     kernel_args.apply(sandbox.host, options)
     kernel_args.apply(sandbox.host, [])
     writes = [call[2] for call in sandbox.calls if call[:2] == ("grubby", "--update-kernel=ALL")]

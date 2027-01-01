@@ -130,6 +130,21 @@ def _build_prepare_command(tmp_path, release, has_rpm_ostree, governor, monkeypa
     )
 
 
+@pytest.mark.parametrize("components,count", [
+    (["runtime"], 0), (["runtime", "fan_pwm"], 1),
+    (["board_sensors"], 1), (["board_sensors", "fan_pwm"], 1),
+])
+def test_integrity_warning_only_for_selected_drivers(tmp_path, monkeypatch, components, count):
+    command = _build_prepare_command(
+        tmp_path, {"ID": "cachyos", "ID_LIKE": "arch"}, False, CYAN_GOVERNOR, monkeypatch, components,
+    )
+    assert command.count("Active lockdown=integrity may block sensor drivers.") == count
+    if "fan_pwm" in components:
+        assert command.index("lockdown=integrity") < command.index("== Automatic setup:")
+    elif "board_sensors" in components:
+        assert command.index("lockdown=integrity") < command.index("== Preparing the power sensor ==")
+
+
 @pytest.mark.parametrize("governor", (CYAN_GOVERNOR, OBERON_GOVERNOR))
 @pytest.mark.parametrize("_name,release,has_rpm_ostree", DISTROS)
 def test_complete_prepare_command_is_valid_bash_for_every_supported_distribution(

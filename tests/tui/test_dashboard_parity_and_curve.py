@@ -47,6 +47,21 @@ def test_dashboard_shows_voltage_registered_oc_vrm_and_storage_without_hiding_mi
         assert '3850 MHz' not in shown and 'Not detected' in shown
 
 
+@pytest.mark.parametrize("confirm", [True, False])
+def test_prepare_both_sensor_groups_only_in_the_console(confirm):
+    service, ui = FakeService(), FakeUI(confirm=confirm)
+    ctx = make_context(service)
+    ctx.state("dashboard")["selected"] = {"runtime", "fan_pwm", "board_sensors"}
+    layout = render(build_pages()["dashboard"], ctx, ui, "prepare")
+    assert "lockdown=integrity" not in text_of(layout)
+    choice(layout, "Prepare selected (3)").handler(ui)
+    calls = [kw for name, _, kw in service.calls if name == "instalar_dependencias_bc250"]
+    assert len(calls) == int(confirm)
+    if confirm:
+        assert set(calls[0]["components"]) == {"runtime", "fan_pwm", "board_sensors"}
+        assert calls[0]["include_pwm"] and ui.ran
+
+
 def test_dashboard_installs_telemetry_only_after_confirmation_and_in_the_console():
     service, ui = FakeService(), FakeUI()
     ctx = make_context(service)

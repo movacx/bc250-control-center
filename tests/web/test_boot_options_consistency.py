@@ -19,7 +19,8 @@ def test_bazzite_eac_switch_uses_the_rpm_ostree_route_once(frontend):
     ctx = SimpleNamespace(service=service, state=lambda key: {})
     data = {"tools": {
         "system_setup": {"helper_available": True, "kernel_options": {
-            "available": True, "backend": "rpm-ostree", "allowed": ["iommu.passthrough=0"], "arguments": {}}},
+            "available": True, "backend": "rpm-ostree", "allowed": ["iommu.passthrough=0", "intel_iommu=on"],
+            "arguments": {"intel_iommu=on": {"managed": True, "active": True}}}},
         "bazzite_extra": {"iommu_passthrough_off": {"available": True, "supported": True}},
     }}
     panels = frontend.AdditionalSettingsPage()._boot_options(ctx, data, "bazzite")

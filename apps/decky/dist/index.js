@@ -594,8 +594,6 @@ var bootGddr6$7 = "GDDR6-Sensor beim Start laden";
 var bootGddr6Warning$7 = "Der GDDR6-Sensor teilt sich die SMU-Mailbox mit Cyan, wenn Cyan im SMU-Modus läuft.";
 var bootHdr10$7 = "Feste HDR10+-Nutzdaten (experimentell)";
 var bootHdrFormat$7 = "54 Hexadezimalziffern, beginnend mit 8b8490.";
-var bootIntelIommu$7 = "Intel-IOMMU-Parameter (Anti-Cheat / EAC)";
-var bootIntelIommuWarning$7 = "Setzt intel_iommu=on in der Kernel-Befehlszeile. AMD-Hardware ignoriert diesen Parameter, aber Easy Anti-Cheat (wie Fortnite) verlangt ihn beim Systemstart. Die Änderung gilt nach dem Neustart und kann im Control Center rückgängig gemacht werden.";
 var bootInvalidValue$7 = "Überprüfe das Parameterformat.";
 var bootIommu$7 = "Strikter IOMMU-Modus (Anti-Cheat / EAC)";
 var bootIommuWarning$7 = "Setzt iommu.passthrough=0 in der Kernel-Befehlszeile, erforderlich für Easy Anti-Cheat (wie Fortnite) unter Linux. Stelle sicher, dass Ciphays IOMMU-GPU-Fix installiert ist, damit die BC-250-GPU im Modus identity bleibt. Die Änderung gilt nach dem Neustart und kann im Control Center rückgängig gemacht werden.";
@@ -607,7 +605,7 @@ var bootLoading$7 = "Startoptionen werden geprüft…";
 var bootLockdown$7 = "Kernel-Lockdown · integrity (Anti-Cheat / EAC)";
 var bootLockdownWarning$7 = "Setzt lockdown=integrity in der Kernel-Befehlszeile, um unsignierte Kernel-Änderungen zu blockieren; erforderlich für Easy Anti-Cheat (wie Fortnite) unter Linux. Hinweis: Solange aktiv, sind direkte flashrom-Schreibvorgänge bis zur Deaktivierung gesperrt. Die Änderung gilt nach dem Neustart und kann im Control Center rückgängig gemacht werden.";
 var bootLsm$7 = "BPF-LSM-Stack (Ubuntu 26.04 oder älter · EAC)";
-var bootLsmWarning$7 = "Setzt lsm=landlock,lockdown,yama,integrity,apparmor,bpf in der Kernel-Befehlszeile. Easy Anti-Cheat Linux v2 verlangt dies unter Ubuntu 26.04 oder älter zusammen mit lockdown=integrity, iommu.passthrough=0, intel_iommu=on und sysctl.kernel.kexec_load_disabled=1. Die Änderung gilt nach dem Neustart und kann im Control Center wiederhergestellt werden.";
+var bootLsmWarning$7 = "Setzt lsm=landlock,lockdown,yama,integrity,apparmor,bpf in der Kernel-Befehlszeile. Easy Anti-Cheat Linux v2 verlangt dies unter Ubuntu 26.04 oder älter zusammen mit lockdown=integrity, iommu.passthrough=0 und sysctl.kernel.kexec_load_disabled=1. Die Änderung gilt nach dem Neustart und kann im Control Center wiederhergestellt werden.";
 var bootMastag$7 = "Optionen des MastaG-Kernels";
 var bootMitigationsWarning$7 = "Das Deaktivieren der Maßnahmen verringert den Schutz vor Prozessor-Schwachstellen.";
 var bootMuteMessages$7 = "Startmeldungen ausblenden";
@@ -1094,8 +1092,6 @@ var de = {
 	bootGddr6Warning: bootGddr6Warning$7,
 	bootHdr10: bootHdr10$7,
 	bootHdrFormat: bootHdrFormat$7,
-	bootIntelIommu: bootIntelIommu$7,
-	bootIntelIommuWarning: bootIntelIommuWarning$7,
 	bootInvalidValue: bootInvalidValue$7,
 	bootIommu: bootIommu$7,
 	bootIommuWarning: bootIommuWarning$7,
@@ -1595,8 +1591,6 @@ var bootGddr6$6 = "Load the GDDR6 sensor at boot";
 var bootGddr6Warning$6 = "The GDDR6 sensor shares the SMU mailbox with Cyan when Cyan uses SMU mode.";
 var bootHdr10$6 = "Fixed HDR10+ payload (experimental)";
 var bootHdrFormat$6 = "54 hexadecimal digits starting with 8b8490.";
-var bootIntelIommu$6 = "Intel IOMMU flag (Anti-cheat / EAC)";
-var bootIntelIommuWarning$6 = "Sets intel_iommu=on on the kernel command line. AMD hardware ignores this flag, but Easy Anti-Cheat (such as Fortnite) requires it to be present at boot. The change applies after reboot and can be restored from Control Center.";
 var bootInvalidValue$6 = "Check the parameter format.";
 var bootIommu$6 = "Strict IOMMU mode (Anti-cheat / EAC)";
 var bootIommuWarning$6 = "Sets iommu.passthrough=0 on the kernel command line, required by Easy Anti-Cheat (such as Fortnite) on Linux. Make sure Ciphay's IOMMU GPU fix is installed so the BC-250 GPU stays in identity mode. The change applies after reboot and can be restored from Control Center.";
@@ -1608,7 +1602,7 @@ var bootLoading$6 = "Checking boot options…";
 var bootLockdown$6 = "Kernel lockdown · integrity (Anti-cheat / EAC)";
 var bootLockdownWarning$6 = "Sets lockdown=integrity on the kernel command line to block unsigned kernel modifications, required by Easy Anti-Cheat (such as Fortnite) on Linux. Note: while active, direct flashrom writes are blocked until you disable it. The change applies after reboot and can be restored from Control Center.";
 var bootLsm$6 = "BPF LSM stack (Ubuntu 26.04 or older · EAC)";
-var bootLsmWarning$6 = "Sets lsm=landlock,lockdown,yama,integrity,apparmor,bpf on the kernel command line. Easy Anti-Cheat Linux v2 requires this on Ubuntu 26.04 or older alongside lockdown=integrity, iommu.passthrough=0, intel_iommu=on and sysctl.kernel.kexec_load_disabled=1. The change applies after reboot and can be restored from Control Center.";
+var bootLsmWarning$6 = "Sets lsm=landlock,lockdown,yama,integrity,apparmor,bpf on the kernel command line. Easy Anti-Cheat Linux v2 requires this on Ubuntu 26.04 or older alongside lockdown=integrity, iommu.passthrough=0 and sysctl.kernel.kexec_load_disabled=1. The change applies after reboot and can be restored from Control Center.";
 var bootMastag$6 = "MastaG kernel options";
 var bootMitigationsWarning$6 = "Disabling CPU mitigations reduces protection against processor vulnerabilities.";
 var bootMuteMessages$6 = "Hide boot messages";
@@ -2095,8 +2089,6 @@ var en = {
 	bootGddr6Warning: bootGddr6Warning$6,
 	bootHdr10: bootHdr10$6,
 	bootHdrFormat: bootHdrFormat$6,
-	bootIntelIommu: bootIntelIommu$6,
-	bootIntelIommuWarning: bootIntelIommuWarning$6,
 	bootInvalidValue: bootInvalidValue$6,
 	bootIommu: bootIommu$6,
 	bootIommuWarning: bootIommuWarning$6,
@@ -2596,8 +2588,6 @@ var bootGddr6$5 = "Cargar el sensor GDDR6 al arrancar";
 var bootGddr6Warning$5 = "El sensor GDDR6 comparte el buzón del SMU con Cyan cuando el gobernador usa el modo SMU.";
 var bootHdr10$5 = "Carga fija HDR10+ (experimental)";
 var bootHdrFormat$5 = "54 dígitos hexadecimales que empiezan por 8b8490.";
-var bootIntelIommu$5 = "Parámetro Intel IOMMU (Anti-cheat / EAC)";
-var bootIntelIommuWarning$5 = "Configura intel_iommu=on en la línea de comandos del kernel. El hardware AMD ignora este parámetro, pero Easy Anti-Cheat (como Fortnite) exige que esté presente al arrancar. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
 var bootInvalidValue$5 = "Revisa el formato del parámetro.";
 var bootIommu$5 = "Modo IOMMU estricto (Anti-cheat / EAC)";
 var bootIommuWarning$5 = "Configura iommu.passthrough=0 en la línea de comandos del kernel, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Asegúrate de tener instalado el ajuste IOMMU de GPU de Ciphay para que la GPU de la BC-250 siga en modo identity. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
@@ -2609,7 +2599,7 @@ var bootLoading$5 = "Comprobando parámetros de arranque…";
 var bootLockdown$5 = "Bloqueo del kernel · integrity (Anti-cheat / EAC)";
 var bootLockdownWarning$5 = "Configura lockdown=integrity en la línea de comandos del kernel para impedir modificaciones del kernel sin firmar, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Nota: mientras esté activo, las escrituras directas con flashrom quedan bloqueadas hasta que lo desactives. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
 var bootLsm$5 = "Pila BPF LSM (Ubuntu 26.04 o anterior · EAC)";
-var bootLsmWarning$5 = "Configura lsm=landlock,lockdown,yama,integrity,apparmor,bpf en la línea de comandos del kernel. Easy Anti-Cheat Linux v2 lo exige en Ubuntu 26.04 o anterior junto con lockdown=integrity, iommu.passthrough=0, intel_iommu=on y sysctl.kernel.kexec_load_disabled=1. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
+var bootLsmWarning$5 = "Configura lsm=landlock,lockdown,yama,integrity,apparmor,bpf en la línea de comandos del kernel. Easy Anti-Cheat Linux v2 lo exige en Ubuntu 26.04 o anterior junto con lockdown=integrity, iommu.passthrough=0 y sysctl.kernel.kexec_load_disabled=1. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
 var bootMastag$5 = "Opciones del kernel de MastaG";
 var bootMitigationsWarning$5 = "Desactivar las mitigaciones reduce la protección contra vulnerabilidades del procesador.";
 var bootMuteMessages$5 = "Ocultar mensajes de arranque";
@@ -3096,8 +3086,6 @@ var es = {
 	bootGddr6Warning: bootGddr6Warning$5,
 	bootHdr10: bootHdr10$5,
 	bootHdrFormat: bootHdrFormat$5,
-	bootIntelIommu: bootIntelIommu$5,
-	bootIntelIommuWarning: bootIntelIommuWarning$5,
 	bootInvalidValue: bootInvalidValue$5,
 	bootIommu: bootIommu$5,
 	bootIommuWarning: bootIommuWarning$5,
@@ -3597,8 +3585,6 @@ var bootGddr6$4 = "Cargar el sensor GDDR6 al arrancar";
 var bootGddr6Warning$4 = "El sensor GDDR6 comparte el buzón del SMU con Cyan cuando el gobernador usa el modo SMU.";
 var bootHdr10$4 = "Carga fija HDR10+ (experimental)";
 var bootHdrFormat$4 = "54 dígitos hexadecimales que empiezan por 8b8490.";
-var bootIntelIommu$4 = "Parámetro Intel IOMMU (Anti-cheat / EAC)";
-var bootIntelIommuWarning$4 = "Configura intel_iommu=on en la línea de comandos del kernel. El hardware AMD ignora este parámetro, pero Easy Anti-Cheat (como Fortnite) exige que esté presente al iniciar. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
 var bootInvalidValue$4 = "Revisa el formato del parámetro.";
 var bootIommu$4 = "Modo IOMMU estricto (Anti-cheat / EAC)";
 var bootIommuWarning$4 = "Configura iommu.passthrough=0 en la línea de comandos del kernel, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Asegúrate de tener instalado el ajuste IOMMU de GPU de Ciphay para que la GPU de la BC-250 siga en modo identity. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
@@ -3610,7 +3596,7 @@ var bootLoading$4 = "Comprobando parámetros de arranque…";
 var bootLockdown$4 = "Bloqueo del kernel · integrity (Anti-cheat / EAC)";
 var bootLockdownWarning$4 = "Configura lockdown=integrity en la línea de comandos del kernel para bloquear modificaciones del kernel sin firmar, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Nota: mientras esté activo, las escrituras directas con flashrom quedan bloqueadas hasta que lo desactives. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
 var bootLsm$4 = "Pila BPF LSM (Ubuntu 26.04 o anterior · EAC)";
-var bootLsmWarning$4 = "Configura lsm=landlock,lockdown,yama,integrity,apparmor,bpf en la línea de comandos del kernel. Easy Anti-Cheat Linux v2 lo requiere en Ubuntu 26.04 o anterior junto con lockdown=integrity, iommu.passthrough=0, intel_iommu=on y sysctl.kernel.kexec_load_disabled=1. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
+var bootLsmWarning$4 = "Configura lsm=landlock,lockdown,yama,integrity,apparmor,bpf en la línea de comandos del kernel. Easy Anti-Cheat Linux v2 lo requiere en Ubuntu 26.04 o anterior junto con lockdown=integrity, iommu.passthrough=0 y sysctl.kernel.kexec_load_disabled=1. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
 var bootMastag$4 = "Opciones del kernel de MastaG";
 var bootMitigationsWarning$4 = "Desactivar las mitigaciones reduce la protección contra vulnerabilidades del procesador.";
 var bootMuteMessages$4 = "Ocultar mensajes de arranque";
@@ -4097,8 +4083,6 @@ var es419 = {
 	bootGddr6Warning: bootGddr6Warning$4,
 	bootHdr10: bootHdr10$4,
 	bootHdrFormat: bootHdrFormat$4,
-	bootIntelIommu: bootIntelIommu$4,
-	bootIntelIommuWarning: bootIntelIommuWarning$4,
 	bootInvalidValue: bootInvalidValue$4,
 	bootIommu: bootIommu$4,
 	bootIommuWarning: bootIommuWarning$4,
@@ -4598,8 +4582,6 @@ var bootGddr6$3 = "Załaduj czujnik GDDR6 przy rozruchu";
 var bootGddr6Warning$3 = "Czujnik GDDR6 współdzieli skrzynkę SMU z Cyan, gdy Cyan działa w trybie SMU.";
 var bootHdr10$3 = "Stałe dane HDR10+ (eksperymentalne)";
 var bootHdrFormat$3 = "54 cyfry szesnastkowe zaczynające się od 8b8490.";
-var bootIntelIommu$3 = "Flaga Intel IOMMU (Anti-cheat / EAC)";
-var bootIntelIommuWarning$3 = "Dodaje intel_iommu=on do parametrów jądra. Sprzęt AMD ignoruje tę flagę, ale Easy Anti-Cheat (np. Fortnite) wymaga jej obecności przy rozruchu. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
 var bootInvalidValue$3 = "Sprawdź format parametru.";
 var bootIommu$3 = "Ścisły tryb IOMMU (Anti-cheat / EAC)";
 var bootIommuWarning$3 = "Dodaje iommu.passthrough=0 do parametrów jądra, wymagane przez Easy Anti-Cheat (np. Fortnite) w systemie Linux. Upewnij się, że poprawka IOMMU GPU od Ciphay jest zainstalowana, aby GPU BC-250 pozostało w trybie identity. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
@@ -4611,7 +4593,7 @@ var bootLoading$3 = "Sprawdzanie opcji rozruchu…";
 var bootLockdown$3 = "Blokada jądra · integrity (Anti-cheat / EAC)";
 var bootLockdownWarning$3 = "Dodaje lockdown=integrity do parametrów jądra, aby zablokować niepodpisane modyfikacje jądra, wymagane przez Easy Anti-Cheat (np. Fortnite) w systemie Linux. Uwaga: gdy opcja jest aktywna, bezpośredni zapis przez flashrom jest zablokowany do czasu jej wyłączenia. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
 var bootLsm$3 = "Stos BPF LSM (Ubuntu 26.04 lub starsze · EAC)";
-var bootLsmWarning$3 = "Dodaje lsm=landlock,lockdown,yama,integrity,apparmor,bpf do parametrów jądra. Easy Anti-Cheat Linux v2 wymaga tego na Ubuntu 26.04 lub starszych wraz z lockdown=integrity, iommu.passthrough=0, intel_iommu=on i sysctl.kernel.kexec_load_disabled=1. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
+var bootLsmWarning$3 = "Dodaje lsm=landlock,lockdown,yama,integrity,apparmor,bpf do parametrów jądra. Easy Anti-Cheat Linux v2 wymaga tego na Ubuntu 26.04 lub starszych wraz z lockdown=integrity, iommu.passthrough=0 i sysctl.kernel.kexec_load_disabled=1. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
 var bootMastag$3 = "Opcje jądra MastaG";
 var bootMitigationsWarning$3 = "Wyłączenie zabezpieczeń zmniejsza ochronę przed lukami procesora.";
 var bootMuteMessages$3 = "Ukryj komunikaty rozruchu";
@@ -5098,8 +5080,6 @@ var pl = {
 	bootGddr6Warning: bootGddr6Warning$3,
 	bootHdr10: bootHdr10$3,
 	bootHdrFormat: bootHdrFormat$3,
-	bootIntelIommu: bootIntelIommu$3,
-	bootIntelIommuWarning: bootIntelIommuWarning$3,
 	bootInvalidValue: bootInvalidValue$3,
 	bootIommu: bootIommu$3,
 	bootIommuWarning: bootIommuWarning$3,
@@ -5599,8 +5579,6 @@ var bootGddr6$2 = "Carregar o sensor GDDR6 na inicialização";
 var bootGddr6Warning$2 = "O sensor GDDR6 compartilha a caixa de mensagens da SMU com o Cyan quando ele usa o modo SMU.";
 var bootHdr10$2 = "Carga fixa HDR10+ (experimental)";
 var bootHdrFormat$2 = "54 dígitos hexadecimais começando por 8b8490.";
-var bootIntelIommu$2 = "Parâmetro Intel IOMMU (Anti-cheat / EAC)";
-var bootIntelIommuWarning$2 = "Define intel_iommu=on na linha de comandos do kernel. O hardware AMD ignora este parâmetro, mas o Easy Anti-Cheat (como Fortnite) exige que esteja presente no arranque. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
 var bootInvalidValue$2 = "Verifique o formato do parâmetro.";
 var bootIommu$2 = "Modo IOMMU restrito (Anti-cheat / EAC)";
 var bootIommuWarning$2 = "Define iommu.passthrough=0 na linha de comandos do kernel, exigido pelo Easy Anti-Cheat (como Fortnite) em Linux. Certifique-se de que a correção IOMMU de GPU de Ciphay está instalada para que a GPU da BC-250 permaneça em modo identity. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
@@ -5612,7 +5590,7 @@ var bootLoading$2 = "Verificando opções de inicialização…";
 var bootLockdown$2 = "Bloqueio do kernel · integrity (Anti-cheat / EAC)";
 var bootLockdownWarning$2 = "Define lockdown=integrity na linha de comandos do kernel para bloquear modificações não assinadas no kernel, exigido pelo Easy Anti-Cheat (como Fortnite) em Linux. Nota: enquanto ativo, as escritas diretas com flashrom ficam bloqueadas até o desativar. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
 var bootLsm$2 = "Pilha BPF LSM (Ubuntu 26.04 ou anterior · EAC)";
-var bootLsmWarning$2 = "Define lsm=landlock,lockdown,yama,integrity,apparmor,bpf na linha de comandos do kernel. O Easy Anti-Cheat Linux v2 exige isto no Ubuntu 26.04 ou anterior em conjunto com lockdown=integrity, iommu.passthrough=0, intel_iommu=on e sysctl.kernel.kexec_load_disabled=1. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
+var bootLsmWarning$2 = "Define lsm=landlock,lockdown,yama,integrity,apparmor,bpf na linha de comandos do kernel. O Easy Anti-Cheat Linux v2 exige isto no Ubuntu 26.04 ou anterior em conjunto com lockdown=integrity, iommu.passthrough=0 e sysctl.kernel.kexec_load_disabled=1. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
 var bootMastag$2 = "Opções do kernel de MastaG";
 var bootMitigationsWarning$2 = "Desativar as mitigações reduz a proteção contra vulnerabilidades do processador.";
 var bootMuteMessages$2 = "Ocultar mensagens de inicialização";
@@ -6099,8 +6077,6 @@ var pt = {
 	bootGddr6Warning: bootGddr6Warning$2,
 	bootHdr10: bootHdr10$2,
 	bootHdrFormat: bootHdrFormat$2,
-	bootIntelIommu: bootIntelIommu$2,
-	bootIntelIommuWarning: bootIntelIommuWarning$2,
 	bootInvalidValue: bootInvalidValue$2,
 	bootIommu: bootIommu$2,
 	bootIommuWarning: bootIommuWarning$2,
@@ -6600,8 +6576,6 @@ var bootGddr6$1 = "Загружать датчик GDDR6 при старте";
 var bootGddr6Warning$1 = "Датчик GDDR6 использует тот же почтовый ящик SMU, что и Cyan в режиме SMU.";
 var bootHdr10$1 = "Фиксированные данные HDR10+ (экспериментально)";
 var bootHdrFormat$1 = "54 шестнадцатеричные цифры, начиная с 8b8490.";
-var bootIntelIommu$1 = "Флаг Intel IOMMU (Anti-cheat / EAC)";
-var bootIntelIommuWarning$1 = "Добавляет intel_iommu=on в параметры ядра. Оборудование AMD игнорирует этот флаг, но Easy Anti-Cheat (например, Fortnite) требует его наличия при загрузке. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
 var bootInvalidValue$1 = "Проверьте формат параметра.";
 var bootIommu$1 = "Строгий режим IOMMU (Anti-cheat / EAC)";
 var bootIommuWarning$1 = "Добавляет iommu.passthrough=0 в параметры ядра — требуется для Easy Anti-Cheat (например, Fortnite) в Linux. Убедитесь, что фикс IOMMU GPU от Ciphay установлен, чтобы GPU BC-250 оставался в режиме identity. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
@@ -6613,7 +6587,7 @@ var bootLoading$1 = "Проверка параметров загрузки…";
 var bootLockdown$1 = "Блокировка ядра · integrity (Anti-cheat / EAC)";
 var bootLockdownWarning$1 = "Добавляет lockdown=integrity в параметры ядра для блокировки неподписанных изменений ядра — требуется для Easy Anti-Cheat (например, Fortnite) в Linux. Примечание: пока режим активен, прямая запись через flashrom заблокирована до его отключения. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
 var bootLsm$1 = "Стек BPF LSM (Ubuntu 26.04 и старше · EAC)";
-var bootLsmWarning$1 = "Добавляет lsm=landlock,lockdown,yama,integrity,apparmor,bpf в параметры ядра. Easy Anti-Cheat Linux v2 требует этого на Ubuntu 26.04 и старше вместе с lockdown=integrity, iommu.passthrough=0, intel_iommu=on и sysctl.kernel.kexec_load_disabled=1. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
+var bootLsmWarning$1 = "Добавляет lsm=landlock,lockdown,yama,integrity,apparmor,bpf в параметры ядра. Easy Anti-Cheat Linux v2 требует этого на Ubuntu 26.04 и старше вместе с lockdown=integrity, iommu.passthrough=0 и sysctl.kernel.kexec_load_disabled=1. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
 var bootMastag$1 = "Параметры ядра MastaG";
 var bootMitigationsWarning$1 = "Отключение защитных мер снижает защиту от уязвимостей процессора.";
 var bootMuteMessages$1 = "Скрыть сообщения загрузки";
@@ -7100,8 +7074,6 @@ var ru = {
 	bootGddr6Warning: bootGddr6Warning$1,
 	bootHdr10: bootHdr10$1,
 	bootHdrFormat: bootHdrFormat$1,
-	bootIntelIommu: bootIntelIommu$1,
-	bootIntelIommuWarning: bootIntelIommuWarning$1,
 	bootInvalidValue: bootInvalidValue$1,
 	bootIommu: bootIommu$1,
 	bootIommuWarning: bootIommuWarning$1,
@@ -7601,8 +7573,6 @@ var bootGddr6 = "Завантажувати датчик GDDR6 під час з�
 var bootGddr6Warning = "Датчик GDDR6 використовує ту саму поштову скриньку SMU, що й Cyan у режимі SMU.";
 var bootHdr10 = "Фіксовані дані HDR10+ (експериментально)";
 var bootHdrFormat = "54 шістнадцяткові цифри, починаючи з 8b8490.";
-var bootIntelIommu = "Прапорець Intel IOMMU (Anti-cheat / EAC)";
-var bootIntelIommuWarning = "Додає intel_iommu=on у параметри ядра. Обладнання AMD ігнорує цей прапорець, але Easy Anti-Cheat (наприклад, Fortnite) вимагає його наявності під час завантаження. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
 var bootInvalidValue = "Перевірте формат параметра.";
 var bootIommu = "Суворий режим IOMMU (Anti-cheat / EAC)";
 var bootIommuWarning = "Додає iommu.passthrough=0 у параметри ядра, що вимагається Easy Anti-Cheat (наприклад, Fortnite) у Linux. Переконайтеся, що фікс IOMMU GPU від Ciphay встановлено, щоб GPU BC-250 залишався в режимі identity. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
@@ -7614,7 +7584,7 @@ var bootLoading = "Перевірка параметрів завантажен�
 var bootLockdown = "Блокування ядра · integrity (Anti-cheat / EAC)";
 var bootLockdownWarning = "Додає lockdown=integrity у параметри ядра для блокування непідписаних змін ядра, що вимагається Easy Anti-Cheat (наприклад, Fortnite) у Linux. Примітка: поки режим активний, прямий запис через flashrom заблоковано до його вимкнення. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
 var bootLsm = "Стек BPF LSM (Ubuntu 26.04 або старіша · EAC)";
-var bootLsmWarning = "Додає lsm=landlock,lockdown,yama,integrity,apparmor,bpf у параметри ядра. Easy Anti-Cheat Linux v2 вимагає цього в Ubuntu 26.04 або старіших разом із lockdown=integrity, iommu.passthrough=0, intel_iommu=on і sysctl.kernel.kexec_load_disabled=1. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
+var bootLsmWarning = "Додає lsm=landlock,lockdown,yama,integrity,apparmor,bpf у параметри ядра. Easy Anti-Cheat Linux v2 вимагає цього в Ubuntu 26.04 або старіших разом із lockdown=integrity, iommu.passthrough=0 і sysctl.kernel.kexec_load_disabled=1. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
 var bootMastag = "Параметри ядра MastaG";
 var bootMitigationsWarning = "Вимкнення захисних заходів знижує захист від вразливостей процесора.";
 var bootMuteMessages = "Приховати повідомлення завантаження";
@@ -8101,8 +8071,6 @@ var uk = {
 	bootGddr6Warning: bootGddr6Warning,
 	bootHdr10: bootHdr10,
 	bootHdrFormat: bootHdrFormat,
-	bootIntelIommu: bootIntelIommu,
-	bootIntelIommuWarning: bootIntelIommuWarning,
 	bootInvalidValue: bootInvalidValue,
 	bootIommu: bootIommu,
 	bootIommuWarning: bootIommuWarning,
@@ -8660,7 +8628,6 @@ const switches = [
     { argument: "nvme.poll_queues=1", label: "bootNvmePollQueues" },
     { argument: "sysctl.kernel.kexec_load_disabled=1", label: "bootKexec", warning: "bootKexecWarning" },
     { argument: "iommu.passthrough=0", label: "bootIommu", warning: "bootIommuWarning" },
-    { argument: "intel_iommu=on", label: "bootIntelIommu", warning: "bootIntelIommuWarning" },
     { argument: "lockdown=integrity", label: "bootLockdown", warning: "bootLockdownWarning" },
     { argument: "lsm=landlock,lockdown,yama,integrity,apparmor,bpf", label: "bootLsm", warning: "bootLsmWarning" },
     { argument: "modules-load=bc250_memory", label: "bootGddr6", warning: "bootGddr6Warning" },
@@ -9032,6 +8999,15 @@ var codes = [
 		code: "BC250-BUILD-001",
 		markers: [
 			"STEAMOS_BUILD_RUNTIME_INCOMPATIBLE"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-KERNEL-003",
+		markers: [
+			"BC250_SENSOR_LOCKDOWN_INTEGRITY"
 		],
 		exit_statuses: [
 		],
@@ -10011,6 +9987,7 @@ var markers_longest_first = [
 	"QUICK_ACCESS_CU_SERVICE_PROFILE",
 	"kernel and headers do not match",
 	"installed for the active kernel",
+	"BC250_SENSOR_LOCKDOWN_INTEGRITY",
 	"probe with driver amdgpu failed",
 	"install the LAN firewall helper",
 	"SteamOS reports a writable root",

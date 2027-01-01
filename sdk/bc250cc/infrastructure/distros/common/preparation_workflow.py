@@ -25,6 +25,7 @@ from bc250cc.infrastructure.gpu.governors.governor_conflicts import (
     OBERON_GOVERNOR,
 )
 from bc250cc.infrastructure.memory.memory_autoload import SHELL_DEFER_LOAD
+from bc250cc.infrastructure.terminal.terminal_plan import sensor_lockdown_preflight
 
 BAZZITE_REBOOT_NOTICE_LINES = (
     "==========================================================================",
@@ -512,6 +513,8 @@ def build_preparation_command(context: PreparationContext) -> str:
             'Downloads and builds can take several minutes; this is normal.'
         ),
     ]
+    if context.include_pwm or 'board_sensors' in selected:
+        commands.append(sensor_lockdown_preflight())
     if context.disable_conflicts and context.conflicts:
         commands.append(repo._comando_desactivar_gobernadores_incompatibles(
             context.conflicts
@@ -586,7 +589,8 @@ def build_preparation_command(context: PreparationContext) -> str:
                 'else bc250_sensor_status=0; set +e; (\n'
                 + sensor_subshell
                 + '\n); bc250_sensor_status=$?; set -e; '
-                'if [ "$bc250_sensor_status" -eq 67 ]; then '
+            'if [ "$bc250_sensor_status" -eq 62 ]; then exit 62; '
+            'elif [ "$bc250_sensor_status" -eq 67 ]; then '
                 'echo "SKIPPED: matching kernel-devel is not active on this Bazzite kernel yet; re-run sensor preparation after updating or rebooting."; '
                 'elif [ "$bc250_sensor_status" -ne 0 ]; then '
                 'echo "WARNING: the optional power/VRAM sensors were not prepared (code $bc250_sensor_status); '

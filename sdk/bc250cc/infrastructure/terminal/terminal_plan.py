@@ -102,6 +102,18 @@ def set_translator(translate=None) -> None:
     _TRANSLATOR = translate if callable(translate) else _identity
 
 
+def sensor_lockdown_preflight() -> str:
+    """Warn only in the preparation terminal and only for the current boot."""
+    warning = shlex.quote(_TRANSLATOR(error_catalog.BY_CODE["BC250-KERNEL-003"].cause))
+    return (
+        'export bc250_sensor_integrity=0; '
+        'if [[ "$(uname -r)" != *-cachyos-eac ]] && '
+        'grep -qE "(^|[[:space:]])lockdown=integrity([[:space:]]|$)" /proc/cmdline 2>/dev/null && '
+        'grep -qF "[integrity]" /sys/kernel/security/lockdown 2>/dev/null; then '
+        f'bc250_sensor_integrity=1; printf "WARNING: %s\\n" {warning}; fi'
+    )
+
+
 def exit_explanation_shell(translate=None) -> str:
     """Shell fragment explaining a failing status, with a traceable code.
 

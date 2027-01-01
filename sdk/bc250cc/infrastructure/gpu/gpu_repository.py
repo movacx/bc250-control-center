@@ -899,7 +899,7 @@ class GPURepository:
             'Turn the BC-250 off completely, unplug it for a few seconds and start it again.";',
             "  elif grep -qE '\\[(integrity|confidentiality)\\]' /sys/kernel/security/lockdown 2>/dev/null && "
             f"journalctl -b -u {service} -n 30 --no-pager 2>/dev/null | grep -q 'Error: Smu('; then",
-            '    echo "ERROR: Kernel lockdown (integrity/EAC) blocks Cyan SMU access. Switch Cyan\'s GPU set method from SMU to Kernel in GPU settings (using busy-flag or process), then start Cyan again.";',
+            '    echo "ERROR: Active kernel lockdown blocks Cyan SMU access. Switch Cyan\'s GPU set method from SMU to Kernel in GPU settings (using busy-flag or process), then start Cyan again.";',
             f'  elif ! systemctl is-active --quiet {service} || '
             f'[ "$(systemctl show {service} -p NRestarts --value 2>/dev/null || echo 0)" != 0 ]; then',
             '    echo "ERROR: Cyan stops right after it starts; its own error is in the log above.";',

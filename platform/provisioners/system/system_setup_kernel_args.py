@@ -89,7 +89,7 @@ DYNAMIC_UMA_OPTOUT = "amdgpu.cyan_skillfish_dynamic_uma=0"
 NVME_POLL_QUEUES = "nvme.poll_queues=1"
 KEXEC_LOAD_DISABLED = "sysctl.kernel.kexec_load_disabled=1"
 IOMMU_PASSTHROUGH_OFF = "iommu.passthrough=0"
-INTEL_IOMMU_ON = "intel_iommu=on"
+_LEGACY_INTEL_IOMMU = "intel_iommu=on"
 LOCKDOWN_INTEGRITY = "lockdown=integrity"
 EAC_LSM = "lsm=landlock,lockdown,yama,integrity,apparmor,bpf"
 PARAMETER_DIRECTORY = "/sys/module/amdgpu/parameters/"
@@ -119,7 +119,7 @@ KERNEL_PARAMETERS = {
 }
 ARGUMENTS = (
     "mitigations=off", "nosmt", CU_UNLOCK, HIDE_BOOT_MESSAGES, SCHED_POLICY, NVME_POLL_QUEUES,
-    KEXEC_LOAD_DISABLED, IOMMU_PASSTHROUGH_OFF, INTEL_IOMMU_ON, LOCKDOWN_INTEGRITY,
+    KEXEC_LOAD_DISABLED, IOMMU_PASSTHROUGH_OFF, LOCKDOWN_INTEGRITY,
     EAC_LSM,
     HDMI21_OFF, RELINK_OFF,
     CH7218_QUIRK, CH7218_VRR, PCON_FORCE_DSC, RELINK_AT_BOOT, MEMORY_SENSOR, MEMORY_SMU_GUARD,
@@ -514,7 +514,7 @@ def status(host: Host) -> dict:
         if argument == CU_UNLOCK and foreign_cu_mode and not mine:
             external = True
         elif argument in (SCHED_POLICY, HDMI21_OFF, RELINK_OFF, DYNAMIC_UMA, EAC_LSM,
-                          LOCKDOWN_INTEGRITY, IOMMU_PASSTHROUGH_OFF, KEXEC_LOAD_DISABLED, INTEL_IOMMU_ON) and not mine and (
+                          LOCKDOWN_INTEGRITY, IOMMU_PASSTHROUGH_OFF, KEXEC_LOAD_DISABLED) and not mine and (
             _other_value(configured_tokens, argument) or _other_value(active, argument)
         ):
             external = True
@@ -948,6 +948,10 @@ def _commit(host: Host, backend: str, saved: dict, arguments: list[str], values:
     # These backends edit concrete entries rather than evaluating a managed
     # shell block. Put the captured value back when their override is removed.
     write_tokens = tokens + (restored if backend in {'grubby', 'limine-conf', 'refind'} else [])
+    # Older releases wrote this flag in the same block as the visible options.
+    # Carry it forward only when it is actually there, even after a reinstall.
+    if _LEGACY_INTEL_IOMMU in _owned_tokens(host, backend):
+        write_tokens.append(_LEGACY_INTEL_IOMMU)
     _write(host, backend, write_tokens, previous)
     boot_id = host.read(BOOT_ID)
     # Removals add up within one boot: taking a second option off must not
@@ -976,7 +980,7 @@ def apply(host: Host, wanted: list[str] | tuple[str, ...]) -> dict:
     if EAC_LSM in wanted_set and EAC_LSM not in current["allowed"]:
         raise SetupError("The EAC LSM option is only supported on Ubuntu 26.04 or older.")
     if backend == "steamos-grub" and wanted_set - set(STEAMOS_ARGUMENTS):
-        if wanted_set & {KEXEC_LOAD_DISABLED, IOMMU_PASSTHROUGH_OFF, INTEL_IOMMU_ON, LOCKDOWN_INTEGRITY, EAC_LSM}:
+        if wanted_set & {KEXEC_LOAD_DISABLED, IOMMU_PASSTHROUGH_OFF, LOCKDOWN_INTEGRITY, EAC_LSM}:
             raise SetupError("SteamOS has no verified EAC Linux v2 boot setup on the BC-250")
         raise SetupError("On SteamOS only mitigations=off, nosmt, loglevel=0, GDDR6 module options and the GPU memory limit are set here")
     for argument in wanted_set:
@@ -1037,7 +1041,7 @@ def toggle(host: Host, argument: str, enabled: bool) -> dict:
             host.managed(MEMORY_DENYLIST, f"blacklist {MEMORY_MODULE}\n")
             host.run("modprobe", "-r", MEMORY_MODULE, check=False)
         return status(host)
-    wanted = set(host.state(_STATE_KEY).get("arguments") or ())
+    wanted = set(host.state(_STATE_KEY).get("arguments") or ()) & set(ARGUMENTS)
     wanted |= {a for a in ARGUMENTS if a in _owned_tokens(host, _backend(host))}
     if enabled:
         wanted.add(argument)

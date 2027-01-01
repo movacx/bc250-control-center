@@ -66,6 +66,14 @@ On Bazzite and compatible Fedora Atomic deployments, **Prepare → Power and VRA
 
 After a kernel upgrade, use **Kernel headers → Repair** to install missing registered BC250 drivers for the running kernel. **Prepare dependencies** builds the drivers requested by your selection. For example, option 8 prepares VRM and, on a supported BIOS, GDDR6. Neither action requests a system-wide DKMS rebuild.
 
+### Sensor drivers and kernel lockdown
+
+The **Prepare dependencies** terminal checks the current boot when you select NCT/PWM or power and VRAM sensors. If the boot arguments contain `lockdown=integrity` and the kernel reports `[integrity]`, you see a warning. Compilation can still succeed. Linux may refuse to load a driver, even one signed by DKMS. The terminal reports `BC250-KERNEL-003` when a load returns `Operation not permitted` under those conditions.
+
+On a regular CachyOS kernel, if you can safely run without this protection, open **Additional settings → Boot parameters → Kernel lockdown · integrity** and select **Disable lockdown**. Reboot and retry the selected sensors. Keep Secure Boot and IOMMU as configured. This change reduces kernel protection and can affect games that require EAC. On Limine, a default argument can affect multiple boot entries.
+
+If you need lockdown, use a driver trusted by your kernel. For a rejected key, check the module signature and the kernel log. On the signed CachyOS EAC kernel, use the regular kernel for DKMS sensors. GDDR6 can be prepared for on-demand use, so its first load may happen later.
+
 A warning about an external module such as `xone` does not block BC250 drivers. Run `dkms status` in a separate terminal to check it. The distribution may still run its own hooks when installing headers or updating packages. If the package transaction itself fails, resolve that error before retrying.
 
 ## Persistent CPU core unlock

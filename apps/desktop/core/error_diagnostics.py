@@ -967,6 +967,7 @@ _RULES = (
         _Rule(code, patterns, error_catalog.BY_CODE[code].summary, error_catalog.BY_CODE[code].cause,
               error_catalog.BY_CODE[code].action)
         for code, patterns in (
+            ("BC250-KERNEL-003", (r"\bbc250_sensor_lockdown_integrity\b",)),
             ("BC250-KERNEL-002", (r"does not apply to linux-.*this kernel is not supported yet",)),
             ("BC250-TOOLKIT-001", (r"^the combined fix's downloaded python needs glibc 2\.44",)),
             ("BC250-FAN-003", (r"chip id 0xffff is outside the nuvoton",)),

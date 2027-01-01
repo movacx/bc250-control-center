@@ -92,7 +92,8 @@ class PruebasPanel(unittest.TestCase):
         self.assertFalse(self.ctx.service.llamadas)
 
     def test_preparar_componentes_exactos_y_confirmacion(self):
-        for seleccion in (["runtime"], ["runtime", "umr", "cu_manager"], list(panel.CLAVES)):
+        for seleccion in (["runtime"], ["runtime", "fan_pwm", "board_sensors"],
+                          ["runtime", "umr", "cu_manager"], list(panel.CLAVES)):
             with self.subTest(seleccion=seleccion):
                 nivel, trabajo = panel.preparar(self.ctx, {"components": seleccion, "governor": "auto"}, None)
                 self.assertEqual(nivel, 1)
