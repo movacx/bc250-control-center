@@ -123,7 +123,9 @@ class FirmwarePage(Page):
                 ui, "tools", tr("Install missing tools"), state["command"])))
         elif state["missing"]:
             out.append(Note(tr("Install these tools with your distribution’s package manager."), "warn"))
-        if not state["pending"] and (state["secure_boot"] or state["lockdown"]):
+        if not state["pending"] and (state["secure_boot"] is None or state["lockdown"] is None):
+            out.append(Note(f"Secure Boot / {tr('Kernel lockdown')} · {tr('Unknown')}", "warn"))
+        elif not state["pending"] and (state["secure_boot"] or state["lockdown"]):
             out.append(Note(tr("Boot the regular kernel with Secure Boot off before checking the chip."), "warn"))
         elif not state["pending"] and not state["supported"]:
             out.append(Note(tr("Checking requires an AMD BC-250 with P3.00."), "warn"))
@@ -131,7 +133,7 @@ class FirmwarePage(Page):
             out.extend([Field(tr("Download"), tr("Already downloaded") if state["cached"] else "16.8 MB"),
                         Note(tr("Two reads, one verified backup. The chip stays unchanged."))])
             out.append(Choice(tr("Check chip and back up"), check, enabled=state["can_check"]))
-        if state["compatible"] and state["can_check"]:
+        if state["compatible"] and state["can_restore" if state["pending"] else "can_check"]:
             action = "restore" if state["pending"] else "install"
             out.append(Choice(tr("Restore backup" if state["pending"] else "Install firmware"),
                               lambda ui: write(ui, action)))

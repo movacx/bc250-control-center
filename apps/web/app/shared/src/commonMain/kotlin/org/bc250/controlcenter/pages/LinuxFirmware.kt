@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.bc250.controlcenter.componentes.Boton
@@ -105,11 +106,13 @@ internal fun LinuxFirmware(app: Aplicacion, data: JsonObject, selection: Eleccio
         HechoFirmware(t("Version"), data.texto("version"), true, Modifier.weight(1f))
         HechoFirmware(t("Tools"), missing.joinToString().ifEmpty { t("Available") }, true, Modifier.weight(1f))
     }
-    if (!canCheck) {
+    if (!canCheck && !pending) {
         val hint = when {
             error.isNotEmpty() -> error
             !data.logico("supported") -> t("Checking requires an AMD BC-250 with P3.00.")
             missing.isNotEmpty() -> data.texto("command").ifEmpty { t("Install these tools with your distribution’s package manager.") }
+            data["secure_boot"] == JsonNull || data["lockdown"] == JsonNull ->
+                "Secure Boot / ${t("Kernel lockdown")} · ${t("Unknown")}"
             else -> t("Boot the regular kernel with Secure Boot off before checking the chip.")
         }
         Texto(hint, 12, color = ColoresActuales.current.naranja)
@@ -192,7 +195,7 @@ internal fun LinuxFirmware(app: Aplicacion, data: JsonObject, selection: Eleccio
         if (data.logico("compatible")) {
             val label = if (pending) "Restore backup" else "Install firmware"
             Boton(t(label), { selection.confirmation = if (pending) "RESTORE" else "FLASH" },
-                Modifier.fillMaxWidth(), if (pending) ClaseBoton.PELIGRO else ClaseBoton.PRINCIPAL, ready && canCheck)
+                Modifier.fillMaxWidth(), if (pending) ClaseBoton.PELIGRO else ClaseBoton.PRINCIPAL, ready && (if (pending) data.logico("can_restore") else canCheck))
         }
     }
     if (!pending) {
@@ -256,7 +259,8 @@ internal fun LinuxFirmware(app: Aplicacion, data: JsonObject, selection: Eleccio
 
 @Composable
 internal fun LinuxFirmwareDialogs(app: Aplicacion, data: JsonObject, selection: EleccionFirmware) {
-    val ready = app.puedeControlar && app.trabajo.libre && data.logico("can_check")
+    val ready = app.puedeControlar && app.trabajo.libre
+    val canCheck = data.logico("can_check")
     val backup = data.texto("backup")
     val confirmation = selection.confirmation
     var recoveryGuide by remember { mutableStateOf(false) }
@@ -271,7 +275,7 @@ internal fun LinuxFirmwareDialogs(app: Aplicacion, data: JsonObject, selection: 
                 app.preguntarYEjecutar("firmware.linux", t("Check chip and back up"),
                     data.texto("check_notice") + "\n\n" + folder.texto("path"),
                     mapOf("operation" to JsonPrimitive("check"), "destination" to JsonPrimitive(folder.texto("id"))))
-            }, Modifier.fillMaxWidth(), activo = ready && !data.logico("pending"))
+            }, Modifier.fillMaxWidth(), activo = ready && canCheck && !data.logico("pending"))
         }
         Boton(t("Cancel"), { selection.chooseBackup = false })
     }
@@ -306,7 +310,9 @@ internal fun LinuxFirmwareDialogs(app: Aplicacion, data: JsonObject, selection: 
     }
     if (confirmation.isNotEmpty()) {
         val reference = data.texto("reference")
-        val valid = data.logico("compatible") && data.logico("pending") == (confirmation == "RESTORE")
+        val restoring = confirmation == "RESTORE"
+        val valid = data.logico("compatible") && data.logico("pending") == restoring &&
+            (if (restoring) data.logico("can_restore") else canCheck)
         var typed by remember(reference, confirmation) { mutableStateOf("") }
         val title = t(if (confirmation == "RESTORE") "Restore backup" else "Install firmware")
         Dialogo({ selection.confirmation = "" }) {

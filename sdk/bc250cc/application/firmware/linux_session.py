@@ -98,6 +98,7 @@ def status(board, store) -> dict:
                      for _, title, value, detail in boot.security_rows()],
         "secure_boot": boot.secure_boot, "lockdown": boot.lockdown, "driver": boot.gpu_driver, "missing": list(missing),
         "command": plan.command if plan else "", "restart": bool(plan and plan.reboot),
+        "can_restore": bios.can_restore(board, boot),
         "can_check": bios.can_check(board, boot), "fix": fix.state, "can_change_fix": fix.can_remove,
         "fix_step": _iommu_step(fix, boot), "signer_hint": _signer_hint(signer, boot, fix),
         "fix_notice": (
@@ -123,7 +124,7 @@ def status(board, store) -> dict:
                           detail=checked.detail, reference=_reference(checked))
     except (OSError, ValueError, RuntimeError) as error:
         result["error"] = str(error)
-        result["can_check"] = False
+        result["can_check"] = result["can_restore"] = False
     return result
 
 
@@ -148,6 +149,8 @@ def write(action: str, reference: str, confirmation: str) -> str:
     if not checked or not checked.compatible or _reference(checked) != reference:
         raise ValueError("The verified backup has changed. Check the chip again.")
     if not restoring:
+        if not bios.can_check(bios.read_board_firmware(), bios.boot_status()):
+            raise RuntimeError("Check the board, tools and boot status again.")
         _receipt().unlink(missing_ok=True)
     operation = bios.restore_firmware if restoring else bios.install_firmware
     result = operation(checked, lambda step: print(step.removeprefix("log:"), flush=True))

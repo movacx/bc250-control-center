@@ -445,8 +445,15 @@ def read():
     if Path("/sys/class/dmi/id/bios_version").read_text().strip().lower() not in ("p3.00", "p3.0"):
         fail("Unsupported BIOS")
     lockdown = Path("/sys/kernel/security/lockdown")
-    if lockdown.exists() and "[none]" not in lockdown.read_text():
+    if lockdown.exists() and "[none]" not in lockdown.read_text().split():
         fail("Kernel lockdown is active")
+    if not RESTORE:
+        secure = Path("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c")
+        if not lockdown.is_file() or not secure.is_file():
+            fail("Cannot verify Secure Boot and kernel lockdown")
+        value = secure.read_bytes()
+        if len(value) != 5 or value[4] != 0:
+            fail("Secure Boot must be confirmed off")
     if subprocess.run(["/usr/bin/pgrep", "-x", "flashrom"], capture_output=True).returncode != 1:
         fail("Cannot confirm exclusive flashrom access")
     command = ["/usr/bin/flashrom", "-p", "internal:laptop=this_is_not_a_laptop"]
@@ -487,15 +494,21 @@ class ChipResult:
     digest: str = ""
 
 
-def can_check(board: BoardFirmware, status: BootStatus) -> bool:
+def can_restore(board: BoardFirmware, status: BootStatus) -> bool:
+    # Only a verified, same-boot recovery may tolerate unavailable EFI readings.
     return (supported_board(board) and regular_user() and not missing_tools()
-            and not status.lockdown and not status.secure_boot)
+            and status.lockdown is not True and status.secure_boot is not True)
 
 
-def read_chip() -> tuple[str, bytes]:
+def can_check(board: BoardFirmware, status: BootStatus) -> bool:
+    return status.lockdown is False and status.secure_boot is False and can_restore(board, status)
+
+
+def read_chip(*, restoring: bool = False) -> tuple[str, bytes]:
+    script = ("RESTORE = True\n" if restoring else "RESTORE = False\n") + _READER
     # A single Polkit authorization covers the probe and both reads.
     result = subprocess.run(
-        pkexec_argv("/usr/bin/pkexec", "/usr/bin/python3", "-I", "-c", _READER),
+        pkexec_argv("/usr/bin/pkexec", "/usr/bin/python3", "-I", "-c", script),
         capture_output=True, check=False,
     )
     if result.returncode:
@@ -757,7 +770,8 @@ def _write_firmware(checked: ChipResult, progress: Callable[[str], None], *, res
 
 
 def _run_writer(checked: ChipResult, progress: Callable[[str], None], *, restoring: bool) -> FlashResult:
-    if not can_check(read_board_firmware(), boot_status()):
+    allowed = can_restore if restoring else can_check
+    if not allowed(read_board_firmware(), boot_status()):
         raise ValueError("Check the board, tools and boot status again.")
     _verify_backup(checked)
     kit = checked.backup.parent
@@ -775,7 +789,7 @@ def _run_writer(checked: ChipResult, progress: Callable[[str], None], *, restori
     expected = checked.digest
     if restoring:
         progress("snapshot")
-        chip, data = read_chip()
+        chip, data = read_chip(restoring=True)
         if chip != checked.chip:
             raise ValueError("The chip model does not match the backup.")
         snapshot, expected = save_backup(kit, data, "bios-before-restore")

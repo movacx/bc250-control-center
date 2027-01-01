@@ -1432,6 +1432,8 @@ class FirmwarePage(QWidget):
         warning = ""
         if not secure_boot.supported_board(board):
             warning = linux_text("Checking requires an AMD BC-250 with P3.00.", "La comprobación requiere una AMD BC-250 con BIOS P3.00.")
+        elif status.lockdown is None or status.secure_boot is None:
+            warning = f"Secure Boot / {linux_text('Kernel lockdown', 'Bloqueo del kernel')} · {unknown}"
         elif status.lockdown or status.secure_boot:
             warning = linux_text(
                 "Boot the regular kernel with Secure Boot off before checking the chip.",
@@ -1470,7 +1472,7 @@ class FirmwarePage(QWidget):
         self.flash_button.setEnabled(ready)
         self.restore_button.setVisible(self._recovery_needed and self._checked is not None and not self.busy)
         backup_present = bool(self._backup and self._backup.is_file())
-        self.restore_button.setEnabled(ready and backup_present)
+        self.restore_button.setEnabled(not self.busy and backup_present and secure_boot.can_restore(board, status))
         if self._recovery_needed and not backup_present:
             self.linux_warning.setText(linux_text(
                 "Original backup missing. Return it to its original path and check again.",

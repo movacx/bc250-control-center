@@ -32,7 +32,7 @@ def test_private_kit_preserves_backups_and_rejects_corruption(tmp_path, monkeypa
 def test_only_compatible_boards_get_read_only_command(monkeypatch, board, version, allowed):
     monkeypatch.setattr(secure_boot.os, "geteuid", lambda: 1000)
     monkeypatch.setattr(secure_boot.shutil, "which", lambda name: name)
-    status = secure_boot.BootStatus("absent", None, "no-group", "amdgpu", False)
+    status = secure_boot.BootStatus("absent", False, "no-group", "amdgpu", False)
     assert secure_boot.can_check(BoardFirmware(board=board, version=version), status) is allowed
 
 
@@ -110,7 +110,10 @@ def test_reader_requires_two_identical_reads(tmp_path, different):
         + ('if [[ "$6" == */second ]]; then echo x | dd of="$6" conv=notrunc status=none; fi\n' if different else "")
     )
     reader.chmod(0o700)
-    script = (secure_boot._READER.replace("/sys/class/dmi/id", str(dmi))
+    (tmp_path / "lockdown").write_text("[none] integrity confidentiality")
+    (tmp_path / "secure").write_bytes(bytes(5))
+    script = ("RESTORE = False\n" + secure_boot._READER.replace("/sys/class/dmi/id", str(dmi))
+              .replace("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", str(tmp_path / "secure"))
               .replace("/sys/kernel/security/lockdown", str(tmp_path / "lockdown"))
               .replace("/usr/bin/pgrep", str(probe)).replace("/usr/bin/flashrom", str(reader))
               .replace("/run", str(tmp_path)))
@@ -137,7 +140,10 @@ def test_writer_checks_backup_before_first_write(tmp_path):
         f'touch "{tmp_path}/attempt"\n'
     )
     fake.chmod(0o700)
+    (tmp_path / "lockdown").write_text("[none] integrity confidentiality")
+    (tmp_path / "secure").write_bytes(bytes(5))
     script = (secure_boot._FLASH.replace("/sys/class/dmi/id", str(dmi))
+              .replace("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", str(tmp_path / "secure"))
               .replace("/sys/kernel/security/lockdown", str(tmp_path / "lockdown"))
               .replace("/usr/bin/pgrep", "/usr/bin/false").replace("/usr/bin/flashrom", str(fake))
               .replace("/run", str(tmp_path)))
@@ -154,8 +160,8 @@ def test_recovery_refuses_modified_backup_before_authorization(tmp_path, monkeyp
     with backup.open("r+b") as data:
         data.write(b"changed")
     monkeypatch.setattr(secure_boot, "verify_kit", lambda kit: None)
-    monkeypatch.setattr(secure_boot, "can_check", lambda *args: True)
-    monkeypatch.setattr(secure_boot, "read_chip", lambda: pytest.fail("Unexpected chip access"))
+    monkeypatch.setattr(secure_boot, "can_restore", lambda *args: True)
+    monkeypatch.setattr(secure_boot, "read_chip", lambda **kwargs: pytest.fail("Unexpected chip access"))
     with pytest.raises(ValueError, match="backup has changed"):
         secure_boot.restore_firmware(checked, lambda step: None)
 
@@ -314,6 +320,14 @@ def test_web_confirmation_is_bound_to_the_latest_checked_backup(tmp_path, monkey
         work()
     assert calls == []
     _, current = linux_action(None, {**params, "reference": linux_session._reference(second)}, None)
+    monkeypatch.setattr(secure_boot, "read_board_firmware", lambda: BoardFirmware(board="AMD BC-250", version="P3.00"))
+    monkeypatch.setattr(secure_boot, "missing_tools", lambda: ())
+    monkeypatch.setattr(secure_boot, "regular_user", lambda: True)
+    monkeypatch.setattr(secure_boot, "boot_status", lambda: secure_boot.BootStatus("2", None, "identity", "amdgpu", False))
+    with pytest.raises(RuntimeError, match="boot status"):
+        current()
+    assert calls == []
+    monkeypatch.setattr(secure_boot, "boot_status", lambda: secure_boot.BootStatus("2", False, "identity", "amdgpu", False))
     current()
     assert calls == [second]
     with pytest.raises(ValueError, match="changed"):
@@ -348,3 +362,29 @@ def test_secure_boot_setup_status_reads_setup_mode_and_limine(tmp_path, monkeypa
     assert sb.has_limine_enroll is True
     assert sb.sbctl_available is False
     assert sb.sbctl_plan is not None
+
+@pytest.mark.parametrize(("secure", "lockdown"), [(None, False), (False, None), (None, None), (True, False), (False, True)])
+def test_unconfirmed_boot_blocks_new_flash_but_preserves_pending_recovery(monkeypatch, secure, lockdown):
+    board = BoardFirmware(board="AMD BC-250", version="P3.00")
+    status = secure_boot.BootStatus("2", secure, "identity", "amdgpu", lockdown)
+    monkeypatch.setattr(secure_boot, "regular_user", lambda: True)
+    monkeypatch.setattr(secure_boot, "missing_tools", lambda: ())
+    assert not secure_boot.can_check(board, status)
+    assert secure_boot.can_restore(board, status) is (secure is None or lockdown is None)
+
+
+@pytest.mark.parametrize("script", [secure_boot._FLASH, "RESTORE = False\n" + secure_boot._READER])
+def test_privileged_probe_refuses_missing_efi_before_flashrom(tmp_path, script):
+    import subprocess
+    import sys
+
+    (tmp_path / "board_name").write_text("AMD BC-250")
+    (tmp_path / "bios_version").write_text("P3.00")
+    (tmp_path / "lockdown").write_text("[none] integrity confidentiality")
+    script = (script.replace("/sys/class/dmi/id", str(tmp_path))
+              .replace("/sys/kernel/security/lockdown", str(tmp_path / "lockdown"))
+              .replace("/sys/firmware/efi/efivars", str(tmp_path / "missing"))
+              .replace("/usr/bin/flashrom", "/usr/bin/false")
+              .replace("/run", str(tmp_path)))
+    result = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True, check=False)
+    assert result.returncode and b"Cannot verify Secure Boot" in result.stderr
