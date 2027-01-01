@@ -422,3 +422,18 @@ def test_fatal_colon_lines_from_toolkits_report_their_own_explanation(tmp_path: 
     ))
     assert "Diagnostic code: BC250-WORKFLOW-001" in output
     assert "What happened: module failed guard checks" in output
+
+
+@pytest.mark.parametrize(("message", "code"), [
+    ("BC250_TOOL_CONTEXT: BC250_TOOL_AI_RUN\nq36: required metadata key is missing: tokenizer.ggml.pre", "BC250-AI-005"),
+    ("couch250: conflicting configuration found, resolve it first:\n  /etc/sysctl.d/99-swap.conf", "BC250-COUCH-001"),
+    ("ERROR: Remove the external telemetry service before installing the driver.", "BC250-VRM-001"),
+    ("ERROR: Cannot verify apu-telemetry.service. Inspect its unit and overrides.", "BC250-VRM-001"),
+    ("ERROR: Kernel lockdown (integrity/EAC) blocks Cyan SMU access.", "BC250-CYAN-001"),
+    ("[ 6485.324316] bc250_memory bc250_memory: SMU debug access is locked (0xFD)", "BC250-VRAM-002"),
+])
+def test_reported_workflows_identify_the_actual_failure(tmp_path, message, code):
+    import shlex
+
+    output = _run_workflow(tmp_path, f"printf '%s\\n' {shlex.quote(message)}; exit 1")
+    assert code in output

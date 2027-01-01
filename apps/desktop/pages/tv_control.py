@@ -77,7 +77,7 @@ class TvControlDialog(QDialog):
     def __init__(self, controller, *, parent: QWidget | None = None):
         super().__init__(parent)
         self.controller = controller
-        self._tasks: set[SettingsTask] = set()
+        self._tasks: dict[int, SettingsTask] = {}
         #: The remote's buttons, by action.
         self.buttons: dict[str, GlyphButton] = {}
         self.automation_buttons: dict[str, QPushButton] = {}
@@ -317,10 +317,10 @@ class TvControlDialog(QDialog):
 
     def _background(self, operation, done) -> None:
         task = SettingsTask(operation, self)
-        self._tasks.add(task)
+        self._tasks[id(task)] = task
         task.succeeded.connect(done)
         task.failed.connect(lambda message: done({"ok": False, "code": "failed", "detail": message}))
-        task.finished.connect(lambda t=task: self._tasks.discard(t))
+        task.finished.connect(lambda key=id(task): self._tasks.pop(key, None))
         task.start()
 
     def _busy(self, busy: bool) -> None:

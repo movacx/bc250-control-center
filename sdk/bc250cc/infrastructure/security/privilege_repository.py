@@ -9,7 +9,7 @@ from bc250cc.infrastructure.gpu.governors.governor_config_request import (
     missing_governor_config_helper_message,
     plan_governor_config_request,
 )
-from bc250cc.infrastructure.security.polkit_session import pkexec_argv
+from bc250cc.infrastructure.security.polkit_session import pkexec_argv, uses_sudo
 from bc250cc.infrastructure.security.session_privilege_policy import (
     SteamSessionSignals,
     classify_steamos_game_mode,
@@ -135,10 +135,15 @@ class PrivilegeRepository:
         return False
 
     def _usar_steamos_game_helper(self):
+        # Web and TUI use the dedicated hardware helpers even under Gamescope.
+        if uses_sudo():
+            return False
         return bool(self._steamos_game_mode_detected() and self._steamos_game_helper_path())
 
     def _usar_steamos_cu_helper(self):
         """Use the narrow root-owned CU helper in Desktop and Game Mode."""
+        if uses_sudo():
+            return False
         try:
             return bool(self._game_platform_supported() and self._steamos_game_helper_path())
         except Exception:

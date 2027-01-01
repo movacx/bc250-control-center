@@ -211,13 +211,13 @@ def install_command(family: str) -> str:
         f"elif [ \"$bc250_restore_telemetry\" = 1 ] || [ -e {unit} ] || "
         "systemctl cat apu-telemetry.service 2>/dev/null | grep -E '^ExecStart=.' >/dev/null; then",
         "  bc250_restore_telemetry=0",
-        "  echo 'ERROR: Remove the external telemetry service before installing the driver.'; exit 68",
+        "  echo 'ERROR: Cannot verify apu-telemetry.service. Inspect its unit and overrides with systemctl cat apu-telemetry.service before retrying.'; exit 68",
         "fi",
         # A user drop-in can replace ExecStart even when our main unit is current.
         f"if [ -e {unit} ] && [ \"$(systemctl cat apu-telemetry.service 2>/dev/null | "
         "sed -n '/^ExecStart=./h;${g;p;}')\" != " + start + " ]; then",
         "  bc250_restore_telemetry=0",
-        "  echo 'ERROR: Remove the external telemetry service before installing the driver.'; exit 68",
+        "  echo 'ERROR: Cannot verify apu-telemetry.service. Inspect its unit and overrides with systemctl cat apu-telemetry.service before retrying.'; exit 68",
         "fi",
         "if [ \"$bc250_restore_telemetry\" = 1 ]; then sudo systemctl stop apu-telemetry.service; fi",
         "(",

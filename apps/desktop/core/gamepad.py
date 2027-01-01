@@ -1449,6 +1449,9 @@ class GamepadNavigationController(QObject):
             tuple[int, int], tuple[int, list[weakref.ReferenceType[QWidget]]]
         ] = {}
         self._focus_cache_revision = 0
+        self._last_page_focus: dict[
+            int, tuple[weakref.ReferenceType[QWidget], weakref.ReferenceType[QWidget]]
+        ] = {}
         self._onscreen_keypad_enabled = True
         self._onscreen_keypad_auto_show = False
         self._shutdown = False
@@ -1563,6 +1566,7 @@ class GamepadNavigationController(QObject):
         self._ui_hooks_installed = True
 
     def _disable_ui_hooks(self) -> None:
+        self._last_page_focus.clear()
         if not self._ui_hooks_installed:
             return
         app = QApplication.instance()
@@ -1692,12 +1696,14 @@ class GamepadNavigationController(QObject):
             if normalize_all:
                 self._normalize_all_top_levels()
             else:
-                root_set = {widget for widget in roots if _qobject_alive(widget)}
-                for root in root_set:
-                    if not root.isVisible():
+                # Qt widgets can be unhashable. Keep live references and use
+                # object identity for both deduplication and ancestor checks.
+                by_id = {id(widget): widget for widget in roots if _qobject_alive(widget)}
+                for root in by_id.values():
+                    if not _qobject_alive(root) or not root.isVisible():
                         continue  # Show will schedule it when it becomes visible.
                     parent = root.parentWidget()
-                    while parent is not None and parent not in root_set:
+                    while parent is not None and id(parent) not in by_id:
                         parent = parent.parentWidget()
                     if parent is None:
                         self._normalize_focusables(root)
@@ -1768,6 +1774,12 @@ class GamepadNavigationController(QObject):
         current = QApplication.focusWidget()
         if current not in candidates:
             target = self._preferred_entry(candidates)
+            if top is self.host and scope is not top:
+                saved = self._last_page_focus.get(id(scope))
+                if saved is not None and saved[0]() is scope:
+                    previous = saved[1]()
+                    if previous is not None and any(widget is previous for widget in candidates):
+                        target = previous
             self._safe_set_focus(target)
             self._ensure_visible(target)
 
@@ -2185,6 +2197,9 @@ class GamepadNavigationController(QObject):
             self._ensure_visible(target)
             return
         if self._scroll_nearest(current, direction):
+            return
+        if direction in {ACTION_LEFT, ACTION_RIGHT}:
+            # A horizontal edge must not wrap into an unrelated row.
             return
         index = candidates.index(current)
         step = -1 if direction in {ACTION_UP, ACTION_LEFT} else 1
@@ -2700,20 +2715,26 @@ class GamepadNavigationController(QObject):
             parent: QWidget | None = widget
             while parent is not None:
                 if isinstance(parent, QAbstractScrollArea):
-                    bar = parent.verticalScrollBar()
+                    horizontal = direction in {ACTION_LEFT, ACTION_RIGHT}
+                    bar = parent.horizontalScrollBar() if horizontal else parent.verticalScrollBar()
                     old = bar.value()
                     amount = max(bar.singleStep() * 4, max(24, bar.pageStep() // 5))
                     amount = max(1, int(amount * max(0.25, multiplier)))
                     bar.setValue(
-                        old - amount if direction == ACTION_UP else old + amount
+                        old - amount if direction in {ACTION_UP, ACTION_LEFT} else old + amount
                     )
-                    return bar.value() != old
+                    if bar.value() != old:
+                        return True
                 parent = parent.parentWidget()
         except RuntimeError:
             return False
         return False
 
     def _focus_changed(self, _old: QWidget | None, _new: QWidget | None) -> None:
+        if self.connected and _qobject_alive(_new) and self._active_top_level() is self.host:
+            scope = self._focus_scope(self.host)
+            if scope is not self.host and scope.isAncestorOf(_new) and self._normalizable_widget(_new):
+                self._last_page_focus[id(scope)] = (weakref.ref(scope), weakref.ref(_new))
         if self._onscreen_keypad_enabled and self._onscreen_keypad_auto_show:
             if self._focus_inside_keypad():
                 self._queue_maintenance(visuals=True)

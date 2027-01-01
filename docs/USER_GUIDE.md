@@ -18,7 +18,7 @@ The kit uses Linux and flashrom. Have a 3.3 V SPI programmer ready. Disable Secu
 
 For IOMMU, follow the guide with IOMMU disabled. On Fedora and Bazzite, reboot with it disabled and check for `fix: active` before enabling it. If the screen goes black, disable IOMMU and select the previous boot entry. On Bazzite, Ciphay also used `ujust check-anticheat --set-kargs` for a user who had yet to configure the game’s kernel arguments. This is a separate game setup step. If a governor fails after reboot, check `linux/iommu.sh status` and `systemctl status bc250-iommu-gpu-passthrough.service` before changing any kernel arguments.
 
-Secure Boot requires keys and signed boot files. Never clear the TPM without securing recovery keys.
+Secure Boot requires keys and signed boot files. Never clear the TPM without securing recovery keys. On Bazzite, use the distribution's `ujust enroll-secure-boot-key` workflow. If mokutil reports an error, a subsequent reboot prompt does not confirm enrollment. Check the current boot with `mokutil --sb-state` and inspect the kernel log for EFI variable errors. If Secure Boot or lockdown is unknown, Control Center blocks new chip checks and installations. Do not delete EFI variables to work around this.
 
 
 - **Operating system:** Linux only. Windows is not supported.

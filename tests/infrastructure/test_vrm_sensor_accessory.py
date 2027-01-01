@@ -256,7 +256,7 @@ def test_external_service_is_not_replaced_or_stopped(board, monkeypatch):
                             env={**os.environ, 'PATH': str(tools) + ':' + os.environ['PATH']},
                             capture_output=True, text=True)
     assert result.returncode == 68
-    assert 'external telemetry' in result.stdout
+    assert 'systemctl cat apu-telemetry.service' in result.stdout
     assert all(marker not in result.stdout for marker in ('SUDO_RAN', 'UPDATE_RAN', 'DRIVER_RAN'))
     assert unit.read_text() == '# external unit\n'
 

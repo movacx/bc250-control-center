@@ -120,6 +120,19 @@ def status(host) -> dict:
             "user": str(state.get("user") or "")}
 
 
+def _verify_sudo_rules(host, user: str) -> None:
+    """Check the installed helper grants without executing any hardware action."""
+    listed = host.run("sudo", "-n", "-l", "-U", user, timeout=20)
+    granted = set()
+    for line in listed.splitlines():
+        match = re.match(r"^\s*\(root(?:\s*:\s*root)?\)\s+NOPASSWD:\s*(.+)$", line)
+        if match:
+            granted.update(item.strip() for item in match[1].split(","))
+    missing = [name for name in installed(host) if LIBEXEC + name not in granted]
+    if missing:
+        raise SetupError("sudo did not confirm passwordless access for: " + ", ".join(missing))
+
+
 def enable(host, user: str | None = None) -> dict:
     user = user or account()
     if not host.path("/etc/sudoers.d").is_dir():
@@ -131,21 +144,21 @@ def enable(host, user: str | None = None) -> dict:
     _check_syntax(host, sudoers)
     try:
         host.write(SUDOERS, sudoers, mode=0o440)
+        if host.command("restorecon"):
+            host.run("restorecon", SUDOERS, timeout=20)
         host.run("visudo", "-c", timeout=20)
-        listed = host.run("sudo", "-n", "-l", "-U", user, timeout=20)
-        if installed(host)[0] not in listed:
-            raise SetupError("sudo does not read the new rules on this system")
+        _verify_sudo_rules(host, user)
         if host.path("/etc/polkit-1/rules.d").is_dir():
-            try:
-                host.write(POLKIT, polkit)
-            except SetupError as error:
-                # Some distributions give this folder to polkitd: then only the desktop keeps asking.
-                print(f"WARNING: the desktop will keep asking: {error}")
+            host.write(POLKIT, polkit)
+            if host.command("restorecon"):
+                host.run("restorecon", POLKIT, timeout=20)
         if host.steamos():
             host.managed(STEAMOS_KEEP, f"{SUDOERS}\n{POLKIT}\n")
         host.save("quick-auth", {"user": user})
     except (SetupError, OSError):
         _withdraw(host)
+        if host.state("quick-auth").get("user"):
+            host.save("quick-auth", {"off": True})
         raise
     return status(host)
 

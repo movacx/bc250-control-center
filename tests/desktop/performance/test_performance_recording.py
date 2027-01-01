@@ -119,3 +119,20 @@ def test_starting_twice_keeps_one_recorder(page):
     timer_id = page.timer.timerId()
     page.start_recording()
     assert page.timer.timerId() == timer_id
+
+
+def test_show_and_activation_render_hidden_sample_only_once(page, monkeypatch):
+    page.hide()
+    page._sample_ready(SAMPLE)
+    renders = []
+    render = page._render_latest
+
+    def count():
+        renders.append(True)
+        render()
+
+    monkeypatch.setattr(page, "_render_latest", count)
+    page.show()
+    page.set_updates_active(True)
+    assert len(renders) == 1
+    assert page.detail.primary.text() == "9%"

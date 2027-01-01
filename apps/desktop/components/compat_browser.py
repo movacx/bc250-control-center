@@ -385,9 +385,9 @@ class CompatibilityBrowser(QWidget):
             row.setVisible(visible)
             if visible:
                 row.refresh()
-                shown.add(card)
+                shown.add(id(card))
         for caption, cards, group in self._captions:
-            visible_rows = [self._rows[id(card)] for card in cards if card in shown]
+            visible_rows = [self._rows[id(card)] for card in cards if id(card) in shown]
             caption.setVisible(bool(visible_rows))
             group.setVisible(bool(visible_rows))
             for row in visible_rows:

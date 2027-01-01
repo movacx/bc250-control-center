@@ -280,8 +280,8 @@ def test_iommu_requires_running_service_and_gpu_identity(tmp_path, monkeypatch, 
     running = False
     monkeypatch.setattr(secure_boot.subprocess, "run", lambda *args, **kw: SimpleNamespace(returncode=int(not running)))
 
-    def state(group):
-        boot = secure_boot.BootStatus("2", False, group, "amdgpu", False)
+    def state(group, driver="amdgpu"):
+        boot = secure_boot.BootStatus("2", False, group, driver, False)
         return secure_boot.iommu_fix_status(tmp_path, boot).state
 
     assert state("no-group") == "pending-reboot"
@@ -290,6 +290,8 @@ def test_iommu_requires_running_service_and_gpu_identity(tmp_path, monkeypatch, 
     running = True
     assert state("no-group") == "active"
     assert state("identity") == "active"
+    assert state("identity", "none") == "failed"
+    assert state("no-group", "") == "failed"
     assert state("DMA") == "failed"
     assert state("unknown") == "failed"
 

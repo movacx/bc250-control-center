@@ -218,7 +218,8 @@ def iommu_fix_status(root: Path = Path("/"), status: BootStatus | None = None) -
             ).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             active = False
-        if not active or not iommu_known or (iommu_active and boot.iommu != "identity"):
+        # The oneshot can remain active even if the GPU never bound to amdgpu.
+        if not active or boot.gpu_driver != "amdgpu" or not iommu_known or (iommu_active and boot.iommu != "identity"):
             return IommuFixStatus("failed", True, iommu_active, iommu_known)
         return IommuFixStatus("active", True, iommu_active, iommu_known)
     installed = all(

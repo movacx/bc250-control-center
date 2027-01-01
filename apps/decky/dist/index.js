@@ -8950,9 +8950,19 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-COUCH-001",
+		markers: [
+			"couch250: conflicting configuration found"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-VRAM-002",
 		markers: [
-			"bc250_memory: SMU debug access is locked"
+			"bc250_memory: SMU debug access is locked",
+			"bc250_memory bc250_memory: SMU debug access is locked"
 		],
 		exit_statuses: [
 		],
@@ -8996,18 +9006,19 @@ var codes = [
 		retryable: false
 	},
 	{
-		code: "BC250-BUILD-001",
+		code: "BC250-VRM-001",
 		markers: [
-			"STEAMOS_BUILD_RUNTIME_INCOMPATIBLE"
+			"Remove the external telemetry service before installing the driver",
+			"Cannot verify apu-telemetry.service"
 		],
 		exit_statuses: [
 		],
 		retryable: false
 	},
 	{
-		code: "BC250-KERNEL-003",
+		code: "BC250-BUILD-001",
 		markers: [
-			"BC250_SENSOR_LOCKDOWN_INTEGRITY"
+			"STEAMOS_BUILD_RUNTIME_INCOMPATIBLE"
 		],
 		exit_statuses: [
 		],
@@ -9046,6 +9057,15 @@ var codes = [
 	{
 		code: "BC250-GENERAL-001",
 		markers: [
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-KERNEL-003",
+		markers: [
+			"BC250_SENSOR_LOCKDOWN_INTEGRITY"
 		],
 		exit_statuses: [
 		],
@@ -9268,6 +9288,15 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-CYAN-001",
+		markers: [
+			"blocks Cyan SMU access"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-AI-003",
 		markers: [
 			"BC250_TOOL_AI_DOWNLOAD"
@@ -9443,7 +9472,8 @@ var codes = [
 	{
 		code: "BC250-AI-005",
 		markers: [
-			"BC250_TOOL_AI_INPUT"
+			"BC250_TOOL_AI_INPUT",
+			"q36: required metadata key is missing: tokenizer.ggml.pre"
 		],
 		exit_statuses: [
 		],
@@ -9914,11 +9944,14 @@ var codes = [
 ];
 var markers_longest_first = [
 	"reviewed root-owned SteamOS graphics backend is unavailable or changed",
+	"Remove the external telemetry service before installing the driver",
 	"per-game install unexpectedly enabled the driver system-wide",
 	"The active Cyan voltage curve decreases as frequency rises",
+	"q36: required metadata key is missing: tokenizer.ggml.pre",
 	"skipping ABI check (stock module or objdump unavailable)",
 	"Error executing command as another user: Not authorized",
 	"insufficient UIDs or GIDs available in user namespace",
+	"bc250_memory bc250_memory: SMU debug access is locked",
 	"cyan-skillfish-governor-smu': Read-only file system",
 	"another BC250 system preparation is already running",
 	"shared contract is not a protected root-owned file",
@@ -9950,6 +9983,7 @@ var markers_longest_first = [
 	"Oberon profile changes require an idle GPU",
 	"DKMS installation did not produce a module",
 	"systemd-sysext or another immutable layer",
+	"couch250: conflicting configuration found",
 	"remove amdgpu from MODULES in mkinitcpio",
 	"mkinitcpio.conf uses kms without modconf",
 	"bc250_memory: SMU debug access is locked",
@@ -9969,6 +10003,7 @@ var markers_longest_first = [
 	"CU executor is missing or untrusted",
 	"umr is installed but does not start",
 	"persisted nct6687 source is missing",
+	"Cannot verify apu-telemetry.service",
 	"GDDR6 patch did not finish in time",
 	"stress is required by bc250-detect",
 	"pacman database is still read-only",
@@ -10092,6 +10127,7 @@ var markers_longest_first = [
 	"smu returned status 0x",
 	"DIGESTS SIGNATURE: BAD",
 	"Could not resolve host",
+	"blocks Cyan SMU access",
 	"BC250_TOOL_AI_DOWNLOAD",
 	"BC250_TOOL_DYNAMIC_UMA",
 	"helixsr-setup. error:",

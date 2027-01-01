@@ -394,16 +394,53 @@ def _presence_notes(selected: frozenset[str], present: frozenset[str]) -> list[s
     return notes
 
 
+def _prepare_reading(sensor, family: str) -> str:
+    """Keep a working reader before running an installer that can change services."""
+    driver = sensor.DRIVER
+    root = shlex.quote(str(sensor.HWMON_ROOT))
+    board = shlex.quote(str(sensor.BOARD_NAME_PATH))
+    lines = [
+        f'[ "$(cat {board} 2>/dev/null)" = "AMD BC-250" ] || '
+        '{ echo "ERROR: power and VRAM drivers are supported only on an AMD BC-250."; exit 64; }',
+        f'for bc250_hwmon in {root}/hwmon*; do',
+        f'  [ "$(cat "$bc250_hwmon/name" 2>/dev/null)" = {driver.hwmon} ] || continue',
+        f'  bc250_value="$(cat "$bc250_hwmon/{driver.reading[0]}" 2>/dev/null || true)"',
+        '  if [[ "$bc250_value" =~ ^[0-9]{1,6}$ ]] && (( 10#$bc250_value >= 1000 && 10#$bc250_value <= 150000 )); then',
+        f'    echo "OK: {driver.module} already reports a valid temperature. Keeping the current setup."',
+        '    exit 0',
+        '  fi',
+        'done',
+    ]
+    if driver.module == "bc250_memory":
+        lines.extend([
+            'if systemctl is-active --quiet bc250-memory.service 2>/dev/null; then',
+            '  echo "PENDING: bc250-memory.service is using the SMU. Keeping that reader and skipping bc250_memory."',
+            '  exit 0',
+            'fi',
+        ])
+    else:
+        from bc250cc.infrastructure.telemetry import apu_telemetry_service as telemetry
+
+        unit = shlex.quote(str(telemetry.UNIT_PATH))
+        marker = shlex.quote(telemetry.MARKER)
+        lines.extend([
+            f'if ! grep -qxF {marker} {unit} 2>/dev/null && '
+            f'{{ [ -e {unit} ] || systemctl is-active --quiet apu-telemetry.service 2>/dev/null || '
+            'systemctl cat apu-telemetry.service 2>/dev/null | grep -E "^ExecStart=." >/dev/null; }; then',
+            '  echo "PENDING: keeping the existing apu-telemetry.service. No working bc250_vrm reading was found."',
+            '  exit 0',
+            'fi',
+        ])
+    return "\n".join([*lines, sensor.install_command(family)])
+
+
 def _board_sensor_commands(family: str) -> list[str]:
     """Use the reviewed installers; never build DKMS into immutable hosts."""
     from bc250cc.infrastructure.accessories import _dkms, vram_sensor, vrm_sensor
 
     if family == 'bazzite':
-        # Immutable Bazzite never runs DKMS or modifies /usr/lib/modules; build
-        # reviewed drivers per kernel under /var/lib/bc250-control-center just
-        # like platform/distros/bazzite/prepare-fan-pwm.sh.
-        vrm_cmd = vrm_sensor.install_command(family)
-        vram_cmd = vram_sensor.install_command(family)
+        vrm_cmd = _prepare_reading(vrm_sensor, family)
+        vram_cmd = _prepare_reading(vram_sensor, family)
         return ['\n'.join([
             'if [ "${BC250_REBOOT_REQUIRED:-0}" = 1 ] && { ! command -v git >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1 || { ! command -v gcc >/dev/null 2>&1 && ! command -v clang >/dev/null 2>&1; }; }; then',
             '  echo "PENDING: power and VRAM kernel sensors will be built after the Bazzite reboot activates the staged build tools."',
@@ -465,12 +502,12 @@ def _board_sensor_commands(family: str) -> list[str]:
         '    ;;\n'
         '  *)\n'
         '    echo "== Preparing the power sensor =="\n'
-        '    (\n' + vrm_sensor.install_command(family) + '\n    )\n'
+        '    (\n' + _prepare_reading(vrm_sensor, family) + '\n    )\n'
         '    echo "== Power sensor preparation finished. Checking VRAM support =="\n'
         '    bc250_sensor_bios="$(tr "[:upper:]" "[:lower:]" < /sys/class/dmi/id/bios_version 2>/dev/null || true)"\n'
         '    if [ "$bc250_sensor_bios" = p3.0 ] || [ "$bc250_sensor_bios" = p3.00 ]; then\n'
         '      echo "== Preparing the VRAM temperature sensor =="\n'
-        '      (\n' + vram_sensor.install_command(family) + '\n      )\n'
+        '      (\n' + _prepare_reading(vram_sensor, family) + '\n      )\n'
         '    else\n'
         '      echo "SKIPPED: power readings are prepared; GDDR6 temperature needs the reviewed P3.00 BIOS."\n'
         '    fi\n'

@@ -22,7 +22,7 @@ class QuickAuthTests(unittest.TestCase):
             (self.root / folder).mkdir(parents=True)
         for name in qa.HELPERS:
             (self.root / qa.LIBEXEC.strip("/") / name).write_text("#!/usr/bin/python3 -I\n", encoding="utf-8")
-        self.listed = qa.LIBEXEC + "bc250-cpu-smu-helper"
+        self.listed = "\n".join(f"    (root) NOPASSWD: {qa.LIBEXEC}{name}" for name in qa.HELPERS)
         self.reject = False
         self.host = Host(self.root, runner=self.run_command)
 
@@ -66,6 +66,14 @@ class QuickAuthTests(unittest.TestCase):
         with self.assertRaises(SetupError):
             qa.enable(self.host, "gamer")
         self.assertFalse(self.file(qa.SUDOERS).exists())
+
+    def test_an_incomplete_or_password_required_policy_cannot_look_enabled(self):
+        qa.enable(self.host, "gamer")
+        self.listed = self.listed.replace("NOPASSWD: " + qa.LIBEXEC + "bc250-cu-helper",
+                                          "PASSWD: " + qa.LIBEXEC + "bc250-cu-helper")
+        with self.assertRaisesRegex(SetupError, "bc250-cu-helper"):
+            qa.enable(self.host, "gamer")
+        self.assertFalse(qa.status(self.host)["enabled"])
 
     def test_someone_elses_file_is_kept(self):
         self.file(qa.SUDOERS).write_text("# mine\n", encoding="utf-8")
