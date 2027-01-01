@@ -599,7 +599,9 @@ def test_prepare_keeps_working_sensors_and_isolates_collectors(
     tmp_path, monkeypatch, family, reading, managed, collector, expected
 ):
     from bc250cc.infrastructure.accessories import vram_sensor, vrm_sensor
-    from bc250cc.infrastructure.distros.common.preparation_workflow import _board_sensor_commands
+    from bc250cc.infrastructure.distros.common.preparation_workflow import (
+        _board_sensor_commands,
+    )
     from bc250cc.infrastructure.telemetry import apu_telemetry_service as telemetry
 
     board = tmp_path / "board"
