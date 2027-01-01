@@ -2195,6 +2195,7 @@ while :; do
     continue
   fi
   kill "$bc250_progress" 2>/dev/null || true
+  wait "$bc250_progress" 2>/dev/null || true
   if grep -Fq "AMD's file is needed for HLX FSR 4" "$bc250_wine_log"; then
     echo "ERROR: HelixSR needs the AMD FSR 4 DLL for HLX FSR 4. Check the AMD download prompt and retry Build network files."
   fi
@@ -2209,6 +2210,7 @@ while :; do
   exit 1
 done
 kill "$bc250_progress" 2>/dev/null || true
+wait "$bc250_progress" 2>/dev/null || true
 rm -rf -- "$bc250_dlss_dir" "$bc250_work"
 echo
 echo "(The setup's own list of games above stops by design: Control Center adds HelixSR to games itself.)"

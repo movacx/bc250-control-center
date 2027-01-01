@@ -223,7 +223,7 @@ def _smu_sample_lock(lock: Path):
     Create the coordination file when permitted (for example in the root
     Decky process) so the first sensor sample cannot race its creation by a
     CPU tuning run. An older unprivileged installation may lack permission to
-    create it in /run; retain its existing behavior in that case.
+    create it in /run; skip the sample until a safe lock is available.
     """
     with _sample_mutex:
         try:
@@ -238,7 +238,7 @@ def _smu_sample_lock(lock: Path):
                     yield False
                     return
             except PermissionError:
-                yield True  # compatibility with older, unprivileged installs
+                yield False
                 return
             except OSError:
                 yield False

@@ -143,3 +143,18 @@ def test_a_gpu_clock_past_any_bc250_range_is_not_a_reading(raw, expected):
     from bc250cc.domain.telemetry import gpu_clock_mhz
 
     assert gpu_clock_mhz(raw) == expected
+
+
+def test_smu_sampling_stops_if_lock_cannot_be_created(tmp_path, monkeypatch):
+    from bc250cc.infrastructure.telemetry import vrm_telemetry_reader as reader
+
+    real_open = reader.os.open
+
+    def denied(path, flags, *args):
+        if flags & reader.os.O_CREAT:
+            raise PermissionError("read-only /run")
+        return real_open(path, flags, *args)
+
+    monkeypatch.setattr(reader.os, "open", denied)
+    with reader._smu_sample_lock(tmp_path / "missing.lock") as available:
+        assert not available
