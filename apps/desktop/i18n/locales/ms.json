@@ -1,4 +1,8 @@
 {
+  "The Firmware page now includes Ciphay's P3.00 BIOS with fTPM 2.0 and Secure Boot.": "Halaman Perisian Tegar kini termasuk BIOS P3.00 Ciphay dengan fTPM 2.0 dan Boot Selamat.",
+  "fTPM 2.0 and Secure Boot": "fTPM 2.0 dan But Secure",
+  "I tested this firmware on my personal BC-250 with CachyOS and was able to play Fortnite. Results may vary. Installing firmware is at your own risk; BC250CC is not responsible for damage. Keep a verified backup and a 3.3 V SPI programmer available.": "Saya telah menguji perisian tegar ini pada BC-250 peribadi saya dengan CachyOS dan dapat memainkan Fortnite. Keputusan mungkin berbeza-beza. Memasang perisian tegar adalah atas risiko anda sendiri; BC250CC tidak bertanggungjawab atas kerosakan. Simpan sandaran yang disahkan dan pengaturcara 3.3 V SPI tersedia.",
+  "The CachyOS EAC kernel is available in Additional settings under Compatibility. Several boot parameters related to EAC anti-cheat were also added under Boot parameters. Read the firmware guide before making changes.": "Kernel EAC CachyOS tersedia dalam tetapan Tambahan di bawah Keserasian. Beberapa parameter but yang berkaitan dengan anti-cheat EAC juga telah ditambahkan di bawah parameter Boot. Baca panduan perisian tegar sebelum membuat perubahan.",
   "\n[{time}] Starting: {operation}": "[{time}] Bermula: {operation}",
   " Optional components currently missing: {components}. Their related features remain unavailable until installed.": " Komponen pilihan tiada pada masa ini: {components}. Ciri berkaitannya kekal tidak tersedia sehingga dipasang.",
   " · invalid: {message}": " · tidak sah: {message}",

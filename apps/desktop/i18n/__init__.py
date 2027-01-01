@@ -648,6 +648,26 @@ _EXACT.update(MEMORY_TRANSLATIONS)
 _EXACT.update(SYSTEM_SETUP_TRANSLATIONS)
 _EXACT.update(DIALOG_TRANSLATIONS)
 
+# Release note shown after the first welcome page.
+_EXACT.update({
+    "The Firmware page now includes Ciphay's P3.00 BIOS with fTPM 2.0 and Secure Boot.": {
+        "es": "La sección Firmware incluye la BIOS P3.00 de Ciphay con fTPM 2.0 y Secure Boot.",
+        "es-419": "La sección Firmware incluye la BIOS P3.00 de Ciphay con fTPM 2.0 y Secure Boot.",
+    },
+    "fTPM 2.0 and Secure Boot": {
+        "es": "fTPM 2.0 y Secure Boot",
+        "es-419": "fTPM 2.0 y Secure Boot",
+    },
+    "I tested this firmware on my personal BC-250 with CachyOS and was able to play Fortnite. Results may vary. Installing firmware is at your own risk; BC250CC is not responsible for damage. Keep a verified backup and a 3.3 V SPI programmer available.": {
+        "es": "Probé este firmware en mi BC-250 personal con CachyOS y pude jugar Fortnite. Los resultados pueden variar. La instalación del firmware es bajo tu propio riesgo; BC250CC no se hace responsable por daños. Ten a mano una copia de seguridad verificada y una programadora SPI de 3,3 V.",
+        "es-419": "Probé este firmware en mi BC-250 personal con CachyOS y pude jugar Fortnite. Los resultados pueden variar. La instalación del firmware es bajo tu propio riesgo; BC250CC no se hace responsable por daños. Ten a mano una copia de seguridad verificada y una programadora SPI de 3,3 V.",
+    },
+    "The CachyOS EAC kernel is available in Additional settings under Compatibility. Several boot parameters related to EAC anti-cheat were also added under Boot parameters. Read the firmware guide before making changes.": {
+        "es": "El kernel EAC de CachyOS está disponible en Ajustes adicionales → Compatibilidad. También se agregaron unos cuantos parámetros de arranque relacionados al anticheat de EAC; se encuentran en Parámetros de arranque. Lee la guía de firmware antes de hacer cambios.",
+        "es-419": "El kernel EAC de CachyOS está disponible en Ajustes adicionales → Compatibilidad. También se agregaron unos cuantos parámetros de arranque relacionados al anticheat de EAC; se encuentran en Parámetros de arranque. Lee la guía de firmware antes de hacer cambios.",
+    },
+})
+
 # Reviewed Spanish and Polish text for the BIOS safety diagnostics in 2.0.1.
 _EXACT.update({
     source: {"es": spanish, "es-419": spanish, "pl": polish}

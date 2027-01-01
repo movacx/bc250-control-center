@@ -992,7 +992,7 @@ class ControlCenterWindow(QMainWindow):
                 QTimer.singleShot(200, self.open_release_welcome)
 
     def open_release_welcome(self) -> None:
-        """Show the one-time 2.0.0 New Year and Quick Access announcement dialog."""
+        """Show the one-time release announcement dialog."""
 
         def _update_decky() -> None:
             for nav in ("_navigate_to_page", "show_page", "_show_page"):

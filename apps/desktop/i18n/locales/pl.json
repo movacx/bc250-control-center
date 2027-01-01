@@ -1,4 +1,8 @@
 {
+  "The Firmware page now includes Ciphay's P3.00 BIOS with fTPM 2.0 and Secure Boot.": "Strona oprogramowania sprzętowego zawiera teraz BIOS Ciphay P3.00 z fTPM 2.0 i Secure Boot.",
+  "fTPM 2.0 and Secure Boot": "fTPM 2.0 i bezpieczny rozruch",
+  "I tested this firmware on my personal BC-250 with CachyOS and was able to play Fortnite. Results may vary. Installing firmware is at your own risk; BC250CC is not responsible for damage. Keep a verified backup and a 3.3 V SPI programmer available.": "Przetestowałem to oprogramowanie na moim osobistym BC-250 z systemem CachyOS i mogłem grać w Fortnite. Wyniki mogą się różnić. Instalowanie oprogramowania sprzętowego odbywa się na własne ryzyko; BC250CC nie odpowiada za uszkodzenia. Zachowaj zweryfikowaną kopię zapasową i dostępny programator SPI 3,3 V.",
+  "The CachyOS EAC kernel is available in Additional settings under Compatibility. Several boot parameters related to EAC anti-cheat were also added under Boot parameters. Read the firmware guide before making changes.": "Jądro EAC CachyOS jest dostępne w Ustawieniach dodatkowych w obszarze Zgodność. W obszarze Parametry rozruchu dodano także kilka parametrów rozruchowych związanych z ochroną przed oszustwami EAC. Przed wprowadzeniem zmian przeczytaj instrukcję oprogramowania sprzętowego.",
   "\n[{time}] Starting: {operation}": "\n[{time}] Rozpoczęcie: {operation}",
   " Optional components currently missing: {components}. Their related features remain unavailable until installed.": " Obecnie brakujące komponenty opcjonalne: {components}. Powiązane z nimi funkcje pozostają niedostępne do czasu zainstalowania.",
   " · invalid: {message}": " · nieprawidłowe: {message}",
