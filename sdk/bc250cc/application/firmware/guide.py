@@ -25,8 +25,8 @@ MANUAL_STEPS: tuple[tuple[str, str], ...] = (
         "When installation finishes, shut down the board completely (do not use a simple reboot), wait a few seconds and power it back on without entering the BIOS yet. Current boot should now report TPM 2.0.",
     ),
     (
-        "Step 4 · Install IOMMU fix first",
-        "Before enabling IOMMU in the BIOS, press Install IOMMU fix and wait for OK. On Fedora and Bazzite, restart once with IOMMU still disabled and verify it shows Active before enabling it in the BIOS.",
+        "Step 4 · IOMMU",
+        "Linux 7.4 and newer include the fix. Keep it if you also boot Linux 7.3 or older.\n\nLinux ≤ 7.3\nBefore enabling IOMMU in the BIOS, press Install IOMMU fix and wait for OK. On Fedora and Bazzite, restart once with IOMMU still disabled and verify it shows Active before enabling it in the BIOS.",
     ),
     (
         "Step 5 · Prepare Secure Boot for your distribution",

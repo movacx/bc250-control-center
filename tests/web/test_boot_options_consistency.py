@@ -13,24 +13,27 @@ from tests.tui.fakes import FakeUI
 
 
 @pytest.mark.parametrize("frontend", [tui, web])
-def test_bazzite_eac_switch_uses_the_rpm_ostree_route_once(frontend):
+@pytest.mark.parametrize(("argument", "key"), [
+    ("iommu.passthrough=0", "iommu_passthrough_off"),
+    ("intel_iommu=on", "intel_iommu_on"),
+])
+def test_bazzite_eac_switch_uses_the_rpm_ostree_route_once(frontend, argument, key):
     calls = []
     service = SimpleNamespace(gestionar_karg_bazzite=lambda key, action: calls.append((key, action)))
     ctx = SimpleNamespace(service=service, state=lambda key: {})
     data = {"tools": {
         "system_setup": {"helper_available": True, "kernel_options": {
-            "available": True, "backend": "rpm-ostree", "allowed": ["iommu.passthrough=0", "intel_iommu=on"],
-            "arguments": {"intel_iommu=on": {"managed": True, "active": True}}}},
-        "bazzite_extra": {"iommu_passthrough_off": {"available": True, "supported": True}},
+            "available": True, "backend": "rpm-ostree", "allowed": [argument], "arguments": {}}},
+        "bazzite_extra": {key: {"available": True, "supported": True}},
     }}
     panels = frontend.AdditionalSettingsPage()._boot_options(ctx, data, "bazzite")
-    rows = [row for panel in panels for row in panel.blocks if "IOMMU" in getattr(row, "label", "")]
+    rows = [row for panel in panels for row in panel.blocks if "iommu" in getattr(row, "label", "").lower()]
     assert len(rows) == 1
     if frontend is tui:
         rows[0].handler(FakeUI())
     else:
         rows[0].acciones[0].work()
-    assert calls == [("iommu_passthrough_off", "enable")]
+    assert calls == [(key, "enable")]
 
 
 def test_eac_rows_offer_only_supported_distribution_actions():

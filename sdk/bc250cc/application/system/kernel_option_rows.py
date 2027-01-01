@@ -13,6 +13,7 @@ from bc250cc.infrastructure.ipc.system_setup import (
     EAC_LSM_OPTION,
     HDMI21_OFF_OPTION,
     HIDE_BOOT_MESSAGES_OPTION,
+    INTEL_IOMMU_ON_OPTION,
     IOMMU_PASSTHROUGH_OFF_OPTION,
     KEXEC_LOAD_DISABLED_OPTION,
     LOCKDOWN_INTEGRITY_OPTION,
@@ -48,6 +49,7 @@ ROWS = (
     (NVME_POLL_QUEUES_OPTION, "NVMe polling queues (S3 sleep stability)", "Enable NVMe poll queues", "Restore default NVMe queues"),
     (KEXEC_LOAD_DISABLED_OPTION, "Disable kexec at boot (Anti-cheat / EAC)", "Disable kexec", "Allow kexec"),
     (IOMMU_PASSTHROUGH_OFF_OPTION, "Strict IOMMU mode (Anti-cheat / EAC)", "Enable strict IOMMU", "Restore IOMMU mode"),
+    (INTEL_IOMMU_ON_OPTION, "Intel IOMMU flag (Anti-cheat / EAC)", "Enable intel_iommu=on", "Remove intel_iommu=on"),
     (LOCKDOWN_INTEGRITY_OPTION, "Kernel lockdown · integrity (Anti-cheat / EAC)", "Enable lockdown", "Disable lockdown"),
     (EAC_LSM_OPTION, "BPF LSM stack (Ubuntu 26.04 or older · EAC)", "Enable BPF LSM", "Restore LSM"),
     (HDMI21_OFF_OPTION, "HDMI 2.1 and DSC negotiation", "Turn HDMI 2.1 off", "Turn HDMI 2.1 on"),
@@ -79,7 +81,7 @@ PARAMETER_OPTIONS = frozenset({
 #: confirmation, not painted red.
 NEUTRAL = frozenset({
     CU_UNLOCK_OPTION, HIDE_BOOT_MESSAGES_OPTION, SCHED_POLICY_OPTION, NVME_POLL_QUEUES_OPTION,
-    KEXEC_LOAD_DISABLED_OPTION, IOMMU_PASSTHROUGH_OFF_OPTION, LOCKDOWN_INTEGRITY_OPTION,
+    KEXEC_LOAD_DISABLED_OPTION, IOMMU_PASSTHROUGH_OFF_OPTION, INTEL_IOMMU_ON_OPTION, LOCKDOWN_INTEGRITY_OPTION,
     EAC_LSM_OPTION,
     HDMI21_OFF_OPTION, RELINK_OFF_OPTION,
     CH7218_QUIRK_OPTION, CH7218_VRR_OPTION, PCON_FORCE_DSC_OPTION, RELINK_AT_BOOT_OPTION,
@@ -119,6 +121,10 @@ TOOLTIPS = {
     IOMMU_PASSTHROUGH_OFF_OPTION: (
         "Sets iommu.passthrough=0 at boot, required by Easy Anti-Cheat (such as Fortnite). "
         "Keep Ciphay's IOMMU GPU fix installed so the BC-250 GPU stays in identity mode; applies on next boot."
+    ),
+    INTEL_IOMMU_ON_OPTION: (
+        "Sets intel_iommu=on at boot. Ignored by AMD hardware, but Easy Anti-Cheat (such as Fortnite) "
+        "checks for this flag on the kernel command line. Applies on next boot."
     ),
     LOCKDOWN_INTEGRITY_OPTION: (
         "Sets lockdown=integrity at boot to restrict unsigned kernel modifications, often required by "
@@ -209,6 +215,12 @@ CONFIRMATIONS = {
         "Enable strict IOMMU",
         "orange",
     ),
+    INTEL_IOMMU_ON_OPTION: (
+        "Intel IOMMU flag (Anti-cheat / EAC)",
+        "Sets intel_iommu=on on the kernel command line. AMD hardware ignores this flag, but Easy Anti-Cheat (such as Fortnite) requires it to be present at boot. The change applies after reboot and can be restored from Control Center.",
+        "Enable intel_iommu=on",
+        "orange",
+    ),
     LOCKDOWN_INTEGRITY_OPTION: (
         "Kernel lockdown · integrity (Anti-cheat / EAC)",
         "Sets lockdown=integrity on the kernel command line to block unsigned kernel modifications, required by Easy Anti-Cheat (such as Fortnite) on Linux. Note: while active, direct flashrom writes are blocked until you disable it. The change applies after reboot and can be restored from Control Center.",
@@ -217,7 +229,7 @@ CONFIRMATIONS = {
     ),
     EAC_LSM_OPTION: (
         "BPF LSM stack (Ubuntu 26.04 or older · EAC)",
-        "Sets lsm=landlock,lockdown,yama,integrity,apparmor,bpf on the kernel command line. Easy Anti-Cheat Linux v2 requires this on Ubuntu 26.04 or older alongside lockdown=integrity, iommu.passthrough=0 and sysctl.kernel.kexec_load_disabled=1. The change applies after reboot and can be restored from Control Center.",
+        "Sets lsm=landlock,lockdown,yama,integrity,apparmor,bpf on the kernel command line. Easy Anti-Cheat Linux v2 requires this on Ubuntu 26.04 or older alongside lockdown=integrity, iommu.passthrough=0, intel_iommu=on and sysctl.kernel.kexec_load_disabled=1. The change applies after reboot and can be restored from Control Center.",
         "Enable BPF LSM",
         "orange",
     ),

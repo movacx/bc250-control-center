@@ -160,7 +160,7 @@ class FirmwarePage(Page):
             out.append(Choice(tr("Verify signatures"), lambda ui: configure(ui, "verify", tr("Verify signatures"), "sbctl verify")))
             out.append(Choice(tr("Enroll keys & sign boot"), lambda ui: configure(
                 ui, "enroll-and-sign", tr("Enroll keys & sign boot"), tr(linux_session.SIGN_NOTICE)),
-                enabled=state["fix"] in ("installed", "active")))
+                enabled=bool(state.get("can_sign", state["fix"] in ("installed", "active")))))
         elif state["sbctl_command"]:
             out.append(Choice(tr("Install sbctl"), lambda ui: configure(ui, "install-sbctl", tr("Install sbctl"), state["sbctl_command"])))
         return out

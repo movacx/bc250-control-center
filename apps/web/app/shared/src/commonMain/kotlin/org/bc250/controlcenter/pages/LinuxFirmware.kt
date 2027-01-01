@@ -245,7 +245,7 @@ internal fun LinuxFirmware(app: Aplicacion, data: JsonObject, selection: Eleccio
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 Boton(t("Enroll keys & sign boot"), {
                     request("enroll-and-sign", "Enroll keys & sign boot", data.texto("sign_notice"), true)
-                }, Modifier.weight(1f), activo = ready && fix in listOf("installed", "active"))
+                }, Modifier.weight(1f), activo = ready && data.logico("can_sign"))
                 Boton(t("Verify signatures"), { request("verify", "Verify signatures", "sbctl verify") },
                     Modifier.weight(1f), activo = ready)
             }

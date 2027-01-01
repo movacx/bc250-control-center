@@ -30,6 +30,9 @@ BAZZITE_ASYNC_COMPUTE_SHARE = Path("/usr/local/share/bc250-async-compute")
 BAZZITE_ASYNC_COMPUTE_ENV = Path(
     "/etc/environment.d/95-bc250-async-compute.conf"
 )
+BAZZITE_ASYNC_COMPUTE_PROFILE = Path(
+    "/etc/profile.d/95-bc250-async-compute.sh"
+)
 BAZZITE_ASYNC_COMPUTE_ICD = (
     BAZZITE_ASYNC_COMPUTE_PREFIX
     / "share/vulkan/icd.d/radeon_icd.x86_64.json"
@@ -81,7 +84,11 @@ def probe_bazzite_async_compute() -> dict:
     except (OSError, TypeError, ValueError):
         pass
 
-    artifacts = any(path.exists() for path in (
+    enabled = (
+        BAZZITE_ASYNC_COMPUTE_ENV.is_file()
+        or BAZZITE_ASYNC_COMPUTE_PROFILE.is_file()
+    )
+    artifacts = enabled or any(path.exists() for path in (
         library, helper, version_file, BAZZITE_ASYNC_COMPUTE_ICD,
     ))
     current = bool(
@@ -92,7 +99,6 @@ def probe_bazzite_async_compute() -> dict:
         and manifest_valid
         and installed_version == BAZZITE_ASYNC_COMPUTE_VERSION
     )
-    enabled = BAZZITE_ASYNC_COMPUTE_ENV.is_file()
     expected_icd = str(BAZZITE_ASYNC_COMPUTE_ICD)
     session_driver_files = str(os.environ.get("VK_DRIVER_FILES") or "")
     session_active = expected_icd in session_driver_files.split(":")
@@ -157,7 +163,7 @@ def build_bazzite_async_compute_command(action: str) -> str:
             # Only installing depends on the release: whoever moved to a newer
             # Bazzite must still be able to check or remove what they have.
             'case "${VERSION_ID:-}" in 44) ;; 45) echo "[WARN] Release v0.3.1 was reviewed on Bazzite 44; Bazzite 45 is allowed because its libraries resolve, but the driver is optional and per-game." ;; *) echo "ERROR: Release v0.3.1 supports Bazzite 44 and 45 only."; exit 64 ;; esac',
-            'bc250_enabled_before=0; test -e /etc/environment.d/95-bc250-async-compute.conf && bc250_enabled_before=1',
+            'bc250_enabled_before=0; { test -e /etc/environment.d/95-bc250-async-compute.conf || test -e /etc/profile.d/95-bc250-async-compute.sh; } && bc250_enabled_before=1',
             "bc250_found=0",
             "for bc250_device in /sys/bus/pci/devices/*; do",
             '  test -r "$bc250_device/vendor" && test -r "$bc250_device/device" || continue',
@@ -167,7 +173,7 @@ def build_bazzite_async_compute_command(action: str) -> str:
             'for bc250_target in /usr/local/lib /usr/local/share /usr/local/bin; do',
             '  bc250_mount="$bc250_target"; test -e "$bc250_mount" || bc250_mount=/usr/local',
             '  bc250_mount_options="$(findmnt --noheadings --output OPTIONS --target "$bc250_mount")" || { echo "ERROR: Could not inspect $bc250_mount before installing the Bazzite RADV payload."; exit 69; }',
-            '  case ",$bc250_mount_options," in *,ro,*) echo "ERROR: $bc250_target is on a read-only file system. This upstream RADV release needs writable /usr/local directories. Use stock RADV on this image or install an image that supports the optional per-game driver."; exit 68 ;; esac',
+            '  case ",$bc250_mount_options," in *,ro,*) if test "$(findmnt --noheadings --output FSTYPE --target /usr 2>/dev/null || true)" = overlay; then echo "[INFO] A systemd-sysext overlay is active on /usr (such as the Epic easyanticheat_eos service), which shadows the Bazzite /usr/local -> ../var/usrlocal symlink read-only. Remove any /etc/environment.d/95-bc250-async-compute.conf or /etc/profile.d/95-bc250-async-compute.sh override (or run Uninstall here) so 64-bit Vulkan games use stock RADV instead of llvmpipe."; fi; echo "ERROR: $bc250_target is on a read-only file system. This upstream RADV release needs writable /usr/local directories. Use stock RADV on this image or install an image that supports the optional per-game driver."; exit 68 ;; esac',
             'done',
             'bc250_kernel="$(uname -r)"',
             'case "$bc250_kernel" in *-ogc*) ;; *) echo "ERROR: v0.3.1 was tested only with the Bazzite OGC kernel."; exit 64 ;; esac',
@@ -199,7 +205,7 @@ def build_bazzite_async_compute_command(action: str) -> str:
             f'test "$(cat {BAZZITE_ASYNC_COMPUTE_SHARE}/VERSION 2>/dev/null)" = {BAZZITE_ASYNC_COMPUTE_VERSION} || {{ echo "ERROR: installed version validation failed."; exit 29; }}',
             # --per-game leaves an earlier system-wide activation alone, so only a
             # file that was not there before means the installer enabled it (R-c8e76285).
-            'if test "$bc250_enabled_before" = 0 && test -e /etc/environment.d/95-bc250-async-compute.conf; then echo "ERROR: per-game install unexpectedly enabled the driver system-wide."; exit 29; fi',
+            'if test "$bc250_enabled_before" = 0 && { test -e /etc/environment.d/95-bc250-async-compute.conf || test -e /etc/profile.d/95-bc250-async-compute.sh; }; then echo "ERROR: per-game install unexpectedly enabled the driver system-wide."; exit 29; fi',
             'if test "$bc250_enabled_before" = 1; then echo "[INFO] The driver was already enabled system-wide by an earlier install and stays that way. Run: sudo bc250-async-compute always disable"; fi',
             'echo "OK: async compute v0.3.1 installed as an optional per-game RADV driver."',
             f'''printf '%s\n' 'Steam launch option: VK_DRIVER_FILES={BAZZITE_ASYNC_COMPUTE_ICD} %command%' ''',
@@ -207,6 +213,9 @@ def build_bazzite_async_compute_command(action: str) -> str:
     else:
         commands.extend((
             'sudo "$bc250_source/uninstall.sh"',
+            'for bc250_override in /etc/environment.d/95-bc250-async-compute.conf /etc/profile.d/95-bc250-async-compute.sh; do',
+            '  if test -e "$bc250_override" || test -L "$bc250_override"; then echo "ERROR: $bc250_override remains. Review this override before restarting the session."; exit 68; fi',
+            'done',
             'echo "OK: the Bazzite async-compute runtime was removed. Log out and back in to return to stock RADV."',
         ))
     return "\n".join(commands)

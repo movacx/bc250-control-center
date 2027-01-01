@@ -5784,6 +5784,8 @@
    "IommuFixStatus.can_remove": "FW-0339",
    "SecureBootSetupStatus.uses_distribution_keys": "FW-0340",
    "_is_atomic_or_fedora": "FW-0341",
+   "kernel_has_builtin_iommu_identity": "FW-0369",
+   "iommu_ready_for_secure_boot": "FW-0370",
    "iommu_fix_status": "FW-0342",
    "_path_exists": "FW-0367",
    "_detect_bootloader": "FW-0343",

@@ -19,6 +19,8 @@ def _iommu_step(fix: bios.IommuFixStatus, boot: bios.BootStatus) -> str:
     if not fix.iommu_known:
         return "Check GPU IOMMU status"
     if fix.state == "not-installed":
+        if fix.iommu_active and boot.iommu == "identity" and boot.gpu_driver == "amdgpu":
+            return "Ready · GPU in identity mode"
         return ("Disable IOMMU and restart first" if fix.iommu_active
                 else "Install fix before enabling BIOS IOMMU")
     if fix.state == "pending-reboot":
@@ -41,7 +43,7 @@ def _signer_hint(signer: bios.SecureBootSetupStatus, boot: bios.BootStatus, fix:
         return "Install sbctl with your distribution’s package manager to manage Secure Boot keys."
     if boot.secure_boot:
         return "Secure Boot is active on this boot."
-    if fix.state not in ("installed", "active"):
+    if not bios.iommu_ready_for_secure_boot(fix, boot):
         return "Install the IOMMU fix above first so the updated initramfs is included before signing."
     if signer.setup_mode is False:
         return "In BIOS › Security › Secure Boot, switch to Custom › Reset To Setup Mode before enrolling keys."
@@ -100,6 +102,7 @@ def status(board, store) -> dict:
         "command": plan.command if plan else "", "restart": bool(plan and plan.reboot),
         "can_restore": bios.can_restore(board, boot),
         "can_check": bios.can_check(board, boot), "fix": fix.state, "can_change_fix": fix.can_remove,
+        "can_sign": bios.iommu_ready_for_secure_boot(fix, boot),
         "fix_step": _iommu_step(fix, boot), "signer_hint": _signer_hint(signer, boot, fix),
         "fix_notice": (
             "Keep IOMMU disabled in the BIOS while removing this fix." if fix.state != "not-installed" else
@@ -174,7 +177,5 @@ def configure(action: str, store):
     if action in ("iommu-install", "iommu-remove"):
         return bios.run_iommu_action(action.removeprefix("iommu-"), store)
     if action in ("install-sbctl", "verify", "enroll-and-sign"):
-        if action == "enroll-and-sign" and bios.iommu_fix_status().state not in ("active", "installed"):
-            raise RuntimeError("Verify the IOMMU fix first.")
         return bios.run_secure_boot_action(action)
     raise ValueError("Unsupported firmware action.")

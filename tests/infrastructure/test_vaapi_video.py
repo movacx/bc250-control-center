@@ -125,6 +125,7 @@ def test_the_install_builds_the_reviewed_source_and_checks_it_before_switching_o
     assert "-DBC250_WITH_X264=OFF" in command
     assert "-DBC250_WITH_X265=OFF" not in command, "upstream links a broken driver without it"
     probe = command.index("bc250-vaapi-probe.py")
+    assert probe < command.index("VK_ERROR_INCOMPATIBLE_DRIVER") < command.index("exit 32", probe)
     assert probe < command.index('echo "== Installing =="') < command.index(f"sudo tee {vaapi.ENV_FILE}")
     # Upstream's system-wide extras stay out.
     for unwanted in ("OMP_NUM_THREADS", "usroverlay", "dkms", "99-bc250.conf\n"):

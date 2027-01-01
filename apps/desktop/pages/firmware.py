@@ -1452,7 +1452,10 @@ class FirmwarePage(QWidget):
             warning = self._package_message
         elif self._package_message:
             warning = self._package_message + "\n" + warning
-        self.linux_warning.setProperty("firmwareNote", "neutral" if not missing and not status.lockdown else "caution")
+        self.linux_warning.setProperty(
+            "firmwareNote",
+            "neutral" if not missing and status.lockdown is False and status.secure_boot is False else "caution",
+        )
         self.linux_warning.setText(warning)
         self.linux_warning.setVisible(bool(warning))
         self.kit_path.setVisible(self._linux_kit is not None and self.check_result.isHidden())
@@ -1499,6 +1502,8 @@ class FirmwarePage(QWidget):
         }.get(fix.state, unknown))
         if not fix.iommu_known:
             next_step = linux_text("Check GPU IOMMU status", "Comprobar el estado IOMMU de la GPU")
+        elif fix.state == "not-installed" and fix.iommu_active and status.iommu == "identity" and status.gpu_driver == "amdgpu":
+            next_step = linux_text("Ready · GPU in identity mode", "Listo · GPU en modo identity")
         elif fix.state == "not-installed" and fix.iommu_active:
             next_step = linux_text("Disable IOMMU and restart first", "Desactivar IOMMU y reiniciar primero")
         elif fix.state == "not-installed":
@@ -1519,7 +1524,12 @@ class FirmwarePage(QWidget):
             linux_text("Remove IOMMU fix", "Retirar ajuste IOMMU") if removing_iommu else
             linux_text("Install IOMMU fix", "Instalar ajuste IOMMU")
         )
-        iommu_primary = not removing_iommu and status.tpm == "2" and not self._recovery_needed
+        iommu_primary = (
+            not removing_iommu
+            and status.tpm == "2"
+            and not self._recovery_needed
+            and not secure_boot.kernel_has_builtin_iommu_identity()
+        )
         if self.iommu_button.property("primaryAction") != iommu_primary:
             self.iommu_button.setObjectName("PrimaryAction" if iommu_primary else "")
             self.iommu_button.setProperty("primaryAction", iommu_primary)
@@ -1534,6 +1544,12 @@ class FirmwarePage(QWidget):
             self.iommu_hint.setText(linux_text(
                 "Linux could not confirm the GPU group. Check again before changing the fix.",
                 "Linux no pudo confirmar el grupo de la GPU. Vuelve a comprobarlo antes de cambiar el ajuste.",
+            ))
+        elif not removing_iommu and fix.iommu_active and status.iommu == "identity" and status.gpu_driver == "amdgpu":
+            self.iommu_hint.setText(linux_text("Ready · GPU in identity mode", "Listo · GPU en modo identity"))
+            self.iommu_hint.setText(linux_text(
+                "Required before enabling IOMMU in the BIOS so amdgpu keeps video output.",
+                "Necesario antes de activar IOMMU en la BIOS para que amdgpu mantenga vídeo.",
             ))
         elif not removing_iommu and fix.iommu_active:
             self.iommu_hint.setText(linux_text(
@@ -1609,7 +1625,7 @@ class FirmwarePage(QWidget):
                 )
             )
         else:
-            iommu_ready_for_sb = fix.state in {"active", "installed"} or bool(status.secure_boot)
+            iommu_ready_for_sb = secure_boot.iommu_ready_for_secure_boot(fix, status)
             self.sb_primary_button.setText(linux_text("Enroll keys & sign boot", "Crear claves y firmar arranque"))
             self.sb_primary_button.setEnabled(
                 secure_boot.regular_user() and not self.busy and not self._recovery_needed and iommu_ready_for_sb

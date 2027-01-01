@@ -390,3 +390,25 @@ def test_privileged_probe_refuses_missing_efi_before_flashrom(tmp_path, script):
               .replace("/run", str(tmp_path)))
     result = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True, check=False)
     assert result.returncode and b"Cannot verify Secure Boot" in result.stderr
+
+
+@pytest.mark.parametrize(("release", "builtin"), [
+    ("7.4.0-6-cachyos", True),
+    ("7.4.1-arch1-1", True),
+    ("7.5.0-1-default", True),
+    ("7.3.12-1-cachyos", False),
+    ("7.2.15-ogc1.1.fc45.x86_64", False),
+    ("6.18.68-1-cachyos-lts", False),
+])
+def test_linux_7_4_or_native_identity_satisfies_iommu_gate_for_secure_boot(release, builtin):
+    assert secure_boot.kernel_has_builtin_iommu_identity(release) is builtin
+    not_installed = secure_boot.IommuFixStatus("not-installed", False, False, True)
+    boot_off = secure_boot.BootStatus("2", False, "no-group", "amdgpu", False)
+    assert secure_boot.iommu_ready_for_secure_boot(not_installed, boot_off, release=release) is builtin
+    native_identity = secure_boot.BootStatus("2", False, "identity", "amdgpu", False)
+    assert secure_boot.iommu_ready_for_secure_boot(not_installed, native_identity, release="7.2.15") is True
+    for mode, driver in (("unknown", "amdgpu"), ("DMA", "amdgpu"), ("identity", "none")):
+        unsafe = secure_boot.BootStatus("2", False, mode, driver, False)
+        assert not secure_boot.iommu_ready_for_secure_boot(not_installed, unsafe, release="7.4.0")
+    failed = secure_boot.IommuFixStatus("failed", True, True, True)
+    assert not secure_boot.iommu_ready_for_secure_boot(failed, native_identity, release="7.4.0")

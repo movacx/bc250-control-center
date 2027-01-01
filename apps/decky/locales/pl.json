@@ -37,6 +37,8 @@
   "bootGddr6Warning": "Czujnik GDDR6 współdzieli skrzynkę SMU z Cyan, gdy Cyan działa w trybie SMU.",
   "bootHdr10": "Stałe dane HDR10+ (eksperymentalne)",
   "bootHdrFormat": "54 cyfry szesnastkowe zaczynające się od 8b8490.",
+  "bootIntelIommu": "Flaga Intel IOMMU (Anti-cheat / EAC)",
+  "bootIntelIommuWarning": "Dodaje intel_iommu=on do parametrów jądra. Sprzęt AMD ignoruje tę flagę, ale Easy Anti-Cheat (np. Fortnite) wymaga jej obecności przy rozruchu. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.",
   "bootInvalidValue": "Sprawdź format parametru.",
   "bootIommu": "Ścisły tryb IOMMU (Anti-cheat / EAC)",
   "bootIommuWarning": "Dodaje iommu.passthrough=0 do parametrów jądra, wymagane przez Easy Anti-Cheat (np. Fortnite) w systemie Linux. Upewnij się, że poprawka IOMMU GPU od Ciphay jest zainstalowana, aby GPU BC-250 pozostało w trybie identity. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.",
