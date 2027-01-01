@@ -5782,6 +5782,7 @@
    "SecureBootSetupStatus.uses_distribution_keys": "FW-0340",
    "_is_atomic_or_fedora": "FW-0341",
    "iommu_fix_status": "FW-0342",
+   "_path_exists": "FW-0367",
    "_detect_bootloader": "FW-0343",
    "_sbctl_package_plan": "FW-0344",
    "secure_boot_setup_status": "FW-0345",
