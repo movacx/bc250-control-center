@@ -17,6 +17,7 @@ from bc250cc.application.cpu.core_unlock import (
     reported_core_mask,
 )
 
+from apps.desktop.core.cpu_persistence_plan import validate_detection_for_persistence
 from apps.desktop.core.cpu_refresh_presenter import (
     present_cpu_persistence,
     present_cpu_tuning,
@@ -246,6 +247,12 @@ class CpuPage(Page):
         # -- boot persistence
         def save_boot(ui_):
             if ui_.confirm(tr("Enable / update CPU persistence"), danger=True):
+                blocker = validate_detection_for_persistence(
+                    _safe(service.estado_resultado_deteccion_cpu) or {}
+                )
+                if blocker is not None:
+                    ui_.show_text(tr(blocker.title), tr(blocker.message))
+                    return
                 guarded(ui_, tr("Boot persistence"), lambda: ui_.shell(service.comando_cpu_oc_persistente_embebido()))
 
         def review(ui_):

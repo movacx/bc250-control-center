@@ -1019,7 +1019,11 @@ def test_recovery_requires_confirmation_and_keeps_original_on_retry(page, qtbot,
     from types import SimpleNamespace
 
     service = firmware_module.secure_boot
-    monkeypatch.setattr(service, "can_check", lambda *args: True)
+    monkeypatch.setattr(service, "boot_status", lambda: service.BootStatus("2", None, "identity", "amdgpu", False))
+    monkeypatch.setattr(service, "regular_user", lambda: True)
+    monkeypatch.setattr(service, "missing_tools", lambda: ())
+    monkeypatch.setattr(firmware_module, "read_board_firmware",
+                        lambda: BoardFirmware(board="AMD BC-250", version="P3.00"))
     page.linux_card.gamepad_activate()
     backup = tmp_path / "original.rom"
     backup.write_bytes(b"original")
@@ -1030,6 +1034,7 @@ def test_recovery_requires_confirmation_and_keeps_original_on_retry(page, qtbot,
     page._chip_ready(checked)
     page._flash_done(service.FlashResult(False, True, "write-directory"))
     assert not page.restore_button.isHidden() and page.flash_button.isHidden()
+    assert page.restore_button.isEnabled()
     assert not page.check_button.isEnabled()
     calls = []
 

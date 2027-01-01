@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from bc250cc.infrastructure import vrm_telemetry_reader as reader
+from bc250cc.infrastructure.telemetry import vrm_telemetry_reader as telemetry_reader
 from bc250cc.infrastructure.telemetry.apu_telemetry_service import (
     MARKER,
     apu_telemetry_state,
@@ -28,10 +29,15 @@ from bc250cc.infrastructure.telemetry.vrm_telemetry_reader import (
 
 
 @pytest.fixture(autouse=True)
-def _no_cache():
+def _no_cache(tmp_path, monkeypatch):
+    lock = tmp_path / "smu.lock"
+    monkeypatch.setattr(reader, "SMU_RUN_LOCK", lock)
+    monkeypatch.setattr(telemetry_reader, "SMU_RUN_LOCK", lock)
     reader._kernel_cache.clear()
+    telemetry_reader._kernel_cache.clear()
     yield
     reader._kernel_cache.clear()
+    telemetry_reader._kernel_cache.clear()
 
 
 def _driver(root: Path, *, name="bc250_vrm", attributes=None, index=3) -> Path:

@@ -310,9 +310,13 @@ def repair_command(manager: str | None = None, *, os_release: Path = OS_RELEASE)
         '    fi',
         '    if [ "$(cat /sys/class/dmi/id/board_name 2>/dev/null || true)" = "AMD BC-250" ]; then',
         '      if modinfo -k "$bc250_kernel" -n bc250_vrm >/dev/null 2>&1 && ! grep -q "^bc250_vrm " /proc/modules 2>/dev/null; then',
-        '        if ! systemctl is-active --quiet apu-telemetry.service 2>/dev/null || grep -qs -- "--vrm-source hwmon" /etc/systemd/system/apu-telemetry.service 2>/dev/null; then',
+        # The unit selects its source at startup. A running daemon may still
+        # be using I2C even when the unit contains the hwmon branch.
+        '        if ! systemctl is-active --quiet apu-telemetry.service 2>/dev/null; then',
         '          echo "Loading power delivery sensor module (bc250_vrm)..."',
         '          sudo modprobe bc250_vrm || true',
+        '        else',
+        '          echo "Keeping the active telemetry reader. Power sensor preparation handles the handover."',
         '        fi',
         '      fi',
         '      bc250_bios="$(cat /sys/class/dmi/id/bios_version 2>/dev/null || true)"',

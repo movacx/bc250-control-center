@@ -32,6 +32,9 @@
   </categories>
   <url type="homepage">https://github.com/movacx/bc250-control-center</url>
   <releases>
+    <release version="2.0.2" date="2027-01-01">
+      <description><p>Require confirmed boot security status before checking or installing Ciphay firmware.</p></description>
+    </release>
     <release version="2.0.1" date="2026-12-30">
       <description><p>Mejoras de suspensión y UMA en Bazzite, validación de la curva de voltaje de Cyan y correcciones de HelixSR y de los diagnósticos de memoria.</p></description>
     </release>

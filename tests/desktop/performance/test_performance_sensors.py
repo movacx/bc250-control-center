@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from bc250cc.infrastructure.telemetry import sensor_inventory as sensor_inventory_mod
 from bc250cc.infrastructure.telemetry.sensor_inventory import (
     GROUP_CPU,
     SensorInventory,
@@ -42,8 +43,9 @@ def _write(path: Path, text: str) -> None:
 
 
 @pytest.fixture
-def board_sysfs(tmp_path):
+def board_sysfs(tmp_path, monkeypatch):
     """A small BC-250: k10temp, amdgpu, a Nuvoton with one dead channel, 2 cores."""
+    monkeypatch.setattr(sensor_inventory_mod, "SMU_RUN_LOCK", tmp_path / "smu.lock")
     hwmon = tmp_path / "hwmon"
     _write(hwmon / "hwmon0" / "name", "k10temp\n")
     _write(hwmon / "hwmon0" / "temp1_input", "51500\n")

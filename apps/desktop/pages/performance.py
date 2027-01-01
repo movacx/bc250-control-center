@@ -1474,6 +1474,7 @@ class PerformancePage(QWidget):
         self._flyout_hide_timer.timeout.connect(self.flyout.hide)
 
         self._recording = False
+        self._pending_sample_render = False
         self.timer = QTimer(self)
         self.timer.setInterval(self.SAMPLE_INTERVAL_MS)
         # Coarse timers may fire up to 5 % late, which over two minutes adds
@@ -1539,7 +1540,8 @@ class PerformancePage(QWidget):
         if active:
             self.timer.setInterval(1_000)
             self.start_recording()
-            self._render_latest()
+            if self._pending_sample_render and self.isVisible():
+                self._render_latest()
         elif self._recording:
             self.timer.setInterval(5_000)
 
@@ -1547,7 +1549,8 @@ class PerformancePage(QWidget):
         super().showEvent(event)
         # Back from another page or window: catch up on what was recorded
         # meanwhile rather than waiting for the next sample.
-        self._render_latest()
+        if self._pending_sample_render:
+            self._render_latest()
 
     def resizeEvent(self, event) -> None:  # noqa: N802
         super().resizeEvent(event)
@@ -1773,6 +1776,7 @@ class PerformancePage(QWidget):
         return self.isVisible()
 
     def _render_latest(self) -> None:
+        self._pending_sample_render = False
         for key, (primary, context, _stats) in self._sample_views.items():
             self.tiles[key].set_values(primary, context)
         self._refresh_detail()
@@ -1829,6 +1833,7 @@ class PerformancePage(QWidget):
             self._record_views(readings)
 
         self._sample_time = datetime.now().strftime("%H:%M:%S")
+        self._pending_sample_render = True
         if self._drawing():
             self._render_latest()
             if self.body.currentWidget() is self.sensor_board:

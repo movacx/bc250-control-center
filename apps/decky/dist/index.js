@@ -594,6 +594,8 @@ var bootGddr6$7 = "GDDR6-Sensor beim Start laden";
 var bootGddr6Warning$7 = "Der GDDR6-Sensor teilt sich die SMU-Mailbox mit Cyan, wenn Cyan im SMU-Modus läuft.";
 var bootHdr10$7 = "Feste HDR10+-Nutzdaten (experimentell)";
 var bootHdrFormat$7 = "54 Hexadezimalziffern, beginnend mit 8b8490.";
+var bootIntelIommu$7 = "Intel-IOMMU-Parameter (Anti-Cheat / EAC)";
+var bootIntelIommuWarning$7 = "Setzt intel_iommu=on in der Kernel-Befehlszeile. AMD-Hardware ignoriert diesen Parameter, aber Easy Anti-Cheat (wie Fortnite) verlangt ihn beim Systemstart. Die Änderung gilt nach dem Neustart und kann im Control Center rückgängig gemacht werden.";
 var bootInvalidValue$7 = "Überprüfe das Parameterformat.";
 var bootIommu$7 = "Strikter IOMMU-Modus (Anti-Cheat / EAC)";
 var bootIommuWarning$7 = "Setzt iommu.passthrough=0 in der Kernel-Befehlszeile, erforderlich für Easy Anti-Cheat (wie Fortnite) unter Linux. Stelle sicher, dass Ciphays IOMMU-GPU-Fix installiert ist, damit die BC-250-GPU im Modus identity bleibt. Die Änderung gilt nach dem Neustart und kann im Control Center rückgängig gemacht werden.";
@@ -1092,6 +1094,8 @@ var de = {
 	bootGddr6Warning: bootGddr6Warning$7,
 	bootHdr10: bootHdr10$7,
 	bootHdrFormat: bootHdrFormat$7,
+	bootIntelIommu: bootIntelIommu$7,
+	bootIntelIommuWarning: bootIntelIommuWarning$7,
 	bootInvalidValue: bootInvalidValue$7,
 	bootIommu: bootIommu$7,
 	bootIommuWarning: bootIommuWarning$7,
@@ -1591,6 +1595,8 @@ var bootGddr6$6 = "Load the GDDR6 sensor at boot";
 var bootGddr6Warning$6 = "The GDDR6 sensor shares the SMU mailbox with Cyan when Cyan uses SMU mode.";
 var bootHdr10$6 = "Fixed HDR10+ payload (experimental)";
 var bootHdrFormat$6 = "54 hexadecimal digits starting with 8b8490.";
+var bootIntelIommu$6 = "Intel IOMMU flag (Anti-cheat / EAC)";
+var bootIntelIommuWarning$6 = "Sets intel_iommu=on on the kernel command line. AMD hardware ignores this flag, but Easy Anti-Cheat (such as Fortnite) requires it to be present at boot. The change applies after reboot and can be restored from Control Center.";
 var bootInvalidValue$6 = "Check the parameter format.";
 var bootIommu$6 = "Strict IOMMU mode (Anti-cheat / EAC)";
 var bootIommuWarning$6 = "Sets iommu.passthrough=0 on the kernel command line, required by Easy Anti-Cheat (such as Fortnite) on Linux. Make sure Ciphay's IOMMU GPU fix is installed so the BC-250 GPU stays in identity mode. The change applies after reboot and can be restored from Control Center.";
@@ -2089,6 +2095,8 @@ var en = {
 	bootGddr6Warning: bootGddr6Warning$6,
 	bootHdr10: bootHdr10$6,
 	bootHdrFormat: bootHdrFormat$6,
+	bootIntelIommu: bootIntelIommu$6,
+	bootIntelIommuWarning: bootIntelIommuWarning$6,
 	bootInvalidValue: bootInvalidValue$6,
 	bootIommu: bootIommu$6,
 	bootIommuWarning: bootIommuWarning$6,
@@ -2588,6 +2596,8 @@ var bootGddr6$5 = "Cargar el sensor GDDR6 al arrancar";
 var bootGddr6Warning$5 = "El sensor GDDR6 comparte el buzón del SMU con Cyan cuando el gobernador usa el modo SMU.";
 var bootHdr10$5 = "Carga fija HDR10+ (experimental)";
 var bootHdrFormat$5 = "54 dígitos hexadecimales que empiezan por 8b8490.";
+var bootIntelIommu$5 = "Parámetro Intel IOMMU (Anti-cheat / EAC)";
+var bootIntelIommuWarning$5 = "Configura intel_iommu=on en la línea de comandos del kernel. El hardware AMD ignora este parámetro, pero Easy Anti-Cheat (como Fortnite) exige que esté presente al arrancar. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
 var bootInvalidValue$5 = "Revisa el formato del parámetro.";
 var bootIommu$5 = "Modo IOMMU estricto (Anti-cheat / EAC)";
 var bootIommuWarning$5 = "Configura iommu.passthrough=0 en la línea de comandos del kernel, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Asegúrate de tener instalado el ajuste IOMMU de GPU de Ciphay para que la GPU de la BC-250 siga en modo identity. El cambio se aplica tras reiniciar y puede restaurarse desde Control Center.";
@@ -3086,6 +3096,8 @@ var es = {
 	bootGddr6Warning: bootGddr6Warning$5,
 	bootHdr10: bootHdr10$5,
 	bootHdrFormat: bootHdrFormat$5,
+	bootIntelIommu: bootIntelIommu$5,
+	bootIntelIommuWarning: bootIntelIommuWarning$5,
 	bootInvalidValue: bootInvalidValue$5,
 	bootIommu: bootIommu$5,
 	bootIommuWarning: bootIommuWarning$5,
@@ -3585,6 +3597,8 @@ var bootGddr6$4 = "Cargar el sensor GDDR6 al arrancar";
 var bootGddr6Warning$4 = "El sensor GDDR6 comparte el buzón del SMU con Cyan cuando el gobernador usa el modo SMU.";
 var bootHdr10$4 = "Carga fija HDR10+ (experimental)";
 var bootHdrFormat$4 = "54 dígitos hexadecimales que empiezan por 8b8490.";
+var bootIntelIommu$4 = "Parámetro Intel IOMMU (Anti-cheat / EAC)";
+var bootIntelIommuWarning$4 = "Configura intel_iommu=on en la línea de comandos del kernel. El hardware AMD ignora este parámetro, pero Easy Anti-Cheat (como Fortnite) exige que esté presente al iniciar. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
 var bootInvalidValue$4 = "Revisa el formato del parámetro.";
 var bootIommu$4 = "Modo IOMMU estricto (Anti-cheat / EAC)";
 var bootIommuWarning$4 = "Configura iommu.passthrough=0 en la línea de comandos del kernel, requerido por Easy Anti-Cheat (como Fortnite) en Linux. Asegúrate de tener instalado el ajuste IOMMU de GPU de Ciphay para que la GPU de la BC-250 siga en modo identity. El cambio se aplica después de reiniciar y se puede restaurar desde Control Center.";
@@ -4083,6 +4097,8 @@ var es419 = {
 	bootGddr6Warning: bootGddr6Warning$4,
 	bootHdr10: bootHdr10$4,
 	bootHdrFormat: bootHdrFormat$4,
+	bootIntelIommu: bootIntelIommu$4,
+	bootIntelIommuWarning: bootIntelIommuWarning$4,
 	bootInvalidValue: bootInvalidValue$4,
 	bootIommu: bootIommu$4,
 	bootIommuWarning: bootIommuWarning$4,
@@ -4582,6 +4598,8 @@ var bootGddr6$3 = "Załaduj czujnik GDDR6 przy rozruchu";
 var bootGddr6Warning$3 = "Czujnik GDDR6 współdzieli skrzynkę SMU z Cyan, gdy Cyan działa w trybie SMU.";
 var bootHdr10$3 = "Stałe dane HDR10+ (eksperymentalne)";
 var bootHdrFormat$3 = "54 cyfry szesnastkowe zaczynające się od 8b8490.";
+var bootIntelIommu$3 = "Flaga Intel IOMMU (Anti-cheat / EAC)";
+var bootIntelIommuWarning$3 = "Dodaje intel_iommu=on do parametrów jądra. Sprzęt AMD ignoruje tę flagę, ale Easy Anti-Cheat (np. Fortnite) wymaga jej obecności przy rozruchu. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
 var bootInvalidValue$3 = "Sprawdź format parametru.";
 var bootIommu$3 = "Ścisły tryb IOMMU (Anti-cheat / EAC)";
 var bootIommuWarning$3 = "Dodaje iommu.passthrough=0 do parametrów jądra, wymagane przez Easy Anti-Cheat (np. Fortnite) w systemie Linux. Upewnij się, że poprawka IOMMU GPU od Ciphay jest zainstalowana, aby GPU BC-250 pozostało w trybie identity. Zmiana zadziała po restarcie i można ją cofnąć w Control Center.";
@@ -5080,6 +5098,8 @@ var pl = {
 	bootGddr6Warning: bootGddr6Warning$3,
 	bootHdr10: bootHdr10$3,
 	bootHdrFormat: bootHdrFormat$3,
+	bootIntelIommu: bootIntelIommu$3,
+	bootIntelIommuWarning: bootIntelIommuWarning$3,
 	bootInvalidValue: bootInvalidValue$3,
 	bootIommu: bootIommu$3,
 	bootIommuWarning: bootIommuWarning$3,
@@ -5579,6 +5599,8 @@ var bootGddr6$2 = "Carregar o sensor GDDR6 na inicialização";
 var bootGddr6Warning$2 = "O sensor GDDR6 compartilha a caixa de mensagens da SMU com o Cyan quando ele usa o modo SMU.";
 var bootHdr10$2 = "Carga fixa HDR10+ (experimental)";
 var bootHdrFormat$2 = "54 dígitos hexadecimais começando por 8b8490.";
+var bootIntelIommu$2 = "Parâmetro Intel IOMMU (Anti-cheat / EAC)";
+var bootIntelIommuWarning$2 = "Define intel_iommu=on na linha de comandos do kernel. O hardware AMD ignora este parâmetro, mas o Easy Anti-Cheat (como Fortnite) exige que esteja presente no arranque. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
 var bootInvalidValue$2 = "Verifique o formato do parâmetro.";
 var bootIommu$2 = "Modo IOMMU restrito (Anti-cheat / EAC)";
 var bootIommuWarning$2 = "Define iommu.passthrough=0 na linha de comandos do kernel, exigido pelo Easy Anti-Cheat (como Fortnite) em Linux. Certifique-se de que a correção IOMMU de GPU de Ciphay está instalada para que a GPU da BC-250 permaneça em modo identity. A alteração aplica-se após reiniciar e pode ser restaurada no Control Center.";
@@ -6077,6 +6099,8 @@ var pt = {
 	bootGddr6Warning: bootGddr6Warning$2,
 	bootHdr10: bootHdr10$2,
 	bootHdrFormat: bootHdrFormat$2,
+	bootIntelIommu: bootIntelIommu$2,
+	bootIntelIommuWarning: bootIntelIommuWarning$2,
 	bootInvalidValue: bootInvalidValue$2,
 	bootIommu: bootIommu$2,
 	bootIommuWarning: bootIommuWarning$2,
@@ -6576,6 +6600,8 @@ var bootGddr6$1 = "Загружать датчик GDDR6 при старте";
 var bootGddr6Warning$1 = "Датчик GDDR6 использует тот же почтовый ящик SMU, что и Cyan в режиме SMU.";
 var bootHdr10$1 = "Фиксированные данные HDR10+ (экспериментально)";
 var bootHdrFormat$1 = "54 шестнадцатеричные цифры, начиная с 8b8490.";
+var bootIntelIommu$1 = "Флаг Intel IOMMU (Anti-cheat / EAC)";
+var bootIntelIommuWarning$1 = "Добавляет intel_iommu=on в параметры ядра. Оборудование AMD игнорирует этот флаг, но Easy Anti-Cheat (например, Fortnite) требует его наличия при загрузке. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
 var bootInvalidValue$1 = "Проверьте формат параметра.";
 var bootIommu$1 = "Строгий режим IOMMU (Anti-cheat / EAC)";
 var bootIommuWarning$1 = "Добавляет iommu.passthrough=0 в параметры ядра — требуется для Easy Anti-Cheat (например, Fortnite) в Linux. Убедитесь, что фикс IOMMU GPU от Ciphay установлен, чтобы GPU BC-250 оставался в режиме identity. Изменение вступит в силу после перезагрузки и может быть отменено в Control Center.";
@@ -7074,6 +7100,8 @@ var ru = {
 	bootGddr6Warning: bootGddr6Warning$1,
 	bootHdr10: bootHdr10$1,
 	bootHdrFormat: bootHdrFormat$1,
+	bootIntelIommu: bootIntelIommu$1,
+	bootIntelIommuWarning: bootIntelIommuWarning$1,
 	bootInvalidValue: bootInvalidValue$1,
 	bootIommu: bootIommu$1,
 	bootIommuWarning: bootIommuWarning$1,
@@ -7573,6 +7601,8 @@ var bootGddr6 = "Завантажувати датчик GDDR6 під час з�
 var bootGddr6Warning = "Датчик GDDR6 використовує ту саму поштову скриньку SMU, що й Cyan у режимі SMU.";
 var bootHdr10 = "Фіксовані дані HDR10+ (експериментально)";
 var bootHdrFormat = "54 шістнадцяткові цифри, починаючи з 8b8490.";
+var bootIntelIommu = "Прапорець Intel IOMMU (Anti-cheat / EAC)";
+var bootIntelIommuWarning = "Додає intel_iommu=on у параметри ядра. Обладнання AMD ігнорує цей прапорець, але Easy Anti-Cheat (наприклад, Fortnite) вимагає його наявності під час завантаження. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
 var bootInvalidValue = "Перевірте формат параметра.";
 var bootIommu = "Суворий режим IOMMU (Anti-cheat / EAC)";
 var bootIommuWarning = "Додає iommu.passthrough=0 у параметри ядра, що вимагається Easy Anti-Cheat (наприклад, Fortnite) у Linux. Переконайтеся, що фікс IOMMU GPU від Ciphay встановлено, щоб GPU BC-250 залишався в режимі identity. Зміна набуде чинності після перезавантаження і може бути скасована в Control Center.";
@@ -8071,6 +8101,8 @@ var uk = {
 	bootGddr6Warning: bootGddr6Warning,
 	bootHdr10: bootHdr10,
 	bootHdrFormat: bootHdrFormat,
+	bootIntelIommu: bootIntelIommu,
+	bootIntelIommuWarning: bootIntelIommuWarning,
 	bootInvalidValue: bootInvalidValue,
 	bootIommu: bootIommu,
 	bootIommuWarning: bootIommuWarning,
@@ -8628,6 +8660,7 @@ const switches = [
     { argument: "nvme.poll_queues=1", label: "bootNvmePollQueues" },
     { argument: "sysctl.kernel.kexec_load_disabled=1", label: "bootKexec", warning: "bootKexecWarning" },
     { argument: "iommu.passthrough=0", label: "bootIommu", warning: "bootIommuWarning" },
+    { argument: "intel_iommu=on", label: "bootIntelIommu", warning: "bootIntelIommuWarning" },
     { argument: "lockdown=integrity", label: "bootLockdown", warning: "bootLockdownWarning" },
     { argument: "lsm=landlock,lockdown,yama,integrity,apparmor,bpf", label: "bootLsm", warning: "bootLsmWarning" },
     { argument: "modules-load=bc250_memory", label: "bootGddr6", warning: "bootGddr6Warning" },
@@ -8950,9 +8983,19 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-COUCH-001",
+		markers: [
+			"couch250: conflicting configuration found"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-VRAM-002",
 		markers: [
-			"bc250_memory: SMU debug access is locked"
+			"bc250_memory: SMU debug access is locked",
+			"bc250_memory bc250_memory: SMU debug access is locked"
 		],
 		exit_statuses: [
 		],
@@ -8996,18 +9039,19 @@ var codes = [
 		retryable: false
 	},
 	{
-		code: "BC250-BUILD-001",
+		code: "BC250-VRM-001",
 		markers: [
-			"STEAMOS_BUILD_RUNTIME_INCOMPATIBLE"
+			"Remove the external telemetry service before installing the driver",
+			"Cannot verify apu-telemetry.service"
 		],
 		exit_statuses: [
 		],
 		retryable: false
 	},
 	{
-		code: "BC250-KERNEL-003",
+		code: "BC250-BUILD-001",
 		markers: [
-			"BC250_SENSOR_LOCKDOWN_INTEGRITY"
+			"STEAMOS_BUILD_RUNTIME_INCOMPATIBLE"
 		],
 		exit_statuses: [
 		],
@@ -9046,6 +9090,15 @@ var codes = [
 	{
 		code: "BC250-GENERAL-001",
 		markers: [
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-KERNEL-003",
+		markers: [
+			"BC250_SENSOR_LOCKDOWN_INTEGRITY"
 		],
 		exit_statuses: [
 		],
@@ -9268,6 +9321,15 @@ var codes = [
 		retryable: false
 	},
 	{
+		code: "BC250-CYAN-001",
+		markers: [
+			"blocks Cyan SMU access"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-AI-003",
 		markers: [
 			"BC250_TOOL_AI_DOWNLOAD"
@@ -9443,7 +9505,8 @@ var codes = [
 	{
 		code: "BC250-AI-005",
 		markers: [
-			"BC250_TOOL_AI_INPUT"
+			"BC250_TOOL_AI_INPUT",
+			"q36: required metadata key is missing: tokenizer.ggml.pre"
 		],
 		exit_statuses: [
 		],
@@ -9914,11 +9977,14 @@ var codes = [
 ];
 var markers_longest_first = [
 	"reviewed root-owned SteamOS graphics backend is unavailable or changed",
+	"Remove the external telemetry service before installing the driver",
 	"per-game install unexpectedly enabled the driver system-wide",
 	"The active Cyan voltage curve decreases as frequency rises",
+	"q36: required metadata key is missing: tokenizer.ggml.pre",
 	"skipping ABI check (stock module or objdump unavailable)",
 	"Error executing command as another user: Not authorized",
 	"insufficient UIDs or GIDs available in user namespace",
+	"bc250_memory bc250_memory: SMU debug access is locked",
 	"cyan-skillfish-governor-smu': Read-only file system",
 	"another BC250 system preparation is already running",
 	"shared contract is not a protected root-owned file",
@@ -9950,6 +10016,7 @@ var markers_longest_first = [
 	"Oberon profile changes require an idle GPU",
 	"DKMS installation did not produce a module",
 	"systemd-sysext or another immutable layer",
+	"couch250: conflicting configuration found",
 	"remove amdgpu from MODULES in mkinitcpio",
 	"mkinitcpio.conf uses kms without modconf",
 	"bc250_memory: SMU debug access is locked",
@@ -9969,6 +10036,7 @@ var markers_longest_first = [
 	"CU executor is missing or untrusted",
 	"umr is installed but does not start",
 	"persisted nct6687 source is missing",
+	"Cannot verify apu-telemetry.service",
 	"GDDR6 patch did not finish in time",
 	"stress is required by bc250-detect",
 	"pacman database is still read-only",
@@ -10092,6 +10160,7 @@ var markers_longest_first = [
 	"smu returned status 0x",
 	"DIGESTS SIGNATURE: BAD",
 	"Could not resolve host",
+	"blocks Cyan SMU access",
 	"BC250_TOOL_AI_DOWNLOAD",
 	"BC250_TOOL_DYNAMIC_UMA",
 	"helixsr-setup. error:",

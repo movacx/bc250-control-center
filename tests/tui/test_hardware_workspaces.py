@@ -52,6 +52,19 @@ class HardwareWorkspaceTests(unittest.TestCase):
         )
         self.assertNotIn("boot", dict(self.pages["cpu"].tabs(self.ctx)))
 
+    def test_cpu_persistence_explains_stale_detection_before_opening_terminal(self):
+        self.ctx.service.estado_resultado_deteccion_cpu = lambda: {
+            "recorded": True,
+            "matches_current_config": False,
+            "snapshot": {"run_id": "old-run"},
+        }
+        self.ui.shell = lambda _command: self.fail("stale detection must not start persistence")
+
+        self.choose("cpu", "Save for startup").handler(self.ui)
+
+        self.assertTrue(self.ui.texts)
+        self.assertIn("overclock.conf", self.ui.texts[-1])
+
     def test_cu_apply_and_boot_controls_are_in_the_routing_view(self):
         self.ctx.service.obtener_estado_cu_cache = lambda: dict(
             CU_STATE, privileged_backend_ready=True

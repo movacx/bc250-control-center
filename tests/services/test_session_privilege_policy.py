@@ -103,6 +103,17 @@ def test_protocol_reader_is_bounded(tmp_path):
     assert PrivilegeRepository()._steamos_game_helper_protocol(helper) == 9
 
 
+@pytest.mark.parametrize("environment", ["BC250_WEB_SUDO_AUTH", "BC250_TERMINAL_AUTH"])
+def test_terminal_clients_use_dedicated_helpers_even_under_gamescope(monkeypatch, environment):
+    repository = PrivilegeRepository()
+    repository._game_platform_supported = lambda: True
+    repository._steamos_game_mode_detected = lambda: True
+    repository._steamos_game_helper_path = lambda: "/usr/libexec/bc250-control-center/bc250-steamos-game-helper"
+    monkeypatch.setenv(environment, "1")
+    assert not repository._usar_steamos_game_helper()
+    assert not repository._usar_steamos_cu_helper()
+
+
 def test_gui_requires_the_protocol_exported_by_the_staged_game_mode_helper():
     helper = (
         Path(__file__).resolve().parents[2]

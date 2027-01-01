@@ -271,3 +271,12 @@ def test_boot_tab_reads_helper_before_the_full_inventory(qtbot, monkeypatch):
     qtbot.waitUntil(lambda: panel.smt_live_row.isVisible())
     assert panel._boot_empty.isHidden()
     assert "system_setup" not in panel._tools
+
+
+def test_compatibility_refresh_accepts_unhashable_cards(qtbot, monkeypatch):
+    panel = _compatibility(qtbot)
+    browser = panel.compatibility_browser
+    card = panel.cyan_card
+    monkeypatch.setattr(type(card), "__hash__", None)
+    browser.refresh()
+    assert browser._rows[id(card)].isVisible()

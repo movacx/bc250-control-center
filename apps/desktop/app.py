@@ -441,6 +441,9 @@ class ControlCenterWindow(QMainWindow):
         self._density_timer.setSingleShot(True)
         self._density_timer.setInterval(140)
         self._density_timer.timeout.connect(self._sync_current_page_layout)
+        self._navigation_timer = QTimer(self)
+        self._navigation_timer.setSingleShot(True)
+        self._navigation_timer.timeout.connect(self._finish_navigation)
 
         self.gamepad = GamepadNavigationController(self)
         self._follow_controller_into_the_console()
@@ -1441,6 +1444,11 @@ class ControlCenterWindow(QMainWindow):
         """Persist the open module for the next launch, off the click path."""
         self.settings.setValue("settings/last_module", self.current_page_key)
 
+    def _finish_navigation(self) -> None:
+        """Only the final page in a burst of navigation needs a layout pass."""
+        self._sync_current_page_layout()
+        self._remember_current_module()
+
     def navigate(self, key: str) -> None:
         started = time.perf_counter()
         if key in self.pages:
@@ -1448,8 +1456,10 @@ class ControlCenterWindow(QMainWindow):
             if key in self.sidebar.buttons:
                 self.sidebar.buttons[key].setChecked(True)
             if key == self.current_page_key and self.stack.currentWidget() is page:
+                if self._navigation_timer.isActive():
+                    return
                 self._set_page_updates(page, True)
-                QTimer.singleShot(0, self._sync_current_page_layout)
+                self._density_timer.start(0)
                 return
             previous = self.stack.currentWidget()
             previous_key = self.current_page_key
@@ -1464,10 +1474,6 @@ class ControlCenterWindow(QMainWindow):
             self._set_page_updates(previous, False)
             self.stack.setCurrentWidget(page)
             self.current_page_key = key
-            # Remembering the module is for the *next* launch, so it has no
-            # business inside the frame that has to paint the page the user
-            # just clicked. Write it once the transition is on screen.
-            QTimer.singleShot(0, self._remember_current_module)
             self._set_page_updates(page, True)
             if key == "performance" and not getattr(self, "_first_run_pending", False):
                 QTimer.singleShot(
@@ -1480,7 +1486,8 @@ class ControlCenterWindow(QMainWindow):
             # Hidden QStackedWidget pages may retain the geometry from their
             # construction pass.  Reflow only after the selected page owns the
             # real stack area, preserving desktop layouts on wide windows.
-            QTimer.singleShot(0, self._sync_current_page_layout)
+            self._density_timer.stop()
+            self._navigation_timer.start(0)
             gamepad = getattr(self, "gamepad", None)
             if gamepad is not None:
                 gamepad.defer_focus_current_scope()

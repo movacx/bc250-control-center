@@ -38,6 +38,9 @@ def test_bazzite_release_commands_are_closed_and_shell_valid(action, tmp_path):
     if action == "uninstall":
         assert "bc250_found=0" not in command
         assert "uninstall.sh" in command
+        assert "rm -rf -- /var/usrlocal" not in command
+        assert "95-bc250-async-compute.conf" in command
+        assert "95-bc250-async-compute.sh" in command
     assert __import__("subprocess").run(
         ["bash", "-n", str(script)], check=False
     ).returncode == 0
@@ -67,7 +70,32 @@ def test_probe_recognizes_reviewed_install(monkeypatch, tmp_path):
     monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_PREFIX", prefix)
     monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_SHARE", share)
     monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_ENV", env_file)
+    monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_PROFILE", tmp_path / "profile.d" / "95.sh")
     monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_ICD", icd)
     # The helper path is intentionally fixed by upstream, so an isolated probe
     # remains invalid until every owned artifact is present at its real path.
     assert module.probe_bazzite_async_compute()["bazzite_async_installed"] is True
+
+
+@pytest.mark.parametrize("dangling_attr", ("BAZZITE_ASYNC_COMPUTE_ENV", "BAZZITE_ASYNC_COMPUTE_PROFILE"))
+def test_probe_flags_dangling_etc_icd_overrides_when_usr_local_payload_is_missing(
+    monkeypatch, tmp_path, dangling_attr
+):
+    """Dangling /etc Vulkan ICD overrides without /usr/local/lib/bc250-radv force 64-bit games onto llvmpipe."""
+    monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_PREFIX", tmp_path / "missing-radv")
+    monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_SHARE", tmp_path / "missing-share")
+    monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_ICD", tmp_path / "missing-radv/share/vulkan/icd.d/radeon_icd.x86_64.json")
+    env_file = tmp_path / "environment.d" / "95-bc250-async-compute.conf"
+    profile_file = tmp_path / "profile.d" / "95-bc250-async-compute.sh"
+    monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_ENV", env_file)
+    monkeypatch.setattr(module, "BAZZITE_ASYNC_COMPUTE_PROFILE", profile_file)
+    assert module.probe_bazzite_async_compute()["bazzite_async_state"] == "not-installed"
+
+    target = env_file if dangling_attr == "BAZZITE_ASYNC_COMPUTE_ENV" else profile_file
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("VK_DRIVER_FILES=/usr/local/lib/bc250-radv/share/vulkan/icd.d/radeon_icd.x86_64.json\n", encoding="utf-8")
+    probed = module.probe_bazzite_async_compute()
+    assert probed["bazzite_async_installed"] is True
+    assert probed["bazzite_async_enabled"] is True
+    assert probed["bazzite_async_current"] is False
+    assert probed["bazzite_async_state"] == "invalid"

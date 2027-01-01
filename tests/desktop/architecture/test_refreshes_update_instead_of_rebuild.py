@@ -198,9 +198,33 @@ def test_a_shown_window_still_sweeps_everything():
 # ------------------------------------------------------------- the click path
 
 
-def test_navigating_does_not_write_settings_inside_the_click():
-    from pathlib import Path
+def test_navigation_burst_only_lays_out_and_saves_the_final_page(qtbot):
+    from types import SimpleNamespace
 
-    source = Path("apps/desktop/app.py").read_text(encoding="utf-8")
-    assert 'self.settings.setValue("settings/last_module", key)' not in source
-    assert "QTimer.singleShot(0, self._remember_current_module)" in source
+    from PyQt6.QtCore import QTimer
+    from PyQt6.QtWidgets import QStackedWidget, QWidget
+
+    from apps.desktop.app import ControlCenterWindow
+
+    stack = QStackedWidget()
+    qtbot.addWidget(stack)
+    pages = {key: QWidget() for key in ("dashboard", "cpu", "gpu", "fans")}
+    for page in pages.values():
+        stack.addWidget(page)
+    calls = []
+    host = SimpleNamespace(
+        pages=pages, stack=stack, sidebar=SimpleNamespace(buttons={}),
+        current_page_key="dashboard", _gamepad_navigation_history=[], _gamepad_suppress_history=False,
+        _set_page_updates=ControlCenterWindow._set_page_updates,
+        _density_timer=QTimer(stack), _navigation_timer=QTimer(stack),
+        _sync_current_page_layout=lambda: calls.append(("layout", stack.currentWidget())),
+        settings=SimpleNamespace(setValue=lambda key, value: calls.append((key, value))),
+    )
+    host._remember_current_module = lambda: ControlCenterWindow._remember_current_module(host)
+    host._navigation_timer.setSingleShot(True)
+    host._navigation_timer.timeout.connect(lambda: ControlCenterWindow._finish_navigation(host))
+    for key in ("cpu", "gpu", "fans", "fans"):
+        ControlCenterWindow.navigate(host, key)
+    assert not calls
+    qtbot.waitUntil(lambda: bool(calls))
+    assert calls == [("layout", pages["fans"]), ("settings/last_module", "fans")]

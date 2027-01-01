@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from threading import Event
+
 from bc250cc.infrastructure.telemetry.process_inventory import ProcessRecord
+from PyQt6 import sip
 from PyQt6.QtWidgets import QDialog
 
 from apps.desktop.pages import processes as page_module
@@ -68,6 +71,30 @@ def _page(qtbot, monkeypatch):
 
 def _names(page):
     return [entry.name for entry in page._row_entries]
+
+
+def test_destroying_the_page_during_a_refresh_keeps_the_worker_alive(qtbot):
+    started, release = Event(), Event()
+    controller = _Controller()
+
+    def read_inventory():
+        started.set()
+        release.wait(5)
+        return {"processes": []}
+
+    controller.inventario_procesos = read_inventory
+    page = ProcessesPage(controller, activity_service=_Activity())
+    page._start_task("refresh")
+    worker = page._worker
+    try:
+        assert started.wait(2)
+        assert worker.parent() is not page
+        sip.delete(page)
+        assert worker.isRunning()
+    finally:
+        release.set()
+        worker.wait(5000)
+    qtbot.waitUntil(lambda: sip.isdeleted(worker))
 
 
 def test_rows_are_applications_with_all_their_processes():

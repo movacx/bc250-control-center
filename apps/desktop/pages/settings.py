@@ -1648,7 +1648,7 @@ class SettingsPage(QWidget):
         if parent is None:
             self.setStyleSheet(settings_stylesheet())
 
-        self._tasks: set[SettingsTask] = set()
+        self._tasks: dict[int, SettingsTask] = {}
         self._daemon_status_busy = False
         self._daemon_config_busy = False
         self._daemon_config_loaded = False
@@ -3770,7 +3770,7 @@ class SettingsPage(QWidget):
         return page
 
     def has_running_tasks(self) -> bool:
-        return any(task.isRunning() for task in self._tasks)
+        return any(task.isRunning() for task in self._tasks.values())
 
     def _appearance_values(self) -> tuple[str, str, str]:
         mode = str(self.app_settings.value("settings/appearance", "system"))
@@ -3855,7 +3855,7 @@ class SettingsPage(QWidget):
 
     def _start_task(self, operation, on_success, on_error, *, controls: tuple[QWidget, ...] = ()) -> None:
         task = SettingsTask(operation, QApplication.instance())
-        self._tasks.add(task)
+        self._tasks[id(task)] = task
         for control in controls:
             control.setEnabled(False)
 
@@ -3872,7 +3872,7 @@ class SettingsPage(QWidget):
             on_error(message)
 
         def cleanup() -> None:
-            self._tasks.discard(task)
+            self._tasks.pop(id(task), None)
             task.deleteLater()
 
         task.succeeded.connect(succeeded)

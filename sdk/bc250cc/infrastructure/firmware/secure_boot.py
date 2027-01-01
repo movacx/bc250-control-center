@@ -31,7 +31,7 @@ from bc250cc.infrastructure.terminal.terminal_repository import (
 )
 from bc250cc.platform.packages.strategies.detector import detect_os_info
 
-REVISION = "8eb909f902d49800b02b6be547ae31b1d4207159"
+REVISION = "87e2e88a5ae73e41fa933c9384cc4e6a43b61549"
 RAW = f"https://raw.githubusercontent.com/Ciphay/bc250-bios-ftpm-secureboot/{REVISION}"
 TITLE = "P3.00 · fTPM 2.0 & Secure Boot · Ciphay"
 FILES = (
@@ -40,7 +40,7 @@ FILES = (
     ("tools/image.py", 2281, "16b5a2d06eb970a36836f03e2ffed5ff5b7152f516003b5469d80f4b13fceda8"),
     ("tools/regions.txt", 107, "4661d2f4d1de5c513295f1fa8078e35123667b98df75748f084c8cfce4376cf5"),
     ("linux/iommu.sh", 9219, "030ede72d5c98a67ab1a1b939ca50847c0fb67c563f69e23747818f603be4cc4"),
-    ("README.md", 11404, "b34220e447fb53e82b6f4db7dfee730e1d09dde2b729d49c0ad1f5a035d3977d"),
+    ("README.md", 15239, "3a4c578b54aec203521e2d15452c00d040845b272d4c32fd82d6813488c9278c"),
 )
 
 
@@ -195,6 +195,32 @@ def _is_atomic_or_fedora(root: Path = Path("/")) -> bool:
     return (root / "etc/fedora-release").exists() and bool(shutil.which("grubby"))
 
 
+def kernel_has_builtin_iommu_identity(release: str | None = None) -> bool:
+    """Linux 7.4+ places AMD integrated GPUs (including BC-250) in identity mode natively."""
+    raw = os.uname().release if release is None else str(release)
+    head = raw.strip().split("-", 1)[0]
+    parts = head.split(".")
+    if len(parts) < 2 or not (parts[0].isdigit() and parts[1].isdigit()):
+        return False
+    return (int(parts[0]), int(parts[1])) >= (7, 4)
+
+
+def iommu_ready_for_secure_boot(
+    fix: IommuFixStatus,
+    boot: BootStatus,
+    *,
+    release: str | None = None,
+) -> bool:
+    """True when Secure Boot signing does not need to wait for linux/iommu.sh."""
+    if boot.gpu_driver != "amdgpu" or fix.state in {"failed", "pending-reboot"}:
+        return False
+    if boot.iommu == "identity":
+        return True
+    if boot.iommu != "no-group":
+        return False
+    return fix.state in {"active", "installed"} or kernel_has_builtin_iommu_identity(release)
+
+
 def iommu_fix_status(root: Path = Path("/"), status: BootStatus | None = None) -> IommuFixStatus:
     """Inspect Ciphay's IOMMU passthrough service without privileges."""
     boot = status if status is not None else boot_status(root / "sys")
@@ -218,7 +244,8 @@ def iommu_fix_status(root: Path = Path("/"), status: BootStatus | None = None) -
             ).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             active = False
-        if not active or not iommu_known or (iommu_active and boot.iommu != "identity"):
+        # The oneshot can remain active even if the GPU never bound to amdgpu.
+        if not active or boot.gpu_driver != "amdgpu" or not iommu_known or (iommu_active and boot.iommu != "identity"):
             return IommuFixStatus("failed", True, iommu_active, iommu_known)
         return IommuFixStatus("active", True, iommu_active, iommu_known)
     installed = all(
@@ -337,6 +364,9 @@ def run_secure_boot_action(action: str) -> TerminalLaunchResult:
         family = detect_os_info(has_rpm_ostree=atomic).family
         if atomic or family in {"fedora", "bazzite", "steamos"}:
             raise RuntimeError("Use your distribution's Secure Boot enrollment procedure.")
+        boot = boot_status()
+        if not iommu_ready_for_secure_boot(iommu_fix_status(status=boot), boot):
+            raise RuntimeError("Verify the IOMMU fix first.")
     if action == "install-sbctl":
         plan = _sbctl_package_plan()
         if plan is None:
@@ -445,8 +475,15 @@ def read():
     if Path("/sys/class/dmi/id/bios_version").read_text().strip().lower() not in ("p3.00", "p3.0"):
         fail("Unsupported BIOS")
     lockdown = Path("/sys/kernel/security/lockdown")
-    if lockdown.exists() and "[none]" not in lockdown.read_text():
+    if lockdown.exists() and "[none]" not in lockdown.read_text().split():
         fail("Kernel lockdown is active")
+    if not RESTORE:
+        secure = Path("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c")
+        if not lockdown.is_file() or not secure.is_file():
+            fail("Cannot verify Secure Boot and kernel lockdown")
+        value = secure.read_bytes()
+        if len(value) != 5 or value[4] != 0:
+            fail("Secure Boot must be confirmed off")
     if subprocess.run(["/usr/bin/pgrep", "-x", "flashrom"], capture_output=True).returncode != 1:
         fail("Cannot confirm exclusive flashrom access")
     command = ["/usr/bin/flashrom", "-p", "internal:laptop=this_is_not_a_laptop"]
@@ -487,15 +524,21 @@ class ChipResult:
     digest: str = ""
 
 
-def can_check(board: BoardFirmware, status: BootStatus) -> bool:
+def can_restore(board: BoardFirmware, status: BootStatus) -> bool:
+    # Only a verified, same-boot recovery may tolerate unavailable EFI readings.
     return (supported_board(board) and regular_user() and not missing_tools()
-            and not status.lockdown and not status.secure_boot)
+            and status.lockdown is not True and status.secure_boot is not True)
 
 
-def read_chip() -> tuple[str, bytes]:
+def can_check(board: BoardFirmware, status: BootStatus) -> bool:
+    return status.lockdown is False and status.secure_boot is False and can_restore(board, status)
+
+
+def read_chip(*, restoring: bool = False) -> tuple[str, bytes]:
+    script = ("RESTORE = True\n" if restoring else "RESTORE = False\n") + _READER
     # A single Polkit authorization covers the probe and both reads.
     result = subprocess.run(
-        pkexec_argv("/usr/bin/pkexec", "/usr/bin/python3", "-I", "-c", _READER),
+        pkexec_argv("/usr/bin/pkexec", "/usr/bin/python3", "-I", "-c", script),
         capture_output=True, check=False,
     )
     if result.returncode:
@@ -757,7 +800,8 @@ def _write_firmware(checked: ChipResult, progress: Callable[[str], None], *, res
 
 
 def _run_writer(checked: ChipResult, progress: Callable[[str], None], *, restoring: bool) -> FlashResult:
-    if not can_check(read_board_firmware(), boot_status()):
+    allowed = can_restore if restoring else can_check
+    if not allowed(read_board_firmware(), boot_status()):
         raise ValueError("Check the board, tools and boot status again.")
     _verify_backup(checked)
     kit = checked.backup.parent
@@ -775,7 +819,7 @@ def _run_writer(checked: ChipResult, progress: Callable[[str], None], *, restori
     expected = checked.digest
     if restoring:
         progress("snapshot")
-        chip, data = read_chip()
+        chip, data = read_chip(restoring=True)
         if chip != checked.chip:
             raise ValueError("The chip model does not match the backup.")
         snapshot, expected = save_backup(kit, data, "bios-before-restore")

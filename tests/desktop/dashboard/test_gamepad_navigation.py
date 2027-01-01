@@ -161,6 +161,24 @@ def test_focusable_widget_cache_avoids_rescanning_unchanged_tree(qtbot, monkeypa
     navigation.stop()
 
 
+def test_deferred_gamepad_navigation_accepts_unhashable_gpu_grid(qtbot, monkeypatch):
+    from apps.desktop.pages.gpu_governor_view_classic import ResponsiveTileGrid
+
+    host, _, _, navigation = _navigation_host(qtbot)
+    grid = ResponsiveTileGrid([QPushButton("GPU")], host.centralWidget())
+    grid.show()
+    QApplication.processEvents()
+    navigation._run_deferred_maintenance()
+    monkeypatch.setattr(ResponsiveTileGrid, "__hash__", None)
+    visited = []
+    monkeypatch.setattr(navigation, "_normalize_focusables", visited.append)
+    for widget in (grid._tiles[0], grid, grid):
+        navigation._queue_maintenance(normalize=True, root=widget)
+    navigation._run_deferred_maintenance()
+    assert visited == [grid]
+    navigation.stop()
+
+
 def test_evdev_xbox_face_buttons_keep_x_and_y_semantics():
     ecodes = SimpleNamespace(
         EV_KEY=1,
@@ -422,3 +440,44 @@ def test_a_virtual_absolute_mouse_js_node_is_not_a_controller(tmp_path):
     assert _joystick_is_gamepad("/dev/input/js1", tmp_path)
     # Unreadable capabilities keep the old behaviour.
     assert _joystick_is_gamepad("/dev/input/js9", tmp_path)
+
+
+def test_returning_to_page_restores_valid_focus_and_skips_disabled_controls(qtbot):
+    from PyQt6.QtWidgets import QStackedWidget
+
+    host, _, _, navigation = _navigation_host(qtbot)
+    stack = QStackedWidget()
+    host.setCentralWidget(stack)
+    host.gamepad_focus_scope = stack.currentWidget
+    first = QWidget()
+    layout = QVBoxLayout(first)
+    start = QPushButton("First")
+    last = QPushButton("Last")
+    layout.addWidget(start)
+    layout.addWidget(last)
+    other = QPushButton("Other")
+    stack.addWidget(first)
+    stack.addWidget(other)
+    QApplication.processEvents()
+    last.setFocus()
+    stack.setCurrentWidget(other)
+    other.setFocus()
+    stack.setCurrentWidget(first)
+    start.clearFocus()
+    last.clearFocus()
+    navigation.focus_current_scope()
+    assert QApplication.focusWidget() is last
+    stack.setCurrentWidget(other)
+    last.setEnabled(False)
+    stack.setCurrentWidget(first)
+    navigation.focus_current_scope()
+    assert QApplication.focusWidget() is start
+    navigation.stop()
+
+
+def test_direction_at_horizontal_edge_does_not_jump_down_a_row(qtbot):
+    host, _, button, navigation = _navigation_host(qtbot)
+    button.setFocus()
+    navigation.dispatch_action(ACTION_RIGHT)
+    assert QApplication.focusWidget() is button
+    navigation.stop()

@@ -1829,31 +1829,17 @@ def test_kernel_options_on_limine_are_one_removable_block(sandbox):
     assert sandbox.host.path(kernel_args.LIMINE_CONFIG).read_text() == original
 
 
-@pytest.mark.parametrize("saved", [False, True])
-def test_retired_intel_flag_survives_other_limine_changes(sandbox, saved):
-    flag = "intel_iommu=on"
-    sandbox.put(kernel_args.LIMINE_CONFIG, (
-        'KERNEL_CMDLINE[default]+="quiet"\n\n'
-        '# BEGIN BC250 KERNEL OPTIONS\n'
-        'KERNEL_CMDLINE[default]+=" sysctl.kernel.kexec_load_disabled=1 intel_iommu=on"\n'
-        '# END BC250 KERNEL OPTIONS\n'
-    ))
-    if saved:
-        sandbox.host.save("kernel-options", {
-            "backend": "limine", "arguments": [kernel_args.KEXEC_LOAD_DISABLED, flag],
-        })
+def test_intel_iommu_flag_is_managed_for_eac_cmdline_checks(sandbox):
+    """Fortnite's EAC Linux v2 launcher checks literally for intel_iommu=on even on AMD hardware."""
+    flag = kernel_args.INTEL_IOMMU_ON
+    sandbox.put(kernel_args.LIMINE_CONFIG, 'KERNEL_CMDLINE[default]+="quiet"\n')
     state = kernel_args.status(sandbox.host)
-    assert flag not in state["allowed"] and flag not in state["arguments"]
-    with pytest.raises(SetupError):
-        kernel_args.toggle(sandbox.host, flag, False)
-    with pytest.raises(SetupError):
-        kernel_args.apply(sandbox.host, [flag])
-    kernel_args.toggle(sandbox.host, kernel_args.LOCKDOWN_INTEGRITY, True)
+    assert flag in state["allowed"] and flag in state["arguments"]
+    kernel_args.toggle(sandbox.host, flag, True)
     text = sandbox.host.read(kernel_args.LIMINE_CONFIG)
-    assert text.count(flag) == 1 and kernel_args.LOCKDOWN_INTEGRITY in text
-    kernel_args.apply(sandbox.host, [])
-    text = sandbox.host.read(kernel_args.LIMINE_CONFIG)
-    assert text.count(flag) == 1 and kernel_args.LOCKDOWN_INTEGRITY not in text
+    assert flag in text
+    kernel_args.toggle(sandbox.host, flag, False)
+    assert flag not in sandbox.host.read(kernel_args.LIMINE_CONFIG)
 
 
 def test_native_dynamic_uma_detects_runtime_state_and_respects_external_limine_config(sandbox):

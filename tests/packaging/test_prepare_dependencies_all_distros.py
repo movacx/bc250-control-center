@@ -586,3 +586,44 @@ def test_board_sensors_only_skip_unrelated_dkms_builds(tmp_path, monkeypatch):
     assert "dkms autoinstall" not in command and "dkms install nct6687d" not in command
     assert "WARNING: external DKMS module" in command
     assert subprocess.run(["bash", "-n"], input=command, text=True, capture_output=True).returncode == 0
+
+
+@pytest.mark.parametrize("family", ["cachyos", "bazzite", "ubuntu", "debian", "fedora"])
+@pytest.mark.parametrize(("reading", "managed", "collector", "expected"), [
+    ("35000", False, True, []),
+    ("35000", True, False, ["GDDR6"]),
+    ("797", True, False, ["VRM", "GDDR6"]),
+    ("", False, False, ["GDDR6"]),
+])
+def test_prepare_keeps_working_sensors_and_isolates_collectors(
+    tmp_path, monkeypatch, family, reading, managed, collector, expected
+):
+    from bc250cc.infrastructure.accessories import vram_sensor, vrm_sensor
+    from bc250cc.infrastructure.distros.common.preparation_workflow import (
+        _board_sensor_commands,
+    )
+    from bc250cc.infrastructure.telemetry import apu_telemetry_service as telemetry
+
+    board = tmp_path / "board"
+    board.write_text("AMD BC-250")
+    unit = tmp_path / "apu-telemetry.service"
+    unit.write_text(telemetry.MARKER + "\n" if managed else "ExecStart=/external/daemon\n")
+    monkeypatch.setattr(telemetry, "UNIT_PATH", unit)
+    hwmon = tmp_path / "hwmon0"
+    hwmon.mkdir()
+    (hwmon / "name").write_text("bc250_vrm")
+    (hwmon / "temp1_input").write_text(reading)
+    for sensor, label in ((vrm_sensor, "VRM"), (vram_sensor, "GDDR6")):
+        monkeypatch.setattr(sensor, "BOARD_NAME_PATH", board)
+        monkeypatch.setattr(sensor, "HWMON_ROOT", tmp_path)
+        monkeypatch.setattr(sensor, "install_command", lambda family, label=label: f"echo INSTALL:{label}")
+    script = "\n".join(_board_sensor_commands(family)).replace("/sys/class/dmi/id/bios_version", str(tmp_path / "bios"))
+    (tmp_path / "bios").write_text("P3.00")
+    active = "bc250-memory.service" if collector else "never"
+    result = subprocess.run(["bash", "-c", f'set -Eeuo pipefail\nsystemctl() {{ [[ "$3" == "{active}" ]]; }}\n' + script],
+                            text=True, capture_output=True, check=True)
+    assert [line.split(":")[1] for line in result.stdout.splitlines() if line.startswith("INSTALL:")] == expected
+    if collector:
+        assert "bc250-memory.service" in result.stdout
+    if reading == "35000":
+        assert "Keeping the current setup" in result.stdout

@@ -18,6 +18,7 @@ from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QButtonGroup,
     QCheckBox,
     QDialog,
@@ -776,7 +777,11 @@ class ProcessesPage(QWidget):
         if self._worker is not None and self._worker.isRunning():
             return
         self._set_busy(operation != "refresh", operation)
-        worker = ProcessTask(self.controller, operation, payload=payload, state_cache=self._state_cache, parent=self)
+        # A page can disappear while the inventory is still reading /proc.
+        # Qt disconnects the page's slots when it dies and the thread cleans up on finish.
+        app = QApplication.instance()
+        worker = ProcessTask(self.controller, operation, payload=payload, state_cache=self._state_cache, parent=app)
+        app.aboutToQuit.connect(worker.wait)
         worker.completed.connect(self._task_completed)
         worker.failed.connect(self._task_failed)
         worker.finished.connect(worker.deleteLater)

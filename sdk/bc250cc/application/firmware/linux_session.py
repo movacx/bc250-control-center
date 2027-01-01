@@ -19,6 +19,8 @@ def _iommu_step(fix: bios.IommuFixStatus, boot: bios.BootStatus) -> str:
     if not fix.iommu_known:
         return "Check GPU IOMMU status"
     if fix.state == "not-installed":
+        if fix.iommu_active and boot.iommu == "identity" and boot.gpu_driver == "amdgpu":
+            return "Ready · GPU in identity mode"
         return ("Disable IOMMU and restart first" if fix.iommu_active
                 else "Install fix before enabling BIOS IOMMU")
     if fix.state == "pending-reboot":
@@ -41,7 +43,7 @@ def _signer_hint(signer: bios.SecureBootSetupStatus, boot: bios.BootStatus, fix:
         return "Install sbctl with your distribution’s package manager to manage Secure Boot keys."
     if boot.secure_boot:
         return "Secure Boot is active on this boot."
-    if fix.state not in ("installed", "active"):
+    if not bios.iommu_ready_for_secure_boot(fix, boot):
         return "Install the IOMMU fix above first so the updated initramfs is included before signing."
     if signer.setup_mode is False:
         return "In BIOS › Security › Secure Boot, switch to Custom › Reset To Setup Mode before enrolling keys."
@@ -98,7 +100,9 @@ def status(board, store) -> dict:
                      for _, title, value, detail in boot.security_rows()],
         "secure_boot": boot.secure_boot, "lockdown": boot.lockdown, "driver": boot.gpu_driver, "missing": list(missing),
         "command": plan.command if plan else "", "restart": bool(plan and plan.reboot),
+        "can_restore": bios.can_restore(board, boot),
         "can_check": bios.can_check(board, boot), "fix": fix.state, "can_change_fix": fix.can_remove,
+        "can_sign": bios.iommu_ready_for_secure_boot(fix, boot),
         "fix_step": _iommu_step(fix, boot), "signer_hint": _signer_hint(signer, boot, fix),
         "fix_notice": (
             "Keep IOMMU disabled in the BIOS while removing this fix." if fix.state != "not-installed" else
@@ -123,7 +127,7 @@ def status(board, store) -> dict:
                           detail=checked.detail, reference=_reference(checked))
     except (OSError, ValueError, RuntimeError) as error:
         result["error"] = str(error)
-        result["can_check"] = False
+        result["can_check"] = result["can_restore"] = False
     return result
 
 
@@ -148,6 +152,8 @@ def write(action: str, reference: str, confirmation: str) -> str:
     if not checked or not checked.compatible or _reference(checked) != reference:
         raise ValueError("The verified backup has changed. Check the chip again.")
     if not restoring:
+        if not bios.can_check(bios.read_board_firmware(), bios.boot_status()):
+            raise RuntimeError("Check the board, tools and boot status again.")
         _receipt().unlink(missing_ok=True)
     operation = bios.restore_firmware if restoring else bios.install_firmware
     result = operation(checked, lambda step: print(step.removeprefix("log:"), flush=True))
@@ -171,7 +177,5 @@ def configure(action: str, store):
     if action in ("iommu-install", "iommu-remove"):
         return bios.run_iommu_action(action.removeprefix("iommu-"), store)
     if action in ("install-sbctl", "verify", "enroll-and-sign"):
-        if action == "enroll-and-sign" and bios.iommu_fix_status().state not in ("active", "installed"):
-            raise RuntimeError("Verify the IOMMU fix first.")
         return bios.run_secure_boot_action(action)
     raise ValueError("Unsupported firmware action.")

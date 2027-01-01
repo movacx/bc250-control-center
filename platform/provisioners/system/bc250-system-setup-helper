@@ -272,11 +272,8 @@ def uninstall_blockers(host, memory, state_dir):
         kernel = host.state("kernel-options")
     except Exception:  # an unreadable state is still a reason to stop
         kernel = {"arguments": ["unreadable state"]}
-    # A retired Intel flag can remain in state until the first boot edit.
-    # Only options that the restore action can clear should block removal.
-    options = [item for item in kernel.get("arguments") or () if item != "intel_iommu=on"]
-    if options:
-        blockers.append("Kernel boot options: " + ", ".join(str(item) for item in options))
+    if kernel.get("arguments"):
+        blockers.append("Kernel boot options: " + ", ".join(str(item) for item in kernel["arguments"]))
         steps.append("Dashboard > Prepare BC250 system > Kernel options > restore")
         commands.append(f"sudo {HELPER} kernel-options-set --kernel-options ''")
     values = kernel.get("values") or {}
