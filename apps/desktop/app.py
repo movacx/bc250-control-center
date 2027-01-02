@@ -1991,7 +1991,19 @@ class ControlCenterWindow(QMainWindow):
         # still alive.  Past this point the interpreter starts finalizing, and a
         # worker that calls back into it aborts the whole process.
         QThreadPool.globalInstance().waitForDone(self.BACKGROUND_DRAIN_MS)
+        for thread in self._running_qthreads():
+            thread.wait(self.BACKGROUND_DRAIN_MS)
         super().closeEvent(event)
+
+    def _running_qthreads(self) -> list[QThread]:
+        seen: dict[int, QThread] = {}
+        app = QApplication.instance()
+        roots = (self, app) if app is not None else (self,)
+        for root in roots:
+            for thread in root.findChildren(QThread):
+                if thread.isRunning():
+                    seen[id(thread)] = thread
+        return list(seen.values())
 
     def _confirm_closing_a_running_workflow(self) -> bool:
         from .components.page_widgets import ConfirmDialog
@@ -2014,7 +2026,7 @@ class ControlCenterWindow(QMainWindow):
         is what this did — meant the window never waited for a single backend
         read, and closing during one aborted the process on the way out.
         """
-        threads = [thread for thread in self.findChildren(QThread) if thread.isRunning()]
+        threads = self._running_qthreads()
         reads = pending_background_tasks()
         parts = []
         if threads:

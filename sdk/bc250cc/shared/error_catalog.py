@@ -152,6 +152,22 @@ _CODES: tuple[ErrorCode, ...] = (
         markers=('QUICK_ACCESS_VRAM',),
     ),
     ErrorCode(
+        "BC250-TTM-002",
+        "The GPU memory limit exceeds the RAM available at the next boot.",
+        "A larger VRAM allocation leaves less system memory for the GPU memory limit.",
+        "Choose a smaller GPU memory limit or reduce the VRAM allocation before retrying.",
+        markers=("of system memory the next boot will have",),
+    ),
+    ErrorCode(
+        "BC250-EAC-001",
+        "Bazzite requires TPM 2.0 and Secure Boot before enabling EAC boot arguments.",
+        "TPM 2.0 or Secure Boot is off, so Bazzite refused to apply the boot arguments.",
+        "Install a P3.00 BIOS with fTPM 2.0 and Secure Boot if needed, enroll Bazzite's key, enable Secure Boot and check again.",
+        markers=("Bazzite requires Secure Boot before enabling EAC boot arguments",
+                 "Easy Anti-Cheat Linux v2 requires TPM 2.0, IOMMU and Secure Boot",
+                 "Can't set EAC's kernel arguments. Secure Boot is off"),
+    ),
+    ErrorCode(
         "BC250-TTM-001",
         "The GPU memory limit could not be changed.",
         "This system cannot keep a kernel boot argument the way Control Center manages it, another tool already set the limit, or the boot loader or rpm-ostree refused the change.",

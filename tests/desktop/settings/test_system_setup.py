@@ -2484,6 +2484,50 @@ def test_a_bigger_vram_size_waiting_in_cmos_hides_the_limits_the_next_boot_canno
     assert ttm_setup.next_boot_ram(sandbox.host, 512) is None
 
 
+def test_applying_vram_records_same_boot_ceiling_for_unprivileged_ttm_status(sandbox):
+    """Regression for R-da4ac901: after staging 6 GiB VRAM, unprivileged TTM status hides 10+ GiB."""
+    import io
+
+    sandbox.put(kernel_args.LIMINE_CONFIG, "TIMEOUT=5\n")
+    sandbox.put("/sys/class/drm/card1/device/vendor", "0x1002")
+    sandbox.put("/sys/class/drm/card1/device/mem_info_vram_total", str(512 * 1024 * 1024))
+    sandbox.put("/sys/class/drm/card1/device/mem_info_gtt_total", str(7 * ttm_setup.GIB))
+    sandbox.put(vram.DEVICE, "")
+
+    cmos = bytearray(256)
+
+    class FakePort(io.BytesIO):
+        def __init__(self):
+            super().__init__(cmos)
+            self._idx = 0
+
+        def write(self, b):
+            pos = self.tell()
+            if pos == vram.INDEX_PORT:
+                self._idx = b[0]
+            elif pos == vram.DATA_PORT:
+                cmos[self._idx] = b[0]
+            return len(b)
+
+        def read(self, n=-1):
+            if self.tell() == vram.DATA_PORT:
+                return bytes((cmos[self._idx],))
+            return b""
+
+        def close(self):
+            pass
+
+    assert vram.recorded_uma_mb(sandbox.host) is None
+    vram.apply(sandbox.host, 6144, port_open=FakePort)
+    assert vram.recorded_uma_mb(sandbox.host) == 6144
+    after = ttm_setup.next_boot_ram(sandbox.host, vram.recorded_uma_mb(sandbox.host))
+    unprivileged = ttm_setup.status(sandbox.host, next_boot_ram=after, probe=False)
+    assert unprivileged["presets_gib"] == [8]
+    # Once the machine reboots into a new boot_id, the stale same-boot record is ignored.
+    sandbox.put("/proc/sys/kernel/random/boot_id", "boot-two")
+    assert vram.recorded_uma_mb(sandbox.host) is None
+
+
 def test_a_limit_an_earlier_release_applied_at_boot_moves_to_the_boot_argument(sandbox):
     sandbox.grub()
     host = sandbox.host

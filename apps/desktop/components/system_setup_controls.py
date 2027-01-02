@@ -87,6 +87,9 @@ def _apply_ttm_capability(owner, ttm, *, restore_always: bool) -> None:
         value = combo.itemData(index)
         if type(value) is int and value > 0 and allowed is not None:
             combo.model().item(index).setEnabled(value in allowed)
+    current = combo.currentData()
+    if type(current) is int and current > 0 and allowed is not None and current not in allowed:
+        combo.setCurrentIndex(0)
     if not restore_always:
         combo.model().item(1).setEnabled(bool(ttm.get("managed") or ttm.get("legacy_pages") is not None))
     if hasattr(owner, "memory_ttm_state"):

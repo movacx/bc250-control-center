@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 OFFICIAL_REPOSITORIES = (
+    ("MastaG P3.00 firmware", "MastaG/bc250-bios", "https://github.com/MastaG/bc250-bios"),
     ("Ciphay fTPM and Secure Boot firmware", "Ciphay/bc250-bios-ftpm-secureboot", "https://github.com/Ciphay/bc250-bios-ftpm-secureboot"),
     ("CachyOS patched pahole build recipe", "CachyOS/CachyOS-PKGBUILDS", "https://github.com/CachyOS/CachyOS-PKGBUILDS"),
     ("BC250 Control Center", "movacx/bc250-control-center", "https://github.com/movacx/bc250-control-center"),

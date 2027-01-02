@@ -113,8 +113,13 @@ def main():
                     else section(lambda: kernel_args.status(host))
                 ),
                 "vram": section(lambda: vram.status(host)),
-                # Without root: no rpm-ostree probe and no CMOS read.
-                "ttm": section(lambda: ttm.status(host, probe=False)),
+                # Without root: no rpm-ostree probe and no direct CMOS read;
+                # use a same-boot CMOS VRAM change recorded by vram-apply/read.
+                "ttm": section(lambda: ttm.status(
+                    host,
+                    next_boot_ram=ttm.next_boot_ram(host, vram.recorded_uma_mb(host)),
+                    probe=False,
+                )),
                 "quick_auth": section(lambda: quick_auth.status(host)),
                 "protocol": 2,
             }

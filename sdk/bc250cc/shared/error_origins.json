@@ -140,6 +140,7 @@
    "ControlCenterWindow._accessory_error": "UI-0076",
    "ControlCenterWindow._open_tv_control": "UI-0077",
    "ControlCenterWindow.closeEvent": "UI-0078",
+   "ControlCenterWindow._running_qthreads": "UI-0976",
    "ControlCenterWindow._confirm_closing_a_running_workflow": "UI-0079",
    "ControlCenterWindow._outstanding_background_work": "UI-0080",
    "ControlCenterWindow._waited_long_enough_to_close": "UI-0081",
@@ -5340,6 +5341,7 @@
    "DependenciasRepository.instalar_umr": "CORE-0449"
   },
   "bc250cc/infrastructure/distros/common/dynamic_uma_progress.py": {
+   "_uma_module": "CORE-0697",
    "dynamic_uma_progress": "CORE-0691"
   },
   "bc250cc/infrastructure/distros/common/hardware_identity.py": {
@@ -6050,6 +6052,7 @@
    "GPURepository._cyan_dbus_wait_steps": "GPU-0902",
    "GPURepository._cyan_openrc_dbus_wait_steps": "GPU-0903",
    "GPURepository._governor_activation_command": "GPU-0904",
+   "GPURepository._systemd_cyan_restart_step": "GPU-1062",
    "GPURepository._governor_restart_command": "GPU-0905",
    "GPURepository._governor_config_helper_path": "GPU-0906",
    "GPURepository._cyan_runtime_identity": "GPU-0907",
