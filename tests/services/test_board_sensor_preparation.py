@@ -209,6 +209,30 @@ def test_bazzite_multi_component_preparation_does_not_abort_on_missing_sensors(t
     assert "Bazzite per-kernel build" in solo
     assert "exit 67" in solo
 
+    # Exercise the generated supervisor without running any hardware operations.
+    prefix, _, _ = solo.partition("(\n")
+    script = prefix + '(\nif test -e /proc/self/fd/9; then exit 1; fi; exit 0\n) 9>&-'
+    env = dict(os.environ, XDG_RUNTIME_DIR=str(tmp_path))
+    lock = tmp_path / f"bc250-control-center-{os.getuid()}.lock"
+    with lock.open("w") as handle:
+        import fcntl
+
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        assert subprocess.run(["bash", "-c", script], env=env).returncode == 40
+    assert subprocess.run(["bash", "-c", script], env=env).returncode == 0
+
+
+def test_preparation_defers_only_locked_gddr6_readings(tmp_path):
+    from bc250cc.infrastructure.accessories import _dkms, vram_sensor
+
+    check = "\n".join(_dkms._reading_check(vram_sensor.DRIVER, tmp_path))
+    for message, expected in [("SMU debug access is locked", 0), ("sensor missing", 69)]:
+        script = 'sleep() { :; }; sudo() { echo "bc250_memory: $message"; }; bc250_prepare_gddr6=1\n' + check
+        result = subprocess.run(["bash", "-ec", script], env=dict(os.environ, message=message),
+                                capture_output=True, text=True)
+        assert result.returncode == expected
+        assert ("PENDING:" in result.stdout) == (expected == 0)
+
 
 @pytest.mark.parametrize("key", ["vrm_sensor", "vram_sensor"])
 def test_bazzite_compatibility_uses_only_the_running_kernels_managed_build(tmp_path, monkeypatch, key):

@@ -431,6 +431,8 @@ def _prepare_reading(sensor, family: str) -> str:
             '  exit 0',
             'fi',
         ])
+    if driver.module == "bc250_memory":
+        lines.append("bc250_prepare_gddr6=1")
     return "\n".join([*lines, sensor.install_command(family)])
 
 
@@ -524,7 +526,6 @@ def build_preparation_command(context: PreparationContext) -> str:
     commands = [
         'set -Eeuo pipefail',
         'export LC_ALL=C LANG=C',
-        'if command -v flock >/dev/null 2>&1; then exec 9>"${XDG_RUNTIME_DIR:-/tmp}/bc250-control-center-$(id -u).lock"; flock -n 9 || { echo "ERROR: another BC250 system preparation is already running"; exit 40; }; fi',
         'BC250_REBOOT_REQUIRED=0',
         'export BC250_CREDITS_MARK="${XDG_RUNTIME_DIR:-/tmp}/bc250-credits-$$"',
         'rm -f "$BC250_CREDITS_MARK"; trap \'rm -f "$BC250_CREDITS_MARK"\' EXIT',
@@ -680,4 +681,11 @@ def build_preparation_command(context: PreparationContext) -> str:
         commands.append(
             'if [ "$BC250_REBOOT_REQUIRED" = "1" ] || [ "${BC250_PWM_DEFERRED:-0}" = "1" ]; then echo "== Finished: reboot required =="; else echo "== Finished successfully =="; fi'
         )
-    return repo._join_shell_commands(commands)
+    # Keep the lock in the supervising shell. Detached helpers must not inherit
+    # its descriptor and keep the next preparation blocked after this one ends.
+    lock = (
+        'if command -v flock >/dev/null 2>&1; then '
+        'exec 9>"${XDG_RUNTIME_DIR:-/tmp}/bc250-control-center-$(id -u).lock"; '
+        'flock -n 9 || { echo "ERROR: another BC250 system preparation is already running"; exit 40; }; fi'
+    )
+    return f"set -Eeuo pipefail; {lock}; (\n{repo._join_shell_commands(commands)}\n) 9>&-"
