@@ -202,6 +202,7 @@ RestartSec=10
 [Install]
 WantedBy=multi-user.target
 EOF
+sudo chmod 0644 /etc/systemd/system/nct6687-load.service;
 sudo systemctl daemon-reload || true;
 sudo systemctl enable nct6687-load.service || true;
 sudo systemctl reset-failed nct6687-load.service 2>/dev/null || true;
@@ -232,6 +233,7 @@ RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target
 EOF
+  sudo chmod 0644 /etc/systemd/system/bc250-fan-pwm-restore.service;
   sudo systemctl daemon-reload || true;
   sudo systemctl enable bc250-fan-pwm-restore.service || true;
   sudo systemctl reset-failed bc250-fan-pwm-restore.service 2>/dev/null || true;
