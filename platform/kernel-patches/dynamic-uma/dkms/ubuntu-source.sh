@@ -22,9 +22,11 @@ ubuntu_uma_private_source() (
   echo "==> Fetching signed Ubuntu source indexes for $suite in the temporary build directory."
   mkdir -p lists/partial cache/archives/partial || exit 1
   # Avoid system-wide APT update hooks when DKMS runs as root.
-  printf 'Dir::Etc::parts "-";\nDir::Etc::main "-";\n' > apt.conf || exit 1
+  mkdir -p apt.conf.d || exit 1
+  printf 'Dir::Etc::parts "%s/apt.conf.d";\nDir::Etc::main "/dev/null";\n' "$PWD" > apt.conf || exit 1
   export APT_CONFIG="$PWD/apt.conf"
-  printf 'deb-src [signed-by=%s] %s %s main\n' "$keyring" "$archive" "$suite" "$suite-updates" > ubuntu.list
+  printf 'deb-src [signed-by=%s] %s %s main\n' "$keyring" "$archive" "$suite" > ubuntu.list
+  printf 'deb-src [signed-by=%s] %s %s-updates main\n' "$keyring" "$archive" "$suite" >> ubuntu.list
   printf 'deb-src [signed-by=%s] https://security.ubuntu.com/ubuntu %s-security main\n' "$keyring" "$suite" >> ubuntu.list
   local -a options=(
     -o "Dir::Etc::sourcelist=$PWD/ubuntu.list" -o Dir::Etc::sourceparts=-

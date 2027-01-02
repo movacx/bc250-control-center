@@ -10,7 +10,7 @@ VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/packaging/VERSION")"
 RPM_VERSION="${VERSION/-/\~}"
 # A rebuild of the same application version must have a higher RPM EVR or DNF
 # will report "already installed" and leave the old payload in place.
-RPM_RELEASE="${BC250_RPM_RELEASE:-5}"
+RPM_RELEASE="${BC250_RPM_RELEASE:-6}"
 if [[ -n "${BC250_VERSION:-}" && "$BC250_VERSION" != "$VERSION" ]]; then
   echo "BC250_VERSION must match the release VERSION file ($VERSION)." >&2
   exit 64

@@ -330,7 +330,7 @@ def _package_lines(family: str, required: tuple[str, ...] | None = None) -> list
         if required is not None:
             return [
                 "sudo apt-get update",
-                f"sudo apt-get install -y --no-install-recommends {packages}",
+                f"sudo apt-get -o DPkg::Lock::Timeout=120 install -y --no-install-recommends {packages}",
             ]
         # Install what this release offers: -extra only exists on older Ubuntu.
         # No pipe into grep: under pipefail an early grep exit is a SIGPIPE.
@@ -340,7 +340,7 @@ def _package_lines(family: str, required: tuple[str, ...] | None = None) -> list
             '  bc250_policy="$(apt-cache policy "$bc250_package" 2>/dev/null || true)"',
             '  case "$bc250_policy" in',
             '    *"Candidate: (none)"*|"") ;;',
-            '    *Candidate:*) sudo apt-get install -y --no-install-recommends "$bc250_package" ;;',
+            '    *Candidate:*) sudo apt-get -o DPkg::Lock::Timeout=120 install -y --no-install-recommends "$bc250_package" ;;',
             "  esac",
             "done",
         ]

@@ -104,7 +104,11 @@ apt-get() {
     assert len(calls) == 3
     assert calls[1].endswith(" update") and "Dir::State::lists=" in calls[1]
     assert calls[2].endswith("source --only-source linux=7.3.0-27.27")
-    assert "signed-by=" in sources.read_text()
+    assert sources.read_text().splitlines() == [
+        f"deb-src [signed-by={keyring}] https://archive.ubuntu.com/ubuntu example main",
+        f"deb-src [signed-by={keyring}] https://archive.ubuntu.com/ubuntu example-updates main",
+        f"deb-src [signed-by={keyring}] https://security.ubuntu.com/ubuntu example-security main",
+    ]
     assert (tmp_path / "tree/drivers/gpu/drm/amd").is_dir()
     assert not list(tmp_path.glob("ubuntu.*"))
 
