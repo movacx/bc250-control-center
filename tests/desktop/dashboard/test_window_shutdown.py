@@ -40,3 +40,24 @@ def test_close_waits_for_running_child_thread(qtbot):
         assert task.wait(1000)
 
     qtbot.waitUntil(lambda: not window.isVisible())
+
+
+def test_blocked_tasks_share_a_shutdown_deadline(qtbot, monkeypatch):
+    window = BareWindow()
+    qtbot.addWidget(window)
+    window.show()
+    release = Event()
+    tasks = [PendingTask(release, window) for _ in range(2)]
+    for task in tasks:
+        task.start()
+        qtbot.waitUntil(task.isRunning)
+    monkeypatch.setattr(window, "BACKGROUND_WAIT_MS", 10)
+    monkeypatch.setattr(window, "BACKGROUND_DRAIN_MS", 10)
+    try:
+        window.close()
+        qtbot.waitUntil(lambda: not window.isVisible(), timeout=1000)
+        assert window.shutdown_timed_out
+    finally:
+        release.set()
+        for task in tasks:
+            assert task.wait(1000)

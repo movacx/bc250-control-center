@@ -262,6 +262,7 @@ RestartSec=15
 [Install]
 WantedBy=multi-user.target
 UNIT
+as_root chmod 0644 "$SERVICE_PATH"
 as_root systemctl daemon-reload
 as_root systemctl enable nct6687-load.service
 as_root systemctl reset-failed nct6687-load.service || true
@@ -288,6 +289,7 @@ RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target
 UNIT
+  as_root chmod 0644 /etc/systemd/system/bc250-fan-pwm-restore.service
   as_root systemctl daemon-reload
   as_root systemctl enable bc250-fan-pwm-restore.service
   as_root systemctl reset-failed bc250-fan-pwm-restore.service || true

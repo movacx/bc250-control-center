@@ -682,6 +682,10 @@ class MemoryWorkspace(QWidget):
             owner.memory_policy_combo,
         )
         root.addWidget(self.swap_section)
+        from .system_setup_controls import MemoryParameters
+
+        self.parameters = MemoryParameters(owner)
+        root.addWidget(self.parameters)
         root.addStretch(1)
 
     def _refresh_cards(self) -> None:

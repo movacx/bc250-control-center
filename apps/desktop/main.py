@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 
 from bc250cc.application import ApplicationContainer
@@ -46,7 +47,13 @@ def main() -> int:
     # On SteamOS, keep a reinstaller in /home: the next OS update removes this
     # application from the root filesystem, and /home is all it leaves.
     QTimer.singleShot(PERFORMANCE_RECORDING_DELAY_MS, ensure_steamos_rescue)
-    return app.exec()
+    result = app.exec()
+    if getattr(window, "shutdown_timed_out", False):
+        # Qt joins the global pool indefinitely during destruction and aborts
+        # if a running QThread is destroyed. Only bypass teardown after the
+        # window has accepted the close and the shared drain deadline expired.
+        os._exit(result)
+    return result
 
 
 if __name__ == "__main__":

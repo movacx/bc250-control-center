@@ -10,7 +10,7 @@ import pytest
 from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtWidgets import QHBoxLayout, QWidget
 
-from apps.desktop.components.sidebar import Sidebar
+from apps.desktop.components.sidebar import Sidebar, SidebarButton
 from apps.desktop.i18n import (
     SUPPORTED_LANGUAGES,
     localize_widget_tree,
@@ -29,6 +29,63 @@ def _shell(qtbot, sidebar: Sidebar) -> QWidget:
     shell.show()
     qtbot.wait(5)
     return shell
+
+
+def test_long_navigation_label_scrolls_and_resets(qtbot):
+    button = SidebarButton("test", "A long navigation label that does not fit", "settings", "blue")
+    qtbot.addWidget(button)
+    button.resize(160, 40)
+    button.show()
+    button._start_text_scroll()
+    assert button._scroll_timer.isActive()
+    first = button.text()
+    button._advance_text()
+    assert button.text() != first
+    assert button.toolTip() == button.full_text
+    button._stop_text_scroll()
+    assert button.text() == first
+    button._start_text_scroll()
+    button.set_collapsed(True)
+    assert not button._scroll_timer.isActive()
+    assert button.text() == ""
+
+
+def test_short_overflow_shows_the_end_before_restarting(qtbot):
+    button = SidebarButton("test", "Additional settings", "settings", "blue")
+    qtbot.addWidget(button)
+    button.resize(110, 40)
+    button.show()
+    qtbot.wait(5)
+    original = button.text()
+    assert original != button.full_text
+    for _ in range(len(button.full_text)):
+        button._advance_text()
+        if button._scroll_at_end:
+            break
+    assert button._scroll_at_end
+    assert button.text() != original
+    assert button.text().endswith("settings")
+    button._advance_text()
+    assert button.text() == original
+
+
+def test_dutch_sidebar_scrolls_with_application_stylesheet(qtbot):
+    try:
+        set_language("nl")
+        sidebar = Sidebar()
+        shell = _shell(qtbot, sidebar)
+        button = sidebar.buttons["extras"]
+        button.setChecked(True)
+        qtbot.wait(5)
+        first = button.text()
+        assert first != button.full_text
+        button._start_text_scroll()
+        assert button._scroll_timer.isActive()
+        qtbot.wait(1500)
+        assert button.text() != first
+        assert shell.isVisible()
+    finally:
+        set_language("en")
 
 
 def test_the_modules_keep_their_order_under_two_captions(qtbot):

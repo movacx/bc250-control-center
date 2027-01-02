@@ -8956,6 +8956,17 @@ async function updateSteamPreset(rpc, appId, account, build, wanted, choice, res
 
 var codes = [
 	{
+		code: "BC250-EAC-001",
+		markers: [
+			"Bazzite requires Secure Boot before enabling EAC boot arguments",
+			"Easy Anti-Cheat Linux v2 requires TPM 2.0, IOMMU and Secure Boot",
+			"Can't set EAC's kernel arguments. Secure Boot is off"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
 		code: "BC250-PKG-009",
 		markers: [
 			"failed to commit transaction .transaction aborted"
@@ -8986,6 +8997,15 @@ var codes = [
 		code: "BC250-COUCH-001",
 		markers: [
 			"couch250: conflicting configuration found"
+		],
+		exit_statuses: [
+		],
+		retryable: false
+	},
+	{
+		code: "BC250-TTM-002",
+		markers: [
+			"of system memory the next boot will have"
 		],
 		exit_statuses: [
 		],
@@ -9978,6 +9998,8 @@ var codes = [
 var markers_longest_first = [
 	"reviewed root-owned SteamOS graphics backend is unavailable or changed",
 	"Remove the external telemetry service before installing the driver",
+	"Easy Anti-Cheat Linux v2 requires TPM 2.0, IOMMU and Secure Boot",
+	"Bazzite requires Secure Boot before enabling EAC boot arguments",
 	"per-game install unexpectedly enabled the driver system-wide",
 	"The active Cyan voltage curve decreases as frequency rises",
 	"q36: required metadata key is missing: tokenizer.ggml.pre",
@@ -9985,6 +10007,7 @@ var markers_longest_first = [
 	"Error executing command as another user: Not authorized",
 	"insufficient UIDs or GIDs available in user namespace",
 	"bc250_memory bc250_memory: SMU debug access is locked",
+	"Can't set EAC's kernel arguments. Secure Boot is off",
 	"cyan-skillfish-governor-smu': Read-only file system",
 	"another BC250 system preparation is already running",
 	"shared contract is not a protected root-owned file",
@@ -10017,6 +10040,7 @@ var markers_longest_first = [
 	"DKMS installation did not produce a module",
 	"systemd-sysext or another immutable layer",
 	"couch250: conflicting configuration found",
+	"of system memory the next boot will have",
 	"remove amdgpu from MODULES in mkinitcpio",
 	"mkinitcpio.conf uses kms without modconf",
 	"bc250_memory: SMU debug access is locked",

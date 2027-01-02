@@ -648,6 +648,45 @@ _EXACT.update(MEMORY_TRANSLATIONS)
 _EXACT.update(SYSTEM_SETUP_TRANSLATIONS)
 _EXACT.update(DIALOG_TRANSLATIONS)
 
+_EXACT.update({
+    "Ciphay adds fTPM 2.0 and Secure Boot. This BIOS has no CU unlock or MeiMeiDXE v3 SMU patches.": {
+        "pl": "Ciphay dodaje fTPM 2.0 i Secure Boot. Ten BIOS nie odblokowuje jednostek CU ani nie zawiera poprawek SMU z MeiMeiDXE v3.",
+        "pt": "A Ciphay adiciona fTPM 2.0 e Secure Boot. Esta BIOS não inclui o desbloqueio de CUs nem as correções da SMU do MeiMeiDXE v3.",
+    },
+    "Extra CPU cores · off by default": {
+        "pt": "Núcleos adicionais da CPU · desativados por padrão", "pl": "Dodatkowe rdzenie CPU · domyślnie wyłączone",
+    },
+    "MastaG combines Ciphay’s fTPM and Secure Boot with MeiMeiDXE v3. Update the kernel before flashing.": {
+        "pl": "MastaG łączy fTPM i Secure Boot od Ciphay z MeiMeiDXE v3. Przed wgraniem BIOS-u zaktualizuj jądro.",
+        "pt": "A MastaG combina o fTPM e o Secure Boot da Ciphay com o MeiMeiDXE v3. Atualize o kernel antes de gravar a BIOS.",
+    },
+    "MeiMeiDXE v3 · SMU and ACPI patches": {
+        "pt": "MeiMeiDXE v3 · Correções da SMU e do ACPI", "pl": "MeiMeiDXE v3 · Poprawki SMU i ACPI",
+    },
+    "CU pairs selectable in BIOS": {"pt": "Seleção de pares de CUs na BIOS", "pl": "Wybór par CU w BIOS-ie"},
+    "Cold boot fix": {"pt": "Correção da inicialização a frio", "pl": "Poprawka zimnego startu"},
+    "Up to 40": {"pt": "Até 40", "pl": "Do 40"},
+    "TPM 2.0 and the MeiMeiDXE v3 CU, core and SMU settings match MastaG. "
+    "EFI settings can persist after a firmware change.": {
+        "pl": "TPM 2.0 oraz ustawienia CU, rdzeni i SMU z MeiMeiDXE v3 odpowiadają wersji MastaG. "
+              "Ustawienia EFI mogą pozostać po zmianie oprogramowania układowego.",
+        "es": "TPM 2.0 y los ajustes de CU, núcleos y SMU de MeiMeiDXE v3 coinciden con MastaG. "
+              "Los ajustes EFI pueden conservarse al cambiar de firmware.",
+        "es-419": "TPM 2.0 y los ajustes de CU, núcleos y SMU de MeiMeiDXE v3 coinciden con MastaG. "
+                  "Los ajustes EFI pueden conservarse al cambiar de firmware.",
+    },
+    "TPM 2.0 and the fTPM EFI variable match Ciphay.": {
+        "pl": "TPM 2.0 i zmienna EFI fTPM odpowiadają wersji Ciphay.",
+        "es": "TPM 2.0 y la variable EFI de fTPM coinciden con Ciphay.",
+        "es-419": "TPM 2.0 y la variable EFI de fTPM coinciden con Ciphay.",
+    },
+    "TPM 2.0 is active, but the BIOS variant could not be confirmed.": {
+        "pl": "TPM 2.0 jest aktywny, ale nie udało się potwierdzić wariantu BIOS-u.",
+        "es": "TPM 2.0 está activo, pero no se pudo confirmar la variante de la BIOS.",
+        "es-419": "TPM 2.0 está activo, pero no se pudo confirmar la variante de la BIOS.",
+    },
+})
+
 # Release note shown after the first welcome page.
 _EXACT.update({
     "The Firmware page now includes Ciphay's P3.00 BIOS with fTPM 2.0 and Secure Boot.": {

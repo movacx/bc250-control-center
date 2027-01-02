@@ -3854,6 +3854,8 @@ class SettingsPage(QWidget):
         self._start_task(operation, success, failure)
 
     def _start_task(self, operation, on_success, on_error, *, controls: tuple[QWidget, ...] = ()) -> None:
+        # ControlCenterWindow already drains application-owned threads with a deadline.
+        # An unbounded aboutToQuit wait would defeat that deadline.
         task = SettingsTask(operation, QApplication.instance())
         self._tasks[id(task)] = task
         for control in controls:

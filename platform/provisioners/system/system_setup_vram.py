@@ -43,6 +43,34 @@ UMA_SIZE_MAX_MB = 12288     # the largest split the BC-250 documentation lists
 #: board left like that needs a CMOS clear, so it is refused outright.
 UMA_SIZE_BLOCKED_MB = 2048
 UMA_SIZE_ALIGNMENT_MB = 16
+BOOT_ID = "/proc/sys/kernel/random/boot_id"
+_STATE_KEY = "vram"
+
+
+def _record_uma(host: Host, uma_size_mb: int) -> None:
+    """Persist the last observed/applied CMOS UMA size for unprivileged next-boot TTM checks."""
+    try:
+        host.save(_STATE_KEY, {
+            "uma_size_mb": int(uma_size_mb),
+            "boot_id": host.read(BOOT_ID).strip(),
+        })
+    except (SetupError, OSError):
+        pass
+
+
+def recorded_uma_mb(host: Host) -> int | None:
+    """Return the CMOS UMA size recorded during the current boot without reading /dev/port."""
+    try:
+        record = host.state(_STATE_KEY)
+    except SetupError:
+        return None
+    uma = record.get("uma_size_mb")
+    boot_id = host.read(BOOT_ID).strip()
+    if not boot_id or record.get("boot_id") != boot_id or type(uma) is not int:
+        return None
+    if not (UMA_SIZE_MIN_MB <= uma <= UMA_SIZE_MAX_MB) or uma == UMA_SIZE_BLOCKED_MB:
+        return None
+    return uma
 
 
 def align_uma_size(value: int) -> int:
@@ -134,6 +162,7 @@ def read(host: Host, *, port_open=_open_port) -> dict:
         finally:
             port.close()
     uma_size_mb = bank[UMA_SIZE_OFFSET] | (bank[UMA_SIZE_OFFSET + 1] << 8)
+    _record_uma(host, uma_size_mb)
     return {"supported": True, "uma_size_mb": uma_size_mb}
 
 
@@ -158,4 +187,5 @@ def apply(host: Host, uma_size_mb: int, *, port_open=_open_port) -> dict:
             _write_bank(port, bank)
         finally:
             port.close()
+    _record_uma(host, aligned)
     return {"supported": True, "applied_uma_size_mb": aligned}

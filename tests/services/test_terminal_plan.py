@@ -305,6 +305,9 @@ def test_parus_words_for_a_repeated_repository(tmp_path):
 
 
 @pytest.mark.parametrize(("message", "code"), [
+    ("ERROR: 10 GiB is more than the 9.3 GiB of system memory the next boot will have", "BC250-TTM-002"),
+    ("Can't set EAC's kernel arguments. Secure Boot is off", "BC250-EAC-001"),
+    ("ERROR: Easy Anti-Cheat Linux v2 requires TPM 2.0, IOMMU and Secure Boot", "BC250-EAC-001"),
     ("ERROR: bc250_memory: SMU debug access is locked", "BC250-VRAM-002"),
     ("error: loading sysroot: Malformed overlay initrd filename: initramfs.img", "BC250-OSTREE-001"),
     ("ERROR: rpm-ostree returned invalid deployment data.", "BC250-OSTREE-001"),

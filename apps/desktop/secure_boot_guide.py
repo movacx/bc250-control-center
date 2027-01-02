@@ -10,6 +10,7 @@ from bc250cc.application.firmware.guide import (
     MANUAL_STEPS,
     RECOVERY_NOTES,
 )
+from bc250cc.application.firmware.secure_boot import MASTAG_TITLE, MASTAG_URL, TITLE
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import (
@@ -143,10 +144,12 @@ class _PhotoTile(QFrame):
 class SecureBootGuideDialog(QDialog):
     """Adaptive tabbed dialog: User manual with BIOS photos + Recovery & technical notes."""
 
-    def __init__(self, kit: Path | None, parent: QWidget | None = None):
+    def __init__(self, kit: Path | None, parent: QWidget | None = None, *, mastag=False):
         super().__init__(parent)
         self.setObjectName("InfoDialog")
-        self.setWindowTitle("P3.00 · fTPM 2.0 & Secure Boot · Ciphay")
+        self.mastag = mastag
+        title = MASTAG_TITLE if mastag else TITLE
+        self.setWindowTitle(title)
         self.setModal(True)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -167,7 +170,7 @@ class SecureBootGuideDialog(QDialog):
         header_layout.setContentsMargins(22, 16, 16, 10)
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
-        title_lbl = QLabel("P3.00 · fTPM 2.0 & Secure Boot · Ciphay")
+        title_lbl = QLabel(title)
         title_lbl.setObjectName("DialogTitle")
         eyebrow_lbl = QLabel(tr("Control Center").upper())
         eyebrow_lbl.setObjectName("DialogEyebrow")
@@ -220,12 +223,13 @@ class SecureBootGuideDialog(QDialog):
         footer = QHBoxLayout(footer_frame)
         footer.setContentsMargins(22, 12, 22, 12)
         footer.setSpacing(8)
-        github_btn = QPushButton("Ciphay · GitHub")
+        url = MASTAG_URL if mastag else CIPHAY_URL
+        github_btn = QPushButton("MastaG · GitHub" if mastag else "Ciphay · GitHub")
         github_btn.setIcon(icon("external_gray"))
         github_btn.setObjectName("DialogSecondary")
         github_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        github_btn.setToolTip(CIPHAY_URL)
-        github_btn.clicked.connect(lambda: open_external_url(CIPHAY_URL))
+        github_btn.setToolTip(url)
+        github_btn.clicked.connect(lambda: open_external_url(url))
         footer.addWidget(github_btn)
         footer.addStretch(1)
         close_btn = QPushButton(tr("Close"))
@@ -271,6 +275,38 @@ class SecureBootGuideDialog(QDialog):
         box.setContentsMargins(20, 16, 20, 18)
         box.setSpacing(10)
 
+        if self.mastag:
+            steps = (
+                ("Before flashing", "Antes de flashear",
+                 "Test release for P3.00. Update the kernel first. linux-cachyos-bc250 requires 7.4.0-6.560 or later. "
+                 "Disable the old bc250-smu-metrics-patch service if present. Leave IOMMU off and Secure Boot off.",
+                 "Versión de prueba para P3.00. Actualiza el kernel primero. linux-cachyos-bc250 requiere 7.4.0-6.560 "
+                 "o posterior. Desactiva el servicio antiguo bc250-smu-metrics-patch si existe. Deja IOMMU y Secure Boot desactivados."),
+                ("Check and back up", "Comprobar y guardar",
+                 "Use a stable power supply and keep a 3.3 V SPI programmer ready. Close other flashrom sessions. "
+                 "Check the chip and copy the verified backup to another device. Continue only if compatible.",
+                 "Usa una fuente estable y ten a mano una programadora SPI de 3,3 V. Cierra otras sesiones de flashrom. "
+                 "Comprueba el chip y copia el respaldo verificado a otro dispositivo. Continúa solo si es compatible."),
+                ("Installation", "Instalación",
+                 "Confirm with FLASH. Wait for verification. If it fails, keep the board powered and use recovery. "
+                 "On success, shut down and unplug power for 10 seconds. Check GPU temperature before playing.",
+                 "Confirma con FLASH. Espera la verificación. Si falla, mantén la placa encendida y usa la recuperación. "
+                 "Si termina bien, apaga y desconecta la alimentación 10 segundos. Comprueba la temperatura de la GPU antes de jugar."),
+                ("Secure Boot after installation", "Secure Boot después de instalar",
+                 "After restarting, check TPM 2.0. If keys are already enrolled, verify signatures. "
+                 "For a first setup, follow your distribution’s instructions. With sbctl and Setup Mode, "
+                 "use Enroll keys & sign boot before enabling Secure Boot in the BIOS. Leave IOMMU off unless needed.",
+                 "Después de reiniciar, comprueba TPM 2.0. Si ya hay claves registradas, comprueba las firmas. "
+                 "Para la primera configuración, sigue la guía de tu distribución. Con sbctl y Setup Mode, "
+                 "usa Crear claves y firmar arranque antes de activar Secure Boot en la BIOS. Deja IOMMU desactivado salvo que lo necesites."),
+                ("Compute units", "Unidades de cómputo",
+                 "Start with the factory setting. Use Custom to exclude faulty pairs. 40 working CUs are not guaranteed.",
+                 "Empieza con el ajuste de fábrica. Usa Custom para excluir pares defectuosos. Cada placa admite un número distinto de CU."),
+            )
+            for en, es, body_en, body_es in steps:
+                box.addWidget(self._section_block(text(en, es), text(body_en, body_es)))
+            return self._scrollable(inner)
+
         intro = QLabel(tr(
             "Complete installation flow inside BC250 Control Center. Follow the steps in order so your backup, IOMMU fix and Secure Boot signatures are ready before enabling BIOS options."
         ))
@@ -304,6 +340,15 @@ class SecureBootGuideDialog(QDialog):
 
         if kit is not None:
             box.addWidget(self._section_block(tr("Verified kit folder"), str(kit)))
+
+        if self.mastag:
+            box.addWidget(self._section_block(text("Interrupted write", "Escritura interrumpida"), text(
+                "Keep the board powered on. Restore the original backup in this boot. If recovery fails, "
+                "use the verified backup with a 3.3 V SPI programmer. Read the MastaG release notes before proceeding.",
+                "Mantén la placa encendida. Restaura el respaldo original en este mismo arranque. Si falla la recuperación, "
+                "usa la copia verificada con una programadora SPI de 3,3 V. Consulta las notas de MastaG antes de continuar.",
+            )))
+            return self._scrollable(inner)
 
         for title, body_text in RECOVERY_NOTES:
             box.addWidget(self._section_block(tr(title), tr(body_text)))

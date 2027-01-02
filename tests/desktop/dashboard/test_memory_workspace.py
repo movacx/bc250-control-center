@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import pytest
 from PyQt6.QtCore import QPointF, QSettings, Qt
 from PyQt6.QtGui import QMouseEvent
-from PyQt6.QtWidgets import QApplication, QComboBox
+from PyQt6.QtWidgets import QApplication, QComboBox, QLabel
 
 from apps.desktop.components.dashboard_widgets import PreparationSidebar
 from apps.desktop.components.memory_workspace import (
@@ -36,6 +36,30 @@ def _sidebar():
     sidebar.show()
     app.processEvents()
     return sidebar
+
+
+def test_memory_labels_follow_language_changes(qtbot):
+    from apps.desktop.i18n import localize_widget_tree, set_language, tr
+
+    set_language("es")
+    sidebar = _sidebar()
+    qtbot.addWidget(sidebar)
+    combo = sidebar.memory_policy_combo
+    combo.setCurrentIndex(1)
+    selected = combo.currentData()
+    try:
+        set_language("ru")
+        localize_widget_tree(sidebar)
+        sidebar.retranslate_dynamic_copy()
+        workspace = sidebar.memory_workspace
+        assert combo.currentData() == selected
+        assert combo.itemText(1) == tr("Disk swap · 16 GiB")
+        assert workspace.swap_cards.rows[1]._title == combo.itemText(1)
+        assert workspace.swap_section.selected_value.text() == combo.currentText()
+        assert workspace.swap_section.selected_prefix.text() == tr("Selected") + ":"
+        assert any(label.text() == tr("Memory parameters") for label in workspace.parameters.findChildren(QLabel))
+    finally:
+        set_language("en")
 
 
 def _combo(sizes, current=0):

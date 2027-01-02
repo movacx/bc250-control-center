@@ -2409,6 +2409,26 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
 
     def retranslate_dynamic_copy(self) -> None:
         """Refresh combo-box rows that the generic widget translator cannot see."""
+        from .system_setup_controls import (
+            BAZZITE_MEMORY_OPTIONS,
+            MEMORY_OPTIONS,
+            STEAMOS_MEMORY_OPTIONS,
+            is_bazzite_host,
+            is_steamos_host,
+        )
+
+        tools = self._tools
+        options = BAZZITE_MEMORY_OPTIONS if is_bazzite_host(tools) else (
+            STEAMOS_MEMORY_OPTIONS if is_steamos_host(tools) else MEMORY_OPTIONS
+        )
+        labels = {value: label for label, value in options}
+        combo = self.memory_policy_combo
+        for index in range(combo.count()):
+            source = labels.get(combo.itemData(index))
+            if source:
+                combo.setItemText(index, tr(source))
+        self.memory_workspace.swap_section.selected_prefix.setText(tr("Selected") + ":")
+        self.memory_workspace._refresh_cards()
         selected = self.compatibility_filter.currentData()
         blocked = self.compatibility_filter.blockSignals(True)
         try:
@@ -3634,6 +3654,10 @@ class PreparationSidebar(PreparationRenderMixin, PreparationPagesMixin, PacmanLo
 
     def _update_memory_controls(self, tools: Mapping[str, object]) -> None:
         self._tools_snapshot = tools
+        workspace = getattr(self, "memory_workspace", None)
+        if workspace is not None and "system_setup" in tools:
+            memory = _mapping(_mapping(tools.get("system_setup")).get("memory"))
+            workspace.parameters.update_parameters(_mapping(memory.get("advanced")))
         self._update_vram_control()
         actionable = is_bazzite_host(tools)
         if not self._boot_status_known or "system_setup" in tools:

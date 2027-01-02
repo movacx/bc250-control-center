@@ -45,7 +45,7 @@ from bc250cc.domain.firmware.usb import format_size
 from bc250cc.domain.firmware.usb_kit import plan_kit
 from bc250cc.shared.operation_contract import OperationCancelled
 
-from apps.tui.i18n import tr, tr_format
+from apps.tui.i18n import current_language, tr, tr_format
 from apps.web.actions import Invalid, choice, flag
 from apps.web.modules import temporales
 
@@ -143,16 +143,31 @@ def leer(ctx, live):
         linux["recovery"] = [{"title": tr(title), "body": tr(body)}
                              for title, body in (WEB_RECOVERY_NOTICE, *RECOVERY_NOTES[1:])]
         linux["photos"] = [{"file": name, "caption": tr(caption)} for name, caption in BIOS_PHOTOS]
+        mastag_recovery = linux.get("revision") == linux_session.bios.MASTAG
+        spanish = current_language().startswith("es")
+        ciphay_summary = (
+            "Ciphay añade fTPM 2.0 y Secure Boot. Esta BIOS no incluye el desbloqueo de CU ni los parches SMU de MeiMeiDXE v3."
+            if spanish else tr("Ciphay adds fTPM 2.0 and Secure Boot. This BIOS has no CU unlock or MeiMeiDXE v3 SMU patches.")
+        )
+        cores = "Núcleos extra de CPU · desactivados de fábrica" if spanish else tr("Extra CPU cores · off by default")
+        if mastag_recovery:
+            linux["photos"] = []
+            linux["guide"] = linux["recovery"] = [{
+                "title": linux["title"],
+                "body": tr("Do not power off or restart. Restore the original backup first."),
+            }]
         linux["security"] = [{**row, "value": tr(row["value"])} for row in linux["security"]]
         families = catalogo(store)
         families.sort(key=lambda family: family["key"] != "meimeidxe-v3")
         families.insert(1, {
-            "key": "ciphay-linux", "title": "P3.00 · fTPM 2.0 & Secure Boot", "version": "P3.00", "origin": "modded",
-            "summary": tr("Ciphay’s modified P3.00 BIOS adds firmware TPM and Secure Boot. The Linux installer preserves your settings."),
-            "highlights": [tr(item) for item in ("TPM 2.0 built into the APU", "Secure Boot key management",
-                                                "Keeps the VRAM split", "Optional GPU fix for IOMMU")],
-            "project": "Ciphay", "project_url": linux["project"], "images": [],
-            "download": tr("Already downloaded") if linux["cached"] else "16.8 MB",
+            "key": "ciphay-linux", "title": linux.get("title", linux_session.bios.TITLE),
+            "version": "P3.00", "origin": "modded",
+            "summary": linux["guide"][0]["body"] if mastag_recovery else ciphay_summary,
+            "highlights": [] if mastag_recovery else [
+                cores, tr("Secure Boot key management"), tr("Keeps the VRAM split"), tr("Optional GPU fix for IOMMU"),
+            ],
+            "project": "MastaG" if mastag_recovery else "Ciphay", "project_url": linux["project"], "images": [],
+            "download": "" if mastag_recovery else tr("Already downloaded") if linux["cached"] else "16.8 MB",
         })
         return {"linux": linux, "board": {**asdict(estado.board), "is_bc250": estado.board.is_bc250},
             "installed": asdict(estado.installed), "drives": unidades, "families": families,

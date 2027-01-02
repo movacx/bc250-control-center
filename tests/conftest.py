@@ -251,3 +251,30 @@ def _bc250_identity_unknown_by_default(monkeypatch):
     from bc250cc.infrastructure import hardware_identity
 
     monkeypatch.setattr(hardware_identity, "bc250_identity", lambda *args, **kwargs: "unknown")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Drain Qt pool workers and QApplication-parented QThreads before Py_Finalize."""
+    try:
+        from PyQt6.QtCore import QThread, QThreadPool
+        from PyQt6.QtWidgets import QApplication
+    except ImportError:
+        return
+    QThreadPool.globalInstance().waitForDone(5000)
+    app = QApplication.instance()
+    if app is None:
+        return
+    seen: dict[int, QThread] = {}
+    for root in (app, *app.topLevelWidgets()):
+        for thread in root.findChildren(QThread):
+            if thread.isRunning():
+                seen[id(thread)] = thread
+    for thread in seen.values():
+        stop = getattr(thread, "stop", None)
+        if callable(stop):
+            try:
+                stop()
+            except Exception:
+                pass
+        thread.quit()
+        thread.wait(5000)

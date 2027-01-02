@@ -16,6 +16,9 @@ try:
     import torch
 except ModuleNotFoundError as error:
     if error.name == "torch":
+        if sys.argv[1:] == ["--status-only"]:
+            print(f"NOT INSTALLED: PyTorch is missing from {sys.executable}. Use Prepare with local gfx1013 ROCm wheels and their dependencies, then run Check status.")
+            sys.exit(0)
         sys.exit(f"[ERROR] PyTorch is missing from {sys.executable}. Use Prepare with local gfx1013 ROCm wheels and their dependencies, then run Check status.")
     sys.exit(f"[ERROR] PyTorch dependency missing from {sys.executable}: {error}")
 except ImportError as error:
@@ -157,7 +160,9 @@ def rocm_command(action: str = "check") -> str:
     if action != "check":
         raise ValueError("Unsupported local ROCm action.")
     python = folder / "bin/python"
-    return join([str(python if python.is_file() else Path("/usr/bin/python3")), "-I", "-c", ROCM_PROBE])
+    if python.is_file():
+        return join([str(python), "-I", "-c", ROCM_PROBE])
+    return join(["/usr/bin/python3", "-I", "-c", ROCM_PROBE, "--status-only"])
 
 
 def rocm_prepared() -> bool:

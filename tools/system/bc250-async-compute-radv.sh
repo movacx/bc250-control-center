@@ -278,6 +278,25 @@ fi
 PROFILE
 }
 
+# 공용 ICD를 그대로 추가하면 64비트 게임에도 시스템 GPU가 중복 노출된다.
+install_compat_icd() {
+    local shared=/usr/share/vulkan/icd.d/radeon_icd.json
+    local target="$LIB_DIR/radeon_icd.i686.json"
+    [[ -r $shared && -r /usr/lib32/libvulkan_radeon.so ]] || return 0
+    python3 -I - "$shared" <<'PY' | install -D -m 0644 /dev/stdin "$target"
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    manifest = json.load(stream)
+icd = manifest["ICD"]
+icd["library_path"] = "/usr/lib32/libvulkan_radeon.so"
+icd["library_arch"] = "32"
+manifest["file_format_version"] = "1.0.1"
+print(json.dumps(manifest))
+PY
+}
+
 install_release() {
     require_root
     local stage=""
@@ -325,6 +344,7 @@ install_release() {
     install -D -m 0755 "$stage/tests/bc250-ace-test" "$LIB_DIR/bc250-ace-test"
     install -D -m 0755 "$stage/tests/bc250-ace-soak" "$LIB_DIR/bc250-ace-soak"
 
+    install_compat_icd
     write_managed "$HELPER" 0755 <<'TOOL'
 #!/usr/bin/env bash
 # Managed by BC250 Control Center: RADV async compute
@@ -337,11 +357,18 @@ CONF=/etc/bc250cc-radv
 PREFIX="/opt/bc250cc-radv/${VERSION:-}"
 ICD64="$PREFIX/share/vulkan/icd.d/radeon_icd.x86_64.json"
 SYSTEM_ICD64=/usr/share/vulkan/icd.d/radeon_icd.x86_64.json
+SHARED_ICD=/usr/share/vulkan/icd.d/radeon_icd.json
+if [[ ! -r $SYSTEM_ICD64 && -r $SHARED_ICD ]]; then
+    SYSTEM_ICD64=$SHARED_ICD
+fi
 extras() {
-    local other
+    local other icd32=/usr/share/vulkan/icd.d/radeon_icd.i686.json
+    if [[ ! -r $icd32 && -r $SHARED_ICD && -r /usr/lib32/libvulkan_radeon.so ]]; then
+        icd32=/usr/lib/bc250cc-radv/radeon_icd.i686.json
+    fi
     # 32-bit games and Proton's helpers keep the system RADV, and llvmpipe
     # stays listed: VK_DRIVER_FILES replaces the loader's whole search.
-    for other in /usr/share/vulkan/icd.d/radeon_icd.i686.json /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; do
+    for other in "$icd32" /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; do
         [ -r "$other" ] && printf ':%s' "$other"
     done
 }
@@ -373,6 +400,13 @@ case "${1:-status}" in
     run)
         shift
         [ "$#" -gt 0 ] || { echo "usage: bc250cc-async-compute run <command...>" >&2; exit 2; }
+        # 복구 커널에서는 기본 Vulkan 경로를 사용한다.
+        release=$(uname -r)
+        if [[ ! -r $ICD64 || $release == *[bB][cC]250* ]] || grep -qw 'bc250.async=0' /proc/cmdline ||
+           [[ ! $release =~ ^([0-9]+)\.([0-9]+) ]] ||
+           (( BASH_REMATCH[1] < 7 || (BASH_REMATCH[1] == 7 && BASH_REMATCH[2] < 2) )); then
+            exec "$@"
+        fi
         files="$(driver_files)"
         exec env VK_DRIVER_FILES="$files" VK_ICD_FILENAMES="$files" "$@"
         ;;
@@ -439,7 +473,11 @@ for g in "\$R"/usr/lib64/libgallium-*.so "\$R"/usr/lib/x86_64-linux-gnu/libgalli
     esac
 done
 files="\$icd"
-for other in /usr/share/vulkan/icd.d/radeon_icd.i686.json /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; do
+icd32=/usr/share/vulkan/icd.d/radeon_icd.i686.json
+if [ ! -r "\$R\$icd32" ] && [ -r "\$R/usr/share/vulkan/icd.d/radeon_icd.json" ] && [ -r "\$R/usr/lib32/libvulkan_radeon.so" ]; then
+    icd32=/usr/lib/bc250cc-radv/radeon_icd.i686.json
+fi
+for other in "\$icd32" /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; do
     [ -r "\$R\$other" ] && files="\$files:\$other"
 done
 echo "VK_DRIVER_FILES=\$files"

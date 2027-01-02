@@ -102,6 +102,7 @@ All BIOS files are downloaded from one pinned commit per source, verified by SHA
 
 | Project | Contents used |
 | --- | --- |
+| [MastaG bc250-bios](https://github.com/MastaG/bc250-bios) | Modified P3.00 ROM combining Ciphay's fTPM 2.0 & Secure Boot with MeiMeiDXE v3 (SMU/ACPI patches, 8 cores and BIOS CU pair selection), flash tools and guide. AMI and AMD code belongs to its owners. Downloaded on request. |
 | [Ciphay](https://github.com/Ciphay/bc250-bios-ftpm-secureboot/tree/87e2e88a5ae73e41fa933c9384cc4e6a43b61549) | Modified P3.00 ROM, flash tools, IOMMU script and guide. AMI and AMD code belongs to its owners. Downloaded on request. |
 | [bc250-bios](https://gitlab.com/TuxThePenguin0/bc250-bios) | Stock P3.00 and P3.00 Chipset Menu BIOS (community default). |
 | [AMD BC-250 UEFI Firmware Menu Script](https://github.com/Forbidden-Darkness/AMD-BC-250-UEFI-v2.2-Firmware-Menu-Script) | UEFI Shell 2.2, MeiMeiDXE v3 images (P3.00, 8 cores unlocked, 16 boot logos), and AFU build/flags. |

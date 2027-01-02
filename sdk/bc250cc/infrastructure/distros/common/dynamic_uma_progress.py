@@ -4,6 +4,23 @@ import os
 from pathlib import Path
 
 
+def _uma_module(candidate: Path) -> bool:
+    """Other BC-250 DKMS drivers also install a module named amdgpu."""
+    import subprocess
+
+    if not candidate.exists():
+        return False
+    try:
+        result = subprocess.run(
+            ("modinfo", "-p", str(candidate)), check=False, capture_output=True, text=True, timeout=2,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and any(
+        line.startswith("cyan_skillfish_dynamic_uma:") for line in result.stdout.splitlines()
+    )
+
+
 def dynamic_uma_progress(route: str) -> tuple[bool, bool, bool]:
     """Return (built, installed_or_staged, active) for the running kernel."""
     import json
@@ -46,17 +63,11 @@ def dynamic_uma_progress(route: str) -> tuple[bool, bool, bool]:
         return uma_built, uma_installed, uma_active
     if route == "dkms":
         uma_built = (out_dir / f"amdgpu-{kver}.ko").is_file()
-        uma_installed = any(
-            Path(candidate).exists()
-            for candidate in (
-                f"/var/lib/dkms/amdgpu-bc250-512mb/1.0.0/{kver}",
-                f"/lib/modules/{kver}/updates/dkms/amdgpu.ko",
-                f"/lib/modules/{kver}/updates/dkms/amdgpu.ko.zst",
-                f"/lib/modules/{kver}/updates/dkms/amdgpu.ko.xz",
-                f"/usr/lib/modules/{kver}/updates/dkms/amdgpu.ko",
-                f"/usr/lib/modules/{kver}/updates/dkms/amdgpu.ko.zst",
-                f"/usr/lib/modules/{kver}/updates/dkms/amdgpu.ko.xz",
-            )
+        registered = Path(f"/var/lib/dkms/amdgpu-bc250-512mb/1.0.0/{kver}").exists()
+        uma_installed = registered or any(
+            _uma_module(Path(root) / kver / "updates/dkms" / f"amdgpu.ko{suffix}")
+            for root in ("/lib/modules", "/usr/lib/modules")
+            for suffix in ("", ".zst", ".xz")
         )
         return uma_built, uma_installed, uma_active
     return False, False, uma_active

@@ -140,6 +140,7 @@
    "ControlCenterWindow._accessory_error": "UI-0076",
    "ControlCenterWindow._open_tv_control": "UI-0077",
    "ControlCenterWindow.closeEvent": "UI-0078",
+   "ControlCenterWindow._running_qthreads": "UI-0976",
    "ControlCenterWindow._confirm_closing_a_running_workflow": "UI-0079",
    "ControlCenterWindow._outstanding_background_work": "UI-0080",
    "ControlCenterWindow._waited_long_enough_to_close": "UI-0081",
@@ -1049,6 +1050,13 @@
    "SidebarButton.__init__": "UI-0221",
    "SidebarButton.retranslate": "UI-0222",
    "SidebarButton._shown_text": "UI-0223",
+   "SidebarButton._advance_text": "UI-0977",
+   "SidebarButton._start_text_scroll": "UI-0978",
+   "SidebarButton._stop_text_scroll": "UI-0979",
+   "SidebarButton.enterEvent": "UI-0980",
+   "SidebarButton.leaveEvent": "UI-0981",
+   "SidebarButton.focusInEvent": "UI-0982",
+   "SidebarButton.focusOutEvent": "UI-0983",
    "SidebarButton._refresh_text": "UI-0224",
    "SidebarButton.resizeEvent": "UI-0225",
    "SidebarButton.showEvent": "UI-0226",
@@ -1076,6 +1084,10 @@
    "offscreen_in_shown_window": "UI-0246"
   },
   "apps/desktop/components/system_setup_controls.py": {
+   "MemoryParameters.__init__": "PREP-0197",
+   "MemoryParameters._apply": "PREP-0198",
+   "MemoryParameters._request": "PREP-0199",
+   "MemoryParameters.update_parameters": "PREP-0200",
    "ttm_state_text": "PREP-0001",
    "_apply_ttm_capability": "PREP-0002",
    "vram_size_label": "PREP-0003",
@@ -3137,6 +3149,8 @@
    "_ImageCard._set_fact": "FW-0253",
    "SecureBootCard.__init__": "FW-0254",
    "SecureBootCard.retranslate": "FW-0255",
+   "MastaGCard.__init__": "FW-0371",
+   "MastaGCard.retranslate": "FW-0372",
    "FirmwareCard.__init__": "FW-0039",
    "FirmwareCard.image_key": "FW-0040",
    "FirmwareCard.set_selected": "FW-0041",
@@ -3158,6 +3172,7 @@
    "_FirmwareList.sizeHint": "FW-0061",
    "FirmwarePage.__init__": "FW-0062",
    "FirmwarePage._build_firmware_panel": "FW-0063",
+   "FirmwarePage._linux_title": "FW-0373",
    "FirmwarePage._select_linux": "FW-0256",
    "FirmwarePage._build_linux_panel": "FW-0257",
    "FirmwarePage._recheck_linux": "FW-0265",
@@ -4450,6 +4465,9 @@
    "_active_governor_conflicts": "GPU-0408",
    "build_gpu_dependency_plan": "GPU-0409"
   },
+  "bc250cc/application/preparation/memory_parameters.py": {
+   "validate_parameter": "MEM-0091"
+  },
   "bc250cc/application/preparation/memory_policy.py": {
    "memory_policy_verdict": "MEM-0090"
   },
@@ -5265,6 +5283,7 @@
    "DependenciasRepository.aplicar_community_launch_options": "CORE-0632",
    "DependenciasRepository.preparar_memoria_bazzite": "CORE-0384",
    "DependenciasRepository.preparar_memoria": "CORE-0385",
+   "DependenciasRepository.ajustar_parametro_memoria": "CORE-0698",
    "DependenciasRepository.preparar_vram": "CORE-0386",
    "DependenciasRepository.gestionar_mitigaciones_bazzite": "CORE-0387",
    "DependenciasRepository.gestionar_mensajes_arranque_bazzite": "CORE-0388",
@@ -5337,6 +5356,7 @@
    "DependenciasRepository.instalar_umr": "CORE-0449"
   },
   "bc250cc/infrastructure/distros/common/dynamic_uma_progress.py": {
+   "_uma_module": "CORE-0697",
    "dynamic_uma_progress": "CORE-0691"
   },
   "bc250cc/infrastructure/distros/common/hardware_identity.py": {
@@ -5773,6 +5793,7 @@
    "UsbPreparation._verify": "FW-0199"
   },
   "bc250cc/infrastructure/firmware/secure_boot.py": {
+   "kit_files": "FW-0374",
    "sources": "FW-0331",
    "prepare": "FW-0332",
    "supported_board": "FW-0333",
@@ -5796,6 +5817,7 @@
    "boot_status": "FW-0348",
    "can_restore": "FW-0368",
    "can_check": "FW-0349",
+   "mastag_preflight": "FW-0375",
    "read_chip": "FW-0350",
    "check_chip": "FW-0351",
    "save_backup": "FW-0352",
@@ -6045,6 +6067,7 @@
    "GPURepository._cyan_dbus_wait_steps": "GPU-0902",
    "GPURepository._cyan_openrc_dbus_wait_steps": "GPU-0903",
    "GPURepository._governor_activation_command": "GPU-0904",
+   "GPURepository._systemd_cyan_restart_step": "GPU-1062",
    "GPURepository._governor_restart_command": "GPU-0905",
    "GPURepository._governor_config_helper_path": "GPU-0906",
    "GPURepository._cyan_runtime_identity": "GPU-0907",
@@ -6558,6 +6581,7 @@
    "SistemaService.aplicar_community_launch_options": "SYS-0641",
    "SistemaService.preparar_memoria_bazzite": "SYS-0425",
    "SistemaService.preparar_memoria": "SYS-0426",
+   "SistemaService.ajustar_parametro_memoria": "SYS-0650",
    "SistemaService.preparar_vram": "SYS-0427",
    "SistemaService.gestionar_mitigaciones_bazzite": "SYS-0428",
    "SistemaService.gestionar_mensajes_arranque_bazzite": "SYS-0429",

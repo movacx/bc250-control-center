@@ -10,7 +10,8 @@ from pathlib import Path
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("status", "memory-plan", "memory-apply", "memory-boot",
+    parser.add_argument("action", choices=("status", "memory-plan", "memory-apply", "memory-boot", "memory-tune",
+                                           "bazzite-tuning-restore",
                                            "acpi-install", "acpi-update", "acpi-uninstall", "acpi-check",
                                            "telemetry-fix", "telemetry-restore", "kernel-options-set", "kernel-mastag-value",
                                            "kernel-options-status", "kernel-option-toggle",
@@ -18,6 +19,8 @@ def main():
                                            "smt-live", "mdns-repair", "web-firewall-status", "web-firewall-repair", "uninstall-check",
                                            "quick-auth-enable", "quick-auth-disable", "quick-auth-default"))
     parser.add_argument("--policy", choices=("preserve", "restore", "swap-16", "swap-32", "zram", "zswap-16", "zswap-32"), default="preserve")
+    parser.add_argument("--parameter", default="")
+    parser.add_argument("--value", default="")
     parser.add_argument("--ttm", type=int, choices=(-1, 0, 8, 10, 12, 14), default=0)
     parser.add_argument("--uma-size", type=int, default=0)
     parser.add_argument("--smt", choices=("on", "off"), default="on",
@@ -113,8 +116,13 @@ def main():
                     else section(lambda: kernel_args.status(host))
                 ),
                 "vram": section(lambda: vram.status(host)),
-                # Without root: no rpm-ostree probe and no CMOS read.
-                "ttm": section(lambda: ttm.status(host, probe=False)),
+                # Without root: no rpm-ostree probe and no direct CMOS read;
+                # use a same-boot CMOS VRAM change recorded by vram-apply/read.
+                "ttm": section(lambda: ttm.status(
+                    host,
+                    next_boot_ram=ttm.next_boot_ram(host, vram.recorded_uma_mb(host)),
+                    probe=False,
+                )),
                 "quick_auth": section(lambda: quick_auth.status(host)),
                 "protocol": 2,
             }
@@ -148,6 +156,10 @@ def main():
             elif args.action == "memory-apply":
                 result = memory.apply(host, args.policy, args.ttm,
                                        takeover_zram=args.takeover_zram, target_mount=args.target_mount)
+            elif args.action == "memory-tune":
+                result = memory.tune(host, args.parameter, args.value)
+            elif args.action == "bazzite-tuning-restore":
+                result = memory.tune(host, "restore", leaving_bazzite=True)
             elif args.action == "memory-boot":
                 result = memory.boot(host)
             elif args.action == "acpi-install":

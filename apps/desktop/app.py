@@ -1990,8 +1990,24 @@ class ControlCenterWindow(QMainWindow):
         # Last chance to let a pool worker leave ``operation()`` while Python is
         # still alive.  Past this point the interpreter starts finalizing, and a
         # worker that calls back into it aborts the whole process.
-        QThreadPool.globalInstance().waitForDone(self.BACKGROUND_DRAIN_MS)
+        deadline = time.monotonic() + self.BACKGROUND_DRAIN_MS / 1000
+        self.shutdown_timed_out = not QThreadPool.globalInstance().waitForDone(self.BACKGROUND_DRAIN_MS)
+        for thread in self._running_qthreads():
+            remaining = max(0, int((deadline - time.monotonic()) * 1000))
+            if not thread.wait(remaining):
+                self.shutdown_timed_out = True
+                logger.warning("Background task still running at the shutdown deadline")
         super().closeEvent(event)
+
+    def _running_qthreads(self) -> list[QThread]:
+        seen: dict[int, QThread] = {}
+        app = QApplication.instance()
+        roots = (self, app) if app is not None else (self,)
+        for root in roots:
+            for thread in root.findChildren(QThread):
+                if thread.isRunning():
+                    seen[id(thread)] = thread
+        return list(seen.values())
 
     def _confirm_closing_a_running_workflow(self) -> bool:
         from .components.page_widgets import ConfirmDialog
@@ -2014,7 +2030,7 @@ class ControlCenterWindow(QMainWindow):
         is what this did — meant the window never waited for a single backend
         read, and closing during one aborted the process on the way out.
         """
-        threads = [thread for thread in self.findChildren(QThread) if thread.isRunning()]
+        threads = self._running_qthreads()
         reads = pending_background_tasks()
         parts = []
         if threads:
@@ -2110,6 +2126,28 @@ class ControlCenterWindow(QMainWindow):
         """Run the compact sidebar selection through the governor safety flow."""
         payload = dict(request) if isinstance(request, dict) else {}
         action = str(payload.get("action") or "")
+        if action == "memory_parameter":
+            from bc250cc.application.preparation.memory_parameters import (
+                PARAMETERS,
+                validate_parameter,
+            )
+
+            from .components.page_widgets import ConfirmDialog
+
+            key, value = payload.get("parameter"), payload.get("value")
+            validate_parameter(key, value)
+            title = tr("Restore profile values") if key == "restore" else f"{key} → {value}"
+            detail = tr(PARAMETERS[key][1]) if key != "restore" else tr("Restore profile values")
+            if payload.get("reboot"):
+                detail += "\n" + tr("Reboot required")
+            dialog = ConfirmDialog(title, detail, confirm_text=tr("Apply"), tone="orange", parent=self,
+                                   cancel_default=True)
+            if dialog.exec() == ConfirmDialog.DialogCode.Accepted:
+                self.gpu_page._run_backend_action(
+                    lambda: self.controller.ajustar_parametro_memoria(key, value),
+                    lambda _result: None, tr("Memory parameters"), error_parent=self,
+                )
+            return
         parts = action.split(":", 2)
         if len(parts) == 3 and parts[0] == "advanced_tool" and parts[2] in {"guide", "upstream"}:
             from bc250cc.application.preparation.advanced_tools import (

@@ -115,7 +115,7 @@ def efi_variable_names(root: Path = EFIVARS_ROOT) -> tuple[str, ...]:
 
 
 def read_tpm_version(root: Path = TPM_ROOT) -> str:
-    """Major TPM version reported by sysfs ('2' on Ciphay fTPM BIOS), or ''."""
+    """Major TPM version reported by sysfs, or an empty string."""
     try:
         for device in sorted(root.glob("tpm[0-9]*")):
             version = _read(device, "tpm_version_major")
@@ -136,6 +136,15 @@ _P3_VARIANTS = {
     "meimeidxe-v3": "MeiMeiDXE v3",
     "bc250-native": "BC250 Native",
     "p3-ftpm-secureboot": "fTPM 2.0 & Secure Boot",
+    "p3-mastag": "MastaG · fTPM 2.0",
+}
+
+# MastaG combines Ciphay's fTPM with MeiMeiDXE v3. NVRAM can survive a
+# flash, so a single MeiMei variable is not enough to identify the image.
+_FTPM_VARIABLE = "ftpmestado-5b2c0f7e-3a41-4c7e-9d15-bc250f796001"
+_MEIMEI_GUID = "49cc168d-e8b0-4613-a807-16969986726f"
+_MASTAG_VARIABLES = {
+    f"meimeidxev3{setting}var-{_MEIMEI_GUID}" for setting in ("cu", "smupatch", "smuunlock", "core")
 }
 
 
@@ -158,13 +167,22 @@ def identify_installed_bios(
     if major != "P3":
         return InstalledBios(version, evidence="Not a version any known BC-250 image reports.")
 
-    # Ciphay's P3.00 fTPM & Secure Boot image is the only BC-250 BIOS that
-    # exposes an active TPM 2.0 device. Check this before MeiMeiDXE EFI
-    # variables, because flashing over MeiMeiDXE preserves NVRAM variables.
     if tpm_version == "2":
+        names = {name.lower() for name in efi_variables}
+        if board.is_bc250 and _FTPM_VARIABLE in names:
+            if _MASTAG_VARIABLES <= names:
+                return InstalledBios(
+                    version, _P3_VARIANTS["p3-mastag"], "p3-mastag",
+                    "TPM 2.0 and the MeiMeiDXE v3 CU, core and SMU settings match MastaG. "
+                    "EFI settings can persist after a firmware change.",
+                )
+            if not any(name.startswith("meimeidxe") for name in names):
+                return InstalledBios(
+                    version, _P3_VARIANTS["p3-ftpm-secureboot"], "p3-ftpm-secureboot",
+                    "TPM 2.0 and the fTPM EFI variable match Ciphay.",
+                )
         return InstalledBios(
-            version, _P3_VARIANTS["p3-ftpm-secureboot"], "p3-ftpm-secureboot",
-            "The board exposes an active TPM 2.0 device on P3.00 (Ciphay fTPM & Secure Boot).",
+            version, "fTPM 2.0", evidence="TPM 2.0 is active, but the BIOS variant could not be confirmed.",
         )
 
     # MeiMeiDXE v3 keeps its menu in EFI variables of its own, named

@@ -94,7 +94,9 @@ class FirmwarePage(Page):
             if ui.ask_text(f"{tr('Confirm')} · {word}") == word:
                 guarded(ui, label, lambda: linux_session.write(action, state["reference"], word), protected=True)
 
-        out = [Gap(), Heading(state["title"]), Field(tr("Project"), "Ciphay · " + state["revision"]),
+        mastag = state.get("revision") == linux_session.bios.MASTAG
+        author = "MastaG" if mastag else "Ciphay"
+        out = [Gap(), Heading(state["title"]), Field(tr("Project"), author + " · " + state["revision"]),
                Field(tr("Tools"), ", ".join(state["missing"]) or tr("Available")),
                Heading(tr("Current boot"))]
         for row in state["security"]:
@@ -103,7 +105,7 @@ class FirmwarePage(Page):
                                                      "Enabled" if state["lockdown"] else "Disabled")),
                     Field(tr("GPU driver"), state["driver"] or "--"),
                     Choice(tr("Installation and recovery guide"), lambda ui: ui.show_text(
-                        state["title"], linux_session.PROJECT + "\n\n" + "\n\n".join(
+                        state["title"], state["project"] if mastag else state["project"] + "\n\n" + "\n\n".join(
                             f"{tr(title)}\n{tr(body)}" for title, body in (*MANUAL_STEPS, *RECOVERY_NOTES))))])
         if state.get("has_log"):
             out.append(Choice(tr("View log"), lambda ui: ui.show_text(

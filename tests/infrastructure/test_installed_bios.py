@@ -46,6 +46,17 @@ def test_meimeidxe_is_told_by_its_own_efi_variable():
     assert installed.family == "meimeidxe-v3"
 
 
+def test_ftpm_variants_require_the_complete_efi_signature():
+    ftpm = "FtpmEstado-5b2c0f7e-3a41-4c7e-9d15-bc250f796001"
+    guid = "49cc168d-e8b0-4613-a807-16969986726f"
+    mei = tuple(f"MeiMeiDXEv3{key}Var-{guid}" for key in ("Cu", "SmuPatch", "SmuUnlock", "Core"))
+    assert identify_installed_bios(P3, tpm_version="2", efi_variables=(ftpm, *mei)).family == "p3-mastag"
+    assert identify_installed_bios(P3, tpm_version="2", efi_variables=(ftpm,)).family == "p3-ftpm-secureboot"
+    for names in ((), (ftpm, mei[0]), mei, (ftpm, *mei[:-1])):
+        installed = identify_installed_bios(P3, tpm_version="2", efi_variables=names)
+        assert (installed.variant, installed.family) == ("fTPM 2.0", "")
+
+
 def test_the_reader_does_not_take_vram_or_cores_as_evidence():
     """The CMOS UMA_SIZE write sets any VRAM on ASRock's own P3.00, and the
     SMU core unlock brings eight cores back on it too: neither is asked."""

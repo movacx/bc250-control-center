@@ -1,4 +1,4 @@
-"""Ciphay's Linux workflow is separate from the AFU USB catalog.
+"""Linux firmware workflows are separate from the AFU USB catalog.
 
 The fixed chip operations run with administrative privileges. The user process
 verifies the kit, saves the backup and checks compatibility.
@@ -9,6 +9,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from bc250cc.domain.firmware.catalog import RemoteFile
+from bc250cc.domain.firmware.catalog import ArchivedFile, RemoteFile, Source
 from bc250cc.infrastructure.firmware.board import BoardFirmware, read_board_firmware
 from bc250cc.infrastructure.firmware.store import FirmwareStore, sha256_of
 from bc250cc.infrastructure.security.polkit_session import (
@@ -33,7 +34,7 @@ from bc250cc.platform.packages.strategies.detector import detect_os_info
 
 REVISION = "87e2e88a5ae73e41fa933c9384cc4e6a43b61549"
 RAW = f"https://raw.githubusercontent.com/Ciphay/bc250-bios-ftpm-secureboot/{REVISION}"
-TITLE = "P3.00 · fTPM 2.0 & Secure Boot · Ciphay"
+TITLE = "P3.00 · Ciphay · fTPM 2.0 & Secure Boot"
 FILES = (
     ("bios/bc250-ftpm-secureboot.rom", 16777216, "a0638a1dba8423d837aefb30cd5fa1d7d33834217ed29460d14e7a3ed9b52326"),
     ("tools/flash.sh", 3948, "b7cf0051695c41a090d46d32bb8b0777f2a416f471f044245c623981d0d0b353"),
@@ -44,15 +45,47 @@ FILES = (
 )
 
 
-def sources() -> tuple[RemoteFile, ...]:
+MASTAG = "20261231-v2.1"
+MASTAG_TITLE = "P3.00 · MastaG · fTPM 2.0 & Secure Boot · Pre-release"
+MASTAG_URL = f"https://github.com/MastaG/bc250-bios/releases/tag/{MASTAG}"
+_MASTAG_FOLDER = f"bc250-p3.00-ftpm-meimeiv3-cu-{MASTAG}"
+MASTAG_ARCHIVE = RemoteFile(
+    f"https://github.com/MastaG/bc250-bios/releases/download/{MASTAG}/{_MASTAG_FOLDER}.zip",
+    "8536c85593266e6f2e70bb88d747190ea56e5dcc7a0afdfb105cd026b4426dbe",
+    2468305, f"{_MASTAG_FOLDER}.zip",
+)
+MASTAG_FILES = (
+    ("bios/bc250-p3.00-ftpm-meimeiv3-cu-20261231-v2.rom", 16777216,
+     "d4443f138bcadba13a4ef3731fd6643aca01343def396456e49abc0d8acc478b"),
+    ("tools/flash.sh", 3967, "45df1ce7ff40b430d2bffa39fc7caf8887d3f141e3ac59a9771409c207217841"),
+    FILES[2], FILES[3],
+    ("README.md", 9497, "33ea1707a4629263aaf79ad1c557441fe91b6c6969979eaa7bd64664d2b3a402"),
+)
+
+
+def kit_files(revision: str) -> tuple[tuple[str, int, str], ...]:
+    if revision == REVISION:
+        return FILES
+    if revision == MASTAG:
+        return MASTAG_FILES
+    raise ValueError("Unknown Linux firmware revision.")
+
+
+def sources(revision: str = REVISION) -> tuple[Source, ...]:
+    if revision == MASTAG:
+        return tuple(ArchivedFile(MASTAG_ARCHIVE, f"{_MASTAG_FOLDER}/{path}", digest, size, Path(path).name)
+                     for path, size, digest in MASTAG_FILES)
+    kit_files(revision)
     return tuple(RemoteFile(f"{RAW}/{path}", digest, size, Path(path).name) for path, size, digest in FILES)
 
 
-def prepare(folder: Path, store: FirmwareStore) -> Path:
+def prepare(folder: Path, store: FirmwareStore, revision: str = REVISION) -> Path:
     """Create a fresh private kit, preserving every earlier backup."""
-    kit = Path(tempfile.mkdtemp(prefix="BC250-fTPM-", dir=folder.resolve()))
+    files = kit_files(revision)
+    prefix = "BC250-MastaG-" if revision == MASTAG else "BC250-fTPM-"
+    kit = Path(tempfile.mkdtemp(prefix=prefix, dir=folder.resolve()))
     try:
-        for (relative, size, digest), source in zip(FILES, sources()):
+        for (relative, size, digest), source in zip(files, sources(revision)):
             target = kit / relative
             target.parent.mkdir(exist_ok=True)
             shutil.copyfile(store.ensure(source), target)
@@ -60,10 +93,10 @@ def prepare(folder: Path, store: FirmwareStore) -> Path:
                 raise ValueError(f"SHA-256 mismatch: {relative}")
             if target.suffix == ".sh":
                 target.chmod(0o700)
-        rom, _, digest = FILES[0]
+        rom, _, digest = files[0]
         (kit / "bios/SHA256SUMS").write_text(f"{digest}  {Path(rom).name}\n", encoding="ascii")
         (kit / "SHA256SUMS").write_text(
-            "".join(f"{digest}  {relative}\n" for relative, _, digest in FILES), encoding="ascii"
+            "".join(f"{digest}  {relative}\n" for relative, _, digest in files), encoding="ascii"
         )
     except Exception:
         shutil.rmtree(kit)
@@ -353,8 +386,9 @@ def run_iommu_action(action: str, store: FirmwareStore) -> TerminalLaunchResult:
     return TerminalRepository()._abrir_terminal(command, title)
 
 
-def run_secure_boot_action(action: str) -> TerminalLaunchResult:
+def run_secure_boot_action(action: str, *, revision: str = REVISION) -> TerminalLaunchResult:
     """Run an allowlisted Secure Boot preparation command in the embedded terminal."""
+    kit_files(revision)
     if action not in {"install-sbctl", "enroll-and-sign", "verify"}:
         raise ValueError("Unsupported Secure Boot action.")
     if not regular_user():
@@ -365,7 +399,18 @@ def run_secure_boot_action(action: str) -> TerminalLaunchResult:
         if atomic or family in {"fedora", "bazzite", "steamos"}:
             raise RuntimeError("Use your distribution's Secure Boot enrollment procedure.")
         boot = boot_status()
-        if not iommu_ready_for_secure_boot(iommu_fix_status(status=boot), boot):
+        setup = secure_boot_setup_status()
+        if boot.secure_boot is not False or setup.setup_mode is not True:
+            raise RuntimeError("New keys require Secure Boot off and confirmed Setup Mode.")
+        if revision == MASTAG:
+            if not supported_board(read_board_firmware()) or boot.tpm != "2":
+                raise RuntimeError("MastaG requires an AMD BC-250 with P3.00 and TPM 2.0 for new keys.")
+            if setup.bootloader == "limine" and not (setup.has_limine_enroll and shutil.which("limine-update")):
+                raise RuntimeError("Limine requires limine-enroll-config and limine-update before signing.")
+            if setup.bootloader not in {"limine", "grub", "systemd-boot"}:
+                raise RuntimeError("Cannot identify the bootloader. Check the distribution's Secure Boot guide.")
+        without_iommu = revision == MASTAG and boot.iommu == "no-group" and boot.gpu_driver == "amdgpu"
+        if not without_iommu and not iommu_ready_for_secure_boot(iommu_fix_status(status=boot), boot):
             raise RuntimeError("Verify the IOMMU fix first.")
     if action == "install-sbctl":
         plan = _sbctl_package_plan()
@@ -375,30 +420,32 @@ def run_secure_boot_action(action: str) -> TerminalLaunchResult:
     if not shutil.which("sbctl"):
         raise RuntimeError("sbctl is not installed.")
     if action == "verify":
-        command = "sudo sbctl status; echo ''; sudo sbctl verify || true"
+        command = "sudo sbctl status && sudo sbctl verify"
         return TerminalRepository()._abrir_terminal(command, "BC250 · Secure Boot verify")
     # enroll-and-sign: create keys if needed, enroll keeping Microsoft keys (-m)
     # only while BIOS is in Setup Mode, then sign boot entries and fallback EFI.
     setup_var = "/sys/firmware/efi/efivars/SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c"
-    enroll_step = (
-        f'if [ "$(od -An -tx1 -j4 -N1 {setup_var} 2>/dev/null | tr -d " ")" = "01" ]; then '
-        "sudo sbctl enroll-keys -m; fi"
+    setup_check = (
+        f'bc250_setup=$(od -An -tx1 -j4 -N1 {setup_var}) && '
+        '[[ "$bc250_setup" == " 01" ]] || '
+        '{ echo "ERROR: Secure Boot enrollment requires confirmed Setup Mode." >&2; exit 62; }'
     )
     fallback_sign = (
         "for efi in /boot/EFI/BOOT/BOOTX64.EFI /efi/EFI/BOOT/BOOTX64.EFI /boot/efi/EFI/BOOT/BOOTX64.EFI; do "
-        'sudo test -f "$efi" && sudo sbctl sign -s "$efi" || true; done'
+        'if sudo test -f "$efi"; then sudo sbctl sign -s "$efi" || exit $?; fi; done'
     )
     sign_step = (
-        f"sudo limine-enroll-config && sudo limine-mkinitcpio && {fallback_sign}"
-        if shutil.which("limine-enroll-config")
-        else f"sudo sbctl sign-all || true; {fallback_sign}"
+        f"sudo limine-enroll-config && sudo limine-update && {fallback_sign}"
+        if _detect_bootloader() == "limine"
+        else f"sudo sbctl sign-all && {fallback_sign}"
     )
     command = (
         "bc250_rc=0; "
-        "((sudo sbctl create-keys || true) && "
-        f"{enroll_step} && "
+        f"( {setup_check}; "
+        "(sudo test -f /var/lib/sbctl/keys/db/db.key || sudo sbctl create-keys) && "
+        "sudo sbctl enroll-keys -m && "
         f"{sign_step} && "
-        "{ echo ''; sudo sbctl status; sudo sbctl verify || true; }) || "
+        "{ echo ''; sudo sbctl status && sudo sbctl verify; }) || "
         '{ bc250_rc=$?; echo "BC250_SECUREBOOT_FAILURE: Secure Boot enrollment/signing failed (exit $bc250_rc)" >&2; }; '
         "(exit $bc250_rc)"
     )
@@ -522,6 +569,7 @@ class ChipResult:
     compatible: bool
     detail: str = ""
     digest: str = ""
+    revision: str = REVISION
 
 
 def can_restore(board: BoardFirmware, status: BootStatus) -> bool:
@@ -532,6 +580,32 @@ def can_restore(board: BoardFirmware, status: BootStatus) -> bool:
 
 def can_check(board: BoardFirmware, status: BootStatus) -> bool:
     return status.lockdown is False and status.secure_boot is False and can_restore(board, status)
+
+
+def mastag_preflight(status: BootStatus, *, check_service: bool = True) -> str:
+    """Check known conflicts without changing the user's boot or systemd configuration."""
+    if status.iommu == "unknown":
+        return "MastaG · No se pudo confirmar el estado de IOMMU. Comprueba la BIOS y vuelve a intentarlo."
+    if status.iommu != "no-group":
+        return "MastaG · IOMMU activo. Desactívalo en la BIOS y reinicia antes de continuar."
+    release = os.uname().release
+    if "cachyos-bc250" in release or "cachyos-rc-bc250" in release:
+        version = re.match(r"(\d+)\.(\d+)\.(\d+)-(\d+)\.(\d+)", release)
+        if not version or tuple(map(int, version.groups())) < (7, 4, 0, 6, 560):
+            return "MastaG · Actualiza linux-cachyos-bc250 a 7.4.0-6.560 o posterior antes de continuar."
+    if check_service and Path("/run/systemd/system").is_dir():
+        try:
+            service = subprocess.run(
+                ["systemctl", "show", "bc250-smu-metrics-patch.service", "-p", "ActiveState", "-p", "UnitFileState"],
+                capture_output=True, text=True, timeout=3, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return "MastaG · No se pudo comprobar bc250-smu-metrics-patch.service."
+        if service.returncode or "ActiveState=" not in service.stdout:
+            return "MastaG · No se pudo comprobar bc250-smu-metrics-patch.service."
+        if "ActiveState=active" in service.stdout or "UnitFileState=enabled" in service.stdout:
+            return "MastaG · Desactiva bc250-smu-metrics-patch.service antes de continuar."
+    return ""
 
 
 def read_chip(*, restoring: bool = False) -> tuple[str, bytes]:
@@ -551,14 +625,17 @@ def read_chip(*, restoring: bool = False) -> tuple[str, bytes]:
     return model.decode("ascii"), data
 
 
-def check_chip(kit: Path) -> ChipResult:
-    if not can_check(read_board_firmware(), boot_status()):
+def check_chip(kit: Path, revision: str = REVISION) -> ChipResult:
+    status = boot_status()
+    if not can_check(read_board_firmware(), status):
         raise RuntimeError("Check the board, tools and boot status again.")
-    verify_kit(kit)
+    if revision == MASTAG and (problem := mastag_preflight(status)):
+        raise RuntimeError(problem)
+    verify_kit(kit, revision)
     chip, data = read_chip()
     backup, digest = save_backup(kit, data, "bios-backup")
-    compatible, detail = compare_kit(kit, backup)
-    return ChipResult(chip, backup, compatible, detail, digest)
+    compatible, detail = compare_kit(kit, backup, revision)
+    return ChipResult(chip, backup, compatible, detail, digest, revision)
 
 
 def save_backup(kit: Path, data: bytes, prefix: str) -> tuple[Path, str]:
@@ -579,16 +656,16 @@ def save_backup(kit: Path, data: bytes, prefix: str) -> tuple[Path, str]:
     return backup, digest
 
 
-def verify_kit(kit: Path) -> None:
-    for relative, size, digest in FILES:
+def verify_kit(kit: Path, revision: str = REVISION) -> None:
+    for relative, size, digest in kit_files(revision):
         target = kit / relative
         if target.stat().st_size != size or sha256_of(target) != digest:
             raise ValueError(f"SHA-256 mismatch: {relative}")
 
 
-def compare_kit(kit: Path, backup: Path) -> tuple[bool, str]:
+def compare_kit(kit: Path, backup: Path, revision: str = REVISION) -> tuple[bool, str]:
     # Run Ciphay's pinned comparison without privileges or a write operation.
-    image = kit / FILES[0][0]
+    image = kit / kit_files(revision)[0][0]
     with tempfile.TemporaryDirectory() as work:
         result = subprocess.run(
             ["/usr/bin/python3", "-I", str(kit / "tools/image.py"), "merge",
@@ -732,7 +809,7 @@ def recovery_log() -> list[str]:
 def _record_recovery(checked: ChipResult) -> None:
     """Publish the intent durably before launching the privileged writer."""
     path = recovery_path()
-    record = {"revision": REVISION, "boot": _boot_id(), "chip": checked.chip,
+    record = {"revision": checked.revision, "boot": _boot_id(), "chip": checked.chip,
               "backup": str(checked.backup.absolute()), "sha256": checked.digest}
     path.with_suffix(".log").unlink(missing_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
@@ -760,13 +837,13 @@ def pending_recovery() -> ChipResult | None:
             backup = Path(record["backup"])
             digest = record["sha256"]
             chip = record["chip"]
-            if (record["revision"] != REVISION or record["boot"] != _boot_id()
+            if (record["revision"] not in (REVISION, MASTAG) or record["boot"] != _boot_id()
                     or not backup.is_absolute() or not isinstance(chip, str)
                     or not isinstance(digest, str) or len(digest) != 64):
                 raise ValueError("Recovery information does not match this boot or firmware revision.")
         except (KeyError, TypeError, json.JSONDecodeError) as error:
             raise ValueError("Invalid recovery information.") from error
-        checked = ChipResult(chip, backup, True, digest=digest)
+        checked = ChipResult(chip, backup, True, digest=digest, revision=record["revision"])
         if not supported_board(read_board_firmware()):
             raise ValueError("The board does not match the pending recovery.")
         _verify_backup(checked)
@@ -777,10 +854,10 @@ def _verify_backup(checked: ChipResult) -> None:
     if not checked.compatible or not checked.digest:
         raise ValueError("A compatible BIOS and a verified backup are required.")
     kit = checked.backup.parent
-    verify_kit(kit)
+    verify_kit(kit, checked.revision)
     if checked.backup.is_symlink() or checked.backup.stat().st_size != 16777216:
         raise ValueError("Invalid original backup.")
-    if sha256_of(checked.backup) != checked.digest or not compare_kit(kit, checked.backup)[0]:
+    if sha256_of(checked.backup) != checked.digest or not compare_kit(kit, checked.backup, checked.revision)[0]:
         raise ValueError("The original backup has changed. Do not write to the chip.")
 
 
@@ -801,7 +878,10 @@ def _write_firmware(checked: ChipResult, progress: Callable[[str], None], *, res
 
 def _run_writer(checked: ChipResult, progress: Callable[[str], None], *, restoring: bool) -> FlashResult:
     allowed = can_restore if restoring else can_check
-    if not allowed(read_board_firmware(), boot_status()):
+    status = boot_status()
+    if not restoring and checked.revision == MASTAG and (problem := mastag_preflight(status)):
+        raise RuntimeError(problem)
+    if not allowed(read_board_firmware(), status):
         raise ValueError("Check the board, tools and boot status again.")
     _verify_backup(checked)
     kit = checked.backup.parent
@@ -809,12 +889,12 @@ def _run_writer(checked: ChipResult, progress: Callable[[str], None], *, restori
     if restoring:
         record = json.loads(marker.read_text(encoding="utf-8"))
         if (record["revision"], record["boot"], record["backup"], record["sha256"], record["chip"]) != (
-            REVISION, _boot_id(), str(checked.backup.absolute()), checked.digest, checked.chip,
+            checked.revision, _boot_id(), str(checked.backup.absolute()), checked.digest, checked.chip,
         ):
             raise ValueError("The selected backup does not match the interrupted installation.")
     elif marker.exists():
         raise RuntimeError("Resolve the pending BIOS recovery first.")
-    image = (kit / FILES[0][0]).read_bytes()
+    image = (kit / kit_files(checked.revision)[0][0]).read_bytes()
     snapshot = None
     expected = checked.digest
     if restoring:
@@ -823,8 +903,14 @@ def _run_writer(checked: ChipResult, progress: Callable[[str], None], *, restori
         if chip != checked.chip:
             raise ValueError("The chip model does not match the backup.")
         snapshot, expected = save_backup(kit, data, "bios-before-restore")
+    writer = _RESTORE if restoring else _FLASH
+    if checked.revision == MASTAG:
+        # Only the pinned ROM changes. The privileged checks and write layout are identical.
+        writer = writer.replace(f"ROM_HASH = {FILES[0][2]!r}", f"ROM_HASH = {MASTAG_FILES[0][2]!r}")
+        if f"ROM_HASH = {MASTAG_FILES[0][2]!r}" not in writer:
+            raise ValueError("The writer does not match the selected firmware.")
     argv = pkexec_argv("/usr/bin/pkexec", "/usr/bin/python3", "-I", "-c",
-                       _RESTORE if restoring else _FLASH, expected, checked.chip, checked.digest)
+                       writer, expected, checked.chip, checked.digest)
     progress("read")
     with tempfile.TemporaryFile() as source, tempfile.TemporaryFile() as errors:
         source.write(image)

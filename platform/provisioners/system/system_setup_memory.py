@@ -221,6 +221,237 @@ def _profile(policy: str) -> str:
     return ""
 
 
+# Only these names may reach sysfs or the managed sysctl file. VM bounds
+# deliberately limit the watermark boost to the kernel's usual default.
+TUNING_LIMITS = {
+    "zswap.shrinker_enabled": ("Y", "N"),
+    "zswap.compressor": ("lz4", "zstd", "lzo-rle"),
+    "zswap.max_pool_percent": (10, 50),
+    "zswap.accept_threshold_percent": (50, 100),
+    "vm.swappiness": (10, 200),
+    "vm.page-cluster": (0, 3),
+    "vm.watermark_boost_factor": (0, 15000),
+    "vm.watermark_scale_factor": (1, 3000),
+}
+BAZZITE_ZSWAP_STATE = "/etc/bc250-control-center/zswap-kargs.original"
+
+
+def _validate_tuning(key: str, value: str) -> str:
+    if not isinstance(key, str) or key not in TUNING_LIMITS or type(value) is not str:
+        raise SetupError("Unsupported memory parameter")
+    choices = TUNING_LIMITS[key]
+    if isinstance(choices[0], str):
+        if value in choices:
+            return value
+    elif re.fullmatch(r"0|[1-9][0-9]{0,4}", value) and choices[0] <= int(value) <= choices[1]:
+        return value
+    raise SetupError(f"Invalid value for {key}")
+
+
+def _overrides(state: dict, group: str) -> dict[str, str]:
+    values = state.get("zswap_tuning_overrides" if group == "zswap" else "sysctl_overrides", {})
+    if not isinstance(values, dict) or any(not key.startswith(group + ".") for key in values):
+        raise SetupError("Invalid memory overrides")
+    return {key: _validate_tuning(key, value) for key, value in values.items()}
+
+
+def _parameter_path(key: str) -> str:
+    group, name = key.split(".")
+    return f"{ZSWAP_PARAMETERS if group == 'zswap' else VM}/{name}"
+
+
+def _profile_values(host: Host, state: dict) -> dict[str, str]:
+    profile = _profile(state.get("policy", "preserve"))
+    values = {f"vm.{key}": value for key, value in SYSCTL_PROFILES.get(profile, ())}
+    if host.bazzite():
+        values = {}
+    if profile == "zswap" or host.bazzite():
+        tuning = STEAMOS_ZSWAP_TUNING if host.steamos() else ZSWAP_TUNING
+        values.update({f"zswap.{name}": candidates[0] for name, candidates in tuning if name != "zpool"})
+        if host.bazzite():
+            values.pop("zswap.shrinker_enabled", None)
+    return values
+
+
+def tuning_status(host: Host, state: dict) -> dict:
+    """Expose live, configured and profile values without privileged reads."""
+    atomic = host.bazzite()
+    policy = state.get("policy", "preserve")
+    zswap = policy.startswith("zswap-")
+    if atomic:
+        zswap = host.path(BAZZITE_ZSWAP_STATE).is_file() and host.path(FOREIGN_ZRAM_MARKER).is_file()
+    active = zswap if atomic else state.get("phase") == "configured" and (
+        zswap or policy in {"zram", "swap-16", "swap-32"}
+    )
+    defaults = _profile_values(host, state)
+    changes = {**_overrides(state, "zswap"), **_overrides(state, "vm")}
+    rows = []
+    for key, choices in TUNING_LIMITS.items():
+        group, name = key.split(".")
+        path = _parameter_path(key)
+        live = host.read(path)
+        original = state.get("zswap_tuning_original" if group == "zswap" else "sysctl_original", {}).get(name)
+        profile = defaults.get(key, original or live)
+        configured = changes.get(key, profile)
+        if group == "zswap" and not atomic and zswap:
+            configured = state.get("zswap_tuning", {}).get(name, configured)
+        if group == "zswap" and atomic:
+            configured = state.get("bazzite_zswap_values", {}).get(name, configured)
+        available = bool(live and (host.writable_parameter(path) or (atomic and group == "zswap")))
+        rows.append({
+            "key": key, "live": live, "profile": profile, "configured": configured,
+            "override": key in changes, "available": available,
+            "enabled": active and available and (group == "vm" or zswap),
+            "reboot": atomic and group == "zswap",
+            "choices": list(choices) if isinstance(choices[0], str) else [],
+            "range": list(choices) if isinstance(choices[0], int) else [],
+        })
+    return {"rows": rows, "active": active, "zswap": zswap, "overridden": bool(changes), "atomic": atomic}
+
+
+def _stage_bazzite(host: Host, state: dict, changes: dict[str, str], previous: dict[str, str]) -> list[str]:
+    """Change only our keys. The profile installer owns the original kargs journal."""
+    if not host.owns(BAZZITE_ZSWAP_STATE) or not host.owns(FOREIGN_ZRAM_MARKER):
+        raise SetupError("The Bazzite zswap profile is not managed by Control Center")
+    tokens = host.run("rpm-ostree", "kargs").split()
+    if not any(arg in {"zswap.enabled=1", "zswap.enabled=Y", "zswap.enabled=y"} for arg in tokens):
+        raise SetupError("Enable the Bazzite zswap profile first")
+    original = state.setdefault("bazzite_zswap_original", {})
+    configured = state.setdefault("bazzite_zswap_values", {})
+    args = []
+    undo = []
+    for key in sorted(set(changes) | set(previous)):
+        name = key.split(".")[1]
+        current = [arg for arg in tokens if arg.startswith(key + "=")]
+        if len(current) > 1 or any(not re.fullmatch(r"[A-Za-z0-9_.-]+=[A-Za-z0-9-]+", arg) for arg in current):
+            raise SetupError("Ambiguous or invalid zswap kernel argument")
+        original.setdefault(name, current[0].split("=", 1)[1] if current else "")
+        wanted = changes.get(key, original[name])
+        if wanted and not re.fullmatch(r"[A-Za-z0-9-]+", wanted):
+            raise SetupError("Invalid stored zswap kernel argument")
+        if wanted and key == "zswap.shrinker_enabled" and wanted not in {"0", "1", "Y", "N", "y", "n"}:
+            raise SetupError("Invalid saved shrinker setting")
+        if wanted and key in {"zswap.max_pool_percent", "zswap.accept_threshold_percent"}:
+            if not re.fullmatch(r"[0-9]{1,3}", wanted) or int(wanted) > 100:
+                raise SetupError("Invalid saved zswap percentage")
+        if current:
+            args.append("--delete-if-present=" + current[0])
+            undo.append("--append-if-missing=" + current[0])
+        if wanted:
+            args.append(f"--append-if-missing={key}={wanted}")
+            undo.insert(0, f"--delete-if-present={key}={wanted}")
+        configured[name] = wanted or state["zswap_tuning_original"][name]
+        if key == "zswap.shrinker_enabled":
+            configured[name] = "Y" if configured[name] in {"1", "Y", "y"} else "N"
+    host.run("rpm-ostree", "kargs", *args)
+    return undo
+
+
+def tune(host: Host, key: str, value: str = "", *, leaving_bazzite: bool = False) -> dict:
+    """One validated change or a reset, under the helper's existing setup lock."""
+    host.require_host(steamos=True, openrc=True, bazzite=True)
+    state = host.state("memory")
+    before = json.loads(json.dumps(state))
+    undo = []
+    snapshot = tuning_status(host, state)
+    if leaving_bazzite and (not host.bazzite() or not state.get("bazzite_tuning") or key != "restore"):
+        raise SetupError("No managed Bazzite tuning to restore")
+    if not snapshot["active"] and not leaving_bazzite:
+        raise SetupError("Choose a managed memory profile first")
+    zswap = _overrides(state, "zswap")
+    sysctl = _overrides(state, "vm")
+    old_zswap = zswap.copy()
+    if key == "restore":
+        if value:
+            raise SetupError("Reset does not accept a value")
+        zswap.clear()
+        sysctl.clear()
+    else:
+        value = _validate_tuning(key, value)
+        row = next(item for item in snapshot["rows"] if item["key"] == key)
+        if not row["enabled"]:
+            raise SetupError("Memory parameter unavailable for the active profile")
+        (zswap if key.startswith("zswap.") else sysctl)[key] = value
+    state["zswap_tuning_overrides"] = zswap
+    state["sysctl_overrides"] = sysctl
+    if host.bazzite():
+        state["bazzite_tuning"] = True
+    originals = {}
+    pending = {}
+    defaults = _profile_values(host, state)
+    for row in snapshot["rows"]:
+        name = row["key"]
+        if name != key and not (key == "restore" and row["override"]):
+            continue
+        group, short = name.split(".")
+        if group == "zswap" and host.bazzite():
+            state.setdefault("zswap_tuning_original", {}).setdefault(short, row["live"])
+            continue
+        path = _parameter_path(name)
+        if not host.writable_parameter(path) or not row["live"]:
+            raise SetupError(f"Kernel parameter is not writable: {name}")
+        originals[path] = row["live"]
+        journal = state.setdefault("zswap_tuning_original" if group == "zswap" else "sysctl_original", {})
+        journal.setdefault(short, row["live"])
+        target = (zswap if group == "zswap" else sysctl).get(name, defaults.get(name, journal[short]))
+        pending[path] = target
+        if group == "zswap":
+            tuning = state.setdefault("zswap_tuning", {})
+            if key == "restore" and name not in defaults:
+                tuning.pop(short, None)
+            else:
+                tuning[short] = target
+    update_vm = key.startswith("vm.") or (key == "restore" and bool(_overrides(before, "vm")))
+    files = [SYSCTL] if update_vm else []
+    if host.steamos():
+        files += [STEAMOS_ZSWAP_TMPFILES, STEAMOS_KEEP]
+    for path in files:
+        if host.safe(path).exists() and not host.owns(path):
+            raise SetupError(f"Foreign file preserved: {path}")
+    previous_files = {path: host.read(path) if host.path(path).exists() else None for path in files}
+    try:
+        # Keep the first originals durable even if power is lost during a write.
+        durable = dict(before)
+        for journal in ("sysctl_original", "zswap_tuning_original"):
+            if journal in state:
+                durable[journal] = dict(state[journal])
+        host.save("memory", durable)
+        for path, target in pending.items():
+            host.parameter(path, target)
+        settings = {name.split(".")[1]: val for name, val in defaults.items() if name.startswith("vm.")}
+        settings.update({name.split(".")[1]: val for name, val in sysctl.items()})
+        if update_vm and settings:
+            state["owns_sysctl"] = True
+            host.managed(SYSCTL, "".join(f"vm.{name} = {val}\n" for name, val in settings.items()))
+        elif update_vm and state.pop("owns_sysctl", False):
+            host.remove_managed(SYSCTL)
+        sync_steamos_files(host, state)
+        if leaving_bazzite:
+            for name in ("bazzite_tuning", "bazzite_zswap_original", "bazzite_zswap_values",
+                         "sysctl_original", "zswap_tuning_original", "zswap_tuning_overrides", "sysctl_overrides"):
+                state.pop(name, None)
+        elif host.bazzite() and old_zswap != zswap:
+            undo = _stage_bazzite(host, state, zswap, old_zswap)
+        host.save("memory", state)
+    except Exception:
+        if undo:
+            host.run("rpm-ostree", "kargs", *undo)
+        for path, original in reversed(list(originals.items())):
+            if host.read(path) != original:
+                host.parameter(path, original)
+        for path, previous in previous_files.items():
+            if previous is None:
+                host.remove_managed(path)
+            elif host.read(path) != previous:
+                host.write(path, previous + "\n")
+        if before:
+            host.save("memory", before)
+        else:
+            host.safe(f"{STATE}/memory.json").unlink(missing_ok=True)
+        raise
+    return tuning_status(host, state)
+
+
 def apply_zswap_tuning(host: Host, state: dict) -> dict[str, str]:
     """Tune ZSWAP before enabling it; journal every original first.
 
@@ -230,9 +461,14 @@ def apply_zswap_tuning(host: Host, state: dict) -> dict[str, str]:
     """
     originals = state.setdefault("zswap_tuning_original", {})
     applied: dict[str, str] = {}
-    for name, candidates in (STEAMOS_ZSWAP_TUNING if host.steamos() else ZSWAP_TUNING):
+    overrides = _overrides(state, "zswap")
+    tuning = dict(STEAMOS_ZSWAP_TUNING if host.steamos() else ZSWAP_TUNING)
+    tuning.update({name.split(".")[1]: (value,) for name, value in overrides.items()})
+    for name, candidates in tuning.items():
         path = f"{ZSWAP_PARAMETERS}/{name}"
         if not host.writable_parameter(path):
+            if f"zswap.{name}" in overrides:
+                raise SetupError(f"Kernel parameter is not writable: zswap.{name}")
             continue
         current = host.read(path)
         originals.setdefault(name, current)
@@ -244,6 +480,8 @@ def apply_zswap_tuning(host: Host, state: dict) -> dict[str, str]:
                 continue
             applied[name] = value
             break
+        if f"zswap.{name}" in overrides and name not in applied:
+            raise SetupError(f"Kernel rejected zswap.{name}")
     state["zswap_tuning"] = applied
     host.save("memory", state)
     return applied
@@ -251,6 +489,8 @@ def apply_zswap_tuning(host: Host, state: dict) -> dict[str, str]:
 
 def restore_zswap_tuning(host: Host, state: dict) -> None:
     for name, original in (state.get("zswap_tuning_original") or {}).items():
+        if name != "zpool" and f"zswap.{name}" not in TUNING_LIMITS:
+            raise SetupError("Invalid saved zswap parameter")
         path = f"{ZSWAP_PARAMETERS}/{name}"
         if original and host.writable_parameter(path):
             try:
@@ -259,21 +499,23 @@ def restore_zswap_tuning(host: Host, state: dict) -> None:
                 pass  # The kernel refused its own previous value; nothing else to do.
     state.pop("zswap_tuning_original", None)
     state.pop("zswap_tuning", None)
+    state.pop("zswap_tuning_overrides", None)
     host.save("memory", state)
 
 
 def apply_sysctl_profile(host: Host, state: dict, profile: str) -> None:
     """Write the managed sysctl drop-in and apply it live, journalling first."""
-    settings = SYSCTL_PROFILES.get(profile)
+    settings = dict(SYSCTL_PROFILES.get(profile, ()))
+    settings.update({key.split(".")[1]: value for key, value in _overrides(state, "vm").items()})
     if not settings:
         return
     originals = state.setdefault("sysctl_original", {})
-    for key, _value in settings:
+    for key, _value in settings.items():
         originals.setdefault(key, host.read(f"{VM}/{key}"))
     state["owns_sysctl"] = True
     host.save("memory", state)
-    host.managed(SYSCTL, "".join(f"vm.{key} = {value}\n" for key, value in settings))
-    for key, value in settings:
+    host.managed(SYSCTL, "".join(f"vm.{key} = {value}\n" for key, value in settings.items()))
+    for key, value in settings.items():
         path = f"{VM}/{key}"
         if host.writable_parameter(path):
             host.parameter(path, value)
@@ -281,9 +523,12 @@ def apply_sysctl_profile(host: Host, state: dict, profile: str) -> None:
 
 def restore_sysctl_profile(host: Host, state: dict) -> None:
     if not state.get("owns_sysctl"):
+        state.pop("sysctl_overrides", None)
         return
     host.remove_managed(SYSCTL)
     for key, original in (state.get("sysctl_original") or {}).items():
+        if f"vm.{key}" not in TUNING_LIMITS:
+            raise SetupError("Invalid saved VM parameter")
         path = f"{VM}/{key}"
         if original and host.writable_parameter(path):
             try:
@@ -292,6 +537,7 @@ def restore_sysctl_profile(host: Host, state: dict) -> None:
                 pass
     state.pop("owns_sysctl", None)
     state.pop("sysctl_original", None)
+    state.pop("sysctl_overrides", None)
     host.save("memory", state)
 
 
@@ -345,9 +591,9 @@ def live_memory(host: Host) -> dict:
         zram.append({"name": device.name, "algorithm": algorithm,
                      "original_bytes": original, "compressed_bytes": compressed})
     zswap = {name: host.read(f"{ZSWAP_PARAMETERS}/{name}")
-             for name in ("enabled", "compressor", "zpool", "max_pool_percent", "shrinker_enabled")
+             for name in ("enabled", "compressor", "zpool", "max_pool_percent", "shrinker_enabled", "accept_threshold_percent")
              if host.path(f"{ZSWAP_PARAMETERS}/{name}").exists()}
-    vm = {key: host.read(f"{VM}/{key}") for key in ("swappiness", "page-cluster")
+    vm = {key: host.read(f"{VM}/{key}") for key in ("swappiness", "page-cluster", "watermark_boost_factor", "watermark_scale_factor")
           if host.path(f"{VM}/{key}").exists()}
     return {"swap_devices": devices, "zram_devices": zram, "zswap": zswap, "vm": vm}
 
@@ -662,6 +908,7 @@ def status(host: Host) -> dict:
             "zswap_tuning": dict(state.get("zswap_tuning") or {}),
             "sysctl_profile": _profile(state.get("policy", "preserve")) if state.get("owns_sysctl") else "",
             "live": live_memory(host),
+            "advanced": tuning_status(host, state),
             "reason": reason}
 
 
@@ -1102,15 +1349,24 @@ def boot(host: Host) -> dict:
         if swap_file not in swaps(host) or zram_present(host):
             raise SetupError("ZSWAP not enabled: backing swap missing or ZRAM is active")
         # Module parameters reset at every boot; the tuning goes back first.
-        for name, value in (state.get("zswap_tuning") or {}).items():
+        tuning = dict(state.get("zswap_tuning") or {})
+        overrides = _overrides(state, "zswap")
+        tuning.update({key.split(".")[1]: value for key, value in overrides.items()})
+        for name, value in tuning.items():
+            if name != "zpool" and f"zswap.{name}" not in TUNING_LIMITS:
+                raise SetupError("Invalid zswap parameter in saved profile")
             path = f"{ZSWAP_PARAMETERS}/{name}"
-            if host.writable_parameter(path):
+            if f"zswap.{name}" in overrides:
+                host.parameter(path, value)
+            elif host.writable_parameter(path):
                 try:
                     host.parameter(path, value)
                 except (SetupError, OSError):
                     pass
         host.parameter(ZSWAP, "1")
         state.pop("zswap_pending", None)
+    for key, value in _overrides(state, "vm").items():
+        host.parameter(_parameter_path(key), value)
     if state.get("ttm_pages") is not None:
         # TTM can be a module on some kernels.  Try loading it once after the
         # modules-load ordering point, then still require the exact sysfs knob.

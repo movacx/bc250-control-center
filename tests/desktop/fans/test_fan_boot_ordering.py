@@ -103,3 +103,27 @@ def test_the_units_skip_cleanly_when_a_steamos_update_removed_their_programs():
     restore = restore[:restore.index("\nEOF")]
     assert "ConditionPathExists=$FAN_PWM_HELPER" in restore
     assert restore.index("ConditionPathExists=$FAN_PWM_HELPER") < restore.index("[Service]")
+
+
+@pytest.mark.parametrize("distro", ["common", "bazzite"])
+@pytest.mark.parametrize("unit", ["nct6687-load.service", "bc250-fan-pwm-restore.service"])
+@pytest.mark.parametrize("reinstall", [False, True])
+def test_fan_units_are_readable_before_daemon_reload(tmp_path, distro, unit, reinstall):
+    installer = ROOT / "platform" / "distros" / distro / "install-fan-persistence.sh"
+    script = installer.read_text(encoding="utf-8").replace("/etc/systemd/system/", "./")
+    path = tmp_path / unit
+    if reinstall:
+        path.touch(mode=0o600)
+
+    runner = "as_root" if distro == "bazzite" else "sudo"
+    target = '"$SERVICE_PATH"' if distro == "bazzite" and unit == "nct6687-load.service" else f"./{unit}"
+    start = script.index(f"{runner} tee {target} ")
+    end = script.index(f"{runner} systemctl daemon-reload", start)
+    subprocess.run(
+        ["bash", "-ec", f'{runner}() {{ "$@"; }}\n' + script[start:end]],
+        cwd=tmp_path,
+        check=True,
+        umask=0o022 if reinstall else 0o077,
+        env={**os.environ, "SERVICE_PATH": "./nct6687-load.service"},
+    )
+    assert path.stat().st_mode & 0o777 == 0o644

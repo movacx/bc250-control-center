@@ -113,6 +113,20 @@ apt-get() {
     assert not list(tmp_path.glob("ubuntu.*"))
 
 
+def test_atomic_status_explains_malformed_initrd_without_changing_boot():
+    source = (ROOT / "tools/system/bc250-dynamic-uma.sh").read_text()
+    probe = source[source.index('    if ! deployment_status="$(rpm-ostree status 2>&1)"'):]
+    probe = probe.split('  elif [[ "$route" == dkms ]]', 1)[0]
+    script = """
+die() { echo "$1" >&2; exit 1; }
+rpm-ostree() { echo "Malformed overlay initrd filename: initramfs-7.3.4.img" >&2; return 1; }
+"""
+    result = subprocess.run(["bash", "-c", script + probe], capture_output=True, text=True)
+    assert result.returncode == 1
+    assert "initramfs-7.3.4.img" in result.stderr
+    assert "No UMA changes were made" in result.stderr
+
+
 @pytest.mark.parametrize(("response", "expected"), [
     ("echo 'error: Loading sysroot: exit status: 1' >&2; return 1", "Cannot read rpm-ostree deployments"),
     ("echo invalid", "invalid deployment data"),
@@ -125,7 +139,9 @@ def test_atomic_deployment_probe_preserves_service_errors(response, expected):
     from pathlib import Path
 
     source = Path("tools/system/bc250-dynamic-uma.sh").read_text()
-    probe = source[source.index('deployment_status="$(rpm-ostree'):].split('if [[ "$action" == remove ]]', 1)[0]
+    probe = source[source.index('deployment_status="$(rpm-ostree status --json)"'):].split(
+        'if [[ "$action" == remove ]]', 1
+    )[0]
     script = f'set -euo pipefail\ndie() {{ echo "$1" >&2; exit 1; }}\nrpm-ostree() {{ {response}; }}\n'
     result = subprocess.run(["bash", "-c", script + probe + 'echo "$regenerate"'], capture_output=True, text=True)
     assert expected in result.stderr + result.stdout

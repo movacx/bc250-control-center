@@ -32,6 +32,9 @@
   </categories>
   <url type="homepage">https://github.com/movacx/bc250-control-center</url>
   <releases>
+    <release version="2.0.3" date="2027-01-02">
+      <description><p>Integración de la BIOS de prueba de MastaG y mejoras de diagnóstico en Bazzite.</p></description>
+    </release>
     <release version="2.0.2" date="2027-01-01">
       <description><p>Require confirmed boot security status before checking or installing Ciphay firmware.</p></description>
     </release>

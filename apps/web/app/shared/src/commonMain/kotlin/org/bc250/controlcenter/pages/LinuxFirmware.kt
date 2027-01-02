@@ -151,8 +151,11 @@ internal fun LinuxFirmware(app: Aplicacion, data: JsonObject, selection: Eleccio
     LineaDivisoria(Modifier.padding(vertical = 10.dp))
     Texto(t("Preparation").uppercase(), 11, peso = 800)
     Row(Modifier.fillMaxWidth()) {
-        HechoFirmware(t("Project"), "Ciphay · " + data.texto("revision"), true, Modifier.weight(1f))
-        HechoFirmware(t("Download"), if (data.logico("cached")) t("Already downloaded") else "16.8 MB", true, Modifier.weight(1f))
+        val author = if (data.texto("project").contains("/MastaG/")) "MastaG" else "Ciphay"
+        HechoFirmware(t("Project"), "$author · " + data.texto("revision"), true, Modifier.weight(1f))
+        if (!pending) {
+            HechoFirmware(t("Download"), if (data.logico("cached")) t("Already downloaded") else "16.8 MB", true, Modifier.weight(1f))
+        }
     }
     if (!pending) {
         Boton(t("Check chip and back up"), {
@@ -305,7 +308,8 @@ internal fun LinuxFirmwareDialogs(app: Aplicacion, data: JsonObject, selection: 
                 }
             }
         }
-        Boton("Ciphay · GitHub", { app.abrirEnlace(data.texto("project")) })
+        val author = if (data.texto("project").contains("/MastaG/")) "MastaG" else "Ciphay"
+        Boton("$author · GitHub", { app.abrirEnlace(data.texto("project")) })
         Boton(t("Close"), { selection.guide = false })
     }
     if (confirmation.isNotEmpty()) {

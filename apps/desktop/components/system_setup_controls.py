@@ -2,13 +2,26 @@
 
 import os
 
+from bc250cc.application.preparation.memory_parameters import PARAMETERS
 from bc250cc.infrastructure.memory.memory_runtime import (
     TTM_GIB_PRESETS,
     supported_ttm_gib_presets,
 )
 from bc250cc.shared.contract import vram_size_choices
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..i18n import tr, tr_format
+from .wheel_guard import GuardedComboBox
 
 #: The sizes the VRAM dropdowns offer: the contract's presets without the one
 #: Linux does not boot with.
@@ -46,6 +59,122 @@ STEAMOS_MEMORY_OPTIONS = (
 )
 
 GIB = 1024 ** 3
+
+
+class MemoryParameters(QFrame):
+    """Keep the eight controls together, below the swap profile selector."""
+
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.owner = owner
+        self.setProperty("memorySection", True)
+        self._snapshot = None
+        self.controls = {}
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 16, 22, 14)
+        layout.setSpacing(10)
+        header = QHBoxLayout()
+        title = QLabel(tr("Memory parameters"))
+        title.source_text = "Memory parameters"
+        title.setProperty("memorySectionTitle", True)
+        header.addWidget(title)
+        suffix = QLabel("(zswap / vm)")
+        suffix.setProperty("i18nLiteral", True)
+        header.addWidget(suffix)
+        header.addStretch()
+        self.restore = QPushButton(tr("Restore profile values"))
+        self.restore.setProperty("memoryButton", "secondary")
+        self.restore.clicked.connect(lambda: self._request("restore", ""))
+        header.addWidget(self.restore)
+        layout.addLayout(header)
+        self.table = QWidget()
+        layout.addWidget(self.table)
+        grid = QGridLayout(self.table)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(8)
+        grid.setColumnStretch(0, 2)
+        grid.setColumnStretch(1, 4)
+        self.note = QLabel()
+        self.note.setWordWrap(True)
+        grid.addWidget(self.note, 0, 0, 1, 6)
+        for col, title in enumerate(("Parameter", "", "Current", "Profile", "Configured", "")):
+            if title:
+                label = QLabel(tr(title))
+                label.setProperty("memoryOptionTitle", True)
+                grid.addWidget(label, 1, col)
+        for index, (key, (limits, description)) in enumerate(PARAMETERS.items(), 2):
+            name = QLabel(key)
+            name.setProperty("i18nLiteral", True)
+            name.setWordWrap(True)
+            detail = QLabel(tr(description))
+            detail.setWordWrap(True)
+            detail.setProperty("memorySectionNote", True)
+            current, profile = QLabel(), QLabel()
+            if isinstance(limits[0], str):
+                editor = GuardedComboBox()
+                editor.addItems(list(limits))
+            else:
+                editor = QSpinBox()
+                editor.setRange(*limits)
+                editor.setKeyboardTracking(False)
+                editor.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            editor.setAccessibleName(key)
+            editor.setProperty("memoryField", True)
+            apply = QPushButton(tr("Apply"))
+            apply.setProperty("memoryButton", "secondary")
+            apply.clicked.connect(lambda checked=False, name=key: self._apply(name))
+            self.controls[key] = (current, profile, editor, apply)
+            for col, widget in enumerate((name, detail, current, profile, editor, apply)):
+                grid.addWidget(widget, index, col)
+        self.hide()
+
+    def _apply(self, key):
+        editor = self.controls[key][2]
+        value = editor.currentText() if isinstance(editor, GuardedComboBox) else str(editor.value())
+        self._request(key, value)
+
+    def _request(self, key, value):
+        rows = (self._snapshot or {}).get("rows", ())
+        reboot = any(row.get("reboot") and (
+            row["key"] == key or (key == "restore" and row.get("override"))
+        ) for row in rows)
+        self.owner.dependency_action_requested.emit({
+            "action": "memory_parameter", "parameter": key, "value": value, "reboot": reboot,
+        })
+
+    def update_parameters(self, settings):
+        rows = {row["key"]: row for row in settings.get("rows", ()) if row.get("key") in self.controls}
+        self.setVisible(bool(rows))
+        if not rows or self._snapshot == settings:
+            return
+        previous = self._snapshot or {}
+        self._snapshot = settings
+        self.restore.setEnabled(bool(settings.get("active") and settings.get("overridden")))
+        hints = []
+        if not settings.get("zswap"):
+            hints.append(tr("Select a ZSWAP profile to adjust zswap."))
+        if settings.get("atomic"):
+            hints.append("zswap · " + tr("Reboot required"))
+        self.note.setText(" · ".join(hints))
+        self.note.setVisible(bool(hints))
+        previous_rows = {row["key"]: row for row in previous.get("rows", ())}
+        for key, (current, profile, editor, apply) in self.controls.items():
+            row = rows.get(key, {})
+            current.setText(row.get("live") or "—")
+            profile.setText(row.get("profile") or "—")
+            enabled = bool(row.get("enabled"))
+            editor.setEnabled(enabled)
+            apply.setEnabled(enabled)
+            configured = row.get("configured", "")
+            if configured == previous_rows.get(key, {}).get("configured") and previous_rows.get(key):
+                continue
+            if isinstance(editor, GuardedComboBox):
+                editor.setCurrentIndex(editor.findText(configured))
+            elif configured.isdigit() and editor.minimum() <= int(configured) <= editor.maximum():
+                editor.setValue(int(configured))
+            elif not enabled:
+                editor.clear()
 
 
 def ttm_state_text(ttm) -> str:
@@ -87,6 +216,9 @@ def _apply_ttm_capability(owner, ttm, *, restore_always: bool) -> None:
         value = combo.itemData(index)
         if type(value) is int and value > 0 and allowed is not None:
             combo.model().item(index).setEnabled(value in allowed)
+    current = combo.currentData()
+    if type(current) is int and current > 0 and allowed is not None and current not in allowed:
+        combo.setCurrentIndex(0)
     if not restore_always:
         combo.model().item(1).setEnabled(bool(ttm.get("managed") or ttm.get("legacy_pages") is not None))
     if hasattr(owner, "memory_ttm_state"):
