@@ -48,6 +48,13 @@ def _configure(tmp_path: Path) -> None:
     hdmi_ac3.wireplumber_path().write_text(hdmi_ac3.WIREPLUMBER_TEXT, encoding="utf-8")
 
 
+def test_ac3_waits_for_apt_to_release_the_package_lock():
+    for required in (("pulseaudio-utils",), None):
+        lines = hdmi_ac3._package_lines("ubuntu", required)
+        install = next(line for line in lines if "apt-get" in line and "install -y" in line)
+        assert "DPkg::Lock::Timeout=120" in install
+
+
 def test_ac3_is_offered_only_with_the_audio_function_and_wireplumber_05():
     assert hdmi_ac3.supported("arch", version=(0, 5), audio=False)[0] is False
     ok, reason = hdmi_ac3.supported("arch", version=(0, 4), audio=True)
