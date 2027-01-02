@@ -117,7 +117,13 @@ if [[ "$action" == status ]]; then
       "/usr/lib/modules/$kernel/updates/dkms/amdgpu.ko" \
       "/usr/lib/modules/$kernel/updates/dkms/amdgpu.ko.zst" \
       "/usr/lib/modules/$kernel/updates/dkms/amdgpu.ko.xz"; do
-      if [[ -e "$candidate" ]]; then dkms_installed=1; break; fi
+      [[ -e "$candidate" ]] || continue
+      # A 40 CU DKMS build uses the same module filename without the UMA patch.
+      if [[ "$candidate" == /var/lib/dkms/* ]] ||
+          modinfo -p "$candidate" 2>/dev/null | grep '^cyan_skillfish_dynamic_uma:' >/dev/null; then
+        dkms_installed=1
+        break
+      fi
     done
     echo
     echo "== Steps (DKMS) =="
