@@ -648,6 +648,35 @@ _EXACT.update(MEMORY_TRANSLATIONS)
 _EXACT.update(SYSTEM_SETUP_TRANSLATIONS)
 _EXACT.update(DIALOG_TRANSLATIONS)
 
+_EXACT.update({
+    "Ciphay adds fTPM 2.0 and Secure Boot. This BIOS has no CU unlock or MeiMeiDXE v3 SMU patches.": {
+        "pt": "A Ciphay adiciona fTPM 2.0 e Secure Boot. Esta BIOS não inclui o desbloqueio de CUs nem as correções da SMU do MeiMeiDXE v3.",
+    },
+    "Extra CPU cores · off by default": {"pt": "Núcleos adicionais da CPU · desativados por padrão"},
+    "MastaG combines Ciphay’s fTPM and Secure Boot with MeiMeiDXE v3. Update the kernel before flashing.": {
+        "pt": "A MastaG combina o fTPM e o Secure Boot da Ciphay com o MeiMeiDXE v3. Atualize o kernel antes de gravar a BIOS.",
+    },
+    "MeiMeiDXE v3 · SMU and ACPI patches": {"pt": "MeiMeiDXE v3 · Correções da SMU e do ACPI"},
+    "CU pairs selectable in BIOS": {"pt": "Seleção de pares de CUs na BIOS"},
+    "Cold boot fix": {"pt": "Correção da inicialização a frio"},
+    "Up to 40": {"pt": "Até 40"},
+    "TPM 2.0 and the MeiMeiDXE v3 CU, core and SMU settings match MastaG. "
+    "EFI settings can persist after a firmware change.": {
+        "es": "TPM 2.0 y los ajustes de CU, núcleos y SMU de MeiMeiDXE v3 coinciden con MastaG. "
+              "Los ajustes EFI pueden conservarse al cambiar de firmware.",
+        "es-419": "TPM 2.0 y los ajustes de CU, núcleos y SMU de MeiMeiDXE v3 coinciden con MastaG. "
+                  "Los ajustes EFI pueden conservarse al cambiar de firmware.",
+    },
+    "TPM 2.0 and the fTPM EFI variable match Ciphay.": {
+        "es": "TPM 2.0 y la variable EFI de fTPM coinciden con Ciphay.",
+        "es-419": "TPM 2.0 y la variable EFI de fTPM coinciden con Ciphay.",
+    },
+    "TPM 2.0 is active, but the BIOS variant could not be confirmed.": {
+        "es": "TPM 2.0 está activo, pero no se pudo confirmar la variante de la BIOS.",
+        "es-419": "TPM 2.0 está activo, pero no se pudo confirmar la variante de la BIOS.",
+    },
+})
+
 # Release note shown after the first welcome page.
 _EXACT.update({
     "The Firmware page now includes Ciphay's P3.00 BIOS with fTPM 2.0 and Secure Boot.": {

@@ -1165,12 +1165,6 @@ class FirmwarePage(QWidget):
         self._backup: Path | None = None
 
         self._section_divider(box)
-        self.ciphay_options = QWidget()
-        options = QVBoxLayout(self.ciphay_options)
-        options.setContentsMargins(0, 0, 0, 0)
-        options.setSpacing(8)
-        box.addWidget(self.ciphay_options)
-        box = options
         self.iommu_facts = _FactStrip("IOMMU · GPU passthrough", (
             ("fix", "Fix status"),
             ("next", "Next step"),
@@ -1315,10 +1309,12 @@ class FirmwarePage(QWidget):
         self._refresh_board()
 
     def _toggle_iommu_fix(self) -> None:
-        if self.busy or not self._linux_selected:
+        if self.busy or not self._linux_selected or self._recovery_needed or self.iommu_button.isHidden():
             return
         fix = secure_boot.iommu_fix_status()
         removing = fix.state != "not-installed"
+        if not removing and secure_boot.kernel_has_builtin_iommu_identity():
+            return
         if not fix.can_remove:
             InfoDialog(
                 linux_text("IOMMU · GPU passthrough", "IOMMU · GPU en passthrough"),
@@ -1341,7 +1337,7 @@ class FirmwarePage(QWidget):
                     "Keep IOMMU disabled in the BIOS while removing this fix.",
                     "Mantén IOMMU desactivado en la BIOS mientras retiras este ajuste.",
                 ),
-                eyebrow=secure_boot.TITLE, parent=self, cancel_default=True,
+                eyebrow=self._linux_title, parent=self, cancel_default=True,
                 confirm_text=linux_text("Remove", "Retirar"),
             )
         else:
@@ -1358,16 +1354,21 @@ class FirmwarePage(QWidget):
                     "Verifies Ciphay’s pinned linux/iommu.sh script (SHA-256) and installs the early GPU identity-mode service so Linux boots with video when IOMMU is enabled.",
                     "Verifica el script fijado linux/iommu.sh de Ciphay (SHA-256) e instala el servicio de modo identity para la GPU para que Linux arranque con vídeo al activar IOMMU.",
                 ),
-                notice=notice, eyebrow=secure_boot.TITLE, parent=self, cancel_default=True,
+                notice=notice, eyebrow=self._linux_title, parent=self, cancel_default=True,
                 confirm_text=linux_text("Install", "Instalar"),
             )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         action = "remove" if removing else "install"
         try:
+            if secure_boot.iommu_fix_status() != fix:
+                raise RuntimeError(linux_text(
+                    "IOMMU status changed. Check again before continuing.",
+                    "El estado de IOMMU cambió. Vuelve a comprobarlo antes de continuar.",
+                ))
             result = secure_boot.run_iommu_action(action, self.store)
         except (OSError, RuntimeError, ValueError) as error:
-            InfoDialog(secure_boot.TITLE, str(error), parent=self, tone="red").exec()
+            InfoDialog(self._linux_title, str(error), parent=self, tone="red").exec()
             return
         self._package_status = result.status_file
         self._package_reboot = False
@@ -1377,7 +1378,7 @@ class FirmwarePage(QWidget):
         self._set_controls_enabled(False)
 
     def _run_sb_primary(self) -> None:
-        if self.busy or not self._linux_selected:
+        if self.busy or not self._linux_selected or self._recovery_needed or not self.sb_primary_button.isEnabled():
             return
         sb = secure_boot.secure_boot_setup_status()
         if sb.uses_distribution_keys:
@@ -1401,7 +1402,7 @@ class FirmwarePage(QWidget):
                     "El gestor de paquetes instalará sbctl en la terminal integrada para crear claves de Secure Boot y firmar el arranque.",
                 ),
                 summary=((linux_text("Command", "Comando"), plan.command),),
-                eyebrow=secure_boot.TITLE, parent=self, cancel_default=True,
+                eyebrow=self._linux_title, parent=self, cancel_default=True,
                 confirm_text=linux_text("Install", "Instalar"),
             )
             if dialog.exec() != QDialog.DialogCode.Accepted:
@@ -1414,13 +1415,18 @@ class FirmwarePage(QWidget):
                 "If enrollment asks for Setup Mode, open BIOS › Security › Secure Boot › Custom › Reset To Setup Mode first. Microsoft keys are preserved (-m).",
                 "Si el registro pide Setup Mode, abre antes BIOS › Security › Secure Boot › Custom › Reset To Setup Mode. Se conservan las claves de Microsoft (-m).",
             )
+            if self._linux_revision == secure_boot.MASTAG:
+                notice = linux_text(
+                    "Keep Secure Boot off until the terminal confirms signing. Microsoft keys are included (-m).",
+                    "Mantén Secure Boot desactivado hasta que la terminal confirme la firma. Se incluyen las claves de Microsoft (-m).",
+                )
             dialog = ConfirmDialog(
                 linux_text("Create Secure Boot keys and sign boot", "Crear claves de Secure Boot y firmar arranque"),
                 linux_text(
-                    "Runs sbctl create-keys, sbctl enroll-keys -m and signs your bootloader/kernel in the embedded terminal. Secure Boot stays off until you enable it in the BIOS.",
-                    "Ejecuta sbctl create-keys, sbctl enroll-keys -m y firma tu gestor de arranque/kernel en la terminal integrada. Secure Boot seguirá desactivado hasta que lo actives en la BIOS.",
+                    "The terminal uses existing keys or creates them if needed, enrolls them in Setup Mode and signs the boot files. For Limine it signs the EFI bootloader.",
+                    "La terminal usa las claves existentes o las crea si faltan, las registra en Setup Mode y firma el arranque. En Limine firma el gestor EFI.",
                 ),
-                notice=notice, eyebrow=secure_boot.TITLE, parent=self, cancel_default=True,
+                notice=notice, eyebrow=self._linux_title, parent=self, cancel_default=True,
                 confirm_text=linux_text("Enroll and sign", "Registrar y firmar"),
             )
             if dialog.exec() != QDialog.DialogCode.Accepted:
@@ -1429,7 +1435,7 @@ class FirmwarePage(QWidget):
             kind = "sb-enroll"
             msg = linux_text("Enrolling Secure Boot keys and signing boot…", "Registrando claves de Secure Boot y firmando el arranque…")
         try:
-            result = secure_boot.run_secure_boot_action(action)
+            result = secure_boot.run_secure_boot_action(action, revision=self._linux_revision)
         except (OSError, RuntimeError, ValueError) as error:
             InfoDialog("Secure Boot", str(error), parent=self, tone="red").exec()
             return
@@ -1441,7 +1447,7 @@ class FirmwarePage(QWidget):
         self._set_controls_enabled(False)
 
     def _run_sb_verify(self) -> None:
-        if self.busy or not self._linux_selected:
+        if self.busy or not self._linux_selected or self._recovery_needed:
             return
         try:
             result = secure_boot.run_secure_boot_action("verify")
@@ -1541,11 +1547,10 @@ class FirmwarePage(QWidget):
         self.linux_guide.setEnabled(not self.busy)
         ready = secure_boot.can_check(board, status) and not self.busy
         mastag = self._linux_revision == secure_boot.MASTAG
-        self.ciphay_options.setVisible(not mastag)
         if mastag:
             problem = secure_boot.mastag_preflight(status, check_service=False)
             if problem:
-                self.linux_warning.setText(problem)
+                self.linux_warning.setText(linux_text("Before checking the chip", "Antes de comprobar el chip") + " · " + problem)
                 self.linux_warning.show()
                 ready = False
         self.check_button.setEnabled(ready and not self._flash_finished)
@@ -1585,6 +1590,9 @@ class FirmwarePage(QWidget):
         ))
 
         fix = secure_boot.iommu_fix_status(status=status)
+        removing_iommu = fix.state != "not-installed"
+        native_identity = secure_boot.kernel_has_builtin_iommu_identity()
+        self.iommu_button.setVisible(removing_iommu or not native_identity)
         self.iommu_facts.set("fix", {
             "not-installed": linux_text("Not installed", "No instalado"),
             "installed": linux_text("Installed", "Instalado"),
@@ -1598,6 +1606,10 @@ class FirmwarePage(QWidget):
             next_step = linux_text("Ready · GPU in identity mode", "Listo · GPU en modo identity")
         elif fix.state == "not-installed" and fix.iommu_active:
             next_step = linux_text("Disable IOMMU and restart first", "Desactivar IOMMU y reiniciar primero")
+        elif not removing_iommu and native_identity:
+            next_step = linux_text("Built into the kernel", "Integrado en el kernel")
+        elif fix.state == "not-installed" and mastag:
+            next_step = linux_text("Optional · before enabling IOMMU", "Opcional · antes de activar IOMMU")
         elif fix.state == "not-installed":
             next_step = linux_text("Install fix before enabling BIOS IOMMU", "Instalar ajuste antes de activar en BIOS")
         elif fix.state == "pending-reboot":
@@ -1608,10 +1620,11 @@ class FirmwarePage(QWidget):
             next_step = linux_text("Check GPU group before continuing", "Revisar el grupo de la GPU antes de continuar")
         elif fix.iommu_active and status.iommu == "identity":
             next_step = linux_text("Ready · GPU in identity mode", "Listo · GPU en modo identity")
+        elif mastag:
+            next_step = linux_text("Leave IOMMU off unless needed", "Dejar IOMMU desactivado salvo que se necesite")
         else:
             next_step = linux_text("Enable AMD CBS › NB Configuration › IOMMU", "Activar AMD CBS › NB Configuration › IOMMU")
         self.iommu_facts.set("next", next_step)
-        removing_iommu = fix.state != "not-installed"
         self.iommu_button.setText(
             linux_text("Remove IOMMU fix", "Retirar ajuste IOMMU") if removing_iommu else
             linux_text("Install IOMMU fix", "Instalar ajuste IOMMU")
@@ -1620,7 +1633,8 @@ class FirmwarePage(QWidget):
             not removing_iommu
             and status.tpm == "2"
             and not self._recovery_needed
-            and not secure_boot.kernel_has_builtin_iommu_identity()
+            and not native_identity
+            and not mastag
         )
         if self.iommu_button.property("primaryAction") != iommu_primary:
             self.iommu_button.setObjectName("PrimaryAction" if iommu_primary else "")
@@ -1630,7 +1644,7 @@ class FirmwarePage(QWidget):
         self.iommu_button.setEnabled(
             secure_boot.supported_board(board) and secure_boot.regular_user()
             and not self.busy and not self._recovery_needed
-            and fix.can_remove
+            and fix.can_remove and (removing_iommu or not native_identity)
         )
         if not fix.iommu_known:
             self.iommu_hint.setText(linux_text(
@@ -1639,9 +1653,10 @@ class FirmwarePage(QWidget):
             ))
         elif not removing_iommu and fix.iommu_active and status.iommu == "identity" and status.gpu_driver == "amdgpu":
             self.iommu_hint.setText(linux_text("Ready · GPU in identity mode", "Listo · GPU en modo identity"))
+        elif not removing_iommu and not fix.iommu_active and native_identity:
             self.iommu_hint.setText(linux_text(
-                "Required before enabling IOMMU in the BIOS so amdgpu keeps video output.",
-                "Necesario antes de activar IOMMU en la BIOS para que amdgpu mantenga vídeo.",
+                "Linux 7.4 or newer handles GPU identity mode. Enable IOMMU only if you need it.",
+                "Linux 7.4 o posterior gestiona el modo identity de la GPU. Activa IOMMU solo si lo necesitas.",
             ))
         elif not removing_iommu and fix.iommu_active:
             self.iommu_hint.setText(linux_text(
@@ -1657,6 +1672,11 @@ class FirmwarePage(QWidget):
             self.iommu_hint.setText(linux_text(
                 "Keep IOMMU disabled until the service is active.",
                 "Mantén IOMMU desactivado hasta que el servicio esté activo.",
+            ))
+        elif mastag:
+            self.iommu_hint.setText(linux_text(
+                "MastaG recommends leaving IOMMU off unless needed. On older kernels, install the fix first.",
+                "MastaG recomienda dejar IOMMU desactivado salvo que lo necesites. En kernels antiguos, instala primero el ajuste.",
             ))
         elif removing_iommu:
             self.iommu_hint.setText(linux_text(
@@ -1718,9 +1738,14 @@ class FirmwarePage(QWidget):
             )
         else:
             iommu_ready_for_sb = secure_boot.iommu_ready_for_secure_boot(fix, status)
+            if mastag and status.iommu == "no-group":
+                iommu_ready_for_sb = status.gpu_driver == "amdgpu"
+            can_enroll = status.secure_boot is False and sb.setup_mode is True and status.tpm == "2"
+            self.sb_primary_button.setVisible(status.secure_boot is not True and (not mastag or can_enroll))
             self.sb_primary_button.setText(linux_text("Enroll keys & sign boot", "Crear claves y firmar arranque"))
             self.sb_primary_button.setEnabled(
                 secure_boot.regular_user() and not self.busy and not self._recovery_needed and iommu_ready_for_sb
+                and status.secure_boot is False and sb.setup_mode is True and (can_enroll or not mastag)
             )
             self.sb_verify_button.show()
             self.sb_verify_button.setEnabled(
@@ -1730,6 +1755,26 @@ class FirmwarePage(QWidget):
                 self.sb_hint.setText(linux_text(
                     "Secure Boot is active on this boot.",
                     "Secure Boot está activo en este arranque.",
+                ))
+            elif mastag and status.tpm != "2":
+                self.sb_hint.setText(linux_text(
+                    "After installing MastaG, restart and verify TPM 2.0 before setting up Secure Boot.",
+                    "Tras instalar MastaG, reinicia y comprueba que TPM 2.0 esté activo antes de configurar Secure Boot.",
+                ))
+            elif mastag and (status.secure_boot is None or sb.setup_mode is None):
+                self.sb_hint.setText(linux_text(
+                    "Check Secure Boot and Setup Mode in the BIOS before enrolling keys.",
+                    "Comprueba Secure Boot y Setup Mode en la BIOS antes de registrar claves.",
+                ))
+            elif mastag and sb.setup_mode is False:
+                self.sb_hint.setText(linux_text(
+                    "Keys are already enrolled. Verify signatures before enabling Secure Boot in the BIOS.",
+                    "Ya hay claves registradas. Comprueba las firmas antes de activar Secure Boot en la BIOS.",
+                ))
+            elif mastag and not iommu_ready_for_sb:
+                self.sb_hint.setText(linux_text(
+                    "Check the GPU driver and IOMMU status before signing. MastaG recommends leaving IOMMU off.",
+                    "Comprueba el controlador de la GPU y el estado de IOMMU antes de firmar. MastaG recomienda dejar IOMMU desactivado.",
                 ))
             elif not iommu_ready_for_sb:
                 self.sb_hint.setText(linux_text(

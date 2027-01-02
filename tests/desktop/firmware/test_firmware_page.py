@@ -876,11 +876,11 @@ def test_mastag_card_requires_its_own_checked_backup(page, monkeypatch, tmp_path
     assert page._linux_revision == service.MASTAG
     assert page._checked is None and page._linux_kit is None
     assert page.flash_button.isHidden() and page.usb_workflow.isHidden()
-    assert page.ciphay_options.isHidden()
+    assert not page.iommu_facts.isHidden()
     page._chip_ready(checked)
     assert page.flash_button.isHidden()
     page.linux_card.gamepad_activate()
-    assert not page.ciphay_options.isHidden()
+    assert not page.iommu_facts.isHidden()
     assert page.flash_button.isHidden()
 
 
@@ -968,6 +968,48 @@ def test_iommu_terminal_success_requires_verified_state(page, monkeypatch, tmp_p
     page._linux_task_kind = kind
     page._poll_packages()
     assert message in page._package_message
+
+
+@pytest.mark.parametrize(("secure", "setup", "enroll"), [
+    (False, True, True), (True, False, False), (False, False, False), (None, None, False),
+])
+def test_mastag_secure_boot_is_independent_of_iommu(page, monkeypatch, secure, setup, enroll):
+    service = firmware_module.secure_boot
+    status = service.SecureBootSetupStatus(True, None, setup, "limine", True, "cachyos")
+    monkeypatch.setattr(service, "secure_boot_setup_status", lambda: status)
+    monkeypatch.setattr(service, "boot_status", lambda: service.BootStatus("2", secure, "no-group", "amdgpu", False))
+    monkeypatch.setattr(service, "regular_user", lambda: True)
+    monkeypatch.setattr(service, "iommu_fix_status", lambda **kw: service.IommuFixStatus("not-installed", False, False, True))
+    page.mastag_card.gamepad_activate()
+    assert not page.iommu_facts.isHidden()
+    assert not page.sb_verify_button.isHidden()
+    assert page.sb_primary_button.isHidden() != enroll
+    assert page.sb_primary_button.isEnabled() == enroll
+
+
+@pytest.mark.parametrize(("native", "state", "group", "visible", "enabled"), [
+    (True, "not-installed", "no-group", False, False),
+    (False, "not-installed", "no-group", True, True),
+    (True, "active", "identity", True, False),
+    (True, "installed", "no-group", True, True),
+    (True, "installed", "unknown", True, False),
+    (False, "not-installed", "identity", True, False),
+])
+def test_mastag_iommu_controls(page, monkeypatch, native, state, group, visible, enabled):
+    service = firmware_module.secure_boot
+    monkeypatch.setattr(firmware_module, "read_board_firmware",
+                        lambda: BoardFirmware(board="AMD BC-250", version="P3.00"))
+    monkeypatch.setattr(service, "regular_user", lambda: True)
+    monkeypatch.setattr(service, "kernel_has_builtin_iommu_identity", lambda release=None: native)
+    monkeypatch.setattr(service, "boot_status", lambda: service.BootStatus("2", False, group, "amdgpu", False))
+    fix = service.IommuFixStatus(state, False, group == "identity", group != "unknown")
+    monkeypatch.setattr(service, "iommu_fix_status", lambda **kw: fix)
+    page.mastag_card.gamepad_activate()
+    assert not page.iommu_facts.isHidden()
+    assert page.iommu_button.isHidden() != visible
+    assert page.iommu_button.isEnabled() == enabled
+    if group == "identity" and state == "not-installed":
+        assert "identity" in page.iommu_hint.text()
 
 
 @pytest.mark.parametrize("family", ["fedora", "bazzite"])

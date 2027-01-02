@@ -43,6 +43,8 @@ def _signer_hint(signer: bios.SecureBootSetupStatus, boot: bios.BootStatus, fix:
         return "Install sbctl with your distribution’s package manager to manage Secure Boot keys."
     if boot.secure_boot:
         return "Secure Boot is active on this boot."
+    if boot.secure_boot is None or signer.setup_mode is None:
+        return "Check Secure Boot and Setup Mode in the BIOS before enrolling keys."
     if not bios.iommu_ready_for_secure_boot(fix, boot):
         return "Install the IOMMU fix above first so the updated initramfs is included before signing."
     if signer.setup_mode is False:
@@ -102,7 +104,8 @@ def status(board, store) -> dict:
         "command": plan.command if plan else "", "restart": bool(plan and plan.reboot),
         "can_restore": bios.can_restore(board, boot),
         "can_check": bios.can_check(board, boot), "fix": fix.state, "can_change_fix": fix.can_remove,
-        "can_sign": bios.iommu_ready_for_secure_boot(fix, boot),
+        "can_sign": (boot.secure_boot is False and signer.setup_mode is True
+                     and not signer.uses_distribution_keys and bios.iommu_ready_for_secure_boot(fix, boot)),
         "fix_step": _iommu_step(fix, boot), "signer_hint": _signer_hint(signer, boot, fix),
         "fix_notice": (
             "Keep IOMMU disabled in the BIOS while removing this fix." if fix.state != "not-installed" else

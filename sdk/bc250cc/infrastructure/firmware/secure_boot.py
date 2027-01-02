@@ -386,8 +386,9 @@ def run_iommu_action(action: str, store: FirmwareStore) -> TerminalLaunchResult:
     return TerminalRepository()._abrir_terminal(command, title)
 
 
-def run_secure_boot_action(action: str) -> TerminalLaunchResult:
+def run_secure_boot_action(action: str, *, revision: str = REVISION) -> TerminalLaunchResult:
     """Run an allowlisted Secure Boot preparation command in the embedded terminal."""
+    kit_files(revision)
     if action not in {"install-sbctl", "enroll-and-sign", "verify"}:
         raise ValueError("Unsupported Secure Boot action.")
     if not regular_user():
@@ -398,7 +399,18 @@ def run_secure_boot_action(action: str) -> TerminalLaunchResult:
         if atomic or family in {"fedora", "bazzite", "steamos"}:
             raise RuntimeError("Use your distribution's Secure Boot enrollment procedure.")
         boot = boot_status()
-        if not iommu_ready_for_secure_boot(iommu_fix_status(status=boot), boot):
+        setup = secure_boot_setup_status()
+        if boot.secure_boot is not False or setup.setup_mode is not True:
+            raise RuntimeError("New keys require Secure Boot off and confirmed Setup Mode.")
+        if revision == MASTAG:
+            if not supported_board(read_board_firmware()) or boot.tpm != "2":
+                raise RuntimeError("MastaG requires an AMD BC-250 with P3.00 and TPM 2.0 for new keys.")
+            if setup.bootloader == "limine" and not (setup.has_limine_enroll and shutil.which("limine-update")):
+                raise RuntimeError("Limine requires limine-enroll-config and limine-update before signing.")
+            if setup.bootloader not in {"limine", "grub", "systemd-boot"}:
+                raise RuntimeError("Cannot identify the bootloader. Check the distribution's Secure Boot guide.")
+        without_iommu = revision == MASTAG and boot.iommu == "no-group" and boot.gpu_driver == "amdgpu"
+        if not without_iommu and not iommu_ready_for_secure_boot(iommu_fix_status(status=boot), boot):
             raise RuntimeError("Verify the IOMMU fix first.")
     if action == "install-sbctl":
         plan = _sbctl_package_plan()
@@ -408,30 +420,32 @@ def run_secure_boot_action(action: str) -> TerminalLaunchResult:
     if not shutil.which("sbctl"):
         raise RuntimeError("sbctl is not installed.")
     if action == "verify":
-        command = "sudo sbctl status; echo ''; sudo sbctl verify || true"
+        command = "sudo sbctl status && sudo sbctl verify"
         return TerminalRepository()._abrir_terminal(command, "BC250 · Secure Boot verify")
     # enroll-and-sign: create keys if needed, enroll keeping Microsoft keys (-m)
     # only while BIOS is in Setup Mode, then sign boot entries and fallback EFI.
     setup_var = "/sys/firmware/efi/efivars/SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c"
-    enroll_step = (
-        f'if [ "$(od -An -tx1 -j4 -N1 {setup_var} 2>/dev/null | tr -d " ")" = "01" ]; then '
-        "sudo sbctl enroll-keys -m; fi"
+    setup_check = (
+        f'bc250_setup=$(od -An -tx1 -j4 -N1 {setup_var}) && '
+        '[[ "$bc250_setup" == " 01" ]] || '
+        '{ echo "ERROR: Secure Boot enrollment requires confirmed Setup Mode." >&2; exit 62; }'
     )
     fallback_sign = (
         "for efi in /boot/EFI/BOOT/BOOTX64.EFI /efi/EFI/BOOT/BOOTX64.EFI /boot/efi/EFI/BOOT/BOOTX64.EFI; do "
-        'sudo test -f "$efi" && sudo sbctl sign -s "$efi" || true; done'
+        'if sudo test -f "$efi"; then sudo sbctl sign -s "$efi" || exit $?; fi; done'
     )
     sign_step = (
-        f"sudo limine-enroll-config && sudo limine-mkinitcpio && {fallback_sign}"
-        if shutil.which("limine-enroll-config")
-        else f"sudo sbctl sign-all || true; {fallback_sign}"
+        f"sudo limine-enroll-config && sudo limine-update && {fallback_sign}"
+        if _detect_bootloader() == "limine"
+        else f"sudo sbctl sign-all && {fallback_sign}"
     )
     command = (
         "bc250_rc=0; "
-        "((sudo sbctl create-keys || true) && "
-        f"{enroll_step} && "
+        f"( {setup_check}; "
+        "(sudo test -f /var/lib/sbctl/keys/db/db.key || sudo sbctl create-keys) && "
+        "sudo sbctl enroll-keys -m && "
         f"{sign_step} && "
-        "{ echo ''; sudo sbctl status; sudo sbctl verify || true; }) || "
+        "{ echo ''; sudo sbctl status && sudo sbctl verify; }) || "
         '{ bc250_rc=$?; echo "BC250_SECUREBOOT_FAILURE: Secure Boot enrollment/signing failed (exit $bc250_rc)" >&2; }; '
         "(exit $bc250_rc)"
     )

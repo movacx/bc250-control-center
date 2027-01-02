@@ -292,6 +292,13 @@ class SecureBootGuideDialog(QDialog):
                  "On success, shut down and unplug power for 10 seconds. Check GPU temperature before playing.",
                  "Confirma con FLASH. Espera la verificación. Si falla, mantén la placa encendida y usa la recuperación. "
                  "Si termina bien, apaga y desconecta la alimentación 10 segundos. Comprueba la temperatura de la GPU antes de jugar."),
+                ("Secure Boot after installation", "Secure Boot después de instalar",
+                 "After restarting, check TPM 2.0. If keys are already enrolled, verify signatures. "
+                 "For a first setup, follow your distribution’s instructions. With sbctl and Setup Mode, "
+                 "use Enroll keys & sign boot before enabling Secure Boot in the BIOS. Leave IOMMU off unless needed.",
+                 "Después de reiniciar, comprueba TPM 2.0. Si ya hay claves registradas, comprueba las firmas. "
+                 "Para la primera configuración, sigue la guía de tu distribución. Con sbctl y Setup Mode, "
+                 "usa Crear claves y firmar arranque antes de activar Secure Boot en la BIOS. Deja IOMMU desactivado salvo que lo necesites."),
                 ("Compute units", "Unidades de cómputo",
                  "Start with the factory setting. Use Custom to exclude faulty pairs. 40 working CUs are not guaranteed.",
                  "Empieza con el ajuste de fábrica. Usa Custom para excluir pares defectuosos. Cada placa admite un número distinto de CU."),

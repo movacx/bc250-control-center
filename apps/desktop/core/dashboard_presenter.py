@@ -17,6 +17,8 @@ BIOS_VARIANT_LABELS = {
     "MeiMeiDXE v3": "MeiMeiDXE v3",
     "BC250 Native": "BC250 Native",
     "fTPM 2.0 & Secure Boot": "Ciphay · fTPM 2.0",
+    "MastaG · fTPM 2.0": "MastaG · fTPM 2.0",
+    "fTPM 2.0": "fTPM 2.0",
 }
 
 
