@@ -236,7 +236,8 @@ def test_arch_package_has_canonical_metadata_and_is_accepted_by_pacman(tmp_path)
         return
 
     output = tmp_path / "dist"
-    _run("bash", ROOT / "packaging/build-local-pkg.sh", output)
+    revision = "7"
+    _run("bash", ROOT / "packaging/build-local-pkg.sh", output, env=dict(os.environ, BC250_PKG_RELEASE=revision))
     package = output / f"bc250-control-center-{VERSION}-x86_64.pkg.tar.zst"
 
     # pacman translates its field labels, so the assertions below only hold
@@ -247,7 +248,7 @@ def test_arch_package_has_canonical_metadata_and_is_accepted_by_pacman(tmp_path)
         env={**os.environ, "LANG": "C", "LC_ALL": "C"},
     ).stdout
     assert "Name            : bc250-control-center" in query
-    assert f"Version         : {VERSION}-3" in query
+    assert f"Version         : {VERSION}-{revision}" in query
 
     archive_names = _run("bsdtar", "-tf", package).stdout.splitlines()
     assert ".PKGINFO" in archive_names

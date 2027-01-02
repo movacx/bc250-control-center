@@ -372,6 +372,10 @@ def _reading_check(driver: Driver, hwmon_root: Path) -> list[str]:
     if driver.module == "bc250_memory" and driver.silent_hint:
         commands.extend([
             '  if [[ "$bc250_messages" == *"SMU debug access is locked"* ]]; then',
+            '    if [[ "${bc250_prepare_gddr6:-0}" == 1 ]]; then',
+            "      echo 'PENDING: bc250_memory is installed. SMU debug access is locked. Use Monitor live on the Dashboard after power-on to initialize GDDR6 readings.'",
+            '      exit 0',
+            '    fi',
             "    echo 'ERROR: bc250_memory: SMU debug access is locked. The driver is installed but cannot read GDDR6 yet.'",
             f"    echo {shlex.quote('[ERROR] ' + driver.silent_hint)}",
             '    printf "%s\\n" "$bc250_messages"',
