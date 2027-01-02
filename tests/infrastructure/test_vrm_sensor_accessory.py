@@ -59,6 +59,22 @@ def test_installed_and_reading_reports_the_cpu_vrm_temperature(board):
     assert info["state"] == "active" and info["reading"] == 41
 
 
+def test_working_external_dkms_is_not_offered_for_reinstallation(board, monkeypatch):
+    monkeypatch.setattr(vrm_sensor, "_module_file", lambda: "/lib/modules/test/updates/dkms/bc250_vrm.ko.zst")
+    device = board / "hwmon" / "hwmon4"
+    device.mkdir()
+    (device / "name").write_text("bc250_vrm\n")
+    (device / "temp1_input").write_text("39000\n")
+    info = vrm_sensor.inventory("cachyos")
+    assert info["reading"] == 39
+    assert info["state"] == "managed-elsewhere"
+
+
+def test_unloaded_dkms_without_a_reading_does_not_claim_ownership(board, monkeypatch):
+    monkeypatch.setattr(vrm_sensor, "_module_file", lambda: "/lib/modules/test/updates/dkms/bc250_vrm.ko.zst")
+    assert vrm_sensor.inventory("cachyos")["state"] == "not-installed"
+
+
 def test_the_build_links_both_upstream_objects():
     assert "bc250_vrm-y := bc250_vrm_core.o nct6687_smbus.o" in vrm_sensor.KBUILD
 

@@ -34,7 +34,6 @@ NOTES = {
     ("vrm_sensor", "unsupported"): "Builds with DKMS on Arch, CachyOS, Manjaro, Fedora, Debian, Ubuntu and their derivatives on a BC-250.",
     ("apu_telemetry", "managed-elsewhere"): "Installed with BC250-Telemetry's own installer, so Control Center leaves it alone.",
     ("apu_telemetry", "installed"): "Installed, but no regulator answers over I2C yet. Check the wiring of the modification.",
-    ("vrm_sensor", "managed-elsewhere"): "Your kernel already includes this driver (MastaG's BC-250 kernels do), so there is nothing to build.",
     ("vrm_sensor", "installed"): "Installed, but the regulator does not answer through the fan chip. Run sudo dmesg | grep bc250_vrm to see why.",
     ("vrm_sensor", "update-available"): "This copy was built by an earlier version of Control Center. Press Update to build it again with the current fixes.",
     ("vram_sensor", "update-available"): "This copy was built by an earlier version of Control Center. Press Update to build it again with the current fixes.",
