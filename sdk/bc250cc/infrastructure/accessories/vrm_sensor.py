@@ -125,12 +125,13 @@ def inventory(family: str) -> dict:
     board = _dkms.read(BOARD_NAME_PATH) == _dkms.BOARD_NAME
     reading = cpu_vrm_celsius()
     installed, build = _dkms.sensor_installation(DRIVER, family, SOURCE_DIRECTORY)
+    external = board and not installed and reading is not None
     return {
         "supported": family in FAMILIES and board,
         "version": VERSION,
         "device": board,
         "reading": reading,
-        "state": _dkms.state(
+        "state": "managed-elsewhere" if external else _dkms.state(
             family=family, board=board, bios_ok=True,
             built_in=_dkms.built_into_kernel(_module_file()),
             installed=installed, reading=reading,
