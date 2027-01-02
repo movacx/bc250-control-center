@@ -389,3 +389,41 @@ def test_fedora_before_7_2_keeps_dryhoppeds_installer():
     sidebar.set_state(state)
 
     assert sidebar.gfx_primary_button.request_payload["action"] == "gfx1013_fedora_install"
+
+
+def test_shared_icd_preserves_only_the_32_bit_system_driver(fake_session):
+    import json
+
+    root, run = fake_session
+    icds = root / "usr/share/vulkan/icd.d"
+    (icds / "radeon_icd.i686.json").unlink()
+    (icds / "radeon_icd.json").write_text('{"ICD":{"api_version":"1.4.363","library_path":"libvulkan_radeon.so"}}')
+    compat = root / "usr/lib32/libvulkan_radeon.so"
+    compat.parent.mkdir(parents=True)
+    compat.touch()
+    target = root / "usr/lib/bc250cc-radv"
+    script = _function("install_compat_icd").replace("/usr/", f"{root}/usr/")
+    subprocess.run(["bash", "-ec", f'LIB_DIR="{target}"\n{script}install_compat_icd'], check=True)
+    manifest = json.loads((target / "radeon_icd.i686.json").read_text())
+    assert manifest["ICD"] == {"library_path": str(compat), "library_arch": "32", "api_version": "1.4.363"}
+    output = run()
+    assert ":/usr/lib/bc250cc-radv/radeon_icd.i686.json" in output
+    assert "/usr/share/vulkan/icd.d/radeon_icd.json" not in output
+    compat.unlink()
+    assert "i686" not in run()
+
+
+@pytest.mark.parametrize(("kernel", "patched"), [("7.4.0-6-cachyos", True), ("6.18.68-1-lts", False),
+                                                  ("7.4.0-bc250", False)])
+def test_per_game_launcher_respects_the_running_kernel(fake_session, kernel, patched):
+    root, _ = fake_session
+    helper = SCRIPT.read_text().split("<<'TOOL'\n", 1)[1].split("\nTOOL\n", 1)[0]
+    for path in ("/etc/bc250cc-radv", "/opt/bc250cc-radv", "/usr/", "/proc/cmdline"):
+        helper = helper.replace(path, str(root) + path)
+    helper = helper.replace("release=$(uname -r)", f"release={kernel}")
+    env = {"PATH": os.environ["PATH"]}
+    result = subprocess.run(["bash", "-c", helper, "test", "run", "env"], env=env,
+                            capture_output=True, text=True, check=True)
+    assert ("VK_DRIVER_FILES=" in result.stdout) == patched
+    if patched:
+        assert "radeon_icd.i686.json" in result.stdout
