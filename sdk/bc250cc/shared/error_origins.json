@@ -1050,6 +1050,13 @@
    "SidebarButton.__init__": "UI-0221",
    "SidebarButton.retranslate": "UI-0222",
    "SidebarButton._shown_text": "UI-0223",
+   "SidebarButton._advance_text": "UI-0977",
+   "SidebarButton._start_text_scroll": "UI-0978",
+   "SidebarButton._stop_text_scroll": "UI-0979",
+   "SidebarButton.enterEvent": "UI-0980",
+   "SidebarButton.leaveEvent": "UI-0981",
+   "SidebarButton.focusInEvent": "UI-0982",
+   "SidebarButton.focusOutEvent": "UI-0983",
    "SidebarButton._refresh_text": "UI-0224",
    "SidebarButton.resizeEvent": "UI-0225",
    "SidebarButton.showEvent": "UI-0226",
@@ -1077,6 +1084,10 @@
    "offscreen_in_shown_window": "UI-0246"
   },
   "apps/desktop/components/system_setup_controls.py": {
+   "MemoryParameters.__init__": "PREP-0197",
+   "MemoryParameters._apply": "PREP-0198",
+   "MemoryParameters._request": "PREP-0199",
+   "MemoryParameters.update_parameters": "PREP-0200",
    "ttm_state_text": "PREP-0001",
    "_apply_ttm_capability": "PREP-0002",
    "vram_size_label": "PREP-0003",
@@ -4454,6 +4465,9 @@
    "_active_governor_conflicts": "GPU-0408",
    "build_gpu_dependency_plan": "GPU-0409"
   },
+  "bc250cc/application/preparation/memory_parameters.py": {
+   "validate_parameter": "MEM-0091"
+  },
   "bc250cc/application/preparation/memory_policy.py": {
    "memory_policy_verdict": "MEM-0090"
   },
@@ -5269,6 +5283,7 @@
    "DependenciasRepository.aplicar_community_launch_options": "CORE-0632",
    "DependenciasRepository.preparar_memoria_bazzite": "CORE-0384",
    "DependenciasRepository.preparar_memoria": "CORE-0385",
+   "DependenciasRepository.ajustar_parametro_memoria": "CORE-0698",
    "DependenciasRepository.preparar_vram": "CORE-0386",
    "DependenciasRepository.gestionar_mitigaciones_bazzite": "CORE-0387",
    "DependenciasRepository.gestionar_mensajes_arranque_bazzite": "CORE-0388",
@@ -6566,6 +6581,7 @@
    "SistemaService.aplicar_community_launch_options": "SYS-0641",
    "SistemaService.preparar_memoria_bazzite": "SYS-0425",
    "SistemaService.preparar_memoria": "SYS-0426",
+   "SistemaService.ajustar_parametro_memoria": "SYS-0650",
    "SistemaService.preparar_vram": "SYS-0427",
    "SistemaService.gestionar_mitigaciones_bazzite": "SYS-0428",
    "SistemaService.gestionar_mensajes_arranque_bazzite": "SYS-0429",

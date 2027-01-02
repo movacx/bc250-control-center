@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import (
     QButtonGroup,
@@ -132,8 +132,14 @@ class SidebarButton(QPushButton):
         self.setIcon(_nav_icon(icon_name, self._tone))
         self.setIconSize(EXPANDED_ICON)
         self.setToolTip(self.full_text)
+        self._scroll_offset = 0
+        self._scroll_at_end = False
+        self._scroll_timer = QTimer(self)
+        self._scroll_timer.setInterval(220)
+        self._scroll_timer.timeout.connect(self._advance_text)
 
     def retranslate(self) -> None:
+        self._stop_text_scroll()
         self.full_text = tr(self.source_text)
         self.setToolTip(self.full_text)
         self._refresh_text()
@@ -152,11 +158,60 @@ class SidebarButton(QPushButton):
         option = QStyleOptionButton()
         self.initStyleOption(option)
         contents = self.style().subElementRect(QStyle.SubElement.SE_PushButtonContents, option, self)
-        available = contents.width() - self.iconSize().width() - 4
+        available = contents.width() - self.iconSize().width() - 16
         metrics = self.fontMetrics()
         if available <= 0 or metrics.horizontalAdvance(self.full_text) <= available:
             return self.full_text
-        return metrics.elidedText(self.full_text, Qt.TextElideMode.ElideRight, available)
+        visible = self.full_text[self._scroll_offset:]
+        return metrics.elidedText(visible, Qt.TextElideMode.ElideRight, available)
+
+    def _advance_text(self) -> None:
+        if bool(self.property("collapsed")) or not self.isVisible():
+            self._stop_text_scroll()
+            return
+        if self._scroll_at_end:
+            self._scroll_offset = 0
+            self._scroll_at_end = False
+            self._scroll_timer.setInterval(1200)
+            self._refresh_text()
+            return
+        self._scroll_offset += 1
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        contents = self.style().subElementRect(QStyle.SubElement.SE_PushButtonContents, option, self)
+        available = contents.width() - self.iconSize().width() - 16
+        if self.fontMetrics().horizontalAdvance(self.full_text[self._scroll_offset:]) <= available:
+            self._scroll_at_end = True
+            self._scroll_timer.setInterval(1200)
+        else:
+            self._scroll_timer.setInterval(220)
+        self._refresh_text()
+
+    def _start_text_scroll(self) -> None:
+        if not bool(self.property("collapsed")) and self._shown_text() != self.full_text:
+            self._scroll_timer.start(1200)
+
+    def _stop_text_scroll(self) -> None:
+        self._scroll_timer.stop()
+        self._scroll_offset = 0
+        self._scroll_at_end = False
+        self._refresh_text()
+
+    def enterEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().enterEvent(event)
+        self._start_text_scroll()
+
+    def leaveEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().leaveEvent(event)
+        self._stop_text_scroll()
+
+    def focusInEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().focusInEvent(event)
+        self._start_text_scroll()
+
+    def focusOutEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().focusOutEvent(event)
+        self._stop_text_scroll()
 
     def _refresh_text(self) -> None:
         text = self._shown_text()
@@ -193,6 +248,7 @@ class SidebarButton(QPushButton):
         self.setIcon(_nav_icon(self._icon_name, self._tone, collapsed=bool(self.property("collapsed"))))
 
     def set_collapsed(self, collapsed: bool) -> None:
+        self._stop_text_scroll()
         self.setProperty("collapsed", collapsed)
         self.setIcon(_nav_icon(self._icon_name, self._tone, collapsed=collapsed))
         self.setIconSize(COLLAPSED_ICON if collapsed else EXPANDED_ICON)

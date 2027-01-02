@@ -85,9 +85,10 @@ def inventory() -> dict:
 def command(action: str, policy: str = "preserve", ttm_gib: int = 0, uma_size_mb: int = 0,
             takeover_zram: bool = False, target_mount: str = "",
             kernel_options: tuple[str, ...] = (), smt: str = "",
-            mastag_option: str = "", mastag_value: str = "") -> str:
+            mastag_option: str = "", mastag_value: str = "",
+            parameter: str = "", value: str = "") -> str:
     if action not in {
-        "memory-apply", "acpi-install", "acpi-update", "acpi-uninstall", "acpi-check",
+        "memory-apply", "memory-tune", "acpi-install", "acpi-update", "acpi-uninstall", "acpi-check",
         "telemetry-fix", "telemetry-restore", "vram-read", "vram-apply",
         "kernel-options-set", "kernel-mastag-value", "ttm-apply", "smt-live", "quick-auth-enable", "quick-auth-disable",
     }:
@@ -107,7 +108,14 @@ def command(action: str, policy: str = "preserve", ttm_gib: int = 0, uma_size_mb
     target_mount = str(target_mount or "")
     if target_mount and not re.fullmatch(r"/[A-Za-z0-9_./-]*", target_mount):
         raise ValueError("Invalid swap target mount")
-    if action == "memory-apply":
+    if action == "memory-tune":
+        from bc250cc.application.preparation.memory_parameters import validate_parameter
+
+        validate_parameter(parameter, value)
+        args = f" --parameter {shlex.quote(parameter)}"
+        if value:
+            args += f" --value {shlex.quote(value)}"
+    elif action == "memory-apply":
         args = f" --policy {policy} --ttm {ttm_gib}"
         if takeover_zram:
             args += " --takeover-zram"

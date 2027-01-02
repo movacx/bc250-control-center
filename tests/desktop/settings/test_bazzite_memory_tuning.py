@@ -150,13 +150,20 @@ def test_restore_captures_and_returns_the_whole_zswap_argument_family():
     )
 
     command = build_bazzite_memory_tuning_command("current", 0)
-    assert "zswap\\.(enabled|compressor|max_pool_percent)=" in command
+    assert "zswap\\.(enabled|compressor|max_pool_percent|shrinker_enabled|accept_threshold_percent)=" in command
     script = (
-        'for a in zswap.compressor=zstd "zswap.compressor=lz4;reboot"; do '
+        'for a in zswap.compressor=zstd "zswap.compressor=lz4;reboot" '
+        'zswap.shrinker_enabled={0,1,Y,N,y,n} zswap.accept_threshold_percent=90 '
+        'zswap.shrinker_enabled=2 zswap.accept_threshold_percent=-1; do '
         f'if [[ "$a" =~ {ZSWAP_KARG_VALID} ]]; then echo "ok $a"; else echo "no $a"; fi; done'
     )
     result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
-    assert result.stdout.splitlines() == ["ok zswap.compressor=zstd", "no zswap.compressor=lz4;reboot"]
+    assert result.stdout.splitlines() == [
+        "ok zswap.compressor=zstd", "no zswap.compressor=lz4;reboot",
+        *(f"ok zswap.shrinker_enabled={value}" for value in "01YNyn"),
+        "ok zswap.accept_threshold_percent=90",
+        "no zswap.shrinker_enabled=2", "no zswap.accept_threshold_percent=-1",
+    ]
 
 
 def test_kernel_default_ttm_is_selectable_on_bazzite_after_a_generic_refresh(qtbot):

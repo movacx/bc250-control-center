@@ -94,7 +94,8 @@ class Sandbox:
                 ]})
             return self.fs
         if args[0] == "swapon":
-            self.put("/proc/swaps", self.host.read("/proc/swaps") + f"\n{args[-1]} file 16777216 0 -2\n")
+            size = self.host.path(args[-1]).stat().st_size // 1024 if self.host.path(args[-1]).is_file() else 16777216
+            self.put("/proc/swaps", self.host.read("/proc/swaps") + f"\n{args[-1]} file {size} 0 -2\n")
         if args[0] == "swapoff":
             self.put("/proc/swaps", "\n".join(line for line in self.host.read("/proc/swaps").splitlines()
                                               if not line.startswith(args[-1])) + "\n")
@@ -1456,6 +1457,160 @@ def _zswap_knobs(sandbox, compressor="lzo", pool="20", zpool="zbud", shrinker="N
     for key, value in (("swappiness", "60"), ("page-cluster", "3"),
                        ("watermark_boost_factor", "15000"), ("watermark_scale_factor", "10")):
         sandbox.put(f"{memory.VM}/{key}", value)
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("vm../etc/passwd", "1"), ("vm.swappiness", "201"), ("vm.swappiness", "09"),
+    ("vm.swappiness", True), ("vm.page-cluster", "4"), ("vm.watermark_boost_factor", "-1"),
+    ("vm.watermark_scale_factor", "0"), ("zswap.shrinker_enabled", "0"),
+    ("zswap.compressor", "lz4;id"), ("zswap.max_pool_percent", "9"),
+    ("zswap.accept_threshold_percent", "101"), ("zswap.accept_threshold_percent", "５０"),
+    ("restore", "1"),
+])
+def test_invalid_memory_parameters_are_rejected_at_both_boundaries(sandbox, key, value):
+    from bc250cc.infrastructure.ipc.system_setup import command
+
+    _zswap_knobs(sandbox)
+    memory.apply(sandbox.host, "zswap-16")
+    before = sandbox.host.state("memory")
+    with pytest.raises(ValueError):
+        command("memory-tune", parameter=key, value=value)
+    with pytest.raises(SetupError):
+        memory.tune(sandbox.host, key, value)
+    assert sandbox.host.state("memory") == before
+
+
+@pytest.mark.parametrize("system", ["systemd", "openrc", "steamos"])
+def test_memory_overrides_survive_boot_and_both_resets(sandbox, system):
+    host = sandbox.host
+    if system == "openrc":
+        sandbox.put("/run/openrc/softlevel", "default")
+    elif system == "steamos":
+        sandbox.put("/etc/os-release", STEAMOS_RELEASE)
+    _zswap_knobs(sandbox)
+    sandbox.put(f"{memory.ZSWAP_PARAMETERS}/accept_threshold_percent", "90")
+    memory.apply(host, "zswap-32")
+    changes = {
+        "zswap.shrinker_enabled": "N", "zswap.compressor": "zstd",
+        "zswap.max_pool_percent": "30", "zswap.accept_threshold_percent": "75",
+        "vm.swappiness": "120", "vm.page-cluster": "2",
+        "vm.watermark_boost_factor": "0", "vm.watermark_scale_factor": "50",
+    }
+    for key, value in changes.items():
+        memory.tune(host, key, value)
+    assert "vm.swappiness = 120" in host.read(memory.SYSCTL)
+    if system == "steamos":
+        assert "shrinker_enabled - - - - N" in host.read(memory.STEAMOS_ZSWAP_TMPFILES)
+    _zswap_knobs(sandbox, shrinker="Y")
+    sandbox.put(f"{memory.ZSWAP_PARAMETERS}/accept_threshold_percent", "90")
+    memory.boot(host)
+    rows = {row["key"]: row for row in memory.status(host)["advanced"]["rows"]}
+    for key, value in changes.items():
+        assert rows[key]["live"] == rows[key]["configured"] == value
+    memory.tune(host, "restore")
+    assert host.read(f"{memory.ZSWAP_PARAMETERS}/shrinker_enabled") == "Y"
+    assert host.read(f"{memory.ZSWAP_PARAMETERS}/max_pool_percent") == ("10" if system == "steamos" else "25")
+    assert host.read(f"{memory.VM}/swappiness") == "100"
+    assert not memory.status(host)["advanced"]["overridden"]
+    memory.apply(host, "restore")
+    assert host.read(f"{memory.VM}/swappiness") == "60"
+    assert host.read(f"{memory.ZSWAP_PARAMETERS}/shrinker_enabled") == "N"
+
+
+def test_disk_swap_allows_only_vm_tuning_and_keeps_foreign_settings(sandbox):
+    _zswap_knobs(sandbox)
+    host = sandbox.host
+    memory.apply(host, "swap-16")
+    with pytest.raises(SetupError):
+        memory.tune(host, "zswap.shrinker_enabled", "N")
+    sandbox.put(memory.SYSCTL, "vm.swappiness = 30")
+    with pytest.raises(SetupError):
+        memory.tune(host, "vm.swappiness", "120")
+    assert host.read(memory.SYSCTL) == "vm.swappiness = 30"
+    assert host.read(f"{memory.VM}/swappiness") == "60"
+    host.path(memory.SYSCTL).unlink()
+    memory.tune(host, "vm.swappiness", "120")
+    assert host.read(f"{memory.VM}/swappiness") == "120"
+    memory.tune(host, "restore")
+    assert host.read(f"{memory.VM}/swappiness") == "60"
+    assert not host.path(memory.SYSCTL).exists()
+
+
+def test_memory_tuning_failure_restores_state_and_live_values(sandbox, monkeypatch):
+    host = sandbox.host
+    _zswap_knobs(sandbox)
+    memory.apply(host, "zswap-16")
+    before = host.state("memory")
+    original = host.parameter
+
+    def fail_after_write(path, value):
+        original(path, value)
+        if value == "130":
+            raise SetupError("Simulated failure")
+
+    monkeypatch.setattr(host, "parameter", fail_after_write)
+    with pytest.raises(SetupError):
+        memory.tune(host, "vm.swappiness", "130")
+    assert host.state("memory") == before
+    assert host.read(f"{memory.VM}/swappiness") == "100"
+    assert "vm.swappiness = 100" in host.read(memory.SYSCTL)
+
+
+def test_bazzite_tuning_keeps_original_kargs_and_restores_vm(sandbox):
+    host = sandbox.host
+    _zswap_knobs(sandbox, shrinker="Y")
+    sandbox.put("/etc/os-release", "ID=bazzite\nID_LIKE=fedora\n")
+    sandbox.put("/run/ostree-booted", "")
+    host.managed(memory.FOREIGN_ZRAM_MARKER, "")
+    host.managed(memory.BAZZITE_ZSWAP_STATE, "zswap.shrinker_enabled=0\n")
+    sandbox.kargs = "quiet zswap.enabled=1 zswap.shrinker_enabled=y"
+    memory.tune(host, "zswap.shrinker_enabled", "N")
+    assert "zswap.shrinker_enabled=N" in sandbox.kargs
+    assert host.read(f"{memory.ZSWAP_PARAMETERS}/shrinker_enabled") == "Y"
+    memory.tune(host, "vm.swappiness", "130")
+    assert host.read(f"{memory.VM}/swappiness") == "130"
+    memory.tune(host, "restore")
+    assert sandbox.kargs == "quiet zswap.enabled=1 zswap.shrinker_enabled=y"
+    assert host.read(f"{memory.VM}/swappiness") == "60"
+    assert not host.path(memory.SYSCTL).exists()
+    assert "zswap.shrinker_enabled=0" in host.read(memory.BAZZITE_ZSWAP_STATE)
+
+
+def test_memory_page_shows_profile_and_stages_only_requested_changes(sandbox, qtbot):
+    from apps.desktop.pages.additional_settings import AdditionalSettingsPage
+
+    _zswap_knobs(sandbox)
+    page = AdditionalSettingsPage(memory_only=True)
+    qtbot.addWidget(page)
+    panel = page.panel
+    table = panel.memory_workspace.parameters
+    requests = []
+    page.dependency_action_requested.connect(requests.append)
+
+    def refresh():
+        panel._update_memory_controls({"system_setup": {
+            "helper_available": True, "memory": memory.status(sandbox.host),
+        }})
+
+    refresh()
+    assert not table.table.isHidden()
+    current, profile, editor, apply = table.controls["zswap.shrinker_enabled"]
+    assert not editor.isEnabled() and not apply.isEnabled()
+    memory.apply(sandbox.host, "zswap-16")
+    refresh()
+    assert current.text() == profile.text() == editor.currentText() == "Y"
+    editor.setCurrentText("N")
+    refresh()
+    assert editor.currentText() == "N"
+    assert not requests
+    apply.click()
+    assert requests == [{"action": "memory_parameter", "parameter": "zswap.shrinker_enabled",
+                         "value": "N", "reboot": False}]
+    memory.tune(sandbox.host, "zswap.shrinker_enabled", "N")
+    refresh()
+    assert current.text() == "N" and profile.text() == "Y"
+    table.restore.click()
+    assert requests[-1]["parameter"] == "restore"
 
 
 def test_zswap_is_tuned_before_it_is_enabled_and_restored_exactly(sandbox):

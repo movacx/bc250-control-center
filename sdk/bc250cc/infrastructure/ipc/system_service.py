@@ -569,6 +569,9 @@ class SistemaService:
     def preparar_memoria(self, policy: str, ttm_gib: int, *, takeover_zram: bool = False, target_mount: str = ''):
         return self.repo.preparar_memoria(policy, ttm_gib, takeover_zram=takeover_zram, target_mount=target_mount)
 
+    def ajustar_parametro_memoria(self, parameter: str, value: str = ""):
+        return self.repo.ajustar_parametro_memoria(parameter, value)
+
     def preparar_vram(self, uma_size_mb: int):
         return self.repo.preparar_vram(uma_size_mb)
 

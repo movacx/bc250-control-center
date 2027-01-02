@@ -464,6 +464,13 @@ class DependenciasRepository(SteamosDependenciesMixin):
             'BC250 Memory & Swap',
         )
 
+    def ajustar_parametro_memoria(self, parameter: str, value: str = ""):
+        command = system_setup_command("memory-tune", parameter=parameter, value=value)
+        return self._abrir_terminal(
+            wrap_steamos_writable_command(command, family=self._os_repository().family),
+            "BC250 Memory & Swap",
+        )
+
     def preparar_vram(self, uma_size_mb: int):
         return self._abrir_terminal(
             system_setup_command('vram-apply', uma_size_mb=int(uma_size_mb)),

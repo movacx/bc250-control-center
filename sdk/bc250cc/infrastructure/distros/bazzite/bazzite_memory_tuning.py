@@ -18,8 +18,11 @@ TTM_DEFAULT = -1
 #: change, removed and restored as one family, so a restore puts back exactly
 #: the arguments the image had — the same tuning the mutable adapter applies
 #: through sysfs (see platform/provisioners/system/system_setup_memory.py).
-ZSWAP_KARG_PATTERN = r"^zswap\.(enabled|compressor|max_pool_percent)="
-ZSWAP_KARG_VALID = r"^zswap\.(enabled=(0|1|Y|N|y|n)|compressor=[a-z0-9-]+|max_pool_percent=[0-9]+)$"
+ZSWAP_KARG_PATTERN = r"^zswap\.(enabled|compressor|max_pool_percent|shrinker_enabled|accept_threshold_percent)="
+ZSWAP_KARG_VALID = (
+    r"^zswap\.(enabled=(0|1|Y|N|y|n)|compressor=[a-z0-9-]+|max_pool_percent=[0-9]+"
+    r"|shrinker_enabled=(0|1|Y|N|y|n)|accept_threshold_percent=[0-9]+)$"
+)
 ZSWAP_TUNING_KARGS = ("zswap.compressor=lz4", "zswap.max_pool_percent=25")
 
 
@@ -317,7 +320,20 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
         lines.append("bc250_karg_args+=(--append-if-missing=zswap.enabled=1)")
         # The same pool the mutable adapter tunes through sysfs: lz4 and a
         # quarter of RAM. A kernel without lz4 built in keeps its default.
-        lines.extend(f"bc250_karg_args+=(--append-if-missing={karg})" for karg in ZSWAP_TUNING_KARGS)
+        # Reapplying a profile must retain its active overrides. A first
+        # installation still saves and replaces the original deployment args.
+        lines.extend((
+            "bc250_tuned=0",
+            "if sudo test -f /var/lib/bc250-control-center/system-setup/memory.json && "
+            "sudo grep -Fq 'bazzite_tuning' /var/lib/bc250-control-center/system-setup/memory.json; then bc250_tuned=1; fi",
+            "if [ \"$bc250_tuned\" = 1 ]; then",
+            "  for bc250_arg in \"${bc250_old_zswap[@]}\"; do",
+            "    case \"$bc250_arg\" in zswap.enabled=*) ;; *) bc250_karg_args+=(\"--append-if-missing=$bc250_arg\");; esac",
+            "  done",
+            "else",
+        ))
+        lines.extend(f"  bc250_karg_args+=(--append-if-missing={karg})" for karg in ZSWAP_TUNING_KARGS)
+        lines.append("fi")
     elif policy in ZRAM_SWAP_POLICIES:
         lines.extend((
             "mapfile -t bc250_old_zswap < <(rpm-ostree kargs | tr ' ' '\\n' | grep -E '" + ZSWAP_KARG_PATTERN + "' || true)",
@@ -355,6 +371,13 @@ def build_bazzite_memory_tuning_command(policy: str, ttm_gib: int) -> str:
         "if [ \"$bc250_remove_ttm_state\" -eq 1 ]; then sudo rm -f \"$bc250_ttm_state\"; fi",
         "if [ \"$bc250_remove_zswap_state\" -eq 1 ]; then sudo rm -f \"$bc250_zswap_state\"; fi",
     ))
+    if policy in {"current", *ZRAM_SWAP_POLICIES}:
+        lines.extend((
+            "if sudo test -f /var/lib/bc250-control-center/system-setup/memory.json && "
+            "sudo grep -Fq 'bazzite_tuning' /var/lib/bc250-control-center/system-setup/memory.json; then",
+            "  sudo /usr/libexec/bc250-control-center/bc250-system-setup-helper bazzite-tuning-restore",
+            "fi",
+        ))
     if policy == 'current':
         lines.extend((
             'if [ "$bc250_defer_restore" -eq 1 ]; then',
