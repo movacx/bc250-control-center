@@ -1,6 +1,6 @@
 # BC250 Quick Access (Decky)
 
-Optional Game Mode panel for BC250 Control Center (`v2.0.2`). Built for controller navigation and quick hardware adjustments without leaving Steam Big Picture. It complements the desktop application rather than replacing it.
+Optional Game Mode panel for BC250 Control Center (`v2.0.3`). Built for controller navigation and quick hardware adjustments without leaving Steam Big Picture. It complements the desktop application rather than replacing it.
 
 <p align="center">
   <img src="../../assets/screenshots/decky/demo-decky.gif" alt="BC250 Quick Access demo" width="520">

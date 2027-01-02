@@ -3137,6 +3137,8 @@
    "_ImageCard._set_fact": "FW-0253",
    "SecureBootCard.__init__": "FW-0254",
    "SecureBootCard.retranslate": "FW-0255",
+   "MastaGCard.__init__": "FW-0371",
+   "MastaGCard.retranslate": "FW-0372",
    "FirmwareCard.__init__": "FW-0039",
    "FirmwareCard.image_key": "FW-0040",
    "FirmwareCard.set_selected": "FW-0041",
@@ -3158,6 +3160,7 @@
    "_FirmwareList.sizeHint": "FW-0061",
    "FirmwarePage.__init__": "FW-0062",
    "FirmwarePage._build_firmware_panel": "FW-0063",
+   "FirmwarePage._linux_title": "FW-0373",
    "FirmwarePage._select_linux": "FW-0256",
    "FirmwarePage._build_linux_panel": "FW-0257",
    "FirmwarePage._recheck_linux": "FW-0265",
@@ -5773,6 +5776,7 @@
    "UsbPreparation._verify": "FW-0199"
   },
   "bc250cc/infrastructure/firmware/secure_boot.py": {
+   "kit_files": "FW-0374",
    "sources": "FW-0331",
    "prepare": "FW-0332",
    "supported_board": "FW-0333",
@@ -5796,6 +5800,7 @@
    "boot_status": "FW-0348",
    "can_restore": "FW-0368",
    "can_check": "FW-0349",
+   "mastag_preflight": "FW-0375",
    "read_chip": "FW-0350",
    "check_chip": "FW-0351",
    "save_backup": "FW-0352",

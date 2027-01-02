@@ -81,7 +81,7 @@ class FanRepository:
             "echo 'options nct6683 force=true' | sudo tee /etc/modprobe.d/nct6683.conf >/dev/null",
             "sudo rm -f /etc/modules-load.d/nct6687.conf",
             "sudo rm -f /etc/modprobe.d/nct6687.conf",
-            'if command -v dracut >/dev/null 2>&1 && [ -d /boot ]; then sudo dracut --force 2>/dev/null || true; fi',
+            'if [ ! -e /run/ostree-booted ] && command -v dracut >/dev/null 2>&1 && [ -d /boot ]; then sudo dracut --force 2>/dev/null || true; fi',
             'if command -v mkinitcpio >/dev/null 2>&1; then sudo mkinitcpio -P 2>/dev/null || true; fi',
             'echo "OK: nct6683 configured for read-only monitoring."',
             'echo "Reboot if sensors do not show nct6686-isa-0a20."',

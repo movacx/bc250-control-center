@@ -1031,7 +1031,15 @@ class GPURepository:
             self._cyan_metrics_overlay_preflight_command(),
             self._cyan_activation_dbus_repair_command() + ";",
             self._cyan_gpu_device_command(service),
-            f"sudo systemctl restart {service};",
+            f'bc250_unit_state=$(systemctl show {service} -p LoadState --value) || '
+            '{ echo "ERROR: Cannot query the Cyan service. Check systemd availability."; exit 62; };',
+            'if [ "$bc250_unit_state" = "not-found" ]; then '
+            f'echo "ERROR: {service} is missing. Run Prepare dependencies with the selected GPU governor."; '
+            'exit 62; fi;',
+            f"sudo systemctl restart {service} || {{ bc250_rc=$?; "
+            f'echo "ERROR: Restart of {service} failed (exit $bc250_rc)."; '
+            f"systemctl status {service} --no-pager --full || true; "
+            f"journalctl -b -u {service} -n 20 --no-pager || true; exit \"$bc250_rc\"; }};",
             *self._cyan_dbus_wait_steps(
                 service,
                 "Cyan restarted but its D-Bus name is unavailable after policy repair",

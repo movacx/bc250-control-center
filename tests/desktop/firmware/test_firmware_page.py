@@ -862,6 +862,28 @@ def test_no_wrapped_text_on_the_page_is_cut_off(qtbot, page, monkeypatch, tmp_pa
     assert clipped == []
 
 
+def test_mastag_card_requires_its_own_checked_backup(page, monkeypatch, tmp_path):
+    service = firmware_module.secure_boot
+    monkeypatch.setattr(service, "can_check", lambda *args: True)
+    monkeypatch.setattr(service, "mastag_preflight", lambda *args, **kwargs: "")
+    page.linux_card.gamepad_activate()
+    backup = tmp_path / "backup.rom"
+    backup.touch()
+    checked = service.ChipResult("W25Q128.V", backup, True, digest="a" * 64)
+    page._chip_ready(checked)
+    assert not page.flash_button.isHidden()
+    page.mastag_card.gamepad_activate()
+    assert page._linux_revision == service.MASTAG
+    assert page._checked is None and page._linux_kit is None
+    assert page.flash_button.isHidden() and page.usb_workflow.isHidden()
+    assert page.ciphay_options.isHidden()
+    page._chip_ready(checked)
+    assert page.flash_button.isHidden()
+    page.linux_card.gamepad_activate()
+    assert not page.ciphay_options.isHidden()
+    assert page.flash_button.isHidden()
+
+
 def test_linux_card_switches_workflow_and_only_offers_checked_kit(qtbot, page, monkeypatch, tmp_path):
     _plug(qtbot, page, KINGSTON)
     page.linux_card.gamepad_activate()

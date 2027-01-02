@@ -142,6 +142,23 @@ def test_rocm_check_rejects_cpu_build_and_compares_the_correct_gpu(monkeypatch, 
         exec(experimental.ROCM_PROBE, {})
 
 
+def test_rocm_status_distinguishes_missing_torch_from_a_failed_install(monkeypatch, capsys):
+    import sys
+
+    from bc250cc.infrastructure.gpu.stack import experimental
+
+    monkeypatch.delitem(sys.modules, "torch", raising=False)
+    monkeypatch.setattr(sys, "path", [])
+    monkeypatch.setattr(sys, "argv", ["-c", "--status-only"])
+    with pytest.raises(SystemExit) as result:
+        exec(experimental.ROCM_PROBE, {})
+    assert result.value.code == 0
+    assert "NOT INSTALLED" in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["-c"])
+    with pytest.raises(SystemExit, match="PyTorch is missing"):
+        exec(experimental.ROCM_PROBE, {})
+
+
 def test_rocm_preparation_keeps_only_a_verified_offline_install(tmp_path, monkeypatch):
     import sys
     import venv

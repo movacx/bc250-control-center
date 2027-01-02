@@ -5,6 +5,23 @@ from bc250cc.infrastructure.firmware.board import BoardFirmware
 from bc250cc.infrastructure.firmware.store import FirmwareStore, sha256_of
 
 
+def test_mastag_cannot_reuse_ciphay_kit(tmp_path):
+    for relative, size, _ in secure_boot.FILES:
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(bytes(size))
+    (tmp_path / secure_boot.MASTAG_FILES[0][0]).write_bytes(b"wrong image")
+    with pytest.raises(ValueError):
+        secure_boot.verify_kit(tmp_path, secure_boot.MASTAG)
+    with pytest.raises(ValueError, match="Unknown Linux firmware"):
+        secure_boot.sources("unknown")
+
+
+def test_mastag_preflight_blocks_active_iommu():
+    status = secure_boot.BootStatus("2", False, "identity", "amdgpu", False)
+    assert "IOMMU" in secure_boot.mastag_preflight(status, check_service=False)
+
+
 def test_private_kit_preserves_backups_and_rejects_corruption(tmp_path, monkeypatch):
     source = tmp_path / "source"
     source.write_bytes(b"sample")
@@ -159,7 +176,7 @@ def test_recovery_refuses_modified_backup_before_authorization(tmp_path, monkeyp
     checked = secure_boot.ChipResult("W25Q128.V", backup, True, "", sha256_of(backup))
     with backup.open("r+b") as data:
         data.write(b"changed")
-    monkeypatch.setattr(secure_boot, "verify_kit", lambda kit: None)
+    monkeypatch.setattr(secure_boot, "verify_kit", lambda kit, revision: None)
     monkeypatch.setattr(secure_boot, "can_restore", lambda *args: True)
     monkeypatch.setattr(secure_boot, "read_chip", lambda **kwargs: pytest.fail("Unexpected chip access"))
     with pytest.raises(ValueError, match="backup has changed"):
@@ -183,8 +200,8 @@ def test_writer_journals_before_launch_and_recovers_only_incomplete_operations(t
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     monkeypatch.setattr(secure_boot, "read_board_firmware", lambda: BoardFirmware(board="AMD BC-250", version="P3.00"))
     monkeypatch.setattr(secure_boot, "can_check", lambda *args: True)
-    monkeypatch.setattr(secure_boot, "verify_kit", lambda kit: None)
-    monkeypatch.setattr(secure_boot, "compare_kit", lambda kit, backup: (True, ""))
+    monkeypatch.setattr(secure_boot, "verify_kit", lambda kit, revision: None)
+    monkeypatch.setattr(secure_boot, "compare_kit", lambda kit, backup, revision: (True, ""))
     image = tmp_path / secure_boot.FILES[0][0]
     image.parent.mkdir()
     image.write_bytes(b"image")

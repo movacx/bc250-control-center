@@ -56,7 +56,7 @@ def _receipt() -> Path:
 
 def _reference(checked: bios.ChipResult) -> str:
     # Bind confirmation to this exact read, even when two backups have the same bytes.
-    return hashlib.sha256(f"{checked.backup}:{checked.digest}:{bios._boot_id()}".encode()).hexdigest()
+    return hashlib.sha256(f"{checked.revision}:{checked.backup}:{checked.digest}:{bios._boot_id()}".encode()).hexdigest()
 
 
 def _checked() -> bios.ChipResult | None:
@@ -123,6 +123,9 @@ def status(board, store) -> dict:
         if checked:
             if checked.backup.is_symlink() or not checked.backup.is_file():
                 raise ValueError("The original backup has changed. Do not write to the chip.")
+            if checked.revision == bios.MASTAG:
+                result.update(title=bios.MASTAG_TITLE, project=bios.MASTAG_URL, revision=bios.MASTAG,
+                              can_check=False, can_change_fix=False, can_sign=False)
             result.update(backup=str(checked.backup), chip=checked.chip, compatible=checked.compatible,
                           detail=checked.detail, reference=_reference(checked))
     except (OSError, ValueError, RuntimeError) as error:
@@ -161,6 +164,8 @@ def write(action: str, reference: str, confirmation: str) -> str:
         if result.writing_started or restoring:
             raise RuntimeError(f"{result.detail} Keep the board powered on. Open Firmware to resume recovery.")
         raise RuntimeError(result.detail)
+    if checked.revision == bios.MASTAG:
+        return "Shut down and unplug power for 10 seconds. Check GPU temperature before playing."
     return "Power off completely, then turn the board back on."
 
 

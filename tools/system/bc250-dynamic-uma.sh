@@ -105,7 +105,14 @@ if [[ "$action" == status ]]; then
     fi
     command -v rpmbuild >/dev/null || command -v podman >/dev/null ||
       echo "Building a kmod package requires rpmbuild or Podman."
-    rpm-ostree status || die "Cannot read rpm-ostree deployments. Check systemctl status rpm-ostreed.service before retrying UMA."
+    if ! deployment_status="$(rpm-ostree status 2>&1)"; then
+      printf '%s\n' "$deployment_status" >&2
+      if [[ "$deployment_status" == *"Malformed overlay initrd filename"* ]]; then
+        die "rpm-ostree rejected an overlay initrd in the boot configuration. No UMA changes were made. Check the deployment with your distribution before retrying. Do not delete the initramfs."
+      fi
+      die "Cannot read rpm-ostree deployments. Check systemctl status rpm-ostreed.service before retrying UMA."
+    fi
+    printf '%s\n' "$deployment_status"
   elif [[ "$route" == dkms ]]; then
     built_ko="$state/out/amdgpu-$kernel.ko"
     dkms_installed=0

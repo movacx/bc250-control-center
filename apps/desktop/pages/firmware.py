@@ -499,20 +499,20 @@ class SecureBootCard(_ImageCard):
     )
 
     HIGHLIGHTS = (
-        ("TPM 2.0 built into the APU", "TPM 2.0 integrado en la APU"),
+        ("Extra CPU cores · off by default", "Núcleos extra de CPU · desactivados de fábrica"),
         ("Secure Boot key management", "Gestión de claves de Secure Boot"),
         ("Keeps the VRAM split", "Conserva el reparto de VRAM"),
         ("Optional GPU fix for IOMMU", "Ajuste opcional de IOMMU para la GPU"),
     )
 
     def __init__(self) -> None:
-        super().__init__("P3.00 · fTPM 2.0 & Secure Boot", self.HIGHLIGHTS)
+        super().__init__(secure_boot.TITLE, self.HIGHLIGHTS)
         self.retranslate()
 
     def retranslate(self) -> None:
         self.summary.setText(linux_text(
-            "Ciphay’s modified P3.00 BIOS adds firmware TPM and Secure Boot. The Linux installer preserves your settings.",
-            "La BIOS P3.00 modificada por Ciphay añade fTPM y Secure Boot. El instalador de Linux conserva tus ajustes.",
+            "Ciphay adds fTPM 2.0 and Secure Boot. This BIOS has no CU unlock or MeiMeiDXE v3 SMU patches.",
+            "Ciphay añade fTPM 2.0 y Secure Boot. Esta BIOS no incluye el desbloqueo de CU ni los parches SMU de MeiMeiDXE v3.",
         ))
         for row, labels in zip(self.highlight_rows, self.HIGHLIGHTS):
             row.text.setText(linux_text(*labels))
@@ -520,6 +520,32 @@ class SecureBootCard(_ImageCard):
         self._set_fact("tpm", "2.0")
         self._set_fact("boot", linux_text("Off by default", "Inicialmente inactivo"))
         self._set_fact("iommu", linux_text("Optional", "Opcional"))
+
+class MastaGCard(_ImageCard):
+    FACTS = (("method", "Installation"), ("cores", "CPU cores"), ("cu", "Compute units"), ("boot", "Secure Boot"))
+    HIGHLIGHTS = (
+        ("AMD fTPM 2.0", "AMD fTPM 2.0"),
+        ("MeiMeiDXE v3 · SMU and ACPI patches", "MeiMeiDXE v3 · Parches SMU y ACPI"),
+        ("CU pairs selectable in BIOS", "Pares de CU seleccionables en la BIOS"),
+        ("Cold boot fix", "Corrección del arranque en frío"),
+    )
+
+    def __init__(self):
+        super().__init__(secure_boot.MASTAG_TITLE, self.HIGHLIGHTS)
+        self.retranslate()
+
+    def retranslate(self):
+        self.summary.setText(linux_text(
+            "MastaG combines Ciphay’s fTPM and Secure Boot with MeiMeiDXE v3. Update the kernel before flashing.",
+            "MastaG combina el fTPM y Secure Boot de Ciphay con MeiMeiDXE v3. Actualiza el kernel antes de flashear.",
+        ))
+        for row, labels in zip(self.highlight_rows, self.HIGHLIGHTS):
+            row.text.setText(linux_text(*labels))
+        self._set_fact("method", "Linux · flashrom")
+        self._set_fact("cores", "8 / 8")
+        self._set_fact("cu", linux_text("Up to 40", "Hasta 40"))
+        self._set_fact("boot", linux_text("Off by default", "Inicialmente inactivo"))
+
 
 class FirmwareCard(_ImageCard):
     variant_changed = pyqtSignal(str)
@@ -820,6 +846,7 @@ class FirmwarePage(QWidget):
         self._family_key = DEFAULT_FAMILY.key
         self._linux_selected = False
         self._linux_kit: Path | None = None
+        self._linux_revision = secure_boot.REVISION
         self._checked: secure_boot.ChipResult | None = None
         self._flash_step = ""
         self._flash_finished = False
@@ -837,7 +864,9 @@ class FirmwarePage(QWidget):
         self._linux_task_kind = ""
         self._align_card_timer = QTimer(self)
         self._align_card_timer.setSingleShot(True)
-        self._align_card_timer.timeout.connect(lambda: self.firmware_list.ensureWidgetVisible(self.linux_card))
+        self._align_card_timer.timeout.connect(lambda: self.firmware_list.ensureWidgetVisible(
+            self.mastag_card if self._linux_revision == secure_boot.MASTAG else self.linux_card
+        ))
         self._package_timer = QTimer(self)
         self._package_timer.setInterval(750)
         self._package_timer.timeout.connect(self._poll_packages)
@@ -916,7 +945,7 @@ class FirmwarePage(QWidget):
         rows.setSpacing(8)
         self.firmware_cards: dict[str, FirmwareCard] = {}
         self.category_headings: dict[str, HeadingLabel] = {}
-        modded_order = ("meimeidxe-v3", "linux_ftpm", "p3-chipset-menu", "bc250-native")
+        modded_order = ("meimeidxe-v3", "linux_ftpm", "mastag_linux", "p3-chipset-menu", "bc250-native")
         for origin, title in CATEGORIES:
             heading = _heading(title, "firmwareCategory")
             if self.category_headings:
@@ -936,6 +965,9 @@ class FirmwarePage(QWidget):
                 self.linux_card = SecureBootCard()
                 self.linux_card.activated.connect(self._select_linux)
                 origin_cards["linux_ftpm"] = self.linux_card
+                self.mastag_card = MastaGCard()
+                self.mastag_card.activated.connect(lambda: self._select_linux(secure_boot.MASTAG))
+                origin_cards["mastag_linux"] = self.mastag_card
                 for key in modded_order:
                     if key in origin_cards:
                         rows.addWidget(origin_cards.pop(key))
@@ -946,13 +978,27 @@ class FirmwarePage(QWidget):
         card.body.addWidget(self.firmware_list, 1)
         return card
 
-    def _select_linux(self) -> None:
+    @property
+    def _linux_title(self):
+        return secure_boot.MASTAG_TITLE if self._linux_revision == secure_boot.MASTAG else secure_boot.TITLE
+
+    def _select_linux(self, revision=secure_boot.REVISION) -> None:
         if self.busy:
             return
+        if revision != self._linux_revision:
+            if self._recovery_needed:
+                return
+            self._linux_revision = revision
+            self._checked = self._backup = self._linux_kit = None
+            self._flash_finished = False
+            self.check_result.hide()
+            self.show_log.hide()
+            self.flash_label.hide()
         self._linux_selected = True
         self.guide_motion.start()
         self._board = read_board_firmware()
-        self.linux_card.set_selected(True)
+        self.linux_card.set_selected(revision == secure_boot.REVISION)
+        self.mastag_card.set_selected(revision == secure_boot.MASTAG)
         for card in self.firmware_cards.values():
             card.set_selected(False)
         self._sync_selection()
@@ -1037,6 +1083,19 @@ class FirmwarePage(QWidget):
         self.check_button.setObjectName("PrimaryAction")
         self.check_button.setProperty("primaryAction", True)
         self.check_button.clicked.connect(self._check_chip)
+        checking_row = QHBoxLayout(self.check_button)
+        checking_row.setContentsMargins(0, 0, 0, 0)
+        checking_row.setSpacing(6)
+        checking_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.check_label = QLabel(self.check_button)
+        self.check_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.check_label.setStyleSheet(
+            f"background: transparent; border: none; padding: 0; color: {COLORS['disabled_text']}; font-weight: 780;"
+        )
+        self.check_label.hide()
+        self.check_spinner = BusySpinner(16, "blue", self.check_button)
+        checking_row.addWidget(self.check_label)
+        checking_row.addWidget(self.check_spinner)
         box.addWidget(self.check_button)
         self.linux_hint = caption("")
         box.addWidget(self.linux_hint)
@@ -1106,6 +1165,12 @@ class FirmwarePage(QWidget):
         self._backup: Path | None = None
 
         self._section_divider(box)
+        self.ciphay_options = QWidget()
+        options = QVBoxLayout(self.ciphay_options)
+        options.setContentsMargins(0, 0, 0, 0)
+        options.setSpacing(8)
+        box.addWidget(self.ciphay_options)
+        box = options
         self.iommu_facts = _FactStrip("IOMMU · GPU passthrough", (
             ("fix", "Fix status"),
             ("next", "Next step"),
@@ -1391,12 +1456,25 @@ class FirmwarePage(QWidget):
         self._set_controls_enabled(False)
 
     def _show_secure_boot(self) -> None:
-        SecureBootGuideDialog(self._linux_kit, parent=self).exec()
+        SecureBootGuideDialog(self._linux_kit, parent=self, mastag=self._linux_revision == secure_boot.MASTAG).exec()
 
     def _refresh_linux_status(self) -> None:
         pending = sum(source.size for source in secure_boot.sources() if not self.store.is_cached(source))
-        size = _megabytes(pending) if pending else tr("Already downloaded")
+        size = tr("Already downloaded")
+        if pending:
+            size = _kilobytes(pending) if pending < 100_000 else _megabytes(pending)
         self.linux_card.set_status(tr_format("{size} to download.", size=size) if pending else size)
+        archive = secure_boot.MASTAG_ARCHIVE
+        cached = self.store.is_cached(archive) or all(
+            self.store.is_cached(s) for s in secure_boot.sources(secure_boot.MASTAG)
+        )
+        mastag_size = tr("Already downloaded") if cached else _megabytes(archive.size)
+        self.mastag_card.set_status(mastag_size if cached else tr_format("{size} to download.", size=mastag_size))
+        if self._linux_revision == secure_boot.MASTAG:
+            size = mastag_size
+            self.linux_plan.set("source", f"MastaG · {secure_boot.MASTAG}")
+        else:
+            self.linux_plan.set("source", f"Ciphay · {secure_boot.REVISION[:7]}")
         self.linux_plan.set("size", linux_text("Verified", "Verificada") if self._linux_kit else size)
 
     def _sync_linux(self) -> None:
@@ -1462,6 +1540,14 @@ class FirmwarePage(QWidget):
         self.kit_path.setText(str(self._linux_kit or ""))
         self.linux_guide.setEnabled(not self.busy)
         ready = secure_boot.can_check(board, status) and not self.busy
+        mastag = self._linux_revision == secure_boot.MASTAG
+        self.ciphay_options.setVisible(not mastag)
+        if mastag:
+            problem = secure_boot.mastag_preflight(status, check_service=False)
+            if problem:
+                self.linux_warning.setText(problem)
+                self.linux_warning.show()
+                ready = False
         self.check_button.setEnabled(ready and not self._flash_finished)
         primary = self.check_result.isHidden() and not self._flash_finished
         if self.check_button.property("primaryAction") != primary:
@@ -1470,7 +1556,8 @@ class FirmwarePage(QWidget):
             self.check_button.setProperty("ghostButton", not primary)
             _repolish(self.check_button)
         self.install_button.setEnabled(not self.busy and not self._recovery_needed)
-        self.flash_button.setVisible(bool(self._checked and self._checked.compatible and self._checked.digest
+        self.flash_button.setVisible(bool(self._checked and self._checked.revision == self._linux_revision
+                                          and self._checked.compatible and self._checked.digest
                                           and self._checked.backup.is_file() and not self._flash_finished and not self.busy))
         self.flash_button.setEnabled(ready)
         self.restore_button.setVisible(self._recovery_needed and self._checked is not None and not self.busy)
@@ -1483,9 +1570,14 @@ class FirmwarePage(QWidget):
             ))
             self.linux_warning.show()
         self.open_backup.setEnabled(not self.busy)
-        self.check_button.setText(linux_text("Checking chip…", "Comprobando chip…")
-                                  if self._background.is_running("chip-check") else
-                                  linux_text("Check chip and back up", "Comprobar chip y guardar copia"))
+        checking = self._background.is_running("chip-check")
+        label = (linux_text("Checking chip…", "Comprobando chip…") if checking else
+                 linux_text("Check chip and back up", "Comprobar chip y guardar copia"))
+        self.check_button.setAccessibleName(label)
+        self.check_button.setText("" if checking else label)
+        self.check_label.setText(label if checking else "")
+        self.check_label.setVisible(checking)
+        self.check_spinner.set_running(checking)
         self.linux_hint.setVisible(not self._flash_finished and self.check_result.isHidden())
         self.linux_hint.setText(linux_text(
             "Two reads, one verified backup. The chip stays unchanged.",
@@ -1674,12 +1766,15 @@ class FirmwarePage(QWidget):
             summary=((linux_text("Destination", "Destino"), str(kit or folder)),),
             notice=linux_text("Use the regular kernel with Secure Boot off.", "Usa el kernel normal con Secure Boot desactivado."),
             confirm_text=linux_text("Check and back up", "Comprobar y guardar"), parent=self, cancel_default=True,
-            eyebrow=secure_boot.TITLE,
+            eyebrow=self._linux_title,
         )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
 
         def work():
+            if self._linux_revision == secure_boot.MASTAG:
+                target = kit if kit is not None else secure_boot.prepare(folder, self.store, secure_boot.MASTAG)
+                return secure_boot.check_chip(target, secure_boot.MASTAG)
             target = kit if kit is not None else secure_boot.prepare(folder, self.store)
             return secure_boot.check_chip(target)
 
@@ -1693,6 +1788,8 @@ class FirmwarePage(QWidget):
         self._set_controls_enabled(False)
 
     def _chip_ready(self, result: secure_boot.ChipResult) -> None:
+        if result.revision != self._linux_revision:
+            return
         self._linux_kit = result.backup.parent
         self._backup = result.backup
         self._checked = result
@@ -1729,19 +1826,22 @@ class FirmwarePage(QWidget):
         checked = self._checked
         if self.busy or not self._linux_selected or self.flash_button.isHidden() or not checked:
             return
+        if checked.revision != self._linux_revision or not self.flash_button.isEnabled():
+            return
         dialog = ConfirmDialog(
-            linux_text("Install Ciphay firmware", "Instalar firmware de Ciphay"),
+            linux_text("Install MastaG firmware", "Instalar firmware de MastaG")
+            if checked.revision == secure_boot.MASTAG else linux_text("Install Ciphay firmware", "Instalar firmware de Ciphay"),
             linux_text(
                 "This writes four BIOS regions. A power loss may prevent booting. Keep the board powered on until verification ends.",
                 "Se escribirán cuatro regiones de la BIOS. Un corte de energía puede impedir el arranque. Mantén la placa encendida hasta que termine la verificación.",
             ),
-            summary=(("Firmware", secure_boot.TITLE), ("SPI", checked.chip),
+            summary=(("Firmware", self._linux_title), ("SPI", checked.chip),
                      (linux_text("Backup", "Copia"), str(checked.backup))),
             notice=linux_text(
                 "Copy the backup to another device and have a 3.3 V SPI programmer ready. Suspend BitLocker if used. Type FLASH to confirm.",
                 "Copia el respaldo a otro dispositivo y ten a mano un programador SPI de 3,3 V. Suspende BitLocker si lo usas. Escribe FLASH para confirmar.",
             ),
-            required_text="FLASH", cancel_default=True, tone="orange", parent=self, eyebrow="Ciphay · P3.00",
+            required_text="FLASH", cancel_default=True, tone="orange", parent=self, eyebrow=self._linux_title,
             confirm_text=linux_text("Install firmware", "Instalar firmware"),
         )
         if dialog.exec() != QDialog.DialogCode.Accepted or dialog.confirmation.text() != "FLASH":
@@ -1755,7 +1855,7 @@ class FirmwarePage(QWidget):
                 self._monitor.append_monitor(line)
 
     def _show_log(self) -> None:
-        title = linux_text("BIOS recovery", "Restauración de BIOS") if self._restoring else secure_boot.TITLE
+        title = linux_text("BIOS recovery", "Restauración de BIOS") if self._restoring else self._linux_title
         if self._console is not None:
             if self._monitor is not None and self._console.show_monitor(self._monitor, self._monitor_id):
                 return
@@ -1792,6 +1892,9 @@ class FirmwarePage(QWidget):
             self.check_result.hide()
             self.recovery_warning.hide()
             return
+        self._linux_revision = checked.revision
+        self.linux_card.set_selected(checked.revision == secure_boot.REVISION)
+        self.mastag_card.set_selected(checked.revision == secure_boot.MASTAG)
         self._checked = checked
         self._log_lines = secure_boot.recovery_log()
         self.show_log.setVisible(bool(self._log_lines))
@@ -1825,7 +1928,7 @@ class FirmwarePage(QWidget):
                 "You may be asked to authorize reading and writing separately. Type RESTORE to confirm.",
                 "El sistema puede pedir autorización para leer y para escribir por separado. Escribe RESTORE para confirmar.",
             ),
-            required_text="RESTORE", cancel_default=True, tone="orange", parent=self, eyebrow="Ciphay · P3.00",
+            required_text="RESTORE", cancel_default=True, tone="orange", parent=self, eyebrow=self._linux_title,
             confirm_text=linux_text("Restore backup", "Restaurar copia de seguridad"),
         )
         if dialog.exec() != QDialog.DialogCode.Accepted or dialog.confirmation.text() != "RESTORE":
@@ -1901,6 +2004,11 @@ class FirmwarePage(QWidget):
                 self.result_title.setText(linux_text("Installed", "Instalada"))
             message = linux_text("Power off completely, then turn the board back on.",
                                  "Apaga la placa por completo y vuelve a encenderla.")
+            if self._linux_revision == secure_boot.MASTAG:
+                message = linux_text(
+                    "Shut down and unplug power for 10 seconds. Check GPU temperature before playing.",
+                    "Apaga y desconecta la alimentación 10 segundos. Comprueba la temperatura de la GPU antes de jugar.",
+                )
         elif self._recovery_needed:
             if self._restoring:
                 self.result_title.setText(linux_text("Recovery incomplete", "Restauración incompleta"))
@@ -2354,12 +2462,13 @@ class FirmwarePage(QWidget):
         return None
 
     def _select_family(self, key: str) -> None:
-        if self.busy or key not in self.firmware_cards:
+        if self.busy or self._recovery_needed or key not in self.firmware_cards:
             return
         self._linux_selected = False
         self.guide_motion.stop()
         self.guide_icon.move(8, 8)
         self.linux_card.set_selected(False)
+        self.mastag_card.set_selected(False)
         self._family_key = key
         for family_key, firmware_card in self.firmware_cards.items():
             firmware_card.set_selected(family_key == key)
@@ -2618,6 +2727,7 @@ class FirmwarePage(QWidget):
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         self.linux_card.setEnabled(enabled)
+        self.mastag_card.setEnabled(enabled)
         for firmware_card in self.firmware_cards.values():
             firmware_card.setEnabled(enabled)
         for drive_card in self.usb_cards.values():
@@ -2714,6 +2824,7 @@ class FirmwarePage(QWidget):
 
     def retranslate_dynamic_copy(self) -> None:
         self.linux_card.retranslate()
+        self.mastag_card.retranslate()
         guide = tr("Installation and recovery guide")
         self.linux_guide.setToolTip(guide)
         self.linux_guide.setAccessibleName(guide)
